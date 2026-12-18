@@ -287,9 +287,15 @@ var d=await r.json();
 if(d.status==='COMPLETED'){
 var rr=await fetch('https://queue.fal.run/'+FAL_TRAIN+'/requests/'+rid,{headers:{'Authorization':'Key '+S.falKey}});
 var rd=await rr.json();
-var lf=rd.diffusers_lora_file||rd.lora_file||rd.config_file;
-if(lf&&lf.url){S.loraUrl=lf.url;saveKeys();$('loraUrl').value=S.loraUrl;if($('mLoraUrl'))$('mLoraUrl').value=S.loraUrl;el.textContent='Done! Face model trained.';el.style.background='#1a2e1a';el.style.borderColor='#22c55e';el.style.color='#22c55e'}
-else{el.textContent='Done but no LoRA file found';console.log('Training result:',rd)}
+console.log('FAL TRAIN FULL RESPONSE:',JSON.stringify(rd));
+var inner=rd.data||rd.output||rd.response||rd;
+var lf=inner.diffusers_lora_file||inner.lora_file||inner.loraFile||inner.weights||inner.model_file;
+var loraUrl=null;
+if(lf&&lf.url){loraUrl=lf.url}
+else if(typeof lf==='string'&&lf.startsWith('http')){loraUrl=lf}
+else{var keys=Object.keys(inner);for(var ki=0;ki<keys.length;ki++){var v=inner[keys[ki]];if(v&&typeof v==='object'&&v.url&&typeof v.url==='string'&&v.url.includes('safetensors')){loraUrl=v.url;break}}}
+if(loraUrl){S.loraUrl=loraUrl;saveKeys();$('loraUrl').value=S.loraUrl;if($('mLoraUrl'))$('mLoraUrl').value=S.loraUrl;el.textContent='Done! Face model trained.';el.style.background='#1a2e1a';el.style.borderColor='#22c55e';el.style.color='#22c55e'}
+else{el.textContent='No LoRA found. Keys: '+Object.keys(inner).join(', ');console.log('Training result:',rd)}
 }else if(d.status==='FAILED'){el.textContent='Failed: '+(d.error||'unknown')}
 else{el.textContent='Training... '+d.status;setTimeout(go,10000)}
 }catch(e){el.textContent='Check error, retrying...';setTimeout(go,15000)}
