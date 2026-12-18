@@ -260,33 +260,41 @@ try{
 var zip=new JSZip();
 for(var i=0;i<files.length;i++){zip.file(files[i].name,await files[i].arrayBuffer())}
 var blob=await zip.generateAsync({type:'blob'});
-statusEl.textContent='Uploading...';
-var reader=new FileReader();
-reader.onload=async function(ev){
-var b64=ev.target.result;
+statusEl.textContent='Uploading ('+Math.round(blob.size/1048576)+' MB)...';
+var zipUrl=await falUpload(blob,'training_images.zip','application/zip');
 statusEl.textContent='Starting training...';
-try{
-var trainRes=await fetch('https://queue.fal.run/'+FAL_TRAIN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({images_data_url:b64,trigger_word:'ohwx',steps:1000,is_style:false,create_masks:true})});
-if(!trainRes.ok){statusEl.textContent='Train error: '+(await trainRes.text()).slice(0,120);return}
+var trainRes=await fetch('https://queue.fal.run/'+FAL_TRAIN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({images_data_url:zipUrl,trigger_word:'ohwx',steps:1000,is_style:false,create_masks:true})});
+if(!trainRes.ok){statusEl.textContent='Train error: '+(await trainRes.text()).slice(0,200);return}
 var td=await trainRes.json();
-var rid=td.request_id;
-if(!rid){statusEl.textContent='No request ID';return}
+if(!td.request_id){statusEl.textContent='No request ID: '+JSON.stringify(td).slice(0,150);return}
 statusEl.textContent='Training... (5-10 min, keep page open)';
-pollTrain(rid,statusEl);
-}catch(e){statusEl.textContent='Error: '+e.message}
-};
-reader.readAsDataURL(blob);
+pollTrain(td,statusEl);
 }catch(e){statusEl.textContent='Error: '+e.message}
 }
 
-async function pollTrain(rid,el){
+async function falUpload(blob,name,type){
+var init=await fetch('https://rest.alpha.fal.ai/storage/upload/initiate?storage_type=fal-cdn-v3',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({content_type:type,file_name:name})});
+if(!init.ok)throw new Error('Upload start failed: '+(await init.text()).slice(0,150));
+var info=await init.json();
+var put=await fetch(info.upload_url,{method:'PUT',headers:{'Content-Type':type},body:blob});
+if(!put.ok)throw new Error('Upload failed: '+put.status);
+return info.file_url;
+}
+
+function errText(x){if(!x)return'unknown';if(typeof x==='string')return x;if(Array.isArray(x))return x.map(function(i){return(i.loc?i.loc.join('.')+': ':'')+(i.msg||JSON.stringify(i))}).join('; ');return JSON.stringify(x)}
+
+async function pollTrain(td,el){
+var rid=td.request_id;
+var statusUrl=td.status_url||('https://queue.fal.run/'+FAL_TRAIN+'/requests/'+rid+'/status');
+var resultUrl=td.response_url||('https://queue.fal.run/'+FAL_TRAIN+'/requests/'+rid);
 async function go(){
 try{
-var r=await fetch('https://queue.fal.run/'+FAL_TRAIN+'/requests/'+rid+'/status',{headers:{'Authorization':'Key '+S.falKey}});
+var r=await fetch(statusUrl,{headers:{'Authorization':'Key '+S.falKey}});
 var d=await r.json();
 if(d.status==='COMPLETED'){
-var rr=await fetch('https://queue.fal.run/'+FAL_TRAIN+'/requests/'+rid,{headers:{'Authorization':'Key '+S.falKey}});
+var rr=await fetch(resultUrl,{headers:{'Authorization':'Key '+S.falKey}});
 var rd=await rr.json();
+if(rd.detail&&!rd.diffusers_lora_file){el.textContent='Training failed: '+errText(rd.detail).slice(0,250);return}
 console.log('FAL TRAIN FULL RESPONSE:',JSON.stringify(rd));
 var inner=rd.data||rd.output||rd.response||rd;
 var lf=inner.diffusers_lora_file||inner.lora_file||inner.loraFile||inner.weights||inner.model_file;
@@ -296,7 +304,7 @@ else if(typeof lf==='string'&&lf.startsWith('http')){loraUrl=lf}
 else{var keys=Object.keys(inner);for(var ki=0;ki<keys.length;ki++){var v=inner[keys[ki]];if(v&&typeof v==='object'&&v.url&&typeof v.url==='string'&&v.url.includes('safetensors')){loraUrl=v.url;break}}}
 if(loraUrl){S.loraUrl=loraUrl;saveKeys();$('loraUrl').value=S.loraUrl;if($('mLoraUrl'))$('mLoraUrl').value=S.loraUrl;el.textContent='Done! Face model trained.';el.style.background='#1a2e1a';el.style.borderColor='#22c55e';el.style.color='#22c55e'}
 else{el.textContent='No LoRA found. Keys: '+Object.keys(inner).join(', ');console.log('Training result:',rd)}
-}else if(d.status==='FAILED'){el.textContent='Failed: '+(d.error||'unknown')}
+}else if(d.status==='FAILED'||d.error){el.textContent='Failed: '+errText(d.error||d.detail)}
 else{el.textContent='Training... '+d.status;setTimeout(go,10000)}
 }catch(e){el.textContent='Check error, retrying...';setTimeout(go,15000)}
 }
