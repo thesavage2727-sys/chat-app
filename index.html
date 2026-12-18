@@ -182,6 +182,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <input type="file" id="mTrainFiles" accept="image/*" multiple style="display:none">
 <button class="ref-btn" id="mTrainBtn" type="button">Select photos to train</button>
 <div class="train-status" id="mTrainStatus"></div>
+<label>Test Picture (skips her)</label>
+<textarea id="testPrompt" placeholder="e.g. mirror selfie in her bedroom"></textarea>
+<button class="ref-btn" id="testBtn" type="button">Make test picture</button>
+<div class="train-status" id="testStatus"></div>
+<img id="testImg" style="display:none;width:100%;border-radius:12px;margin-top:8px">
 <label>ElevenLabs Key</label><input type="password" id="mElKey" autocomplete="off">
 <label>Voice ID</label><input type="text" id="mElVoice">
 <label>Reference Photo</label>
@@ -313,6 +318,8 @@ go();
 
 $('trainBtn').onclick=function(){$('trainFiles').click()};
 $('trainFiles').onchange=function(e){if(e.target.files.length>0){S.falKey=$('falKey').value.trim();saveKeys();trainFace(e.target.files,$('trainStatus'))}};
+
+$('testBtn').onclick=async function(){var st=$('testStatus'),im=$('testImg');var key=$('mFalKey').value.trim()||S.falKey,lora=$('mLoraUrl').value.trim()||S.loraUrl;st.style.display='block';im.style.display='none';if(!key||!lora){st.textContent='Need fal.ai key and LoRA URL first';return}var ap=$('mAppear').value.trim();var fp='raw photorealistic iPhone photo of ohwx woman, '+($('testPrompt').value.trim()||'selfie')+(ap?', her body: '+ap.slice(0,200):'')+', ohwx woman face, realistic skin texture, natural photo, not anime';st.textContent='Making picture...';try{var r=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+key,'Content-Type':'application/json'},body:JSON.stringify({prompt:fp,loras:[{path:lora,scale:1.15}],image_size:'portrait_4_3',num_inference_steps:28,enable_safety_checker:false,output_format:'jpeg'})});var d=await r.json();if(d.images&&d.images[0]){im.src=d.images[0].url;im.style.display='block';var flagged=d.has_nsfw_concepts&&d.has_nsfw_concepts[0];st.textContent=flagged?'Picture came back flagged (may be black) - fal is still filtering':'Done';}else{st.textContent='Error: '+errText(d.detail||d).slice(0,250)}}catch(e){st.textContent='Error: '+e.message}};
 $('mTrainBtn').onclick=function(){$('mTrainFiles').click()};
 $('mTrainFiles').onchange=function(e){if(e.target.files.length>0){S.falKey=$('mFalKey').value.trim();saveKeys();trainFace(e.target.files,$('mTrainStatus'))}};
 
