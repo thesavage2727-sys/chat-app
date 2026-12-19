@@ -41,7 +41,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .msg{max-width:72%;padding:10px 14px;font-size:15px;line-height:1.4;word-wrap:break-word;white-space:pre-wrap}
 .msg.them{background:rgba(88,28,135,.75);border-radius:18px 18px 18px 4px;color:#fff}
 .msg.me{background:linear-gradient(135deg,#c026d3,#e11d48);border-radius:18px 18px 4px 18px;color:#fff}
-.msg img{max-width:100%;border-radius:12px;margin-top:6px;display:block}
+.msg img{cursor:zoom-in;max-width:100%;border-radius:12px;margin-top:6px;display:block}
 .voice-note{display:flex;align-items:center;gap:8px;margin-top:6px;background:rgba(0,0,0,.3);border-radius:20px;padding:8px 12px}
 .voice-note button{background:none;border:none;color:#a855f7;font-size:20px;cursor:pointer;flex-shrink:0}
 .voice-note .vn-bar{flex:1;height:3px;background:#555;border-radius:2px}
@@ -168,6 +168,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 </div>
 
 <div id="vidViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:200;align-items:center;justify-content:center"><div id="lpWrap" style="position:absolute;inset:0;display:none"></div><video id="vidFull" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:contain"></video></div>
+<div id="imgViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:210;overflow:hidden;touch-action:none"><img id="ivImg" style="position:absolute;left:50%;top:50%;max-width:100%;max-height:100%;transform:translate(-50%,-50%);transform-origin:center"><button id="ivClose" style="position:absolute;top:14px;right:14px;background:rgba(0,0,0,.5);color:#fff;border:none;font-size:26px;width:44px;height:44px;border-radius:50%;z-index:2">&times;</button></div>
 <div class="modal-overlay" id="settingsModal">
 <div class="modal">
 <h2>Settings</h2>
@@ -242,7 +243,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'}};
-const APP_VERSION='51';
+const APP_VERSION='52';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -400,6 +401,15 @@ async function pullPending(){if(!srv()||!S.pushToken)return;try{var d=await (awa
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')pullPending()});
 $('nOn').onclick=async function(){var st=$('nStatus');st.style.display='block';S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');if(!S.serverUrl){st.textContent='Paste your server URL first';return}if(!S.pushToken){S.pushToken=Array.from(crypto.getRandomValues(new Uint8Array(18)),function(b){return b.toString(16).padStart(2,'0')}).join('')}saveKeys();try{if(!('serviceWorker' in navigator)||!('PushManager' in window)){st.textContent='This only works when the app is opened from your home screen icon (iOS 16.4 or newer).';return}var perm=await Notification.requestPermission();if(perm!=='granted'){st.textContent='Notifications were not allowed. You can turn them on in iPhone Settings > Notifications > Chat.';return}var reg=await navigator.serviceWorker.ready;var sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID_PUB)});var c=await caches.open('cfg');await c.put('cfg',new Response(JSON.stringify({server:S.serverUrl,token:S.pushToken}),{headers:{'Content-Type':'application/json'}}));var res=await syncNow(sub.toJSON());if(res&&res.ok){st.textContent='Notifications are on. She can text you even when the app is closed.';st.style.color='#22c55e';st.style.borderColor='#22c55e'}else{st.textContent='Server said: '+JSON.stringify(res)}}catch(e){st.textContent='Error: '+e.message}};
 $('nTest').onclick=async function(){var st=$('nStatus');st.style.display='block';if(!srv()||!S.pushToken){st.textContent='Turn on notifications first';return}st.textContent='Asking her to text you... close the app now to see the notification';try{await syncNow();var d=await (await fetch(srv()+'/test?token='+encodeURIComponent(S.pushToken))).json();st.textContent='Server: '+(d.result||JSON.stringify(d))}catch(e){st.textContent='Error: '+e.message}};
+
+(function(){var v=$('imgViewer'),im=$('ivImg'),sc=1,tx=0,ty=0,st=null,lastTap=0;function ap(){im.style.transform='translate(calc(-50% + '+tx+'px), calc(-50% + '+ty+'px)) scale('+sc+')'}function reset(){sc=1;tx=0;ty=0;ap()}
+$('messages').addEventListener('click',function(e){var t=e.target;if(t.tagName==='IMG'&&t.closest('.msg')){im.src=t.src;reset();v.style.display='block'}});
+$('ivClose').onclick=function(){v.style.display='none'};
+function d(a,b){return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
+v.addEventListener('touchstart',function(e){if(e.target.id==='ivClose')return;if(e.touches.length===2){st={dist:d(e.touches[0],e.touches[1]),sc:sc}}else if(e.touches.length===1){var now=Date.now();if(now-lastTap<300){if(sc>1)reset();else{sc=2.5;ap()}}lastTap=now;st={x:e.touches[0].clientX,y:e.touches[0].clientY,tx:tx,ty:ty}}e.preventDefault()},{passive:false});
+v.addEventListener('touchmove',function(e){if(!st)return;if(e.touches.length===2&&st.dist){sc=Math.min(6,Math.max(1,st.sc*d(e.touches[0],e.touches[1])/st.dist));ap()}else if(e.touches.length===1&&st.x!=null&&sc>1){tx=st.tx+e.touches[0].clientX-st.x;ty=st.ty+e.touches[0].clientY-st.y;ap()}e.preventDefault()},{passive:false});
+v.addEventListener('touchend',function(e){if(e.touches.length===0){if(sc<=1.02)reset();st=null}else if(e.touches.length===1){st={x:e.touches[0].clientX,y:e.touches[0].clientY,tx:tx,ty:ty}}});
+v.addEventListener('wheel',function(e){sc=Math.min(6,Math.max(1,sc*(e.deltaY<0?1.1:0.9)));if(sc===1)reset();ap();e.preventDefault()},{passive:false})})();
 $('mTrainBtn').onclick=function(){$('mTrainFiles').click()};
 $('mTrainFiles').onchange=function(e){if(e.target.files.length>0){S.falKey=$('mFalKey').value.trim();saveKeys();trainFace(e.target.files,$('mTrainStatus'))}};
 
