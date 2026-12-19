@@ -117,7 +117,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 #contactView .ct-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:8px}
 #contactView .ct-grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px}
 #sendBtn{background:#0a84ff!important}#attachBtn{color:#8e8e93!important}
-.msg-row{position:relative}.rtime{position:absolute;right:-60px;bottom:4px;width:56px;font-size:11px;color:#8e8e93;text-align:left;white-space:nowrap}#messages{overflow-x:hidden}
+.msg-row{position:relative}.rtime{opacity:0;transition:opacity .15s;position:absolute;right:-60px;bottom:4px;width:56px;font-size:11px;color:#8e8e93;text-align:left;white-space:nowrap}#messages{overflow-x:hidden}#messages.show-ts .rtime{opacity:1}
 </style>
 </head>
 <body>
@@ -306,7 +306,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'}};
-const APP_VERSION='101';
+const APP_VERSION='102';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -695,7 +695,7 @@ setInterval(updStatus,30000);setInterval(function(){checkLate();refreshNP();igTi
 function setReply(i){var m=S.history[i];if(!m)return;replyQuote=(m.content||'').replace(/\[(PHOTO|VOICE):(?:[^\[\]]|\[[^\[\]]*\])*\]/gi,'').trim().slice(0,120)||'(photo)';$('replyTxt').textContent='Replying to: '+replyQuote;$('replyBar').style.display='flex';mi.focus()}
 function clearReply(){replyQuote=null;$('replyBar').style.display='none'}
 $('replyX').onclick=clearReply;
-(function(){var box=$('messages'),sx=0,sy=0,row=null,dx=0,lastTap=0,lastRow=null;box.addEventListener('touchstart',function(e){row=e.target.closest('.msg-row');if(!row)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;dx=0},{passive:true});var tsOff=0;box.addEventListener('touchmove',function(e){if(!row)return;var x=e.touches[0].clientX-sx,y=e.touches[0].clientY-sy;if(Math.abs(y)>Math.abs(x)){return}if(x<0){tsOff=Math.max(-62,x);box.querySelectorAll('.msg-row').forEach(function(r){r.style.transform='translateX('+tsOff+'px)'});dx=0;return}dx=Math.max(0,Math.min(70,x));row.style.transform='translateX('+dx+'px)'},{passive:true});box.addEventListener('touchend',function(e){if(tsOff){tsOff=0;box.querySelectorAll('.msg-row').forEach(function(r){r.style.transition='transform .2s';r.style.transform='';setTimeout(function(){r.style.transition=''},210)})}if(!row)return;row.style.transition='transform .15s';row.style.transform='';var r=row;setTimeout(function(){r.style.transition=''},160);if(dx>55){setReply(Number(row.dataset.i))}else if(dx<5&&e.target.tagName!=='IMG'){var now=Date.now();if(now-lastTap<300&&lastRow===row){var m=S.history[Number(row.dataset.i)];if(m&&m.role==='assistant'){m.react=m.react?null:'\u2764\ufe0f';save();render(true)}}lastTap=now;lastRow=row}row=null})})();
+(function(){var box=$('messages'),sx=0,sy=0,row=null,dx=0,lastTap=0,lastRow=null;box.addEventListener('touchstart',function(e){row=e.target.closest('.msg-row');if(!row)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;dx=0},{passive:true});var tsOff=0;box.addEventListener('touchmove',function(e){if(!row)return;var x=e.touches[0].clientX-sx,y=e.touches[0].clientY-sy;if(Math.abs(y)>Math.abs(x)){return}if(x<0){tsOff=Math.max(-62,x);box.classList.add('show-ts');box.querySelectorAll('.msg-row').forEach(function(r){r.style.transform='translateX('+tsOff+'px)'});dx=0;return}dx=Math.max(0,Math.min(70,x));row.style.transform='translateX('+dx+'px)'},{passive:true});box.addEventListener('touchend',function(e){if(tsOff){tsOff=0;box.classList.remove('show-ts');box.querySelectorAll('.msg-row').forEach(function(r){r.style.transition='transform .2s';r.style.transform='';setTimeout(function(){r.style.transition=''},210)})}if(!row)return;row.style.transition='transform .15s';row.style.transform='';var r=row;setTimeout(function(){r.style.transition=''},160);if(dx>55){setReply(Number(row.dataset.i))}else if(dx<5&&e.target.tagName!=='IMG'){var now=Date.now();if(now-lastTap<300&&lastRow===row){var m=S.history[Number(row.dataset.i)];if(m&&m.role==='assistant'){m.react=m.react?null:'\u2764\ufe0f';save();render(true)}}lastTap=now;lastRow=row}row=null})})();
 
 
 function hc(s){var h=0;for(var i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h|=0}return Math.abs(h)}
