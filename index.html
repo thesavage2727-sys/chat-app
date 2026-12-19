@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Chat</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#000;color:#fff;height:100dvh;overflow:hidden}
@@ -157,7 +161,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 </div>
 </div>
 <div class="input-area">
-<button class="pic-btn" id="attachBtn" title="Send her a photo">&#10133;</button><input type="file" id="attachFile" accept="image/*" style="display:none"><button class="pic-btn" id="picBtn">&#128247;</button>
+<button class="pic-btn" id="attachBtn" title="Send her a photo">&#10133;</button><input type="file" id="attachFile" accept="image/*" style="display:none">
 <textarea id="msgInput" rows="1" placeholder="Message..."></textarea>
 <button class="send-btn" id="sendBtn" disabled>&#9650;</button>
 </div>
@@ -220,6 +224,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <button class="cancel-btn" id="mCancel">Cancel</button>
 <button class="save-btn" id="mSave">Save</button>
 </div>
+<div class="section-title" style="margin-top:16px">Notifications</div>
+<label>Notification server URL</label><input type="text" id="mServer" placeholder="https://....workers.dev" autocomplete="off">
+<button class="ref-btn" id="nOn" type="button" style="margin-top:8px">Turn on notifications</button>
+<button class="ref-btn" id="nTest" type="button" style="margin-top:8px">Send a test text from her now</button>
+<div class="train-status" id="nStatus"></div>
 <div class="section-title" style="margin-top:16px">Backup</div>
 <button class="ref-btn" id="bkSave" type="button">Save backup file</button>
 <input type="file" id="bkFile" accept=".json,application/json" style="display:none">
@@ -233,7 +242,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'}};
-const APP_VERSION='47';
+const APP_VERSION='48';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -246,8 +255,8 @@ const FAL_GEN='fal-ai/flux-lora';
 
 let S={apiKey:'',veniceKey:'',falKey:'',loraUrl:'',imgModel:'lustify-sdxl',elKey:'',elVoice:'',charName:'',charPrompt:'',charAppear:'',charRef:'',chatBg:'',model:'deepseek',history:[],memory:'',msgCount:0};
 
-function loadKeys(){try{var k=localStorage.getItem(KEYS_STORAGE);if(k){var keys=JSON.parse(k);if(keys.apiKey)S.apiKey=keys.apiKey;if(keys.veniceKey)S.veniceKey=keys.veniceKey;if(keys.falKey)S.falKey=keys.falKey;if(keys.loraUrl)S.loraUrl=keys.loraUrl;if(keys.elKey)S.elKey=keys.elKey;if(keys.elVoice)S.elVoice=keys.elVoice}}catch(e){}}
-function saveKeys(){try{localStorage.setItem(KEYS_STORAGE,JSON.stringify({apiKey:S.apiKey,veniceKey:S.veniceKey,falKey:S.falKey,loraUrl:S.loraUrl,elKey:S.elKey,elVoice:S.elVoice}))}catch(e){}}
+function loadKeys(){try{var k=localStorage.getItem(KEYS_STORAGE);if(k){var keys=JSON.parse(k);if(keys.apiKey)S.apiKey=keys.apiKey;if(keys.veniceKey)S.veniceKey=keys.veniceKey;if(keys.falKey)S.falKey=keys.falKey;if(keys.loraUrl)S.loraUrl=keys.loraUrl;if(keys.elKey)S.elKey=keys.elKey;if(keys.elVoice)S.elVoice=keys.elVoice;if(keys.serverUrl)S.serverUrl=keys.serverUrl;if(keys.pushToken)S.pushToken=keys.pushToken}}catch(e){}}
+function saveKeys(){try{localStorage.setItem(KEYS_STORAGE,JSON.stringify({apiKey:S.apiKey,veniceKey:S.veniceKey,falKey:S.falKey,loraUrl:S.loraUrl,elKey:S.elKey,elVoice:S.elVoice,serverUrl:S.serverUrl,pushToken:S.pushToken}))}catch(e){}}
 function loadChar(){try{var c=localStorage.getItem(CHAR_STORAGE);if(c){var ch=JSON.parse(c);if(ch.charName)S.charName=ch.charName;if(ch.charPrompt)S.charPrompt=ch.charPrompt;if(ch.charAppear)S.charAppear=ch.charAppear;if(ch.charRef)S.charRef=ch.charRef;if(ch.chatBg)S.chatBg=ch.chatBg}}catch(e){}}
 function saveChar(){try{localStorage.setItem(CHAR_STORAGE,JSON.stringify({charName:S.charName,charPrompt:S.charPrompt,charAppear:S.charAppear,charRef:S.charRef,chatBg:S.chatBg}))}catch(e){}}
 
@@ -264,7 +273,7 @@ function isSpicyContext(){var last6=S.history.slice(-6);var recent=last6.map(fun
 try{var s=localStorage.getItem('chat_v16');if(s){Object.assign(S,JSON.parse(s))}}catch(e){}
 loadKeys();loadChar();
 
-function save(){try{localStorage.setItem('chat_v16',JSON.stringify(S));saveKeys();saveChar()}catch(e){}}
+function save(){try{localStorage.setItem('chat_v16',JSON.stringify(S));saveKeys();saveChar()}catch(e){}if(typeof syncSoon==='function')syncSoon()}
 
 var $=function(id){return document.getElementById(id)};
 
@@ -379,6 +388,18 @@ $('attachFile').onchange=async function(e){var f=e.target.files[0];e.target.valu
 $('bkSave').onclick=async function(){var data={app:'chat',version:APP_VERSION,saved:new Date().toISOString(),keys:JSON.parse(localStorage.getItem(KEYS_STORAGE)||'{}'),char:JSON.parse(localStorage.getItem(CHAR_STORAGE)||'{}'),state:{memory:S.memory,history:S.history,msgCount:S.msgCount,model:S.model,imgModel:S.imgModel,lastMsgTime:S.lastMsgTime,lastInitiate:S.lastInitiate}};var name='chat-backup-'+new Date().toISOString().slice(0,10)+'.json';var file=new File([JSON.stringify(data)],name,{type:'application/json'});try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==='AbortError')return}var a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove()};
 $('bkLoad').onclick=function(){$('bkFile').click()};
 $('bkFile').onchange=async function(e){var f=e.target.files[0];e.target.value='';if(!f)return;try{var d=JSON.parse(await f.text());if(!d.keys||!d.char)throw new Error('not a backup file');if(!confirm('Restore this backup from '+(d.saved||'unknown date').slice(0,10)+'? It replaces your current settings and chat.'))return;localStorage.setItem(KEYS_STORAGE,JSON.stringify(d.keys));localStorage.setItem(CHAR_STORAGE,JSON.stringify(d.char));var cur={};try{cur=JSON.parse(localStorage.getItem('chat_v16')||'{}')}catch(x){}Object.assign(cur,d.keys,d.char,d.state||{});localStorage.setItem('chat_v16',JSON.stringify(cur));alert('Restored. The app will reload.');location.reload()}catch(err){alert('Could not restore: '+err.message)}};
+
+var VAPID_PUB='BFVtTyOjDvDTEeCfm95nm8SyrBEZ3W1JA7lJWsdpxlUyHif4R6NlxYmBqGLZZuSI3KqBKvjBK1XnumEJb7fHmws';
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
+function u8(b){var p='='.repeat((4-b.length%4)%4),s=atob((b+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(s,function(c){return c.charCodeAt(0)})}
+function srv(){return(S.serverUrl||'').replace(/\/+$/,'')}
+function syncData(){return{apiKey:S.apiKey,model:MODELS[S.model].id,charName:S.charName,charPrompt:S.charPrompt,memory:S.memory,history:S.history.slice(-30).map(function(m){return{role:m.role,content:apiText(m),t:m.t}}),lastMsgTime:S.lastMsgTime||0,lastInitiate:S.lastInitiate||0,tz:Intl.DateTimeFormat().resolvedOptions().timeZone}}
+async function syncNow(sub){if(!srv()||!S.pushToken)return;var body={token:S.pushToken,data:syncData()};if(sub)body.sub=sub;var r=await fetch(srv()+'/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json()}
+var syncT=null;function syncSoon(){if(!srv()||!S.pushToken)return;clearTimeout(syncT);syncT=setTimeout(function(){syncNow().catch(function(){})},4000)}
+async function pullPending(){if(!srv()||!S.pushToken)return;try{var d=await (await fetch(srv()+'/pending?token='+encodeURIComponent(S.pushToken))).json();if(d.pending&&d.pending.length){d.pending.forEach(function(p){S.history.push({role:'assistant',content:p.text,t:p.t})});S.lastMsgTime=d.pending[d.pending.length-1].t;S.msgCount+=d.pending.length}if(d.lastInitiate)S.lastInitiate=d.lastInitiate;if(d.pending&&d.pending.length){save();render();scr()}}catch(e){}}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')pullPending()});
+$('nOn').onclick=async function(){var st=$('nStatus');st.style.display='block';S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');if(!S.serverUrl){st.textContent='Paste your server URL first';return}if(!S.pushToken){S.pushToken=Array.from(crypto.getRandomValues(new Uint8Array(18)),function(b){return b.toString(16).padStart(2,'0')}).join('')}saveKeys();try{if(!('serviceWorker' in navigator)||!('PushManager' in window)){st.textContent='This only works when the app is opened from your home screen icon (iOS 16.4 or newer).';return}var perm=await Notification.requestPermission();if(perm!=='granted'){st.textContent='Notifications were not allowed. You can turn them on in iPhone Settings > Notifications > Chat.';return}var reg=await navigator.serviceWorker.ready;var sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID_PUB)});var c=await caches.open('cfg');await c.put('cfg',new Response(JSON.stringify({server:S.serverUrl,token:S.pushToken}),{headers:{'Content-Type':'application/json'}}));var res=await syncNow(sub.toJSON());if(res&&res.ok){st.textContent='Notifications are on. She can text you even when the app is closed.';st.style.color='#22c55e';st.style.borderColor='#22c55e'}else{st.textContent='Server said: '+JSON.stringify(res)}}catch(e){st.textContent='Error: '+e.message}};
+$('nTest').onclick=async function(){var st=$('nStatus');st.style.display='block';if(!srv()||!S.pushToken){st.textContent='Turn on notifications first';return}st.textContent='Asking her to text you... close the app now to see the notification';try{await syncNow();var d=await (await fetch(srv()+'/test?token='+encodeURIComponent(S.pushToken))).json();st.textContent='Server: '+(d.result||JSON.stringify(d))}catch(e){st.textContent='Error: '+e.message}};
 $('mTrainBtn').onclick=function(){$('mTrainFiles').click()};
 $('mTrainFiles').onchange=function(e){if(e.target.files.length>0){S.falKey=$('mFalKey').value.trim();saveKeys();trainFace(e.target.files,$('mTrainStatus'))}};
 
@@ -389,16 +410,16 @@ $('startBtn').onclick=function(){S.apiKey=$('apiKey').value.trim();S.veniceKey=$
 
 function av(){return S.charRef?'<img src="'+S.charRef+'" alt="">':''}
 
-function show(){$('setup').style.display='none';$('chatScreen').style.display='flex';$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();render();scr();setTimeout(maybeInitiate,4000);loadAvVideo();document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)})}
+function show(){$('setup').style.display='none';$('chatScreen').style.display='flex';$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();render();scr();setTimeout(maybeInitiate,4000);pullPending();loadAvVideo();document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)})}
 
 function uml(){var img=S.falKey&&S.loraUrl?'face':'';var ven=!img&&S.veniceKey?'img':'';$('headerModel').textContent=MODELS[S.model].label+(img?' + '+img:'')+(ven?' + '+ven:'')+(S.elKey?' + voice':'')}
 
 document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.onclick=function(){document.querySelectorAll('#chatModelToggle button').forEach(function(x){x.classList.remove('active')});b.classList.add('active');S.model=b.dataset.model;uml();save()}});
 
-$('settingsBtn').onclick=function(){$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mLoraUrl').value=S.loraUrl;$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mAppear').value=S.charAppear;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
+$('settingsBtn').onclick=function(){$('mServer').value=S.serverUrl||'';$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mLoraUrl').value=S.loraUrl;$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mAppear').value=S.charAppear;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
 $('mCancel').onclick=function(){$('settingsModal').classList.remove('show')};
 $('settingsModal').onclick=function(e){if(e.target===$('settingsModal'))$('settingsModal').classList.remove('show')};
-$('mSave').onclick=function(){S.apiKey=$('mApiKey').value.trim();S.veniceKey=$('mVeniceKey').value.trim();S.falKey=$('mFalKey').value.trim();S.loraUrl=$('mLoraUrl').value.trim();S.imgModel=$('mImgModel').value;S.elKey=$('mElKey').value.trim();S.elVoice=$('mElVoice').value.trim();S.charName=$('mName').value.trim();S.charPrompt=$('mPrompt').value.trim();S.charAppear=$('mAppear').value.trim();$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();save();$('settingsModal').classList.remove('show')};
+$('mSave').onclick=function(){S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');S.apiKey=$('mApiKey').value.trim();S.veniceKey=$('mVeniceKey').value.trim();S.falKey=$('mFalKey').value.trim();S.loraUrl=$('mLoraUrl').value.trim();S.imgModel=$('mImgModel').value;S.elKey=$('mElKey').value.trim();S.elVoice=$('mElVoice').value.trim();S.charName=$('mName').value.trim();S.charPrompt=$('mPrompt').value.trim();S.charAppear=$('mAppear').value.trim();$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();save();$('settingsModal').classList.remove('show')};
 $('clearChat').onclick=function(){if(confirm('Clear chat? Memory will be kept.')){updateMemory().then(function(){S.history=[];S.msgCount=0;save();if(db)dbClear().catch(function(){});render();$('settingsModal').classList.remove('show')}).catch(function(){S.history=[];S.msgCount=0;save();if(db)dbClear().catch(function(){});render();$('settingsModal').classList.remove('show')})}};
 $('clearMemory').onclick=function(){if(confirm('Erase all memory? She will forget everything.')){S.memory='';S.history=[];S.msgCount=0;save();if(db)dbClear().catch(function(){});render();$('settingsModal').classList.remove('show')}};
 
@@ -406,7 +427,7 @@ var mi=$('msgInput'),sb=$('sendBtn');
 mi.oninput=function(){sb.disabled=!mi.value.trim();mi.style.height='auto';mi.style.height=Math.min(mi.scrollHeight,120)+'px'};
 mi.onkeydown=function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(mi.value.trim())snd()}};
 sb.onclick=function(){if(mi.value.trim())snd()};
-$('picBtn').onclick=function(){snd('send me a pic')};
+
 
 function ago(ms){var m=Math.round(ms/60000);if(m<60)return m+' minutes';var hr=Math.round(m/60);if(hr<48)return hr+' hours';return Math.round(hr/24)+' days'}
 function sys(extra){var s='You are '+S.charName+'. You are texting with the user. Stay in character.\n\n';s+='[Current time: '+getTimeStr()+'. Be aware of the time of day naturally.]\n';if(S.lastMsgTime)s+='[Last message in this chat was '+ago(Date.now()-S.lastMsgTime)+' ago.]\n';s+='\n';if(S.memory)s+='MEMORY OF PAST CONVERSATIONS:\n'+S.memory+'\n\nUse this memory naturally. Don\'t repeat it back. Every so often bring up a small detail from it on your own, like a real person would.\n\n';if(S.charPrompt)s+=S.charPrompt+'\n\n';if(S.charAppear)s+='Your appearance: '+S.charAppear+'\n\n';s+='YOUR DAY: You have your own life. On weekdays you are usually in class roughly 9am-3pm, and evenings are homework, friends, chores or just chilling. Sometimes you are busy, just got out of class, about to shower, eating, or tired. Don\'t always be instantly available or eager. Late at night you get sleepy. Mention what you\'re doing when it fits, but don\'t narrate your whole schedule.\n\n';s+='TEXTING STYLE:\n- Send 1 to 3 short separate texts. Put EACH text on its own line. Often just 1.\n- Mostly lowercase, little punctuation, like real texting.\n- Now and then (about 1 in 8 messages) make a small natural typo. Sometimes fix it on the next line like "*word".\n- Never write long paragraphs.\n\n';s+='RULES:\n- No markdown.\n- Never say you\'re an AI. Never break character.\n- To send a selfie: [PHOTO: short description of pose and setting]\n- To send a voice note: [VOICE: what you say, 1-2 sentences max]\n- Use [PHOTO:] and [VOICE:] tags only.\n- Use voice notes sometimes naturally.\n- Only send photos/voice when YOU feel like it, not every time asked.\n- Keep texts casual unless serious or sexual.';if(extra)s+='\n\n'+extra;return s}
@@ -426,7 +447,7 @@ async function deliver(reply){var parts=reply.split(/\n+/).map(function(x){retur
 var pendingReply=false;
 async function snd(ot,already){if(!already){var text=ot||mi.value.trim();if(!text)return;pushMsg('user',text);if(!ot){mi.value='';mi.style.height='auto';sb.disabled=true}}save();render();setSeen('Delivered');scr();if(sending){pendingReply=true;return}sending=true;try{do{pendingReply=false;var last=S.history.filter(function(m){return m.role==='user'}).pop().content||'';await sleep(800+Math.random()*2500);setSeen('Seen');var spicy=isSpicyContext();var modelId=(isPicRequest(last)&&spicy&&S.model==='deepseek')?MODELS.venice.id:MODELS[S.model].id;var wait=replyDelay();var t0=Date.now();var replyP=askModel('',modelId);await sleep(Math.max(0,wait-3000));$('typing').style.display='block';scr();var reply=await replyP;var left=wait-(Date.now()-t0);if(left>0)await sleep(Math.min(left,4000));setSeen('');await deliver(reply)}while(pendingReply)}catch(e){$('typing').style.display='none';sm('Error: '+e.message)}sending=false}
 var initiating=false;
-async function maybeInitiate(){if(initiating||sending||!S.apiKey||!S.lastMsgTime)return;var gap=Date.now()-S.lastMsgTime;var h=new Date().getHours();if(h<8||h>=23)return;if(S.lastInitiate&&S.lastInitiate>=S.lastMsgTime)return;var lastRole=S.history.length?S.history[S.history.length-1].role:'';var need=lastRole==='assistant'?2*3600000:3*3600000;if(gap<need)return;if(lastRole==='assistant'&&Math.random()<0.5){S.lastInitiate=Date.now();save();return}initiating=true;S.lastInitiate=Date.now();save();try{var note=lastRole==='assistant'?'He hasn\'t answered your last text in '+ago(gap)+'. Decide how you would naturally follow up, like a playful nudge, a new topic, or something from your day. Keep it short.':'You two haven\'t talked in '+ago(gap)+'. Text him first, naturally, like a real person would: something from your day, something you saw, a question, or just checking in. Keep it short. Don\'t mention the time gap in a robotic way.';$('typing').style.display='block';scr();var reply=await askModel(note);await sleep(1500);await deliver(reply)}catch(e){$('typing').style.display='none'}initiating=false}
+async function maybeInitiate(){if(S.serverUrl&&S.pushToken)return;if(initiating||sending||!S.apiKey||!S.lastMsgTime)return;var gap=Date.now()-S.lastMsgTime;var h=new Date().getHours();if(h<8||h>=23)return;if(S.lastInitiate&&S.lastInitiate>=S.lastMsgTime)return;var lastRole=S.history.length?S.history[S.history.length-1].role:'';var need=lastRole==='assistant'?2*3600000:3*3600000;if(gap<need)return;if(lastRole==='assistant'&&Math.random()<0.5){S.lastInitiate=Date.now();save();return}initiating=true;S.lastInitiate=Date.now();save();try{var note=lastRole==='assistant'?'He hasn\'t answered your last text in '+ago(gap)+'. Decide how you would naturally follow up, like a playful nudge, a new topic, or something from your day. Keep it short.':'You two haven\'t talked in '+ago(gap)+'. Text him first, naturally, like a real person would: something from your day, something you saw, a question, or just checking in. Keep it short. Don\'t mention the time gap in a robotic way.';$('typing').style.display='block';scr();var reply=await askModel(note);await sleep(1500);await deliver(reply)}catch(e){$('typing').style.display='none'}initiating=false}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(maybeInitiate,3000)});
 setInterval(maybeInitiate,10*60000);
 
