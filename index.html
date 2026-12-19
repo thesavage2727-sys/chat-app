@@ -305,7 +305,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'}};
-const APP_VERSION='97';
+const APP_VERSION='98';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -518,8 +518,8 @@ document.querySelector('.chat-header .info').onclick=openContact;$('headerAvatar
 setTimeout(ensureHeb,12000);setInterval(locTick,60000);
 
 // --- memes and GIFs
-var MEME_SUBS=['dankmemes','memes','me_irl','2meirl4meirl'];
-async function getMeme(){S.memesSent=S.memesSent||[];for(var t=0;t<3;t++){try{var sub=MEME_SUBS[Math.floor(Math.random()*MEME_SUBS.length)];var d=await (await fetch('https://meme-api.com/gimme/'+sub+'/25')).json();var ok=(d.memes||[]).filter(function(x){return !x.nsfw&&!x.spoiler&&/\.(jpe?g|png|gif)$/i.test(x.url)&&(x.ups||0)>150&&S.memesSent.indexOf(x.url)<0});if(ok.length){var pk=ok[Math.floor(Math.random()*Math.min(ok.length,8))];S.memesSent.push(pk.url);if(S.memesSent.length>300)S.memesSent=S.memesSent.slice(-300);return pk}}catch(e){}}return null}
+var MEME_SUBS=['dankmemes','dankmemes','dankmemes','me_irl','2meirl4meirl','memes'];
+async function getMeme(){S.memesSent=S.memesSent||[];for(var t=0;t<3;t++){try{var sub=MEME_SUBS[Math.floor(Math.random()*MEME_SUBS.length)];var d=await (await fetch('https://meme-api.com/gimme/'+sub+'/25')).json();var ok=(d.memes||[]).filter(function(x){return !x.nsfw&&!x.spoiler&&/\.(jpe?g|png|gif)$/i.test(x.url)&&(x.ups||0)>300&&!/rage comic|success kid|trollface|troll face|y u no|forever alone|lol face|me gusta|2010|2012|2014|old meme|classic/i.test(x.title||'')&&S.memesSent.indexOf(x.url)<0});if(ok.length){var pk=ok[Math.floor(Math.random()*Math.min(ok.length,8))];S.memesSent.push(pk.url);if(S.memesSent.length>300)S.memesSent=S.memesSent.slice(-300);return pk}}catch(e){}}return null}
 async function giphy(q,n){if(!S.giphyKey)return [];try{var d=await (await fetch('https://api.giphy.com/v1/gifs/search?api_key='+encodeURIComponent(S.giphyKey)+'&q='+encodeURIComponent(q)+'&limit='+(n||18)+'&rating=pg-13')).json();return (d.data||[]).map(function(g){return{u:(g.images.fixed_width||g.images.downsized||g.images.original).url,t:g.title||q}})}catch(e){return []}}
 async function resolveMedia(reply){var mm=reply.match(/\[MEME(?::[^\]]*)?\]/i);if(mm){var me=await getMeme();reply=reply.replace(/\[MEME(?::[^\]]*)?\]/gi,me?'\n[MEMEIMG: '+me.url+' | '+String(me.title).replace(/[\]|]/g,'').slice(0,120)+']\n':'')}var gm=reply.match(/\[GIF:\s*([^\]]+)\]/i);if(gm){var q=gm[1].trim(),res=await giphy(q,6);var g=res.length?res[Math.floor(Math.random()*Math.min(res.length,5))]:null;reply=reply.replace(/\[GIF:\s*[^\]]+\]/gi,g?'\n[GIFIMG: '+g.u+' | '+q.replace(/[\]|]/g,'')+']\n':'')}return reply}
 function openGifs(){if(!S.giphyKey){alert('Add a free GIPHY key under the gear (GIPHY Key) to send GIFs.');return}$('gifModal').classList.add('show');$('gifQ').value='';gifSearch('trending reactions')}
