@@ -22,7 +22,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .ref-btn{background:#262626;border:1px dashed #444;color:#888;border-radius:12px;padding:12px;font-size:14px;cursor:pointer;width:100%;text-align:center}
 .chat-screen{display:none;flex-direction:column;height:100dvh}
 .chat-header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:rgba(0,0,0,.85);backdrop-filter:blur(20px);min-height:56px;z-index:10;border-bottom:1px solid rgba(255,255,255,.08)}
-.chat-header .avatar{width:36px;height:36px;border-radius:50%;background:#333;flex-shrink:0;overflow:hidden;border:2px solid #a855f7}
+.chat-header .avatar{cursor:pointer;width:36px;height:36px;border-radius:50%;background:#333;flex-shrink:0;overflow:hidden;border:2px solid #a855f7}
 .chat-header .avatar img{width:100%;height:100%;object-fit:cover}
 .chat-header .info{flex:1}
 .chat-header .name{font-size:15px;font-weight:700}
@@ -159,6 +159,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 </div>
 </div>
 
+<div id="vidViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:200;align-items:center;justify-content:center"><video id="vidFull" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:contain"></video></div>
 <div class="modal-overlay" id="settingsModal">
 <div class="modal">
 <h2>Settings</h2>
@@ -194,6 +195,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <button class="ref-btn" id="mRefBtn" type="button">Change photo</button>
 <input type="file" id="mRefFile" accept="image/*" style="display:none">
 <img id="mRefPreview" class="ref-preview" style="display:none">
+<label>Avatar Video (optional)</label>
+<button class="ref-btn" id="mVidBtn" type="button">Upload looping video</button>
+<input type="file" id="mVidFile" accept="video/*" style="display:none">
+<button class="ref-btn" id="mVidDel" type="button" style="margin-top:8px">Remove video</button>
+<p style="font-size:11px;color:#555;margin-top:4px">Plays on repeat in the header. Tap her picture in the chat to see it full screen.</p>
 <label>Background</label>
 <button class="ref-btn" id="mBgBtn" type="button">Change background</button>
 <input type="file" id="mBgFile" accept="image/*" style="display:none">
@@ -212,7 +218,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'}};
-const APP_VERSION='42';
+const APP_VERSION='43';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -234,7 +240,7 @@ var DB_NAME='chatAppMedia',DB_VER=1,db=null;
 function openDB(){return new Promise(function(res,rej){var r=indexedDB.open(DB_NAME,DB_VER);r.onupgradeneeded=function(e){var d=e.target.result;if(!d.objectStoreNames.contains('images'))d.createObjectStore('images');if(!d.objectStoreNames.contains('audio'))d.createObjectStore('audio')};r.onsuccess=function(e){db=e.target.result;res(db)};r.onerror=function(e){rej(e)}})}
 function dbPut(store,key,val){return new Promise(function(res,rej){try{var tx=db.transaction(store,'readwrite');tx.objectStore(store).put(val,key);tx.oncomplete=function(){res()};tx.onerror=function(e){rej(e)}}catch(e){rej(e)}})}
 function dbGet(store,key){return new Promise(function(res,rej){try{var tx=db.transaction(store,'readonly');var r=tx.objectStore(store).get(key);r.onsuccess=function(){res(r.result)};r.onerror=function(e){rej(e)}}catch(e){rej(e)}})}
-function dbClear(){return new Promise(function(res,rej){try{var tx=db.transaction(['images','audio'],'readwrite');tx.objectStore('images').clear();tx.objectStore('audio').clear();tx.oncomplete=function(){res()};tx.onerror=function(e){rej(e)}}catch(e){rej(e)}})}
+function dbClear(){return new Promise(function(res,rej){try{var tx=db.transaction(['images','audio'],'readwrite');var st=tx.objectStore('images');var keep=st.get('avatarVideo');keep.onsuccess=function(){var v=keep.result;st.clear();if(v)st.put(v,'avatarVideo')};tx.objectStore('audio').clear();tx.oncomplete=function(){res()};tx.onerror=function(e){rej(e)}}catch(e){rej(e)}})}
 
 function getTimeStr(){var now=new Date();var days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];var day=days[now.getDay()];var h=now.getHours();var ampm=h>=12?'PM':'AM';h=h%12;if(h===0)h=12;var m=now.getMinutes().toString().padStart(2,'0');return day+' '+h+':'+m+' '+ampm}
 
@@ -328,6 +334,17 @@ $('trainFiles').onchange=function(e){if(e.target.files.length>0){S.falKey=$('fal
 $('testBtn').onclick=async function(){var st=$('testStatus'),im=$('testImg');var key=$('mFalKey').value.trim()||S.falKey,lora=$('mLoraUrl').value.trim()||S.loraUrl;st.style.display='block';im.style.display='none';if(!key||!lora){st.textContent='Need fal.ai key and LoRA URL first';return}var ap=$('mAppear').value.trim();var fp='raw photorealistic iPhone photo of ohwx woman, '+($('testPrompt').value.trim()||'selfie')+(ap?', her body: '+ap.slice(0,200):'')+', ohwx woman face, realistic skin texture, natural photo, not anime';st.textContent='Making picture...';try{var r=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+key,'Content-Type':'application/json'},body:JSON.stringify({prompt:fp,loras:[{path:lora,scale:1.15}],image_size:'portrait_4_3',num_inference_steps:28,enable_safety_checker:false,output_format:'jpeg'})});var d=await r.json();if(d.images&&d.images[0]){im.src=d.images[0].url;im.style.display='block';var flagged=d.has_nsfw_concepts&&d.has_nsfw_concepts[0];st.textContent=flagged?'Picture came back flagged (may be black) - fal is still filtering':'Done';}else{st.textContent='Error: '+errText(d.detail||d).slice(0,250)}}catch(e){st.textContent='Error: '+e.message}};
 
 $('testVenBtn').onclick=async function(){var st=$('testStatus'),im=$('testImg');var key=$('mVeniceKey').value.trim()||S.veniceKey;st.style.display='block';im.style.display='none';if(!key){st.textContent='Need Venice key first';return}var ap=$('mAppear').value.trim();var pose=POSES[Math.floor(Math.random()*POSES.length)];var sp=(ap?ap.slice(0,300)+', ':'')+pose+', '+($('testPrompt').value.trim()||'mirror selfie')+', amateur iPhone photo, faceless, cropped at the chin, head out of frame, no face visible, natural lighting';st.textContent='Making picture on Venice...';try{var r=await fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:$('mImgModel').value||S.imgModel,prompt:sp.slice(0,1400),seed:FACE_SEED})});var d=await r.json();if(d.images&&d.images[0]){im.src='data:image/jpeg;base64,'+d.images[0];im.style.display='block';st.textContent='Done. Pose: '+pose}else{st.textContent='Error: '+errText(d.error||d.detail||d).slice(0,250)}}catch(e){st.textContent='Error: '+e.message}};
+
+var avVidUrl=null;
+function vidTag(){return '<video src="'+avVidUrl+'" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:cover;object-position:top"></video>'}
+function headerAv(){return avVidUrl?vidTag():av()}
+function refreshAv(){$('headerAvatar').innerHTML=headerAv();$('typingAva').innerHTML=headerAv()}
+async function loadAvVideo(){try{if(!db)return;var b=await dbGet('images','avatarVideo');if(avVidUrl){URL.revokeObjectURL(avVidUrl);avVidUrl=null}if(b){avVidUrl=URL.createObjectURL(b)}refreshAv()}catch(e){}}
+$('mVidBtn').onclick=function(){$('mVidFile').click()};
+$('mVidFile').onchange=async function(e){var f=e.target.files[0];if(!f)return;if(f.size>60*1048576){alert('That video is over 60 MB. Try a shorter clip.');return}try{if(!db)await openDB();await dbPut('images','avatarVideo',f);await loadAvVideo();alert('Avatar video saved')}catch(err){alert('Could not save video: '+err)}};
+$('mVidDel').onclick=async function(){try{if(!db)await openDB();var tx=db.transaction('images','readwrite');tx.objectStore('images').delete('avatarVideo');tx.oncomplete=function(){loadAvVideo()}}catch(e){}};
+$('headerAvatar').onclick=function(){var v=$('vidViewer'),fv=$('vidFull');if(avVidUrl){fv.src=avVidUrl;fv.style.display='block'}else if(S.charRef){fv.removeAttribute('src');fv.style.display='none';v.style.backgroundImage='url('+S.charRef+')';v.style.backgroundSize='contain';v.style.backgroundRepeat='no-repeat';v.style.backgroundPosition='center'}else return;v.style.display='flex'};
+$('vidViewer').onclick=function(){$('vidViewer').style.display='none';$('vidFull').pause()};
 $('mTrainBtn').onclick=function(){$('mTrainFiles').click()};
 $('mTrainFiles').onchange=function(e){if(e.target.files.length>0){S.falKey=$('mFalKey').value.trim();saveKeys();trainFace(e.target.files,$('mTrainStatus'))}};
 
@@ -338,7 +355,7 @@ $('startBtn').onclick=function(){S.apiKey=$('apiKey').value.trim();S.veniceKey=$
 
 function av(){return S.charRef?'<img src="'+S.charRef+'" alt="">':''}
 
-function show(){$('setup').style.display='none';$('chatScreen').style.display='flex';$('headerName').textContent=S.charName;$('headerAvatar').innerHTML=av();$('typingAva').innerHTML=av();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();render();scr();setTimeout(maybeInitiate,4000);document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)})}
+function show(){$('setup').style.display='none';$('chatScreen').style.display='flex';$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();render();scr();setTimeout(maybeInitiate,4000);loadAvVideo();document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)})}
 
 function uml(){var img=S.falKey&&S.loraUrl?'face':'';var ven=!img&&S.veniceKey?'img':'';$('headerModel').textContent=MODELS[S.model].label+(img?' + '+img:'')+(ven?' + '+ven:'')+(S.elKey?' + voice':'')}
 
@@ -347,7 +364,7 @@ document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.oncli
 $('settingsBtn').onclick=function(){$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mLoraUrl').value=S.loraUrl;$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mAppear').value=S.charAppear;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
 $('mCancel').onclick=function(){$('settingsModal').classList.remove('show')};
 $('settingsModal').onclick=function(e){if(e.target===$('settingsModal'))$('settingsModal').classList.remove('show')};
-$('mSave').onclick=function(){S.apiKey=$('mApiKey').value.trim();S.veniceKey=$('mVeniceKey').value.trim();S.falKey=$('mFalKey').value.trim();S.loraUrl=$('mLoraUrl').value.trim();S.imgModel=$('mImgModel').value;S.elKey=$('mElKey').value.trim();S.elVoice=$('mElVoice').value.trim();S.charName=$('mName').value.trim();S.charPrompt=$('mPrompt').value.trim();S.charAppear=$('mAppear').value.trim();$('headerName').textContent=S.charName;$('headerAvatar').innerHTML=av();$('typingAva').innerHTML=av();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();save();$('settingsModal').classList.remove('show')};
+$('mSave').onclick=function(){S.apiKey=$('mApiKey').value.trim();S.veniceKey=$('mVeniceKey').value.trim();S.falKey=$('mFalKey').value.trim();S.loraUrl=$('mLoraUrl').value.trim();S.imgModel=$('mImgModel').value;S.elKey=$('mElKey').value.trim();S.elVoice=$('mElVoice').value.trim();S.charName=$('mName').value.trim();S.charPrompt=$('mPrompt').value.trim();S.charAppear=$('mAppear').value.trim();$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();save();$('settingsModal').classList.remove('show')};
 $('clearChat').onclick=function(){if(confirm('Clear chat? Memory will be kept.')){updateMemory().then(function(){S.history=[];S.msgCount=0;save();if(db)dbClear().catch(function(){});render();$('settingsModal').classList.remove('show')}).catch(function(){S.history=[];S.msgCount=0;save();if(db)dbClear().catch(function(){});render();$('settingsModal').classList.remove('show')})}};
 $('clearMemory').onclick=function(){if(confirm('Erase all memory? She will forget everything.')){S.memory='';S.history=[];S.msgCount=0;save();if(db)dbClear().catch(function(){});render();$('settingsModal').classList.remove('show')}};
 
