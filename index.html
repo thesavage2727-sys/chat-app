@@ -212,6 +212,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'}};
+const APP_VERSION='42';
+async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
+setTimeout(checkUpdate,1500);
 const KEYS_STORAGE='chat_permanent_keys';
 const CHAR_STORAGE='chat_permanent_char';
 const FACE_SEED=42069;
