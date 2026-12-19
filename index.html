@@ -116,6 +116,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 #contactView .ct-map{width:100%;height:210px;border:0;border-radius:10px;margin-top:8px;background:#2c2c2e}
 #contactView .ct-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:8px}
 #contactView .ct-grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px}
+#sendBtn{background:#0a84ff!important}#attachBtn{color:#8e8e93!important}
 </style>
 </head>
 <body>
@@ -220,7 +221,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <div id="contactView"><div class="ct-top"><button class="ct-done" id="ctDone" type="button">Done</button></div><div class="ct-av" id="ctAv"></div><div class="ct-name" id="ctName"></div>
 <div class="ct-acts"><button class="ct-act" id="ctMsg" type="button"><b>💬</b>message</button><button class="ct-act" id="ctCall" type="button"><b>📞</b>call</button><button class="ct-act" id="ctMap" type="button"><b>📍</b>location</button></div>
 <div class="ct-card"><div class="ct-lbl">mobile</div><div class="ct-num" id="ctNum"></div></div>
-<div class="ct-card" id="ctLocCard"><div class="ct-lbl">Location</div><div id="ctLocTxt" style="font-size:15px"></div><iframe class="ct-map" id="ctMapFrame" loading="lazy" referrerpolicy="no-referrer"></iframe></div>
+<div class="ct-card" id="ctLocCard"><div class="ct-lbl">Location</div><div id="ctLocTxt" style="font-size:15px"></div><iframe class="ct-map" id="ctMapFrame"></iframe></div>
 <div class="ct-card"><div class="ct-lbl">Photos</div><div class="ct-grid" id="ctPhotos"></div><div id="ctNoPh" style="color:#8e8e93;font-size:14px;margin-top:6px"></div></div>
 <div class="ct-card" id="ctLinksCard"><div class="ct-lbl">Links</div><div id="ctLinks" style="font-size:15px"></div></div><div style="height:40px"></div></div>
 <div class="modal-overlay" id="lifeModal"><div class="modal" style="max-height:88dvh"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:18px">Her life</b><button class="ref-btn" id="lifeClose" type="button" style="width:auto;padding:6px 14px">Done</button></div><div id="lifeBody" style="font-size:14px;line-height:1.45;color:#ddd"></div></div></div>
@@ -302,7 +303,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'}};
-const APP_VERSION='93';
+const APP_VERSION='94';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
