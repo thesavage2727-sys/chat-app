@@ -198,6 +198,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <label>Avatar Video (optional)</label>
 <button class="ref-btn" id="mVidBtn" type="button">Upload looping video</button>
 <input type="file" id="mVidFile" accept="video/*" style="display:none">
+<input type="file" id="mAnimFile" accept="image/*" style="display:none">
+<button class="ref-btn" id="mAnimBtn" type="button" style="margin-top:8px">Make moving avatar from a photo (fal, about $0.16)</button>
+<div class="train-status" id="animStatus"></div>
 <button class="ref-btn" id="mVidDel" type="button" style="margin-top:8px">Remove video</button>
 <p style="font-size:11px;color:#555;margin-top:4px">Plays on repeat in the header. Tap her picture in the chat to see it full screen.</p>
 <label>Background</label>
@@ -218,7 +221,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'}};
-const APP_VERSION='43';
+const APP_VERSION='44';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -345,6 +348,10 @@ $('mVidFile').onchange=async function(e){var f=e.target.files[0];if(!f)return;if
 $('mVidDel').onclick=async function(){try{if(!db)await openDB();var tx=db.transaction('images','readwrite');tx.objectStore('images').delete('avatarVideo');tx.oncomplete=function(){loadAvVideo()}}catch(e){}};
 $('headerAvatar').onclick=function(){var v=$('vidViewer'),fv=$('vidFull');if(avVidUrl){fv.src=avVidUrl;fv.style.display='block'}else if(S.charRef){fv.removeAttribute('src');fv.style.display='none';v.style.backgroundImage='url('+S.charRef+')';v.style.backgroundSize='contain';v.style.backgroundRepeat='no-repeat';v.style.backgroundPosition='center'}else return;v.style.display='flex'};
 $('vidViewer').onclick=function(){$('vidViewer').style.display='none';$('vidFull').pause()};
+
+var ANIM_MODEL='xai/grok-imagine-video/v1.5/lite/image-to-video';
+$('mAnimBtn').onclick=function(){$('mAnimFile').click()};
+$('mAnimFile').onchange=async function(e){var f=e.target.files[0];if(!f)return;var st=$('animStatus');st.style.display='block';var key=$('mFalKey').value.trim()||S.falKey;if(!key){st.textContent='Need your fal.ai key first';return}S.falKey=key;try{st.textContent='Uploading photo...';var url=await falUpload(f,f.name||'photo.jpg',f.type||'image/jpeg');st.textContent='Starting animation...';var r=await fetch('https://queue.fal.run/'+ANIM_MODEL,{method:'POST',headers:{'Authorization':'Key '+key,'Content-Type':'application/json'},body:JSON.stringify({image_url:url,prompt:'she stands naturally, shifts her weight slightly, smiles softly, blinks and brushes her hair back, very subtle natural movement, static camera, no camera movement, seamless loop',duration:5,resolution:'720p',generate_audio:false})});if(!r.ok){st.textContent='Error: '+(await r.text()).slice(0,200);return}var td=await r.json();var su=td.status_url,ru=td.response_url;st.textContent='Animating... about a minute';for(var i=0;i<90;i++){await sleep(5000);var s=await (await fetch(su,{headers:{'Authorization':'Key '+key}})).json();if(s.status==='COMPLETED')break;if(s.status==='FAILED'||s.error){st.textContent='Failed: '+errText(s.error||s.detail);return}}var res=await (await fetch(ru,{headers:{'Authorization':'Key '+key}})).json();if(!res.video||!res.video.url){st.textContent='Failed: '+errText(res.detail||res).slice(0,200);return}st.textContent='Saving video...';var blob=await (await fetch(res.video.url)).blob();if(!db)await openDB();await dbPut('images','avatarVideo',blob);await loadAvVideo();saveKeys();st.textContent='Done! Her avatar moves now. Tap her picture in the chat to see it full screen.';st.style.color='#22c55e';st.style.borderColor='#22c55e'}catch(err){st.textContent='Error: '+err.message}};
 $('mTrainBtn').onclick=function(){$('mTrainFiles').click()};
 $('mTrainFiles').onchange=function(e){if(e.target.files.length>0){S.falKey=$('mFalKey').value.trim();saveKeys();trainFace(e.target.files,$('mTrainStatus'))}};
 
