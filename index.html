@@ -266,7 +266,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'}};
-const APP_VERSION='80';
+const APP_VERSION='81';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -476,7 +476,7 @@ $('startBtn').onclick=function(){S.apiKey=$('apiKey').value.trim();S.veniceKey=$
 
 function av(){return S.charRef?'<img src="'+S.charRef+'" alt="">':''}
 
-function show(){$('setup').style.display='none';$('chatScreen').style.display='flex';$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();render();scr();setTimeout(maybeInitiate,4000);setTimeout(checkLate,2500);refreshWeather();refreshLife();setTimeout(workTick,9000);setInterval(workTick,15*60000);setTimeout(function(){refreshNP();refreshPlaces();igTick();ensureCore()},6000);pullPending();loadAvVideo();document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)})}
+function show(){$('setup').style.display='none';$('chatScreen').style.display='flex';$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();render();scr();setTimeout(maybeInitiate,4000);setTimeout(checkLate,2500);delete S.mapLoading;delete S.goalsLoading;if(S.core==='(loading)')S.core=null;setInterval(checkLate,60000);refreshWeather();refreshLife();setTimeout(workTick,9000);setInterval(workTick,15*60000);setTimeout(function(){refreshNP();refreshPlaces();igTick();ensureCore()},6000);pullPending();loadAvVideo();document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)})}
 
 function uml(){updStatus();return;var img=S.falKey&&S.loraUrl?'face':'';var ven=!img&&S.veniceKey?'img':'';$('headerModel').textContent=MODELS[S.model].label+(img?' + '+img:'')+(ven?' + '+ven:'')+(S.elKey?' + voice':'')}
 
