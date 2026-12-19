@@ -74,6 +74,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .modal .danger-btn{background:#cc3333;color:#fff;margin-top:12px;width:100%;padding:10px;border-radius:22px;font-size:13px;border:none;cursor:pointer}
 .modal .warn-btn{background:#885500;color:#fff;margin-top:8px;width:100%;padding:10px;border-radius:22px;font-size:13px;border:none;cursor:pointer}
 .train-status{background:#1a1a2e;border:1px solid #a855f7;border-radius:12px;padding:12px;margin-top:8px;font-size:13px;color:#a855f7;text-align:center;display:none}
+@keyframes kb{0%{transform:scale(1) translate(0,0)}50%{transform:scale(1.08) translate(-1.5%,-1%)}100%{transform:scale(1) translate(0,0)}}
+.kb{animation:kb 9s ease-in-out infinite;width:100%;height:100%;object-fit:cover;object-position:top}
+.lp{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity 1.2s;animation:kb 12s ease-in-out infinite}
+.lp.on{opacity:1}
 </style>
 </head>
 <body>
@@ -159,7 +163,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 </div>
 </div>
 
-<div id="vidViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:200;align-items:center;justify-content:center"><video id="vidFull" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:contain"></video></div>
+<div id="vidViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:200;align-items:center;justify-content:center"><div id="lpWrap" style="position:absolute;inset:0;display:none"></div><video id="vidFull" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:contain"></video></div>
 <div class="modal-overlay" id="settingsModal">
 <div class="modal">
 <h2>Settings</h2>
@@ -198,6 +202,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <label>Avatar Video (optional)</label>
 <button class="ref-btn" id="mVidBtn" type="button">Upload looping video</button>
 <input type="file" id="mVidFile" accept="video/*" style="display:none">
+<input type="file" id="mLiveFiles" accept="image/*" multiple style="display:none">
+<button class="ref-btn" id="mLiveBtn" type="button" style="margin-top:8px">Free: living photos (pick a few photos)</button>
+<button class="ref-btn" id="mLiveDel" type="button" style="margin-top:8px">Remove living photos</button>
 <input type="file" id="mAnimFile" accept="image/*" style="display:none">
 <button class="ref-btn" id="mAnimBtn" type="button" style="margin-top:8px">Make moving avatar from a photo (fal, about $0.16)</button>
 <div class="train-status" id="animStatus"></div>
@@ -221,7 +228,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'}};
-const APP_VERSION='44';
+const APP_VERSION='45';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -243,7 +250,7 @@ var DB_NAME='chatAppMedia',DB_VER=1,db=null;
 function openDB(){return new Promise(function(res,rej){var r=indexedDB.open(DB_NAME,DB_VER);r.onupgradeneeded=function(e){var d=e.target.result;if(!d.objectStoreNames.contains('images'))d.createObjectStore('images');if(!d.objectStoreNames.contains('audio'))d.createObjectStore('audio')};r.onsuccess=function(e){db=e.target.result;res(db)};r.onerror=function(e){rej(e)}})}
 function dbPut(store,key,val){return new Promise(function(res,rej){try{var tx=db.transaction(store,'readwrite');tx.objectStore(store).put(val,key);tx.oncomplete=function(){res()};tx.onerror=function(e){rej(e)}}catch(e){rej(e)}})}
 function dbGet(store,key){return new Promise(function(res,rej){try{var tx=db.transaction(store,'readonly');var r=tx.objectStore(store).get(key);r.onsuccess=function(){res(r.result)};r.onerror=function(e){rej(e)}}catch(e){rej(e)}})}
-function dbClear(){return new Promise(function(res,rej){try{var tx=db.transaction(['images','audio'],'readwrite');var st=tx.objectStore('images');var keep=st.get('avatarVideo');keep.onsuccess=function(){var v=keep.result;st.clear();if(v)st.put(v,'avatarVideo')};tx.objectStore('audio').clear();tx.oncomplete=function(){res()};tx.onerror=function(e){rej(e)}}catch(e){rej(e)}})}
+function dbClear(){return new Promise(function(res,rej){try{var tx=db.transaction(['images','audio'],'readwrite');var st=tx.objectStore('images');var keep=st.get('avatarVideo'),keep2=st.get('avatarPhotos');keep2.onsuccess=function(){var v=keep.result,p=keep2.result;st.clear();if(v)st.put(v,'avatarVideo');if(p)st.put(p,'avatarPhotos')};tx.objectStore('audio').clear();tx.oncomplete=function(){res()};tx.onerror=function(e){rej(e)}}catch(e){rej(e)}})}
 
 function getTimeStr(){var now=new Date();var days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];var day=days[now.getDay()];var h=now.getHours();var ampm=h>=12?'PM':'AM';h=h%12;if(h===0)h=12;var m=now.getMinutes().toString().padStart(2,'0');return day+' '+h+':'+m+' '+ampm}
 
@@ -340,18 +347,25 @@ $('testVenBtn').onclick=async function(){var st=$('testStatus'),im=$('testImg');
 
 var avVidUrl=null;
 function vidTag(){return '<video src="'+avVidUrl+'" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:cover;object-position:top"></video>'}
-function headerAv(){return avVidUrl?vidTag():av()}
+function headerAv(){if(avVidUrl)return vidTag();if(livePhotos.length)return '<img class="kb" src="'+livePhotos[liveIdx]+'" alt="">';return av()}
 function refreshAv(){$('headerAvatar').innerHTML=headerAv();$('typingAva').innerHTML=headerAv()}
 async function loadAvVideo(){try{if(!db)return;var b=await dbGet('images','avatarVideo');if(avVidUrl){URL.revokeObjectURL(avVidUrl);avVidUrl=null}if(b){avVidUrl=URL.createObjectURL(b)}refreshAv()}catch(e){}}
 $('mVidBtn').onclick=function(){$('mVidFile').click()};
-$('mVidFile').onchange=async function(e){var f=e.target.files[0];if(!f)return;if(f.size>60*1048576){alert('That video is over 60 MB. Try a shorter clip.');return}try{if(!db)await openDB();await dbPut('images','avatarVideo',f);await loadAvVideo();alert('Avatar video saved')}catch(err){alert('Could not save video: '+err)}};
+$('mVidFile').onchange=async function(e){var f=e.target.files[0];if(!f)return;if(f.size>60*1048576){alert('That video is over 60 MB. Try a shorter clip.');return}try{if(!db)await openDB();await dbPut('images','avatarVideo',f);await loadAvVideo();loadLive();alert('Avatar video saved')}catch(err){alert('Could not save video: '+err)}};
 $('mVidDel').onclick=async function(){try{if(!db)await openDB();var tx=db.transaction('images','readwrite');tx.objectStore('images').delete('avatarVideo');tx.oncomplete=function(){loadAvVideo()}}catch(e){}};
-$('headerAvatar').onclick=function(){var v=$('vidViewer'),fv=$('vidFull');if(avVidUrl){fv.src=avVidUrl;fv.style.display='block'}else if(S.charRef){fv.removeAttribute('src');fv.style.display='none';v.style.backgroundImage='url('+S.charRef+')';v.style.backgroundSize='contain';v.style.backgroundRepeat='no-repeat';v.style.backgroundPosition='center'}else return;v.style.display='flex'};
+$('headerAvatar').onclick=function(){var v=$('vidViewer'),fv=$('vidFull');var w=$('lpWrap');w.style.display='none';w.innerHTML='';v.style.backgroundImage='';if(avVidUrl){fv.src=avVidUrl;fv.style.display='block'}else if(livePhotos.length){fv.style.display='none';livePhotos.forEach(function(src,i){var im=document.createElement('img');im.src=src;im.className='lp'+(i===liveIdx?' on':'');w.appendChild(im)});w.style.display='block'}else if(S.charRef){fv.removeAttribute('src');fv.style.display='none';v.style.backgroundImage='url('+S.charRef+')';v.style.backgroundSize='contain';v.style.backgroundRepeat='no-repeat';v.style.backgroundPosition='center'}else return;v.style.display='flex'};
 $('vidViewer').onclick=function(){$('vidViewer').style.display='none';$('vidFull').pause()};
 
 var ANIM_MODEL='xai/grok-imagine-video/v1.5/lite/image-to-video';
 $('mAnimBtn').onclick=function(){$('mAnimFile').click()};
 $('mAnimFile').onchange=async function(e){var f=e.target.files[0];if(!f)return;var st=$('animStatus');st.style.display='block';var key=$('mFalKey').value.trim()||S.falKey;if(!key){st.textContent='Need your fal.ai key first';return}S.falKey=key;try{st.textContent='Uploading photo...';var url=await falUpload(f,f.name||'photo.jpg',f.type||'image/jpeg');st.textContent='Starting animation...';var r=await fetch('https://queue.fal.run/'+ANIM_MODEL,{method:'POST',headers:{'Authorization':'Key '+key,'Content-Type':'application/json'},body:JSON.stringify({image_url:url,prompt:'she stands naturally, shifts her weight slightly, smiles softly, blinks and brushes her hair back, very subtle natural movement, static camera, no camera movement, seamless loop',duration:5,resolution:'720p',generate_audio:false})});if(!r.ok){st.textContent='Error: '+(await r.text()).slice(0,200);return}var td=await r.json();var su=td.status_url,ru=td.response_url;st.textContent='Animating... about a minute';for(var i=0;i<90;i++){await sleep(5000);var s=await (await fetch(su,{headers:{'Authorization':'Key '+key}})).json();if(s.status==='COMPLETED')break;if(s.status==='FAILED'||s.error){st.textContent='Failed: '+errText(s.error||s.detail);return}}var res=await (await fetch(ru,{headers:{'Authorization':'Key '+key}})).json();if(!res.video||!res.video.url){st.textContent='Failed: '+errText(res.detail||res).slice(0,200);return}st.textContent='Saving video...';var blob=await (await fetch(res.video.url)).blob();if(!db)await openDB();await dbPut('images','avatarVideo',blob);await loadAvVideo();saveKeys();st.textContent='Done! Her avatar moves now. Tap her picture in the chat to see it full screen.';st.style.color='#22c55e';st.style.borderColor='#22c55e'}catch(err){st.textContent='Error: '+err.message}};
+
+var livePhotos=[],liveIdx=0,liveTimer=null;
+function shrink(file){return new Promise(function(res){var r=new FileReader();r.onload=function(ev){var img=new Image();img.onload=function(){var c=document.createElement('canvas'),m=1000,q=Math.min(m/img.width,m/img.height,1);c.width=img.width*q;c.height=img.height*q;c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.82))};img.src=ev.target.result};r.readAsDataURL(file)})}
+async function loadLive(){try{if(!db)return;livePhotos=(await dbGet('images','avatarPhotos'))||[];liveIdx=0;if(liveTimer)clearInterval(liveTimer);liveTimer=null;if(livePhotos.length>1)liveTimer=setInterval(function(){liveIdx=(liveIdx+1)%livePhotos.length;if(!avVidUrl)refreshAv();var w=$('lpWrap');if(w.children.length){[].forEach.call(w.children,function(x,i){x.classList.toggle('on',i===liveIdx)})}},6000);refreshAv()}catch(e){}}
+$('mLiveBtn').onclick=function(){$('mLiveFiles').click()};
+$('mLiveFiles').onchange=async function(e){var fs=[].slice.call(e.target.files,0,12);if(!fs.length)return;var arr=[];for(var i=0;i<fs.length;i++)arr.push(await shrink(fs[i]));if(!db)await openDB();await dbPut('images','avatarPhotos',arr);await loadLive();alert('Living photos saved ('+arr.length+')')};
+$('mLiveDel').onclick=async function(){if(!db)await openDB();await dbPut('images','avatarPhotos',[]);loadLive()};
 $('mTrainBtn').onclick=function(){$('mTrainFiles').click()};
 $('mTrainFiles').onchange=function(e){if(e.target.files.length>0){S.falKey=$('mFalKey').value.trim();saveKeys();trainFace(e.target.files,$('mTrainStatus'))}};
 
