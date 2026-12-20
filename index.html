@@ -777,9 +777,12 @@ var mergeFace=async function(d){
 var f=localStorage.getItem('merge_face');if(!f||!S.repKey)return null;
 try{
 var faceData=await down(f,500),bodyData=await down(d,600);
+st('Uploading images...');
+var faceUrl=await repUpload(faceData);
+var bodyUrl=await repUpload(bodyData);
 st('Swapping face...');
 var sub,tryModels=[
-{url:REP_PROXY+'/v1/predictions',body:{version:'278a81e7ebb22db98bcba54de985d22cc1abeead2754eb1f2af717247be69b34',input:{input_image:bodyData,swap_image:faceData}}}
+{url:REP_PROXY+'/v1/predictions',body:{version:'278a81e7ebb22db98bcba54de985d22cc1abeead2754eb1f2af717247be69b34',input:{input_image:bodyUrl,swap_image:faceUrl}}}
 ];
 for(var mi=0;mi<tryModels.length;mi++){
 for(var rt=0;rt<3;rt++){
