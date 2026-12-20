@@ -776,43 +776,48 @@ return j.urls&&j.urls.get?j.urls.get:j.url;
 var mergeFace=async function(d){
 var f=localStorage.getItem('merge_face');if(!f||!S.repKey)return null;
 try{
-var faceData=await down(f,500),bodyData=await down(d,600);
+var faceData=await down(f,512),bodyData=await down(d,800);
 st('Uploading images...');
 var faceUrl=await repUpload(faceData);
 var bodyUrl=await repUpload(bodyData);
 st('Swapping face...');
-var sub,tryModels=[
-{url:REP_PROXY+'/v1/predictions',body:{version:'278a81e7ebb22db98bcba54de985d22cc1abeead2754eb1f2af717247be69b34',input:{input_image:bodyUrl,swap_image:faceUrl}}}
+var tryModels=[
+{version:'25bdae46f2713138640b6e8c04dc4ca18625ce95b1863936b053eee42d9ba6db',input:{source_img:faceUrl,target_img:bodyUrl,face_restore:true,face_upsample:true,codeformer_fidelity:0.7},name:'inswapper'},
+{version:'278a81e7ebb22db98bcba54de985d22cc1abeead2754eb1f2af717247be69b34',input:{input_image:bodyUrl,swap_image:faceUrl},name:'codeplug'}
 ];
 for(var mi=0;mi<tryModels.length;mi++){
+var tm=tryModels[mi],sub=null;
 for(var rt=0;rt<3;rt++){
-sub=await fetch(tryModels[mi].url,{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify(tryModels[mi].body)});
+sub=await fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:tm.version,input:tm.input})});
 if(sub.status===429){st('Rate limited, waiting '+(12*(rt+1))+'s...');await new Promise(function(r){setTimeout(r,12000*(rt+1))});continue}
-if(sub.status===404||sub.status===422){break}
+if(sub.status===404||sub.status===422){sub=null;break}
 if(sub.ok)break;
-var se=await sub.json().catch(function(){return{}});throw new Error(JSON.stringify(se).slice(0,200));
+var se=await sub.json().catch(function(){return{}});if(mi<tryModels.length-1){sub=null;break}
+throw new Error(tm.name+': '+JSON.stringify(se).slice(0,200));
 }
-if(sub.ok)break;
-if(mi===0)st('Trying backup model...');
-}
-if(!sub.ok){var se2=await sub.json().catch(function(){return{}});throw new Error(JSON.stringify(se2).slice(0,200))}
+if(!sub||!sub.ok){if(mi<tryModels.length-1){st('Trying '+tryModels[mi+1].name+'...');continue}throw new Error('All models failed')}
 var sd=await sub.json();
 var getUrl=sd.urls&&sd.urls.get;
-if(!getUrl)throw new Error('No poll URL');
+if(!getUrl)throw new Error('No poll URL from '+tm.name);
 var proxyGet=getUrl.replace('https://api.replicate.com',REP_PROXY);
+var got=false;
 for(var i=0;i<90;i++){
 await new Promise(function(r){setTimeout(r,2000)});
 var pr=await fetch(proxyGet,{headers:{'Authorization':'Bearer '+S.repKey}});
 var pj=await pr.json();
 if(pj.status==='succeeded'){
 var out=pj.output;
-if(!out)throw new Error('No output. Full response: '+JSON.stringify(pj).slice(0,200));
+if(!out){if(mi<tryModels.length-1){st(tm.name+' returned empty, trying '+tryModels[mi+1].name+'...');break}
+throw new Error('No output from '+tm.name+': '+JSON.stringify(pj).slice(0,200))}
 var outUrl=typeof out==='string'?out:(Array.isArray(out)?out[0]:(out.url||out));
-if(typeof outUrl!=='string')throw new Error('Unexpected output format: '+JSON.stringify(out).slice(0,200));
+if(typeof outUrl!=='string'){if(mi<tryModels.length-1){break}throw new Error('Bad output format: '+JSON.stringify(out).slice(0,200))}
 return await toData(await (await fetch(outUrl)).blob());
 }
-if(pj.status==='failed')throw new Error(pj.error||('Prediction failed: '+JSON.stringify(pj).slice(0,200)));
-st('Merging... ('+pj.status+')');
+if(pj.status==='failed'){if(mi<tryModels.length-1){st(tm.name+' failed, trying '+tryModels[mi+1].name+'...');break}
+throw new Error(pj.error||('Failed: '+JSON.stringify(pj).slice(0,200)))}
+st('Merging... ('+tm.name+': '+pj.status+')');
+}
+if(got)break;
 }
 throw new Error('Timed out');
 }catch(e){st('merge: '+e.message);return null}
