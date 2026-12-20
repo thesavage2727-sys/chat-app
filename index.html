@@ -307,7 +307,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'}};
-const APP_VERSION='107';
+const APP_VERSION='108';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -527,6 +527,7 @@ async function resolveMedia(reply){var mm=reply.match(/\[MEME(?::[^\]]*)?\]/i);i
 function openGifs(){if(!S.giphyKey){alert('Add a free GIPHY key under the gear (GIPHY Key) to send GIFs.');return}$('gifModal').classList.add('show');$('gifQ').value='';gifSearch('trending reactions')}
 async function gifSearch(q){var g=$('gifGrid');g.innerHTML='<div style="color:#888">Loading...</div>';var r=await giphy(q,24);g.innerHTML='';r.forEach(function(x){var im=document.createElement('img');im.src=x.u;im.style.cssText='width:100%;border-radius:8px;cursor:pointer';im.onclick=function(){$('gifModal').classList.remove('show');snd('[GIF: '+x.u+' | '+(($('gifQ').value||q)+'').replace(/[\]|]/g,'')+']')};g.appendChild(im)});if(!r.length)g.innerHTML='<div style="color:#888">No GIFs found</div>'}
 $('gifBtn').onclick=openGifs;$('gifGo').onclick=function(){gifSearch($('gifQ').value.trim()||'funny')};$('gifQ').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('gifGo').click()}});$('gifModal').addEventListener('click',function(e){if(e.target===this)this.classList.remove('show')});
+(function(){function fit(img){var b=img.closest&&img.closest('.msg');if(b&&!b.textContent.trim()){b.style.background='transparent';b.style.padding='0';img.style.borderRadius='18px';img.style.display='block'}}try{new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.tagName==='IMG')fit(n);else if(n.querySelectorAll)n.querySelectorAll('.msg img').forEach(fit)})})}).observe($('messages'),{childList:true,subtree:true})}catch(e){}})();
 $('bkLoad').onclick=function(){$('bkFile').click()};
 function ckInfo(){var el=$('ckInfo');if(!el)return;el.textContent=(S.lastCloudBk?'Last cloud backup: '+new Date(S.lastCloudBk).toLocaleString()+'. ':'No cloud backup yet. ')+(S.pushToken?'Your backup code (save it somewhere safe, you need it on a new phone): '+S.pushToken:'Set up notifications first to turn on cloud backup.')}
 $('ckSave').onclick=async function(){$('ckInfo').textContent='Backing up...';var ok=await cloudBackup(true);ckInfo();if(!ok)$('ckInfo').textContent='Cloud backup failed. Check your server URL and notifications setup.'};
