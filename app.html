@@ -752,11 +752,24 @@ function headInFrame(p){var o=String(p).replace(/\bfaceless\b/gi,'').replace(/\b
 var REP_PROXY='https://faceswap.the-savage2727.workers.dev';
 var mergeOn=function(){try{return !!(S.repKey&&localStorage.getItem('merge_face'))}catch(e){return false}};
 
+async function repUpload(dataUrl){
+var blob=d2b(dataUrl);
+var form=new FormData();
+form.append('content',blob,'image.jpg');
+var r=await fetch(REP_PROXY+'/v1/files',{method:'POST',headers:{'Authorization':'Token '+S.repKey},body:form});
+if(!r.ok)throw new Error('Upload failed: '+r.status);
+var j=await r.json();
+return j.urls&&j.urls.get?j.urls.get:j.url;
+}
 var mergeFace=async function(d){
 var f=localStorage.getItem('merge_face');if(!f||!S.repKey)return null;
 try{
 var faceData=await down(f,700),bodyData=await down(d,850);
-var sub=await fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Token '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'278a81e7ebb22db98bcba54de985d22cc1abeead2754eb1f2af717247be69b34',input:{input_image:bodyData,swap_image:faceData}})});
+st('Uploading images...');
+var faceUrl=await repUpload(faceData);
+var bodyUrl=await repUpload(bodyData);
+st('Swapping face...');
+var sub=await fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Token '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'278a81e7ebb22db98bcba54de985d22cc1abeead2754eb1f2af717247be69b34',input:{input_image:bodyUrl,swap_image:faceUrl}})});
 if(!sub.ok){var se=await sub.json().catch(function(){return{}});throw new Error(JSON.stringify(se).slice(0,200))}
 var sd=await sub.json();
 var getUrl=sd.urls&&sd.urls.get;
