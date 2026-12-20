@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitHub Pusher</title>
+<style>
+  [data-theme="dark"] {
+    --bg: #0d1117; --surface: #161b22; --border: #30363d; --text: #e6edf3;
+    --muted: #8b949e; --accent: #58a6ff; --green: #3fb950; --red: #f85149;
+    --hover: #1c2129; --yellow: #d29922;
+  }
+  [data-theme="light"] {
+    --bg: #f6f8fa; --surface: #ffffff; --border: #d0d7de; --text: #1f2328;
+    --muted: #656d76; --accent: #0969da; --green: #1a7f37; --red: #cf222e;
+    --hover: #eaeef2; --yellow: #9a6700;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; min-height: 100dvh;
+    transition: background 0.2s, color 0.2s;
+  }
+  .container { max-width: 960px; margin: 0 auto; padding: 16px; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px; padding-bottom: 12px;
+    border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 8px;
+  }
+  header h1 { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .repo-badge {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 10px; font-size: 12px; color: var(--accent); font-family: monospace;
+  }
+  .icon-btn {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    width: 32px; height: 32px; border-radius: 6px; cursor: pointer; font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .tab-row { display: flex; gap: 0; margin-bottom: 12px; border-bottom: 2px solid var(--border); }
+  .tab-btn {
+    padding: 8px 16px; border: none; background: none; color: var(--muted);
+    font-size: 14px; font-weight: 500; cursor: pointer;
+    border-bottom: 2px solid transparent; margin-bottom: -2px;
+  }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-btn:hover { color: var(--text); }
+  .tab-content { display: none; }
+  .tab-content.active { display: flex; flex-direction: column; gap: 10px; }
+
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    z-index: 100; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px; width: 400px; max-width: 100%; max-height: 90vh; overflow-y: auto;
+  }
+  .modal h2 { font-size: 16px; margin-bottom: 12px; }
+  .modal label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; margin-top: 10px; }
+  .modal input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 10px; border-radius: 6px; font-size: 14px; font-family: monospace;
+  }
+  .modal input:focus { outline: none; border-color: var(--accent); }
+  .modal .hint { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+  .modal .hint a { color: var(--accent); }
+  .modal .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  .btn { padding: 8px 16px; border-radius: 6px; border: none; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .btn-primary { background: var(--green); color: #fff; }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-ghost { background: none; border: 1px solid var(--border); color: var(--muted); }
+  .btn-ghost:hover { border-color: var(--text); color: var(--text); }
+
+  .file-panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; overflow-y: auto; max-height: 180px; margin-bottom: 10px;
+  }
+  .file-panel h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 6px; }
+  .file-item {
+    display: flex; align-items: center; gap: 6px; padding: 5px 7px; border-radius: 4px;
+    cursor: pointer; font-size: 13px; font-family: monospace; color: var(--text);
+    border: none; background: none; width: 100%; text-align: left;
+  }
+  .file-item:hover { background: var(--hover); }
+  .file-item.active { background: rgba(88,166,255,0.15); color: var(--accent); }
+  .file-item .icon { font-size: 13px; flex-shrink: 0; }
+  .file-item .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-loading { color: var(--muted); font-size: 13px; padding: 10px; }
+
+  .file-path-input {
+    font-family: monospace; font-size: 14px; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+    padding: 8px 10px; width: 100%;
+  }
+  .file-path-input:focus { outline: none; border-color: var(--accent); }
+  .code-area {
+    min-height: 250px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 14px; line-height: 1.5; color: var(--text);
+    resize: vertical; tab-size: 2; white-space: pre; overflow: auto;
+  }
+  .code-area:focus { outline: none; border-color: var(--accent); }
+  .commit-row { display: flex; gap: 8px; align-items: center; }
+  .commit-msg {
+    flex: 1; background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 10px; border-radius: 6px; font-size: 14px;
+  }
+  .commit-msg:focus { outline: none; border-color: var(--accent); }
+  .push-btn {
+    padding: 8px 18px; border-radius: 6px; border: none; background: var(--green); color: #fff;
+    font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .push-btn:hover { filter: brightness(1.1); }
+  .push-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .smart-input {
+    min-height: 180px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 14px; line-height: 1.5; color: var(--text);
+    resize: vertical; tab-size: 2; white-space: pre; overflow: auto;
+  }
+  .smart-input:focus { outline: none; border-color: var(--accent); }
+  .merge-btn {
+    padding: 10px 20px; border-radius: 6px; border: none; background: var(--accent); color: #fff;
+    font-size: 14px; font-weight: 600; cursor: pointer; width: 100%;
+  }
+  .merge-btn:hover { filter: brightness(1.1); }
+  .merge-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .preview-box {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; font-family: monospace; font-size: 13px; line-height: 1.5;
+    color: var(--text); max-height: 300px; overflow: auto; white-space: pre; display: none;
+  }
+  .preview-actions { display: none; gap: 8px; }
+  .preview-actions.show { display: flex; }
+  .status-msg {
+    padding: 10px; border-radius: 6px; font-size: 13px; display: none;
+    border: 1px solid var(--border);
+  }
+  .status-msg.show { display: block; }
+  .status-msg.thinking { color: var(--yellow); border-color: var(--yellow); }
+  .status-msg.done { color: var(--green); border-color: var(--green); }
+
+  .toast {
+    position: fixed; bottom: 20px; left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    padding: 10px 20px; border-radius: 8px; font-size: 14px; font-weight: 500;
+    z-index: 200; opacity: 0; transition: all 0.3s ease;
+    max-width: 90vw; text-align: center;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  .toast.success { background: var(--green); color: #fff; }
+  .toast.error { background: var(--red); color: #fff; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>&#9889; GitHub Pusher</h1>
+    <div class="header-right">
+      <div class="repo-badge" id="repoBadge">not configured</div>
+      <button class="icon-btn" id="themeToggle" title="Toggle theme">&#9790;</button>
+      <button class="icon-btn" id="openSetup" title="Settings">&#9881;</button>
+    </div>
+  </header>
+
+  <div class="file-panel">
+    <h3>Files</h3>
+    <div id="fileList"><div class="file-loading">Configure repo first</div></div>
+  </div>
+
+  <div class="tab-row">
+    <button class="tab-btn active" data-tab="smart">Smart Merge</button>
+    <button class="tab-btn" data-tab="manual">Manual Edit</button>
+  </div>
+
+  <div class="tab-content active" id="tab-smart">
+    <div style="font-size:13px;color:var(--muted);line-height:1.4;">
+      Paste a code snippet or describe what you want. AI will read <b>index.html</b>, merge your code in, and show you the result.
+    </div>
+    <textarea class="smart-input" id="smartInput" placeholder="Paste code or describe what to add/change..." spellcheck="false"></textarea>
+    <button class="merge-btn" id="mergeBtn">&#10024; Smart Merge</button>
+    <div class="status-msg" id="statusMsg"></div>
+    <div class="preview-box" id="previewBox"></div>
+    <div class="preview-actions" id="previewActions">
+      <button class="push-btn" id="confirmPush" style="flex:1;">&#10003; Push This</button>
+      <button class="btn btn-ghost" id="cancelMerge" style="flex:1;">Cancel</button>
+    </div>
+  </div>
+
+  <div class="tab-content" id="tab-manual">
+    <input class="file-path-input" id="filePath" placeholder="file path (e.g. index.html)" />
+    <textarea class="code-area" id="codeArea" placeholder="Paste or type your code here..." spellcheck="false"></textarea>
+    <div class="commit-row">
+      <input class="commit-msg" id="commitMsg" placeholder="Commit message (optional)" />
+      <button class="push-btn" id="pushBtn">Push</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="setupModal">
+  <div class="modal">
+    <h2>Setup</h2>
+    <label>GitHub Token</label>
+    <input id="cfgToken" type="password" placeholder="ghp_..." />
+    <div class="hint">
+      Create at <a href="https://github.com/settings/tokens?type=beta" target="_blank">github.com/settings/tokens</a> &mdash;
+      scope to your repo with <b>Contents</b> read &amp; write.
+    </div>
+    <label>OpenRouter API Key</label>
+    <input id="cfgAI" type="password" placeholder="sk-or-..." />
+    <div class="hint">From <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a> &mdash; needed for Smart Merge.</div>
+    <label>Repository Owner</label>
+    <input id="cfgOwner" value="thesavage2727-sys" />
+    <label>Repository Name</label>
+    <input id="cfgRepo" value="chat-app" />
+    <label>Default File</label>
+    <input id="cfgFile" value="index.html" />
+    <div class="hint">The file Smart Merge edits by default.</div>
+    <div class="actions">
+      <button class="btn btn-ghost" id="closeSetup">Cancel</button>
+      <button class="btn btn-primary" id="saveSetup">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const STORAGE_KEY = "gp-config";
+let mergedCode = "";
+
+// Theme
+function setTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  localStorage.setItem("gp-theme", t);
+  $("#themeToggle").textContent = t === "dark" ? "\u263E" : "\u2600";
+}
+$("#themeToggle").onclick = () => {
+  const c = document.documentElement.getAttribute("data-theme");
+  setTheme(c === "dark" ? "light" : "dark");
+};
+setTheme(localStorage.getItem("gp-theme") || "dark");
+
+function toast(msg, type = "success") {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove("show"), 3000);
+}
+
+// Config — localStorage works fine on GitHub Pages
+function getConfig() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { return null; }
+}
+function saveConfigData(cfg) { localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); }
+
+// Tabs
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+    btn.classList.add("active");
+    $(`#tab-${btn.dataset.tab}`).classList.add("active");
+  };
+});
+
+// GitHub API
+async function ghAPI(method, path, token, body) {
+  const opts = {
+    method,
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" },
+  };
+  if (body) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(`https://api.github.com${path}`, opts);
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+
+function decodeGHContent(b64) {
+  const raw = atob(b64.replace(/\n/g, ""));
+  try {
+    return decodeURIComponent(Array.from(raw, c => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')).join(''));
+  } catch { return raw; }
+}
+
+// Setup
+$("#openSetup").onclick = () => {
+  const cfg = getConfig();
+  if (cfg) {
+    $("#cfgToken").value = "";
+    $("#cfgAI").value = "";
+    $("#cfgOwner").value = cfg.owner;
+    $("#cfgRepo").value = cfg.repo;
+    $("#cfgFile").value = cfg.defaultFile || "index.html";
+  }
+  $("#setupModal").classList.add("open");
+};
+$("#closeSetup").onclick = () => $("#setupModal").classList.remove("open");
+$("#setupModal").onclick = (e) => { if (e.target === $("#setupModal")) $("#setupModal").classList.remove("open"); };
+
+$("#saveSetup").onclick = () => {
+  const existing = getConfig();
+  const token = $("#cfgToken").value.trim() || (existing && existing.token) || "";
+  const aiKey = $("#cfgAI").value.trim() || (existing && existing.aiKey) || "";
+  const owner = $("#cfgOwner").value.trim();
+  const repo = $("#cfgRepo").value.trim();
+  const defaultFile = $("#cfgFile").value.trim() || "index.html";
+  if (!token || !owner || !repo) return toast("Need GitHub token, owner, and repo", "error");
+  saveConfigData({ token, aiKey, owner, repo, defaultFile });
+  toast("Saved!");
+  $("#setupModal").classList.remove("open");
+  initApp();
+};
+
+// Load files
+async function loadFiles(dirPath = "") {
+  const cfg = getConfig();
+  if (!cfg) return;
+  const list = $("#fileList");
+  list.innerHTML = '<div class="file-loading">Loading...</div>';
+  const result = await ghAPI("GET", `/repos/${cfg.owner}/${cfg.repo}/contents/${dirPath}`, cfg.token);
+  if (result.status !== 200) { list.innerHTML = '<div class="file-loading">Could not load</div>'; return; }
+  const files = result.data;
+  if (!Array.isArray(files)) return;
+  list.innerHTML = "";
+  files.sort((a, b) => {
+    if (a.type === "dir" && b.type !== "dir") return -1;
+    if (a.type !== "dir" && b.type === "dir") return 1;
+    return a.name.localeCompare(b.name);
+  });
+  if (dirPath) {
+    const back = document.createElement("button");
+    back.className = "file-item";
+    back.innerHTML = '<span class="icon">\u2B05</span><span class="name">..</span>';
+    const parent = dirPath.includes("/") ? dirPath.substring(0, dirPath.lastIndexOf("/")) : "";
+    back.onclick = () => loadFiles(parent);
+    list.appendChild(back);
+  }
+  for (const f of files) {
+    const btn = document.createElement("button");
+    btn.className = "file-item";
+    const icon = f.type === "dir" ? "\uD83D\uDCC1" : "\uD83D\uDCC4";
+    btn.innerHTML = `<span class="icon">${icon}</span><span class="name">${f.name}</span>`;
+    if (f.type === "dir") { btn.onclick = () => loadFiles(f.path); }
+    else { btn.onclick = (e) => loadFile(f.path, e); }
+    list.appendChild(btn);
+  }
+}
+
+async function loadFile(filePath, e) {
+  const cfg = getConfig();
+  if (!cfg) return;
+  const result = await ghAPI("GET", `/repos/${cfg.owner}/${cfg.repo}/contents/${filePath}`, cfg.token);
+  if (result.status !== 200) return toast("Could not load file", "error");
+  const decoded = decodeGHContent(result.data.content);
+  $("#filePath").value = result.data.path;
+  $("#codeArea").value = decoded;
+  $("#commitMsg").value = "";
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+  document.querySelector('[data-tab="manual"]').classList.add("active");
+  $("#tab-manual").classList.add("active");
+  document.querySelectorAll(".file-item").forEach(el => el.classList.remove("active"));
+  if (e && e.currentTarget) e.currentTarget.classList.add("active");
+}
+
+// Manual push
+$("#pushBtn").onclick = async () => {
+  const cfg = getConfig();
+  if (!cfg) return toast("Configure repo first", "error");
+  const filePath = $("#filePath").value.trim();
+  const content = $("#codeArea").value;
+  const message = $("#commitMsg").value.trim() || `Update ${filePath}`;
+  if (!filePath) return toast("Enter a file path", "error");
+  if (!content) return toast("No code to push", "error");
+  $("#pushBtn").disabled = true; $("#pushBtn").textContent = "Pushing...";
+  try {
+    let sha = null;
+    const existing = await ghAPI("GET", `/repos/${cfg.owner}/${cfg.repo}/contents/${filePath}`, cfg.token);
+    if (existing.status === 200) sha = existing.data.sha;
+    const encoded = btoa(unescape(encodeURIComponent(content)));
+    const body = { message, content: encoded };
+    if (sha) body.sha = sha;
+    const result = await ghAPI("PUT", `/repos/${cfg.owner}/${cfg.repo}/contents/${filePath}`, cfg.token, body);
+    if (result.status === 200 || result.status === 201) {
+      toast(`${sha ? "Updated" : "Created"} ${filePath}`);
+      loadFiles();
+    } else { toast(result.data.message || "Push failed", "error"); }
+  } catch (err) { toast("Push failed: " + err.message, "error"); }
+  finally { $("#pushBtn").disabled = false; $("#pushBtn").textContent = "Push"; }
+};
+
+// Smart Merge
+function showStatus(msg, type = "thinking") {
+  const el = $("#statusMsg");
+  el.textContent = msg;
+  el.className = `status-msg show ${type}`;
+}
+function hideStatus() { $("#statusMsg").className = "status-msg"; }
+
+$("#mergeBtn").onclick = async () => {
+  const cfg = getConfig();
+  if (!cfg) return toast("Configure repo first", "error");
+  if (!cfg.aiKey) return toast("Add your OpenRouter key in Settings", "error");
+  const snippet = $("#smartInput").value.trim();
+  if (!snippet) return toast("Paste some code or describe what to change", "error");
+  const targetFile = cfg.defaultFile || "index.html";
+  $("#mergeBtn").disabled = true;
+  $("#mergeBtn").textContent = "Working...";
+  $("#previewBox").style.display = "none";
+  $("#previewActions").classList.remove("show");
+  showStatus(`Reading ${targetFile} from GitHub...`);
+  try {
+    const fileResult = await ghAPI("GET", `/repos/${cfg.owner}/${cfg.repo}/contents/${targetFile}`, cfg.token);
+    if (fileResult.status !== 200) { showStatus(`Could not read ${targetFile}`, "done"); return; }
+    const currentCode = decodeGHContent(fileResult.data.content);
+    showStatus("AI is merging your code...");
+    const aiRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${cfg.aiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "anthropic/claude-sonnet-4",
+        messages: [
+          { role: "system", content: "You are a code merger. The user will give you an existing HTML file and a code snippet or instruction. Your job is to merge the snippet into the existing code in the best location, or make the described changes. Output ONLY the complete updated file — no explanations, no markdown code fences, no commentary. Just the raw code." },
+          { role: "user", content: `Here is the current file (${targetFile}):\n\n${currentCode}\n\n---\n\nHere is what I want to add or change:\n\n${snippet}\n\n---\n\nOutput the complete updated file with the changes merged in the best location. Raw code only, no markdown.` }
+        ],
+        max_tokens: 16000,
+      }),
+    });
+    if (!aiRes.ok) {
+      const errData = await aiRes.json().catch(() => ({}));
+      showStatus("AI error: " + (errData.error?.message || aiRes.statusText), "done");
+      return;
+    }
+    const aiData = await aiRes.json();
+    mergedCode = aiData.choices?.[0]?.message?.content || "";
+    if (!mergedCode.trim()) { showStatus("AI returned empty response", "done"); return; }
+    mergedCode = mergedCode.replace(/^```[\w]*\n?/, "").replace(/\n?```$/, "").trim();
+    hideStatus();
+    $("#previewBox").textContent = mergedCode;
+    $("#previewBox").style.display = "block";
+    $("#previewActions").classList.add("show");
+  } catch (err) { showStatus("Error: " + err.message, "done"); }
+  finally { $("#mergeBtn").disabled = false; $("#mergeBtn").textContent = "\u2728 Smart Merge"; }
+};
+
+$("#confirmPush").onclick = async () => {
+  const cfg = getConfig();
+  if (!cfg || !mergedCode) return;
+  const targetFile = cfg.defaultFile || "index.html";
+  $("#confirmPush").disabled = true; $("#confirmPush").textContent = "Pushing...";
+  try {
+    let sha = null;
+    const existing = await ghAPI("GET", `/repos/${cfg.owner}/${cfg.repo}/contents/${targetFile}`, cfg.token);
+    if (existing.status === 200) sha = existing.data.sha;
+    const encoded = btoa(unescape(encodeURIComponent(mergedCode)));
+    const body = { message: `Smart merge: update ${targetFile}`, content: encoded };
+    if (sha) body.sha = sha;
+    const result = await ghAPI("PUT", `/repos/${cfg.owner}/${cfg.repo}/contents/${targetFile}`, cfg.token, body);
+    if (result.status === 200 || result.status === 201) {
+      toast(`Updated ${targetFile}`);
+      $("#previewBox").style.display = "none";
+      $("#previewActions").classList.remove("show");
+      $("#smartInput").value = "";
+      mergedCode = "";
+      loadFiles();
+    } else { toast(result.data.message || "Push failed", "error"); }
+  } catch (err) { toast("Push failed: " + err.message, "error"); }
+  finally { $("#confirmPush").disabled = false; $("#confirmPush").textContent = "\u2713 Push This"; }
+};
+
+$("#cancelMerge").onclick = () => {
+  $("#previewBox").style.display = "none";
+  $("#previewActions").classList.remove("show");
+  mergedCode = "";
+};
+
+document.querySelectorAll("textarea").forEach(ta => {
+  ta.addEventListener("keydown", (e) => {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      const start = ta.selectionStart;
+      ta.value = ta.value.substring(0, start) + "  " + ta.value.substring(ta.selectionEnd);
+      ta.selectionStart = ta.selectionEnd = start + 2;
+    }
+  });
+});
+
+function initApp() {
+  const cfg = getConfig();
+  if (cfg) {
+    $("#repoBadge").textContent = `${cfg.owner}/${cfg.repo}`;
+    loadFiles();
+  } else {
+    $("#repoBadge").textContent = "not configured";
+    $("#setupModal").classList.add("open");
+  }
+}
+initApp();
+</script>
+</body>
+</html>
