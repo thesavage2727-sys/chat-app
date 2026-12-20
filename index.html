@@ -794,7 +794,25 @@ throw new Error('Timed out');
 };
 
 gpV=async function(desc,mi2,p,faceless){
-if(!S.veniceKey)return;var mg=mergeOn();if(mg)p=(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', nude, setting matches: '+currentOutfit()+', amateur iPhone photo, full head in frame, face visible, natural head size, head in proportion to body, natural camera distance, no wide-angle distortion, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting';
+if(!S.veniceKey)return;var mg=mergeOn();
+if(mg&&S.falKey&&S.loraUrl){
+try{
+var lp=(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', amateur iPhone photo, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
+st('Generating with LoRA...');
+var lr=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:lp,loras:[{path:S.loraUrl,scale:1.0}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:false,output_format:'jpeg'})});
+var ld=await lr.json();
+if(ld.images&&ld.images[0]&&ld.images[0].url){
+var bl=await (await fetch(ld.images[0].url)).blob();
+var du=await toData(bl);
+var ck=hc(desc+mi2);if(db)try{await dbPut('images',String(ck),du)}catch(e){}
+var last=document.querySelectorAll('.msg.them');last=last[last.length-1];
+if(last){var img=document.createElement('img');img.src=du;img.alt='';last.appendChild(img);scr()}
+st('');return;
+}
+st('LoRA blocked/failed, falling back to Venice+swap...');
+}catch(e){st('LoRA error: '+e.message+', falling back...')}
+}
+if(mg)p=(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', nude, setting matches: '+currentOutfit()+', amateur iPhone photo, full head in frame, face visible, natural head size, head in proportion to body, natural camera distance, no wide-angle distortion, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting';
 try{
 var r=await fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:S.imgModel,prompt:p,seed:FACE_SEED})});
 var d=await r.json();
