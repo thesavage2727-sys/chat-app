@@ -733,7 +733,7 @@ async function repUpload(dataUrl){
 var blob=d2b(dataUrl);
 var form=new FormData();
 form.append('content',blob,'image.jpg');
-var r=await fetch(REP_PROXY+'/v1/files',{method:'POST',headers:{'Authorization':'Token '+S.repKey},body:form});
+var r=await fetch(REP_PROXY+'/v1/files',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey},body:form});
 if(!r.ok)throw new Error('Upload failed: '+r.status);
 var j=await r.json();
 return j.urls&&j.urls.get?j.urls.get:j.url;
@@ -746,12 +746,12 @@ st('Uploading images...');
 var faceUrl=await repUpload(faceData);
 var bodyUrl=await repUpload(bodyData);
 st('Swapping face...');
-var sub=await fetch(REP_PROXY+'/v1/models/fofr/face-swap-with-ideogram/predictions',{method:'POST',headers:{'Authorization':'Token '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({input:{character_image:faceUrl,target_image:bodyUrl}})});
+var sub=await fetch(REP_PROXY+'/v1/models/fofr/face-swap-with-ideogram/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({input:{character_image:faceUrl,target_image:bodyUrl}})});
 if(!sub.ok){
 var se=await sub.json().catch(function(){return{}});
-if(sub.status===404){
+if(sub.status===404||sub.status===422){
 st('Trying backup model...');
-sub=await fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Token '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'278a81e7ebb22db98bcba54de985d22cc1abeead2754eb1f2af717247be69b34',input:{input_image:bodyUrl,swap_image:faceUrl}})});
+sub=await fetch(REP_PROXY+'/v1/models/codeplugtech/face-swap/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({input:{input_image:bodyUrl,swap_image:faceUrl}})});
 if(!sub.ok){se=await sub.json().catch(function(){return{}});throw new Error(JSON.stringify(se).slice(0,200))}
 }else{throw new Error(JSON.stringify(se).slice(0,200))}
 }
@@ -761,7 +761,7 @@ if(!getUrl)throw new Error('No poll URL');
 var proxyGet=getUrl.replace('https://api.replicate.com',REP_PROXY);
 for(var i=0;i<90;i++){
 await new Promise(function(r){setTimeout(r,2000)});
-var pr=await fetch(proxyGet,{headers:{'Authorization':'Token '+S.repKey}});
+var pr=await fetch(proxyGet,{headers:{'Authorization':'Bearer '+S.repKey}});
 var pj=await pr.json();
 if(pj.status==='succeeded'){
 var out=pj.output;
