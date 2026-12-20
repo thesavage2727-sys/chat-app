@@ -781,15 +781,22 @@ st('Uploading images...');
 var faceUrl=await repUpload(faceData);
 var bodyUrl=await repUpload(bodyData);
 st('Swapping face...');
-var sub=await fetch(REP_PROXY+'/v1/models/fofr/face-swap-with-ideogram/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({input:{character_image:faceUrl,target_image:bodyUrl}})});
-if(!sub.ok){
-var se=await sub.json().catch(function(){return{}});
-if(sub.status===404||sub.status===422){
-st('Trying backup model...');
-sub=await fetch(REP_PROXY+'/v1/models/codeplugtech/face-swap/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({input:{input_image:bodyUrl,swap_image:faceUrl}})});
-if(!sub.ok){se=await sub.json().catch(function(){return{}});throw new Error(JSON.stringify(se).slice(0,200))}
-}else{throw new Error(JSON.stringify(se).slice(0,200))}
+var sub,tryModels=[
+{url:REP_PROXY+'/v1/models/fofr/face-swap-with-ideogram/predictions',body:{input:{character_image:faceUrl,target_image:bodyUrl}}},
+{url:REP_PROXY+'/v1/models/codeplugtech/face-swap/predictions',body:{input:{input_image:bodyUrl,swap_image:faceUrl}}}
+];
+for(var mi=0;mi<tryModels.length;mi++){
+for(var rt=0;rt<3;rt++){
+sub=await fetch(tryModels[mi].url,{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify(tryModels[mi].body)});
+if(sub.status===429){st('Rate limited, waiting '+(12*(rt+1))+'s...');await new Promise(function(r){setTimeout(r,12000*(rt+1))});continue}
+if(sub.status===404||sub.status===422){break}
+if(sub.ok)break;
+var se=await sub.json().catch(function(){return{}});throw new Error(JSON.stringify(se).slice(0,200));
 }
+if(sub.ok)break;
+if(mi===0)st('Trying backup model...');
+}
+if(!sub.ok){var se2=await sub.json().catch(function(){return{}});throw new Error(JSON.stringify(se2).slice(0,200))}
 var sd=await sub.json();
 var getUrl=sd.urls&&sd.urls.get;
 if(!getUrl)throw new Error('No poll URL');
