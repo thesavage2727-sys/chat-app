@@ -738,5 +738,58 @@ function hc(s){var h=0;for(var i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);
 function scr(){requestAnimationFrame(function(){$('messages').scrollTop=$('messages').scrollHeight})}
 </script>
 <script>(function(){'use strict';if(window.__mergePatch)return;window.__mergePatch=1;if(typeof S==='undefined'){console.warn('merge: no state');return}if(S.mergeUrl===undefined){S.mergeUrl='';S.mergeToken=''}function gid(i){return document.getElementById(i)}function mergeOn(){return !!(S.falKey||(S.mergeUrl&&S.mergeToken))}function st(m){var e=gid('mergeStatus');if(e){e.style.display='block';e.textContent=m}}function save2(){try{save()}catch(e){}}function headInFrame(p){var o=String(p).replace(/\bfaceless\b/gi,'').replace(/\bcropped at the chin\b/gi,'').replace(/\bhead out of frame\b/gi,'').replace(/\bno face visible\b/gi,'');for(var i=0;i<4;i++)o=o.replace(/\s*,\s*,/g,',');o=o.replace(/[,\s]+$/,'');return o+', full head in frame, face visible, natural head size, head in proportion to body, natural camera distance, no wide-angle distortion'}function d2b(u){var p=u.split(','),m=p[0].match(/:(.*?);/)[1],b=atob(p[1]),n=b.length,a=new Uint8Array(n);while(n--)a[n]=b.charCodeAt(n);return new Blob([a],{type:m})}async function mergeFace(d){if(S.mergeUrl&&S.mergeToken){var ac=new AbortController(),to=setTimeout(function(){ac.abort()},120000);try{var r=await fetch(S.mergeUrl+'/swap',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-token':S.mergeToken},body:JSON.stringify({image:d})});if(r.ok){var b=await r.blob();return await new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.onerror=rej;fr.readAsDataURL(b)})}}catch(e){console.warn('server merge failed',e)}finally{clearTimeout(to)}}if(!S.falKey)return null;try{var f=localStorage.getItem('merge_face');if(!f)return null;var r2=await fetch('https://fal.run/fal-ai/face-swap',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({face_image_url:f,target_image_url:d})});var j=await r2.json();var u=(j.image&&j.image.url)||j.image_url||(j.images&&j.images[0]&&j.images[0].url);if(!u)throw new Error('no image in response');var bl=await (await fetch(u)).blob();return await new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.onerror=rej;fr.readAsDataURL(bl)})}catch(e){console.warn('fal merge failed',e);st('fal: '+e.message);return null}}async function pushFace(){var du=localStorage.getItem('merge_face');if(!du||!mergeOn())return false;try{var r=await fetch(S.mergeUrl+'/face',{method:'POST',headers:{'Content-Type':'application/json','x-token':S.mergeToken},body:JSON.stringify({image:du})});return r.ok}catch(e){return false}}var _gpV=gpV;gpV=async function(desc,mi2,p,faceless){if(!S.veniceKey)return;var merging=mergeOn();if(merging)p=headInFrame(p);try{var body={model:S.imgModel,prompt:p,seed:FACE_SEED};var r=await fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify(body)});var d=await r.json();if(!(d.images&&d.images[0])){st('venice: '+JSON.stringify(d).slice(0,140));return}var du='data:image/jpeg;base64,'+d.images[0];try{localStorage.setItem('merge_lastBody',du)}catch(e){}if(merging){var mg=await mergeFace(du);du=mg||(faceless?await cropTop(du,0.33):du)}else if(faceless){du=await cropTop(du,0.33)}var ck=hc(desc+mi2);if(db)try{await dbPut('images',String(ck),du)}catch(e){}var last=document.querySelectorAll('.msg.them');last=last[last.length-1];if(last){var img=document.createElement('img');img.src=du;img.alt='';last.appendChild(img);scr()}}catch(e){console.warn('gpV',e)}};function wire(){var url=gid('mMergeUrl'),tok=gid('mMergeToken'),file=gid('mFaceFile'),btn=gid('mFaceBtn'),sv=gid('mFaceSave'),test=gid('mFaceTest');if(!url||url.dataset.wired)return;url.dataset.wired='1';btn.onclick=function(){file.click()};sv.onclick=function(){S.mergeUrl=(url.value||'').trim().replace(/\/+$/,'');S.mergeToken=(tok.value||'').trim();save2();st('Saved.');if(mergeOn())pushFace()};file.onchange=async function(e){var f=e.target.files[0];e.target.value='';if(!f)return;if(!mergeOn()){st('Fill in the URL and token, hit Save, then upload.');return}st('Uploading face...');var du=await shrink(f);try{localStorage.setItem('merge_face',du)}catch(x){st('Face too large to cache.')}st((await pushFace())?'Face saved on the server. Tap Test.':'Upload failed - check URL and token.')};test.onclick=async function(){var im=gid('mergeTestImg');im.style.display='none';var b=localStorage.getItem('merge_lastBody');if(!b){st('Making a test body...');await gpV('test','x',MADE_FACE+', standing facing the camera, nude, amateur iPhone photo, face visible, natural head size, head in proportion to body',false);b=localStorage.getItem('merge_lastBody');if(!b){st('Could not make a body');return}}st('Merging...');var out=await mergeFace(b);if(out){im.src=out;im.style.display='block';st('Done. If this looks right, merging is live.')}else if(gid('mergeStatus').textContent.indexOf('fal: ')!==0){st('Merge failed. Server running? Token right?')}}}function buildUI(){var modal=gid('settingsModal');if(!modal)return;if(!gid('mMergeUrl')){;var box=document.createElement('div');box.id='mergeBox';box.innerHTML='<div class="section-title" style="margin-top:16px">Face Merge (local)</div><label>Merge server URL</label><input type="text" id="mMergeUrl" placeholder="https://xxxx.trycloudflare.com" autocomplete="off"><label>Merge token</label><input type="password" id="mMergeToken" autocomplete="off"><input type="file" id="mFaceFile" accept="image/*" style="display:none"><button class="ref-btn" id="mFaceBtn" type="button">Upload her face (full-size photo)</button><button class="ref-btn" id="mFaceSave" type="button" style="margin-top:8px">Save merge settings</button><button class="ref-btn" id="mFaceTest" type="button" style="margin-top:8px">Test merge on last body</button><div class="train-status" id="mergeStatus"></div><img id="mergeTestImg" style="display:none;width:100%;border-radius:12px;margin-top:8px">';var ts=Array.prototype.slice.call(modal.querySelectorAll('.section-title')),an=null;for(var i=0;i<ts.length;i++){if(/Face Training/i.test(ts[i].textContent)){an=ts[i];break}}if(an)modal.insertBefore(box,an);else modal.appendChild(box);}wire();gid('mMergeUrl').value=S.mergeUrl||'';gid('mMergeToken').value=S.mergeToken||''}function boot(){buildUI();var sb=gid('settingsBtn');if(sb)sb.addEventListener('click',function(){buildUI()},true);if(mergeOn())setTimeout(pushFace,5000)}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot()})();</script>
+<script>
+(function(){
+  function st(t){var e=document.getElementById('mergeStatus');if(e){e.style.display='block';e.textContent=t}}
+  function toData(b){return new Promise(function(r){var f=new FileReader();f.onload=function(){r(f.result)};f.readAsDataURL(b)})}
+
+  mergeOn=function(){try{return !!(S.falKey&&localStorage.getItem('merge_face'))}catch(e){return false}};
+
+  mergeFace=async function(bodyUrl){
+    var face=localStorage.getItem('merge_face');
+    if(!face||!S.falKey)return null;
+    var sets=[
+      ['fal-ai/face-swap',{face_image_url:face,target_image_url:bodyUrl}],
+      ['easel-ai/advanced-face-swap',{face_image_url:face,target_image_url:bodyUrl}]
+    ];
+    for(var i=0;i<sets.length;i++){
+      try{
+        var r=await fetch('https://fal.run/'+sets[i][0],{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(sets[i][1])});
+        if(!r.ok)continue;
+        var d=await r.json();
+        var im=d&&d.image;
+        if(!im)continue;
+        if(im.url){var rb=await fetch(im.url);return await toData(await rb.blob())}
+        if(im.base64)return 'data:image/jpeg;base64,'+im.base64;
+      }catch(e){}
+    }
+    return null;
+  };
+
+  var f=document.getElementById('mFaceFile');
+  if(f)f.onchange=async function(e){
+    var file=e.target.files[0];e.target.value='';if(!file)return;
+    st('Saving face...');
+    try{
+      var du=await shrink(file);
+      localStorage.setItem('merge_face',du);
+      st('Face saved ('+Math.round(du.length/1024)+' KB). Tap "Test merge".');
+    }catch(err){st('Could not save face: '+err.message)}
+  };
+
+  var t=document.getElementById('mFaceTest');
+  if(t)t.onclick=async function(){
+    var im=document.getElementById('mergeTestImg');
+    if(im)im.style.display='none';
+    st('Merging...');
+    var body=null;
+    try{body=localStorage.getItem('merge_lastBody')}catch(e){}
+    if(!body&&typeof dbGet==='function'){try{body=await dbGet('images','lastBody')}catch(e){}}
+    if(!body){st('Send her a spicy picture first');return}
+    var r=await mergeFace(body);
+    if(r){if(im){im.src=r;im.style.display='block'}st('Done.')}else{st('Merge failed. Check the fal key.')}
+  };
+})();
+</script>
 </body>
 </html>
