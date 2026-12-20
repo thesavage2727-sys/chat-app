@@ -490,19 +490,23 @@ $("#mergeBtn").onclick = async () => {
       showStatus(`AI suggested ${edits.length} edit(s) but none matched. Try being more specific.`, "done");
       return;
     }
-    hideStatus();
-    // Show summary of edits instead of entire file
-    let summary = `Applied ${applied} edit(s):\n\n`;
-    for (const edit of edits) {
-      if (edit.find && currentCode.includes(edit.find)) {
-        const shortFind = edit.find.length > 80 ? edit.find.substring(0, 80) + "..." : edit.find;
-        const shortReplace = edit.replace.length > 80 ? edit.replace.substring(0, 80) + "..." : edit.replace;
-        summary += `FIND: ${shortFind}\nREPLACE: ${shortReplace}\n\n`;
-      }
+    // Auto-push the merged code
+    showStatus("Pushing to GitHub...");
+    let sha2 = null;
+    const existing2 = await ghAPI("GET", `/repos/${cfg.owner}/${cfg.repo}/contents/${targetFile}`, cfg.token);
+    if (existing2.status === 200) sha2 = existing2.data.sha;
+    const encoded2 = btoa(unescape(encodeURIComponent(mergedCode)));
+    const pushBody = { message: `Smart merge: update ${targetFile}`, content: encoded2 };
+    if (sha2) pushBody.sha = sha2;
+    const pushResult = await ghAPI("PUT", `/repos/${cfg.owner}/${cfg.repo}/contents/${targetFile}`, cfg.token, pushBody);
+    if (pushResult.status === 200 || pushResult.status === 201) {
+      showStatus(`Done! Applied ${applied} edit(s) and pushed to GitHub.`, "done");
+      $("#smartInput").value = "";
+      mergedCode = "";
+      loadFiles();
+    } else {
+      showStatus("Edits worked but push failed: " + (pushResult.data.message || "unknown error"), "done");
     }
-    $("#previewBox").textContent = summary;
-    $("#previewBox").style.display = "block";
-    $("#previewActions").classList.add("show");
   } catch (err) { showStatus("Error: " + err.message, "done"); }
   finally { $("#mergeBtn").disabled = false; $("#mergeBtn").textContent = "\u2728 Smart Merge"; }
 };
