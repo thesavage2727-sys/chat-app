@@ -768,11 +768,12 @@ var pr=await fetch(proxyGet,{headers:{'Authorization':'Token '+S.repKey}});
 var pj=await pr.json();
 if(pj.status==='succeeded'){
 var out=pj.output;
-if(!out)throw new Error('No output');
-var outUrl=typeof out==='string'?out:(Array.isArray(out)?out[0]:out.url||out);
+if(!out)throw new Error('No output. Full response: '+JSON.stringify(pj).slice(0,200));
+var outUrl=typeof out==='string'?out:(Array.isArray(out)?out[0]:(out.url||out));
+if(typeof outUrl!=='string')throw new Error('Unexpected output format: '+JSON.stringify(out).slice(0,200));
 return await toData(await (await fetch(outUrl)).blob());
 }
-if(pj.status==='failed')throw new Error(pj.error||'Prediction failed');
+if(pj.status==='failed')throw new Error(pj.error||('Prediction failed: '+JSON.stringify(pj).slice(0,200)));
 st('Merging... ('+pj.status+')');
 }
 throw new Error('Timed out');
