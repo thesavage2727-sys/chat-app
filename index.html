@@ -828,7 +828,7 @@ if(!S.repKey||!S.loraUrl)return null;
 try{
 st('Generating with Replicate LoRA...');
 console.log('repLoRA: starting, lora=',S.loraUrl.slice(0,60));
-var r=await fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'b111e6faec9777ea523353928890f68a63cdb7a539d948d5ea32670eccbd764f',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:40,guidance_scale:3.5,megapixels:'1'}})});
+var r=await fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'b111e6faec9777ea523353928890f68a63cdb7a539d948d5ea32670eccbd764f',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:40,guidance_scale:6,megapixels:'1'}})});
 console.log('repLoRA: response status=',r.status);
 if(!r.ok){var err=await r.text().catch(function(){return''});console.log('repLoRA: error body=',err.slice(0,300));st('Replicate error: '+r.status+' '+err.slice(0,100));return null}
 var d=await r.json();
