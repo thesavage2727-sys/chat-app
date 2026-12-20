@@ -434,7 +434,14 @@ $("#mergeBtn").onclick = async () => {
     }
     if (fileResult.status !== 200) { showStatus(`Could not read ${targetFile} (HTTP ${fileResult.status})`, "done"); return; }
     const currentCode = decodeGHContent(fileResult.data.content);
-    showStatus("AI is merging your code... (this may take 15-30 seconds)");
+    showStatus("AI is figuring out the edit...");
+    const lines = currentCode.split("\n");
+    let codeContext = currentCode;
+    if (lines.length > 500) {
+      const head = lines.slice(0, 200).join("\n");
+      const tail = lines.slice(-200).join("\n");
+      codeContext = head + "\n\n/* ... middle of file (" + (lines.length - 400) + " lines omitted) ... */\n\n" + tail;
+    }
     let aiRes;
     try {
       aiRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -443,14 +450,14 @@ $("#mergeBtn").onclick = async () => {
         body: JSON.stringify({
           model: "anthropic/claude-sonnet-4.6",
           messages: [
-            { role: "system", content: "You are a code merger. The user will give you an existing HTML file and a code snippet or instruction. Your job is to merge the snippet into the existing code in the best location, or make the described changes. Output ONLY the complete updated file — no explanations, no markdown code fences, no commentary. Just the raw code." },
-            { role: "user", content: `Here is the current file (${targetFile}):\n\n${currentCode}\n\n---\n\nHere is what I want to add or change:\n\n${snippet}\n\n---\n\nOutput the complete updated file with the changes merged in the best location. Raw code only, no markdown.` }
+            { role: "system", content: `You are a code editor. The user has a file and wants to make a change. Respond ONLY with a JSON array of edit operations. Each operation is an object with "find" (the exact text to find in the file) and "replace" (the text to replace it with). To insert new code, find a nearby line and include it in both find and replace with the new code added. To delete code, set replace to empty string. Keep find strings short but unique enough to match only once. Example: [{"find":"oldCode()","replace":"newCode()"}] Output ONLY valid JSON. No markdown, no explanation.` },
+            { role: "user", content: `File: ${targetFile} (${lines.length} lines)\n\nCode context:\n${codeContext}\n\n---\n\nRequested change:\n${snippet}` }
           ],
-          max_tokens: 16000,
+          max_tokens: 4000,
         }),
       });
     } catch (aiErr) {
-      showStatus(`OpenRouter fetch failed: ${aiErr.message}`, "done");
+      showStatus(`OpenRouter failed: ${aiErr.message}`, "done");
       return;
     }
     if (!aiRes.ok) {
@@ -459,11 +466,41 @@ $("#mergeBtn").onclick = async () => {
       return;
     }
     const aiData = await aiRes.json();
-    mergedCode = aiData.choices?.[0]?.message?.content || "";
-    if (!mergedCode.trim()) { showStatus("AI returned empty response", "done"); return; }
-    mergedCode = mergedCode.replace(/^```[\w]*\n?/, "").replace(/\n?```$/, "").trim();
+    let aiOutput = aiData.choices?.[0]?.message?.content || "";
+    if (!aiOutput.trim()) { showStatus("AI returned empty response", "done"); return; }
+    aiOutput = aiOutput.replace(/^```[\w]*\n?/, "").replace(/\n?```$/, "").trim();
+    let edits;
+    try { edits = JSON.parse(aiOutput); } catch {
+      showStatus("AI response wasn't valid JSON. Try rephrasing.", "done");
+      return;
+    }
+    if (!Array.isArray(edits) || edits.length === 0) {
+      showStatus("AI couldn't determine what to change.", "done");
+      return;
+    }
+    mergedCode = currentCode;
+    let applied = 0;
+    for (const edit of edits) {
+      if (edit.find && mergedCode.includes(edit.find)) {
+        mergedCode = mergedCode.replace(edit.find, edit.replace);
+        applied++;
+      }
+    }
+    if (applied === 0) {
+      showStatus(`AI suggested ${edits.length} edit(s) but none matched. Try being more specific.`, "done");
+      return;
+    }
     hideStatus();
-    $("#previewBox").textContent = mergedCode;
+    // Show summary of edits instead of entire file
+    let summary = `Applied ${applied} edit(s):\n\n`;
+    for (const edit of edits) {
+      if (edit.find && currentCode.includes(edit.find)) {
+        const shortFind = edit.find.length > 80 ? edit.find.substring(0, 80) + "..." : edit.find;
+        const shortReplace = edit.replace.length > 80 ? edit.replace.substring(0, 80) + "..." : edit.replace;
+        summary += `FIND: ${shortFind}\nREPLACE: ${shortReplace}\n\n`;
+      }
+    }
+    $("#previewBox").textContent = summary;
     $("#previewBox").style.display = "block";
     $("#previewActions").classList.add("show");
   } catch (err) { showStatus("Error: " + err.message, "done"); }
