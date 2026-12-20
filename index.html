@@ -791,7 +791,7 @@ try{var du=await shrink(f);localStorage.setItem('merge_face',du);st('Face saved.
 if(test)test.onclick=async function(){
 var im=gid('mergeTestImg');if(im)im.style.display='none';
 var b=null;try{b=localStorage.getItem('merge_lastBody')}catch(e){}
-if(!b){st('Send her a picture first so there is a body to test with');return}
+if(!b){if(!S.veniceKey){st('Need a Venice key to generate a test body');return}st('Generating test body...');try{var tr=await fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:S.imgModel,prompt:(S.charAppear?S.charAppear.slice(0,300)+', ':'')+'standing facing camera, full body, amateur iPhone photo, face visible, natural head size, head in proportion to body, natural camera distance, slightly blurry, grainy phone camera',seed:typeof FACE_SEED!=='undefined'?FACE_SEED:undefined})});var td=await tr.json();if(td.images&&td.images[0]){b='data:image/jpeg;base64,'+td.images[0];try{localStorage.setItem('merge_lastBody',b)}catch(e){}}else{st('Venice error: '+JSON.stringify(td).slice(0,140));return}}catch(e){st('Venice error: '+e.message);return}}
 st('Merging...');
 var o=await mergeFace(b);
 if(o){if(im){im.src=o;im.style.display='block'}st('Done.')}else{var cur=gid('mergeStatus');if(!cur||cur.textContent.indexOf('fal:')!==0)st('Merge failed. Check your fal.ai key.')}
