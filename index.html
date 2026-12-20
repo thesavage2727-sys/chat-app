@@ -749,33 +749,18 @@ function d2b(u){var p=u.split(','),m=p[0].match(/:(.*?);/)[1],b=atob(p[1]),n=b.l
 function down(d,max){return new Promise(function(res){var im=new Image();im.onload=function(){var q=Math.min(1,max/Math.max(im.width,im.height));if(q>=1)return res(d);var c=document.createElement('canvas');c.width=Math.round(im.width*q);c.height=Math.round(im.height*q);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.85))};im.onerror=function(){res(d)};im.src=d})}
 function headInFrame(p){var o=String(p).replace(/\bfaceless\b/gi,'').replace(/\bcropped at the chin\b/gi,'').replace(/\bhead out of frame\b/gi,'').replace(/\bno face visible\b/gi,'');for(var i=0;i<4;i++)o=o.replace(/\s*,\s*,/g,',');o=o.replace(/[,\s]+$/,'');return o+', full head in frame, face visible, natural head size, head in proportion to body, natural camera distance, no wide-angle distortion'}
 
-var mergeOn=function(){try{return !!(S.repKey&&localStorage.getItem('merge_face'))}catch(e){return false}};
+var mergeOn=function(){try{return !!(S.falKey&&localStorage.getItem('merge_face'))}catch(e){return false}};
 
 var mergeFace=async function(d){
-var f=localStorage.getItem('merge_face');if(!f||!S.repKey)return null;
+var f=localStorage.getItem('merge_face');if(!f||!S.falKey)return null;
 try{
 var faceData=await down(f,700),bodyData=await down(d,850);
-// Create prediction on Replicate
-var sub=await fetch('https://api.replicate.com/v1/predictions',{method:'POST',headers:{'Authorization':'Token '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'278a81e7ebb22db98bcba54de985d22cc1abeead2754eb1f2af717247be69b34',input:{input_image:bodyData,swap_image:faceData}})});
-if(!sub.ok){var se=await sub.json().catch(function(){return{}});throw new Error(se.detail||se.title||('HTTP '+sub.status))}
-var sd=await sub.json();
-// Poll for result
-var getUrl=sd.urls&&sd.urls.get;
-if(!getUrl)throw new Error('No poll URL');
-for(var i=0;i<90;i++){
-await new Promise(function(r){setTimeout(r,2000)});
-var pr=await fetch(getUrl,{headers:{'Authorization':'Token '+S.repKey}});
-var pj=await pr.json();
-if(pj.status==='succeeded'){
-var out=pj.output;
-if(!out)throw new Error('No output');
-var outUrl=typeof out==='string'?out:(Array.isArray(out)?out[0]:out.url||out);
-return await toData(await (await fetch(outUrl)).blob());
-}
-if(pj.status==='failed')throw new Error(pj.error||'Prediction failed');
-st('Merging... ('+pj.status+')');
-}
-throw new Error('Timed out');
+var r=await fetch('https://fal.run/fal-ai/face-swap',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({source_face_url:faceData,target_image_url:bodyData})});
+if(!r.ok){var re=await r.json().catch(function(){return{}});throw new Error(re.detail||re.message||('HTTP '+r.status))}
+var j=await r.json();
+var u=(j.image&&j.image.url)||j.image_url||(j.images&&j.images[0]&&(j.images[0].url||j.images[0]));
+if(!u)throw new Error(JSON.stringify(j).slice(0,120));
+return await toData(await (await fetch(u)).blob());
 }catch(e){st('merge: '+e.message);return null}
 };
 
@@ -810,7 +795,7 @@ var b=null;try{b=localStorage.getItem('merge_lastBody')}catch(e){}
 if(!b){if(!S.veniceKey){st('Need a Venice key to generate a test body');return}st('Generating test body...');try{var tr=await fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:S.imgModel,prompt:(S.charAppear?S.charAppear.slice(0,300)+', ':'')+'standing facing camera, full body, amateur iPhone photo, face visible, natural head size, head in proportion to body, natural camera distance, slightly blurry, grainy phone camera',seed:typeof FACE_SEED!=='undefined'?FACE_SEED:undefined})});var td=await tr.json();if(td.images&&td.images[0]){b='data:image/jpeg;base64,'+td.images[0];try{localStorage.setItem('merge_lastBody',b)}catch(e){}}else{st('Venice error: '+JSON.stringify(td).slice(0,140));return}}catch(e){st('Venice error: '+e.message);return}}
 st('Merging...');
 var o=await mergeFace(b);
-if(o){if(im){im.src=o;im.style.display='block'}st('Done.')}else{var cur=gid('mergeStatus');if(!cur||cur.textContent.indexOf('merge:')!==0)st('Merge failed. Check your Replicate key.')}
+if(o){if(im){im.src=o;im.style.display='block'}st('Done.')}else{var cur=gid('mergeStatus');if(!cur||cur.textContent.indexOf('merge:')!==0)st('Merge failed. Check your fal.ai key.')}
 };
 }
 
