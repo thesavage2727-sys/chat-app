@@ -782,8 +782,7 @@ var faceUrl=await repUpload(faceData);
 var bodyUrl=await repUpload(bodyData);
 st('Swapping face...');
 var sub,tryModels=[
-{url:REP_PROXY+'/v1/models/fofr/face-swap-with-ideogram/predictions',body:{input:{character_image:faceUrl,target_image:bodyUrl}}},
-{url:REP_PROXY+'/v1/models/codeplugtech/face-swap/predictions',body:{input:{input_image:bodyUrl,swap_image:faceUrl}}}
+{url:REP_PROXY+'/v1/predictions',body:{version:'278a81e7ebb22db98bcba54de985d22cc1abeead2754eb1f2af717247be69b34',input:{input_image:bodyUrl,swap_image:faceUrl}}}
 ];
 for(var mi=0;mi<tryModels.length;mi++){
 for(var rt=0;rt<3;rt++){
