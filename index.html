@@ -823,11 +823,40 @@ throw new Error('Timed out');
 }catch(e){st('merge: '+e.message);return null}
 };
 
-gpV=async function(desc,mi2,p,faceless){
-if(!S.veniceKey)return;var mg=mergeOn();
-if(mg&&S.falKey&&S.loraUrl){
+async function repLoRA(prompt){
+if(!S.repKey||!S.loraUrl)return null;
 try{
-var lp=(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', amateur iPhone photo, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
+st('Generating with Replicate LoRA...');
+var r=await fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'53de65cb01b00f923e3b10e071f216f9df543c2a8929981cff88e53b42427704',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:85,num_inference_steps:28,guidance_scale:3.5}})});
+if(!r.ok){var err=await r.text().catch(function(){return''});st('Replicate error: '+r.status);return null}
+var d=await r.json();
+var getUrl=d.urls&&d.urls.get;
+if(!getUrl){st('No poll URL');return null}
+var proxyGet=getUrl.replace('https://api.replicate.com',REP_PROXY);
+for(var i=0;i<60;i++){
+await new Promise(function(r){setTimeout(r,2000)});
+var pr=await fetch(proxyGet,{headers:{'Authorization':'Bearer '+S.repKey}});
+var pj=await pr.json();
+if(pj.status==='succeeded'){
+var out=pj.output;
+if(!out||!out.length)return null;
+var outUrl=Array.isArray(out)?out[0]:(typeof out==='string'?out:null);
+if(!outUrl)return null;
+return await toData(await (await fetch(outUrl)).blob());
+}
+if(pj.status==='failed'){st('Replicate LoRA failed: '+(pj.error||'').slice(0,120));return null}
+st('Generating... ('+pj.status+')');
+}
+return null;
+}catch(e){st('Replicate LoRA error: '+e.message);return null}
+}
+
+gpV=async function(desc,mi2,p,faceless){
+if(!S.veniceKey&&!S.repKey)return;var mg=mergeOn();
+if(mg&&S.loraUrl){
+var lp='raw photorealistic iPhone photo of ohwx woman, '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', wearing '+currentOutfit()+', amateur iPhone photo, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
+if(S.falKey){
+try{
 st('Generating with LoRA...');
 var lr=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:lp,loras:[{path:S.loraUrl,scale:1.0}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:false,output_format:'jpeg'})});
 var ld=await lr.json();
@@ -839,9 +868,21 @@ var last=document.querySelectorAll('.msg.them');last=last[last.length-1];
 if(last){var img=document.createElement('img');img.src=du;img.alt='';last.appendChild(img);scr()}
 st('');return;
 }
-st('LoRA blocked/failed, falling back to Venice+swap...');
-}catch(e){st('LoRA error: '+e.message+', falling back...')}
+st('fal.ai blocked, trying Replicate...');
+}catch(e){st('fal error: '+e.message+', trying Replicate...')}
 }
+if(S.repKey){
+var du2=await repLoRA(lp);
+if(du2){
+var ck=hc(desc+mi2);if(db)try{await dbPut('images',String(ck),du2)}catch(e){}
+var last=document.querySelectorAll('.msg.them');last=last[last.length-1];
+if(last){var img=document.createElement('img');img.src=du2;img.alt='';last.appendChild(img);scr()}
+st('');return;
+}
+st('Replicate LoRA failed, falling back to Venice...');
+}
+}
+if(!S.veniceKey)return;
 if(mg)p=(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', wearing '+currentOutfit()+', amateur iPhone selfie, close-up portrait, face and upper body, looking at camera, head fully in frame, beautiful face with clear features, eye contact, natural lighting, slightly blurry phone camera, imperfect framing';
 try{
 var veniceBody={model:mg?'flux-2-max':S.imgModel,prompt:p,seed:FACE_SEED,height:1024,width:768};
