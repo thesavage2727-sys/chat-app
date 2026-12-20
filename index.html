@@ -748,9 +748,9 @@ function d2b(u){var p=u.split(','),m=p[0].match(/:(.*?);/)[1],b=atob(p[1]),n=b.l
 function down(d,max){return new Promise(function(res){var im=new Image();im.onload=function(){var q=Math.min(1,max/Math.max(im.width,im.height));if(q>=1)return res(d);var c=document.createElement('canvas');c.width=Math.round(im.width*q);c.height=Math.round(im.height*q);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.85))};im.onerror=function(){res(d)};im.src=d})}
 function headInFrame(p){var o=String(p).replace(/\bfaceless\b/gi,'').replace(/\bcropped at the chin\b/gi,'').replace(/\bhead out of frame\b/gi,'').replace(/\bno face visible\b/gi,'');for(var i=0;i<4;i++)o=o.replace(/\s*,\s*,/g,',');o=o.replace(/[,\s]+$/,'');return o+', full head in frame, face visible, natural head size, head in proportion to body, natural camera distance, no wide-angle distortion'}
 
-mergeOn=function(){try{return !!(S.falKey&&localStorage.getItem('merge_face'))}catch(e){return false}};
+var mergeOn=function(){try{return !!(S.falKey&&localStorage.getItem('merge_face'))}catch(e){return false}};
 
-mergeFace=async function(d){
+var mergeFace=async function(d){
 var f=localStorage.getItem('merge_face');if(!f||!S.falKey)return null;
 try{
 // Upload both images to fal CDN to avoid base64 payload issues
