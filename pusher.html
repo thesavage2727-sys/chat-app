@@ -433,7 +433,7 @@ $("#mergeBtn").onclick = async () => {
       method: "POST",
       headers: { Authorization: `Bearer ${cfg.aiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "anthropic/claude-sonnet-4",
+        model: "anthropic/claude-sonnet-4.6",
         messages: [
           { role: "system", content: "You are a code merger. The user will give you an existing HTML file and a code snippet or instruction. Your job is to merge the snippet into the existing code in the best location, or make the described changes. Output ONLY the complete updated file — no explanations, no markdown code fences, no commentary. Just the raw code." },
           { role: "user", content: `Here is the current file (${targetFile}):\n\n${currentCode}\n\n---\n\nHere is what I want to add or change:\n\n${snippet}\n\n---\n\nOutput the complete updated file with the changes merged in the best location. Raw code only, no markdown.` }
