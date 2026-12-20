@@ -755,14 +755,14 @@ var f=localStorage.getItem('merge_face');if(!f||!S.falKey)return null;
 try{
 var faceData=await down(f,700),bodyData=await down(d,850);
 // Submit to fal queue (returns instantly), then poll for result
-var sub=await fetch('https://queue.fal.run/half-moon-ai/ai-face-swap/faceswapimage',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({source_face_url:faceData,target_image_url:bodyData})});
+var FAL_SWAP='half-moon-ai/ai-face-swap/faceswapimage';var sub=await fetch('https://queue.fal.run/'+FAL_SWAP,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({source_face_url:faceData,target_image_url:bodyData})});
 if(!sub.ok){var se=await sub.json().catch(function(){return{}});throw new Error('Submit: '+(se.detail||se.message||sub.status))}
 var sd=await sub.json();
 var rid=sd.request_id;
 if(!rid)throw new Error('No request_id');
 // Poll for completion
-var statusUrl='https://queue.fal.run/half-moon-ai/ai-face-swap/faceswapimage/requests/'+rid+'/status';
-var resultUrl='https://queue.fal.run/half-moon-ai/ai-face-swap/faceswapimage/requests/'+rid;
+var statusUrl='https://queue.fal.run/'+FAL_SWAP+'/requests/'+rid+'/status';
+var resultUrl='https://queue.fal.run/'+FAL_SWAP+'/requests/'+rid;
 for(var i=0;i<60;i++){
 await new Promise(function(r){setTimeout(r,2000)});
 var sr=await fetch(statusUrl,{headers:{'Authorization':'Key '+S.falKey}});
