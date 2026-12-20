@@ -425,25 +425,37 @@ $("#mergeBtn").onclick = async () => {
   $("#previewActions").classList.remove("show");
   showStatus(`Reading ${targetFile} from GitHub...`);
   try {
-    const fileResult = await ghAPI("GET", `/repos/${cfg.owner}/${cfg.repo}/contents/${targetFile}`, cfg.token);
-    if (fileResult.status !== 200) { showStatus(`Could not read ${targetFile}`, "done"); return; }
+    let fileResult;
+    try {
+      fileResult = await ghAPI("GET", `/repos/${cfg.owner}/${cfg.repo}/contents/${targetFile}`, cfg.token);
+    } catch (fetchErr) {
+      showStatus(`GitHub fetch failed: ${fetchErr.message}. Check your token.`, "done");
+      return;
+    }
+    if (fileResult.status !== 200) { showStatus(`Could not read ${targetFile} (HTTP ${fileResult.status})`, "done"); return; }
     const currentCode = decodeGHContent(fileResult.data.content);
-    showStatus("AI is merging your code...");
-    const aiRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${cfg.aiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "anthropic/claude-sonnet-4.6",
-        messages: [
-          { role: "system", content: "You are a code merger. The user will give you an existing HTML file and a code snippet or instruction. Your job is to merge the snippet into the existing code in the best location, or make the described changes. Output ONLY the complete updated file — no explanations, no markdown code fences, no commentary. Just the raw code." },
-          { role: "user", content: `Here is the current file (${targetFile}):\n\n${currentCode}\n\n---\n\nHere is what I want to add or change:\n\n${snippet}\n\n---\n\nOutput the complete updated file with the changes merged in the best location. Raw code only, no markdown.` }
-        ],
-        max_tokens: 16000,
-      }),
-    });
+    showStatus("AI is merging your code... (this may take 15-30 seconds)");
+    let aiRes;
+    try {
+      aiRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${cfg.aiKey}`, "Content-Type": "application/json", "HTTP-Referer": location.href },
+        body: JSON.stringify({
+          model: "anthropic/claude-sonnet-4.6",
+          messages: [
+            { role: "system", content: "You are a code merger. The user will give you an existing HTML file and a code snippet or instruction. Your job is to merge the snippet into the existing code in the best location, or make the described changes. Output ONLY the complete updated file — no explanations, no markdown code fences, no commentary. Just the raw code." },
+            { role: "user", content: `Here is the current file (${targetFile}):\n\n${currentCode}\n\n---\n\nHere is what I want to add or change:\n\n${snippet}\n\n---\n\nOutput the complete updated file with the changes merged in the best location. Raw code only, no markdown.` }
+          ],
+          max_tokens: 16000,
+        }),
+      });
+    } catch (aiErr) {
+      showStatus(`OpenRouter fetch failed: ${aiErr.message}`, "done");
+      return;
+    }
     if (!aiRes.ok) {
       const errData = await aiRes.json().catch(() => ({}));
-      showStatus("AI error: " + (errData.error?.message || aiRes.statusText), "done");
+      showStatus("AI error: " + (errData.error?.message || `HTTP ${aiRes.status}`), "done");
       return;
     }
     const aiData = await aiRes.json();
