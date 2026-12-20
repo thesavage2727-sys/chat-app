@@ -782,7 +782,7 @@ var faceUrl=await repUpload(faceData);
 var bodyUrl=await repUpload(bodyData);
 st('Swapping face...');
 var tryModels=[
-{version:'25bdae46f2713138640b6e8c04dc4ca18625ce95b1863936b053eee42d9ba6db',input:{source_img:faceUrl,target_img:bodyUrl,face_restore:true,face_upsample:true,codeformer_fidelity:0.7},name:'inswapper'},
+{version:'25bdae46f2713138640b6e8c04dc4ca18625ce95b1863936b053eee42d9ba6db',input:{source_img:bodyUrl,target_img:faceUrl,face_restore:true,upscale:1},name:'inswapper'},
 {version:'278a81e7ebb22db98bcba54de985d22cc1abeead2754eb1f2af717247be69b34',input:{input_image:bodyUrl,swap_image:faceUrl},name:'codeplug'}
 ];
 for(var mi=0;mi<tryModels.length;mi++){
