@@ -753,12 +753,9 @@ var mergeOn=function(){try{return !!(S.falKey&&localStorage.getItem('merge_face'
 var mergeFace=async function(d){
 var f=localStorage.getItem('merge_face');if(!f||!S.falKey)return null;
 try{
-// Upload both images to fal CDN to avoid base64 payload issues
-var faceBlob=d2b(await down(f,700)),bodyBlob=d2b(await down(d,850));
-var faceUrl=await falUpload(faceBlob,'face.jpg','image/jpeg');
-var bodyUrl=await falUpload(bodyBlob,'body.jpg','image/jpeg');
-// Use half-moon-ai face swap with correct parameter names
-var r=await fetch('https://fal.run/half-moon-ai/ai-face-swap/faceswapimage',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({source_face_url:faceUrl,target_image_url:bodyUrl})});
+// Downscale images, then pass data URLs directly to fal (no CDN upload needed)
+var faceData=await down(f,700),bodyData=await down(d,850);
+var r=await fetch('https://fal.run/half-moon-ai/ai-face-swap/faceswapimage',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({source_face_url:faceData,target_image_url:bodyData})});
 var j=await r.json();
 var u=(j.image&&j.image.url)||j.image_url||(j.images&&j.images[0]&&(j.images[0].url||j.images[0]));
 if(!u)throw new Error(JSON.stringify(j).slice(0,120));
