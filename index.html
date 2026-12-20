@@ -750,24 +750,29 @@ function headInFrame(p){var o=String(p).replace(/\bfaceless\b/gi,'').replace(/\b
 
 var mergeOn=function(){try{return !!(S.falKey&&localStorage.getItem('merge_face'))}catch(e){return false}};
 
-async function falCdnUpload(dataUrl){
-var blob=d2b(dataUrl);
-var init=await fetch('https://rest.fal.ai/storage/upload/initiate?storage_type=fal-cdn-v3',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({content_type:blob.type,file_name:'img.jpg'})});
-if(!init.ok)throw new Error('Upload init failed: '+(await init.text()).slice(0,150));
-var info=await init.json();
-var put=await fetch(info.upload_url,{method:'PUT',headers:{'Content-Type':blob.type},body:blob});
-if(!put.ok)throw new Error('Upload PUT failed: '+put.status);
-return info.file_url;
-}
 var mergeFace=async function(d){
 var f=localStorage.getItem('merge_face');if(!f||!S.falKey)return null;
 try{
 var faceData=await down(f,700),bodyData=await down(d,850);
-// Upload to fal CDN, then pass URLs to face swap
-var faceUrl=await falCdnUpload(faceData);
-var bodyUrl=await falCdnUpload(bodyData);
-var r=await fetch('https://fal.run/half-moon-ai/ai-face-swap/faceswapimage',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({source_face_url:faceUrl,target_image_url:bodyUrl})});
-var j=await r.json();
+// Submit to fal queue (returns instantly), then poll for result
+var sub=await fetch('https://queue.fal.run/half-moon-ai/ai-face-swap/faceswapimage',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({source_face_url:faceData,target_image_url:bodyData})});
+if(!sub.ok){var se=await sub.json().catch(function(){return{}});throw new Error('Submit: '+(se.detail||se.message||sub.status))}
+var sd=await sub.json();
+var rid=sd.request_id;
+if(!rid)throw new Error('No request_id');
+// Poll for completion
+var statusUrl='https://queue.fal.run/half-moon-ai/ai-face-swap/faceswapimage/requests/'+rid+'/status';
+var resultUrl='https://queue.fal.run/half-moon-ai/ai-face-swap/faceswapimage/requests/'+rid;
+for(var i=0;i<60;i++){
+await new Promise(function(r){setTimeout(r,2000)});
+var sr=await fetch(statusUrl,{headers:{'Authorization':'Key '+S.falKey}});
+var sj=await sr.json();
+if(sj.status==='COMPLETED')break;
+if(sj.status==='FAILED')throw new Error('fal job failed');
+st('Merging... ('+sj.status+')');
+}
+var rr=await fetch(resultUrl,{headers:{'Authorization':'Key '+S.falKey}});
+var j=await rr.json();
 var u=(j.image&&j.image.url)||j.image_url||(j.images&&j.images[0]&&(j.images[0].url||j.images[0]));
 if(!u)throw new Error(JSON.stringify(j).slice(0,120));
 return await toData(await (await fetch(u)).blob());
