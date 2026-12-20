@@ -797,7 +797,7 @@ var b=null;try{b=localStorage.getItem('merge_lastBody')}catch(e){}
 if(!b){st('Send her a picture first so there is a body to test with');return}
 st('Merging...');
 var o=await mergeFace(b);
-if(o){if(im){im.src=o;im.style.display='block'}st('Done.')}else{st('Merge failed. Check your fal.ai key.')}
+if(o){if(im){im.src=o;im.style.display='block'}st('Done.')}else{var cur=gid('mergeStatus');if(!cur||cur.textContent.indexOf('fal:')!==0)st('Merge failed. Check your fal.ai key.')}
 };
 }
 
