@@ -342,7 +342,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='130';
+const APP_VERSION='131';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -853,7 +853,7 @@ async function repLoRA(prompt){
 if(!S.repKey||!S.loraUrl)return null;
 try{
 st('Generating with Replicate LoRA...');
-var r=await fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'b111e6faec9777ea523353928890f68a63cdb7a539d948d5ea32670eccbd764f',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:40,guidance_scale:7.5,megapixels:'1'}})});
+var r=await fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'b111e6faec9777ea523353928890f68a63cdb7a539d948d5ea32670eccbd764f',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:false,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:40,guidance_scale:7.5,megapixels:'1'}})});
 if(!r.ok){var err=await r.text().catch(function(){return''});st('Replicate error: '+r.status+' '+err.slice(0,100));return null}
 var d=await r.json();
 if(d.output){
@@ -894,9 +894,9 @@ var lp='raw photorealistic iPhone selfie of ohwx woman, face visible, looking at
 if(S.falKey){
 try{
 st('Generating with LoRA...');
-var lr=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:lp,loras:[{path:S.loraUrl,scale:1.0}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:false,output_format:'jpeg'})});
+var lr=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:lp,loras:[{path:S.loraUrl,scale:1.0}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});
 var ld=await lr.json();
-if(ld.images&&ld.images[0]&&ld.images[0].url){
+if(ld.images&&ld.images[0]&&ld.images[0].url&&!(ld.has_nsfw_concepts&&ld.has_nsfw_concepts[0])){
 var bl=await (await fetch(ld.images[0].url)).blob();
 var du=await toData(bl);
 var ck=hc(desc+mi2);if(db)try{await dbPut('images',String(ck),du)}catch(e){}
@@ -972,9 +972,9 @@ await new Promise(function(r){setTimeout(r,1500)});
 if(S.falKey){
 st('Step 1: Trying fal.ai...');
 try{
-var lr=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:lp,loras:[{path:S.loraUrl,scale:1.0}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:false,output_format:'jpeg'})});
+var lr=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:lp,loras:[{path:S.loraUrl,scale:1.0}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});
 var ld=await lr.json();
-if(ld.images&&ld.images[0]&&ld.images[0].url){var bl=await(await fetch(ld.images[0].url)).blob();du=await toData(bl);st('fal.ai worked!')}
+if(ld.images&&ld.images[0]&&ld.images[0].url&&!(ld.has_nsfw_concepts&&ld.has_nsfw_concepts[0])){var bl=await(await fetch(ld.images[0].url)).blob();du=await toData(bl);st('fal.ai worked!')}
 else{st('fal.ai blocked: '+JSON.stringify(ld).slice(0,100));await new Promise(function(r){setTimeout(r,2000)})}
 }catch(e){st('fal error: '+e.message);await new Promise(function(r){setTimeout(r,2000)})}
 }
