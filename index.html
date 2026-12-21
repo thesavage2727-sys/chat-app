@@ -897,14 +897,33 @@ gpV=async function(desc,mi2,p,faceless){
 if(!S.veniceKey&&!S.repKey)return;var mg=mergeOn();
 if(mg&&S.loraUrl){
 var POSES_SPICY=[
-'arms length selfie, head shoulders and upper body visible, holding phone in one hand',
-'high angle selfie, phone held above looking up at camera, shot from above',
-'selfie from a bit further back, head to waist visible, one arm extended holding phone',
-'mirror selfie, full body reflected in bedroom mirror, phone covering part of face',
-'lying down selfie, phone held above face looking up, hair spread out',
-'over the shoulder selfie, looking back at camera, body turned away'
+{id:'arms',p:'arms length selfie, head shoulders and upper body visible, holding phone in one hand'},
+{id:'high',p:'high angle selfie, phone held above looking up at camera, shot from above, foreshortened body'},
+{id:'back',p:'selfie from a bit further back, head to waist visible, one arm extended holding phone'},
+{id:'mirror',p:'mirror selfie, full body reflected in bedroom mirror, phone covering part of face'},
+{id:'lying',p:'lying down selfie, phone held above face looking up, hair spread out on pillow, shot from above'},
+{id:'shoulder',p:'over the shoulder selfie, looking back at camera, body turned away'},
+{id:'sitting',p:'sitting selfie, sitting on edge of bed, phone in hand, looking at camera'},
+{id:'kneeling',p:'kneeling on bed selfie, phone held at chest level, looking down at camera'},
+{id:'leaning',p:'leaning against wall or doorframe, phone in one hand, casual pose, hip cocked'}
 ];
-var mirrorHint=/mirror/i.test(desc)?'mirror selfie, full body reflected in mirror, phone in hand':POSES_SPICY[Math.floor(Math.random()*POSES_SPICY.length)];
+var dl=desc.toLowerCase();
+var pickedPose;
+if(/mirror/i.test(dl))pickedPose=POSES_SPICY[3];
+else if(/lying|laying|bed.*down|on.*(back|stomach)/i.test(dl))pickedPose=POSES_SPICY[4];
+else if(/sitting|sat|edge|couch/i.test(dl))pickedPose=POSES_SPICY[6];
+else if(/kneeling|knees/i.test(dl))pickedPose=POSES_SPICY[7];
+else if(/leaning|standing|doorway/i.test(dl))pickedPose=POSES_SPICY[8];
+else if(/behind|shoulder|back.*camera|from behind/i.test(dl))pickedPose=POSES_SPICY[5];
+else{
+S._lastPoses=S._lastPoses||[];
+var avail=POSES_SPICY.filter(function(p){return S._lastPoses.indexOf(p.id)<0});
+if(!avail.length){S._lastPoses=[];avail=POSES_SPICY}
+pickedPose=avail[Math.floor(Math.random()*avail.length)];
+S._lastPoses.push(pickedPose.id);
+if(S._lastPoses.length>4)S._lastPoses.shift();
+}
+var mirrorHint=pickedPose.p;
 var lp='raw photorealistic iPhone photo of ohwx woman, face visible, looking at camera, head in frame, '+mirrorHint+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', wearing '+currentOutfit()+', amateur iPhone photo, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
 if(S.falKey){
 try{
