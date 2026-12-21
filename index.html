@@ -911,7 +911,17 @@ var POSES_SPICY=[
 {id:'shower',p:'wet soapy selfie in shower, water and suds on skin, steamy mirror or glass, holding phone up, hair wet'},
 {id:'biting',p:'selfie biting lip, looking at camera, chest prominent in frame, one hand near collarbone, intimate close-up'},
 {id:'bedmessy',p:'messy bed selfie, tangled sheets, lying on stomach propped on elbows, looking up at phone, hair messy'},
-{id:'towel',p:'fresh out of shower, towel barely wrapped, holding phone in bathroom mirror, damp skin, steam on mirror'}
+{id:'towel',p:'fresh out of shower, towel barely wrapped, holding phone in bathroom mirror, damp skin, steam on mirror'},
+{id:'behindglass',p:'pressed against glass shower door or window, phone held to the side, condensation and fog on glass, body partially obscured'},
+{id:'stretching',p:'morning stretch in bed, arms above head, back arched, shirt riding up exposing stomach, phone propped on mattress, lazy morning light'},
+{id:'onknees',p:'on all fours on the bed, phone on the mattress in front, looking down into camera, hair hanging down, intimate angle from below'},
+{id:'poolside',p:'wet skin glistening, sitting on edge of pool or bathtub with feet in water, phone held at arms length, water droplets on body'},
+{id:'gettingdressed',p:'mid getting dressed, one leg in jeans or pulling on a shirt, candid caught off guard moment, messy room background'},
+{id:'peekaboo',p:'peeking out from behind a door or curtain, only part of body visible, playful teasing expression, one eye and smile showing'},
+{id:'backarched',p:'lying face up on bed, back arched, phone held above at arms length, hair fanned out on sheets, body curved'},
+{id:'overbed',p:'standing at foot of bed looking down at phone on the sheets, shot from below looking up, body framed above'},
+{id:'robe',p:'loosely tied robe falling off one shoulder, holding phone, casual morning after vibe, soft bedroom light, relaxed expression'},
+{id:'tanlines',p:'showing tan lines, pulling strap to the side, sun kissed skin, golden hour outdoor light or window light, warm tones'}
 ];
 var dl=desc.toLowerCase();
 var pickedPose;
@@ -925,6 +935,16 @@ else if(/shower|bath|soapy|wet/i.test(dl))pickedPose=POSES_SPICY[11];
 else if(/towel|fresh out|just got out/i.test(dl))pickedPose=POSES_SPICY[14];
 else if(/close.?up|holding.*breast|grabbing/i.test(dl))pickedPose=POSES_SPICY[9];
 else if(/pull.*up|lift.*shirt|flash/i.test(dl))pickedPose=POSES_SPICY[10];
+else if(/glass|fog|condensation|pressed/i.test(dl))pickedPose=POSES_SPICY[15];
+else if(/stretch|morning|arched.*bed/i.test(dl))pickedPose=POSES_SPICY[16];
+else if(/all fours|hands and knees|crawl/i.test(dl))pickedPose=POSES_SPICY[17];
+else if(/pool|tub|swim|water/i.test(dl))pickedPose=POSES_SPICY[18];
+else if(/getting dressed|changing|putting on/i.test(dl))pickedPose=POSES_SPICY[19];
+else if(/peek|hiding|behind.*door|curtain/i.test(dl))pickedPose=POSES_SPICY[20];
+else if(/arch.*back|face up|curved/i.test(dl))pickedPose=POSES_SPICY[21];
+else if(/above|looking down|standing over/i.test(dl))pickedPose=POSES_SPICY[22];
+else if(/robe|morning after|silk/i.test(dl))pickedPose=POSES_SPICY[23];
+else if(/tan.?line|strap|sun/i.test(dl))pickedPose=POSES_SPICY[24];
 else{
 S._lastPoses=S._lastPoses||[];
 var avail=POSES_SPICY.filter(function(p){return S._lastPoses.indexOf(p.id)<0});
