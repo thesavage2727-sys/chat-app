@@ -2485,9 +2485,8 @@ if(baseImage&&S.veniceKey){
       body:JSON.stringify({
         model:'qwen-edit-uncensored',
         prompt:editPrompt,
-        image:'data:image/jpeg;base64,'+base64Data,
-        safe_mode:false,
-        enhance_prompt:true
+        image:base64Data,
+        safe_mode:false
       })
     });
 
@@ -2888,18 +2887,19 @@ var testBase=new Image();testBase.src=baseImage;await testBase.decode();
 message('Step 2/3: Applying scene via Venice editor ('+pickedPose.id+')...');
 var base64Data=baseImage.split(',')[1];
 var editPrompt=[pickedPose.p,S.charAppear?S.charAppear.slice(0,300):'',desc.slice(0,300),'amateur iPhone photo, natural lighting, intimate framing'].filter(Boolean).join(', ');
-var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen-edit-uncensored',prompt:editPrompt,image:'data:image/jpeg;base64,'+base64Data,safe_mode:false,enhance_prompt:true})});
+var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen-edit-uncensored',prompt:editPrompt,image:base64Data,safe_mode:false})});
 if(!editRes.ok){var errText=await editRes.text().catch(function(){return''});throw Error('Venice edit HTTP '+editRes.status+': '+errText.slice(0,120))}
 var du;
 var editCT=editRes.headers.get('content-type')||'';
 if(editCT.includes('image')){du=await toData(await editRes.blob())}else{var ed=await editRes.json();if(ed.images&&ed.images[0])du='data:image/png;base64,'+ed.images[0];else if(ed.image)du=ed.image.startsWith('data:')?ed.image:'data:image/png;base64,'+ed.image;else throw Error('No image in Venice response')}
 var verImg=new Image();verImg.src=du;await verImg.decode();
-if(mergeOn()){
+var hasFace=!!localStorage.getItem('merge_face'),hasRep=!!S.repKey,canMerge=mergeOn();
+if(canMerge){
 message('Step 3/3: Merging saved face...');
 var merged=await mergeFace(du,false,job);
 if(merged){du=merged;message('Done! Form07 body → Venice edit → face merge. Pose: '+pickedPose.id)}
 else{message('Venice edit done but face merge failed. Showing without merge. Pose: '+pickedPose.id)}
-}else{message('Done! Form07 body → Venice edit. No face merge (save a face + Replicate key to enable). Pose: '+pickedPose.id)}
+}else{message('Done! Form07 body → Venice edit. No merge (face saved='+hasFace+', repKey='+hasRep+'). Pose: '+pickedPose.id)}
 job.saving();if(output){output.src=du;output.style.display='block'}job.done();
 }catch(e){message('Error: '+(job.reason||job.error||e.message))}
 }
