@@ -314,7 +314,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <label><input type="checkbox" id="regularBody" style="width:auto"> Form07 body guidance (text only)</label>
 <label><input type="checkbox" id="regularReference" checked style="width:auto"> Use the Form07 image for fully clothed selfies, outfit photos and standard tests (on by default)</label>
 <p>Uses a paid fal.ai Kontext edit of the built-in reference instead of LoRAs. Includes playful, fully dressed selfies. Face merge follows the setting below. Results may vary. No automatic paid retry.</p>
-<label><input type="checkbox" id="regularMerge" style="width:auto"> Merge saved face after generation</label>
+<label><input type="checkbox" id="regularMerge" checked style="width:auto"> Merge saved face after generation (on by default)</label>
 <button type="button" id="regularTest" class="ref-btn">Test standard photo</button>
 <output id="regularReport" aria-live="polite" style="display:block;white-space:pre-line;margin-top:8px"></output>
 <img id="regularPreview" alt="Standard photo test" style="display:none;max-width:100%;border-radius:12px">
@@ -2064,11 +2064,16 @@ var REP_PROXY='https://faceswap.the-savage2727.workers.dev';
 var mergeOn=function(){try{return !!(S.repKey&&localStorage.getItem('merge_face'))}catch(e){return false}};
 
 async function repUpload(dataUrl,job){
-var blob=d2b(dataUrl);
+var blob=d2b(dataUrl),r;
+for(var up=0;up<4;up++){
 var form=new FormData();
 form.append('content',blob,'image.jpg');
-var r=await job.fetch(REP_PROXY+'/v1/files',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey},body:form});
+r=await job.fetch(REP_PROXY+'/v1/files',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey},body:form});
+if(r.status!==429||up===3)break;
+st('Upload rate limited, waiting '+(10*(up+1))+'s...');await job.wait(10000*(up+1));
+}
 if(!r.ok)throw new Error('Upload failed: '+r.status);
+if(job.error==='Rate limited (429)')job.error='';
 var j=await r.json();
 return j.urls&&j.urls.get?j.urls.get:j.url;
 }
@@ -2710,7 +2715,7 @@ function standardOptions(){
   var opts={};
   ['regularChat','regularReference','regularBody','regularMerge'].forEach(function(id){
     var box=gid(id);
-    box.checked=id==='regularReference';
+    box.checked=id==='regularReference'||id==='regularMerge';
     try{
       const saved=localStorage.getItem('photo.'+id);
       if(saved!==null)box.checked=saved==='1';
@@ -2745,8 +2750,8 @@ async function standardPhoto(desc,index,job){
   var button=gid('regularTest'),preview=gid('regularPreview'),report=gid('regularReport');
   if(test&&button.disabled)return;
   if(test){button.disabled=true;preview.style.display='none';preview.removeAttribute('src')}
-  var want=regular.regularMerge.checked,body=regular.regularBody.checked;
-  var provider='Not started',face='Not sent',shape='Not sent',merge=want?'Pending':'Off';
+  var asked=regular.regularMerge.checked,want=asked&&mergeOn(),body=regular.regularBody.checked;
+  var provider='Not started',face='Not sent',shape='Not sent',merge=want?'Pending':asked?'Skipped · save a face and Replicate key':'Off';
   var run=String(++standardPhoto.sequence);
   report.dataset.run=run;
   function show(message){
@@ -2759,7 +2764,6 @@ async function standardPhoto(desc,index,job){
     var useVeniceEdit=reference&&!S.falKey&&S.veniceKey;
     if(reference&&!S.falKey&&!S.veniceKey)throw Error('Save a fal.ai key or Venice key first.');
     if(!reference&&(!S.loraUrl||!S.falKey))throw Error('Save a face LoRA URL and fal.ai key first.');
-    if(want&&!mergeOn())throw Error('Save a face and Replicate key or turn off standard face merge.');
     const angle=everydayPose(desc),scene=photoScene(desc,index);
     let request;
     let endpoint=FAL_GEN;
@@ -2806,9 +2810,11 @@ async function standardPhoto(desc,index,job){
     await verify(du);
     if(want||useVeniceEdit){
       phase='Merge';merge='Running';show('Merging');
-      du=await mergeFace(du,true,job);
-      if(!du)throw Error('No merged image returned.');
-      await verify(du);merge='Succeeded';
+      var mergedDu=await mergeFace(du,true,job);
+      if(mergedDu){
+        try{await verify(mergedDu);du=mergedDu;merge='Succeeded'}
+        catch(badMerge){job.check();job.partial=true;merge='Failed · original kept'}
+      }else{job.partial=true;merge='Failed · original kept'}
     }
     job.saving();photoRatings.tag(du,angle);
     if(test){preview.src=du;preview.style.display='block';job.done();show('Ready');return}
