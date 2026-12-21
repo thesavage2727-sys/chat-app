@@ -877,6 +877,21 @@ b+=lifeSec('Her life today',(S.life&&S.life.items)?S.life.items.map(esc).join('<
 b+=lifeSec('Recent diary',S.journal?Object.keys(S.journal).sort().slice(-5).reverse().map(function(k){return '<span style="color:#888">'+k+'</span> '+esc(S.journal[k])}).join('<br>'):'Nothing yet');
 var mo=new Date().toISOString().slice(0,7),u=(S.usage&&S.usage[mo])||{};
 var Tn=S.train||{good:[],bad:[],fix:[]};b+=lifeSec('Training','👍 '+(Tn.good||[]).length+' liked · ✏️ '+(Tn.fix||[]).length+' fixed · 👎 '+(Tn.bad||[]).length+' disliked<div style="color:#777;font-size:12px;margin-top:4px">Press and hold any of her texts to rate or fix it.</div><button class="ref-btn" id="trClear" type="button" style="margin-top:8px">Clear training</button>');b+=lifeSec('Spending this month','Texts: '+(u.texts||0)+' AI calls<br>Selfies (fal): '+(u.falImages||0)+'<br>Venice pictures: '+(u.veniceImages||0)+'<br>Videos: '+(u.videos||0)+'<br>Voice notes: '+(u.voice||0)+'<div id="lfBal" style="margin-top:8px;color:#aaa">Checking balances...</div><div style="color:#777;font-size:12px;margin-top:6px">Counts are from this phone only. fal has no balance lookup, so check fal.ai/dashboard/billing.</div>');
+// --- DEBUG PANEL: see all her internal states ---
+var dbg='<div style="font-size:13px;color:#aaa">';
+dbg+='<b>Activity:</b> '+(S.doing&&S.doing.text?esc(S.doing.text)+' ('+Math.round((Date.now()-(S.doing.at||0))/60000)+'m ago)':'none')+'<br>';
+dbg+='<b>Place:</b> '+(S.doing&&S.doing.place?esc(S.doing.place):'home')+'<br>';
+dbg+='<b>Mood:</b> '+esc(todayMood())+'<br>';
+dbg+='<b>Energy:</b> '+esc(bs.energy)+'<br>';
+dbg+='<b>Money:</b> '+(S.money?esc(S.money.vibe):'unknown')+'<br>';
+dbg+='<b>Body:</b> '+(bs.onPeriod?'period ':'')+( bs.pms?'PMS ':'' )+(bs.gymRecent?'post-gym ':'')+'soreness from: '+(workNow()||workShift()?'work ':'')+'<br>';
+dbg+='<b>Closeness:</b> '+Math.round(S.close||0)+'/100 ('+esc(closeLevel())+')<br>';
+var fups=(S.followups||[]).length;dbg+='<b>Follow-ups pending:</b> '+fups+(fups?(' — '+S.followups.map(function(f){var d=Math.ceil((f.due-Date.now())/86400000);return esc(f.what)+' ('+d+'d)'}).join(', ')):'')+'<br>';
+var prefs=S.preferences?Object.keys(S.preferences).length:0;dbg+='<b>Preferences tracked:</b> '+prefs+'<br>';
+var ints=(S.doing&&S.doing.interests)||[];dbg+='<b>Interests:</b> '+(ints.length?ints.map(esc).join(', '):'none yet')+'<br>';
+var rcl=(S.rcLog||[]).length;dbg+='<b>Reality check catches:</b> '+rcl+(rcl?' (latest: '+esc((S.rcLog[S.rcLog.length-1]||{}).original||'').slice(0,60)+'… → '+esc((S.rcLog[S.rcLog.length-1]||{}).rewritten||'').slice(0,60)+'…)':'')+'<br>';
+dbg+='</div>';
+b+=lifeSec('🔧 Debug panel',dbg);
 $('lifeBody').innerHTML=b;
 $('trClear').onclick=function(){if(confirm('Clear all of her training (likes, fixes and dislikes)?')){S.train={good:[],bad:[],fix:[]};save();lifeRender()}};$('lfSave').onclick=function(){S.persona=$('lfPersona').value.trim()||null;S.goals=$('lfGoals').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts=S.facts||{him:[],her:[],dates:[]};S.facts.her=$('lfHer').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts.him=$('lfHim').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);save();this.textContent='Saved';var t=this;setTimeout(function(){t.textContent='Save changes'},1500)};
 lifeBalances()}
