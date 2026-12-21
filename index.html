@@ -2322,8 +2322,8 @@ var POSES_SPICY=[
 ];
 
 gpV=async function(desc,mi2,p,faceless,job){
-if(!S.veniceKey&&!S.repKey)return;var mg=mergeOn();
-if(job.photo.active&&mg&&S.loraUrl){
+if(!S.veniceKey&&!S.falKey)return;var mg=mergeOn();
+if(job.photo.active&&S.falKey){
 var dl=job.photo.desc.toLowerCase();
 var cl=S.close||0;
 var maxTier=cl<25?1:cl<60?2:cl<80?3:4;
@@ -2390,7 +2390,6 @@ var KEYWORDS=[
 [/washing.*machine|laundry|dryer|vibrat/i,'laundry'],
 [/scissor|legs.*scissor|legs.*cross.*nude/i,'scissors']
 ];
-// Prefer concrete settings and actions over framing or general posture.
 const generic=new Set(['mirror','lying','sitting','kneeling','leaning','shoulder','closeup','shower','poolside','behindglass','stretching','robe','peekaboo','nude','riding','spreadlegs','touchingself','oncouch','backarched','kitchencounter']);
 KEYWORDS.sort((a,b)=>Number(generic.has(a[1]))-Number(generic.has(b[1])));
 var pickedPose;
@@ -2409,65 +2408,174 @@ pickedPose=avail[Math.floor(Math.random()*avail.length)];
 S._lastPoses.push(pickedPose.id);
 if(S._lastPoses.length>4)S._lastPoses.shift();
 }
-var mirrorHint=pickedPose.p;
-var lp='raw photorealistic iPhone photo of ohwx woman, '+BODY_SFW+', face visible, looking at camera, head in frame, '+mirrorHint+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', wearing '+currentOutfit()+', amateur iPhone photo, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
+
+// ── STEP 1: Generate clothed base body using Form07 reference ──
+// Uses fal.ai Kontext to edit formViews[0] into the right pose/setting
+// while keeping the body consistent. Outfit forced to SFW for this step.
+var scene=photoScene(desc);
+var sfwOutfit=currentOutfit();
+// If the current outfit is lingerie, force casual for the Kontext base
+if(WARDROBE.lingerie&&WARDROBE.lingerie.includes(sfwOutfit))sfwOutfit='casual shirt and jeans';
+
+var kontextPrompt=[
+  'Edit the reference photo of the same adult woman.',
+  'Preserve her proportions, tan skin and freckles.',
+  'Keep her fully clothed, face visible.',
+  'Natural phone photograph.',
+  scene?.angle||'',
+  pickedPose.p.replace(/\bnude\b|\bnaked\b|\bbare\b|\btopless\b|\bexposed\b|\bnipple\b|\bbreast\b|\bass\b|\bthong\b/gi,'standing naturally'),
+  'Fully dressed in '+sfwOutfit
+].filter(Boolean).join(' ');
+
+st('Step 1: Building consistent body from Form07...');
+var baseImage;
+try{
+  var kontextRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{
+    method:'POST',
+    headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},
+    body:JSON.stringify({
+      image_url:formViews[0],
+      prompt:kontextPrompt,
+      output_format:'jpeg',
+      sync_mode:true
+    })
+  });
+  if(!kontextRes.ok)throw Error('Kontext HTTP '+kontextRes.status);
+  var kontextData=await kontextRes.json();
+  if(kontextData.has_nsfw_concepts&&kontextData.has_nsfw_concepts[0])throw Error('Kontext safety block');
+  var kontextUrl=kontextData.images&&kontextData.images[0]&&kontextData.images[0].url;
+  if(!kontextUrl)throw Error('No Kontext image returned');
+  if(!kontextUrl.startsWith('data:image/')){
+    var kontextBlob=await(await job.fetch(kontextUrl)).blob();
+    baseImage=await toData(kontextBlob);
+  }else{
+    baseImage=kontextUrl;
+  }
+  // Verify the image loads
+  var testImg=new Image();testImg.src=baseImage;await testImg.decode();
+  st('Step 1 done. Consistent body generated.');
+}catch(e){
+  job.check();
+  st('Form07 base failed: '+e.message+'. Falling back to text-to-image...');
+  baseImage=null;
+}
+
+// ── STEP 2: Apply spicy changes via Venice image editor ──
+if(baseImage&&S.veniceKey){
+  st('Step 2: Applying scene via Venice editor...');
+  try{
+    var base64Data=baseImage.split(',')[1];
+    var editPrompt=[
+      pickedPose.p,
+      S.charAppear?S.charAppear.slice(0,300):'',
+      desc.slice(0,300),
+      'amateur iPhone photo, natural lighting, intimate framing'
+    ].filter(Boolean).join(', ');
+
+    var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{
+      method:'POST',
+      headers:{
+        'Authorization':'Bearer '+S.veniceKey,
+        'Content-Type':'application/json'
+      },
+      body:JSON.stringify({
+        model:'qwen-edit-uncensored',
+        prompt:editPrompt,
+        image:'data:image/jpeg;base64,'+base64Data,
+        safe_mode:false,
+        enhance_prompt:true
+      })
+    });
+
+    if(!editRes.ok){
+      var errText=await editRes.text().catch(()=>'');
+      throw Error('Venice edit HTTP '+editRes.status+': '+errText.slice(0,120));
+    }
+
+    var du;
+    var editContentType=editRes.headers.get('content-type')||'';
+    if(editContentType.includes('image')){
+      du=await toData(await editRes.blob());
+    }else{
+      var editData=await editRes.json();
+      if(editData.images&&editData.images[0]){
+        du='data:image/png;base64,'+editData.images[0];
+      }else if(editData.image){
+        du=editData.image.startsWith('data:')?editData.image:'data:image/png;base64,'+editData.image;
+      }else{
+        throw Error('No image in Venice response');
+      }
+    }
+
+    // Verify result
+    var verifyImg=new Image();verifyImg.src=du;await verifyImg.decode();
+    job.check();
+
+    // Face merge if enabled
+    if(mg){
+      st('Merging face...');
+      var merged=await mergeFace(du,false,job);
+      if(merged)du=merged;
+      else if(faceless)du=await cropTop(du,0.33);
+    }else if(faceless){
+      du=await cropTop(du,0.33);
+    }
+
+    job.saving();
+    await storeChatPhoto(job,du);
+    job.done();st('');
+    return;
+  }catch(e){
+    job.check();
+    st('Venice edit failed: '+e.message+'. Falling back...');
+  }
+}
+
+// ── FALLBACK: Original text-to-image pipeline ──
+// If Form07+Venice edit failed, fall back to the original approach
+var mirrorHint=pickedPose?pickedPose.p:'selfie, looking at camera';
+var lp='raw photorealistic iPhone photo of ohwx woman, '+BODY_SFW+', face visible, looking at camera, head in frame, '+mirrorHint+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', wearing '+sfwOutfit+', amateur iPhone photo, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
+
 if(S.falKey){
 try{
-st('Generating with LoRA...');
+st('Fallback: Generating with LoRA...');
 var lr=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:lp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});
 var ld=await lr.json();
 if(ld.images&&ld.images[0]&&ld.images[0].url&&!(ld.has_nsfw_concepts&&ld.has_nsfw_concepts[0])){
 var bl=await (await job.fetch(ld.images[0].url)).blob();
-var du=await toData(bl);
+var du2=await toData(bl);
 job.saving();
-await storeChatPhoto(job,du);
-
-
+await storeChatPhoto(job,du2);
 job.done();st('');return;
 }
 st('fal.ai blocked, trying Replicate...');
 }catch(e){job.check();st('fal error: '+e.message+', trying Replicate...')}
 }
 if(S.repKey){
-var du2=await repLoRA(lp,job);
-if(du2){
+var du3=await repLoRA(lp,job);
+if(du3){
 job.saving();
-await storeChatPhoto(job,du2);
-
-
+await storeChatPhoto(job,du3);
 job.done();st('');return;
 }
 st('Replicate LoRA failed, falling back to Venice...');
 }
 }
+
+// ── Venice text-to-image (last resort) ──
 if(!S.veniceKey)return;
-/* When form07 reference is on and the photo is SFW, try Venice image-edit with the form07 body first */
-if(!faceless&&regular&&regular.regularReference&&regular.regularReference.checked&&ordinaryPhoto(desc)){
-  try{
-    var veScene=photoScene(desc,mi2),veOutfit=veScene?.outfit||currentOutfit();
-    var veOutfitText=WARDROBE.lingerie.includes(veOutfit)?'casual shirt and jeans':veOutfit;
-    var vePrompt=['Edit the reference photo of the same adult woman. Preserve her proportions, tan skin and freckles. Keep her fully clothed, face visible. Natural phone photograph.',veScene?.angle||everydayPose(desc),desc.slice(0,300),'Fully dressed in '+veOutfitText].filter(Boolean).join(' ');
-    var veDu=await veniceEdit(formViews[0],vePrompt,job);
-    if(veDu){
-      job.check();
-      {var vo=await mergeFace(veDu,true,job);veDu=vo||veDu}
-      job.saving();await storeChatPhoto(job,veDu);job.done();return;
-    }
-  }catch(ve){}
-}
 if(mg)p=BODY_SFW+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', wearing '+currentOutfit()+', amateur iPhone selfie, close-up portrait, face and upper body, looking at camera, head fully in frame, beautiful face with clear features, eye contact, natural lighting, slightly blurry phone camera, imperfect framing';
 try{
 var veniceBody={model:mg?'flux-2-max':S.imgModel,prompt:p,seed:FACE_SEED,height:1024,width:768};
 var r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify(veniceBody)});
 var d=await r.json();
 if(!(d.images&&d.images[0])){st('venice: '+JSON.stringify(d).slice(0,140));return}
-var du='data:image/jpeg;base64,'+d.images[0];
+var du4='data:image/jpeg;base64,'+d.images[0];
 job.check();
-try{localStorage.setItem('merge_lastBody',du)}catch(e){}
-if(mg){var o=await mergeFace(du,false,job);du=o||(faceless?await cropTop(du,0.33):du)}else if(faceless){du=await cropTop(du,0.33)}
+try{localStorage.setItem('merge_lastBody',du4)}catch(e){}
+if(mg){var o=await mergeFace(du4,false,job);du4=o||(faceless?await cropTop(du4,0.33):du4)}else if(faceless){du4=await cropTop(du4,0.33)}
 job.saving();
-await storeChatPhoto(job,du);
-
+await storeChatPhoto(job,du4);
 job.done();
 }catch(e){if(!job.reason)console.warn('Photo request failed')}
 };
