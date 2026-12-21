@@ -898,32 +898,56 @@ if(!S.veniceKey&&!S.repKey)return;var mg=mergeOn();
 if(mg&&S.loraUrl){
 var POSES_SPICY=[
 {id:'arms',p:'arms length selfie, head shoulders and upper body visible, holding phone in one hand'},
+{id:'arms_x',p:'arms length selfie, topless, bare breasts visible, holding phone in one hand, confident smirk, bedroom'},
 {id:'high',p:'high angle selfie, phone held above looking up at camera, shot from above, foreshortened body'},
+{id:'high_x',p:'high angle selfie, phone held above, looking up with mouth open, cleavage or bare chest prominent from above, shot looking down body'},
 {id:'back',p:'selfie from a bit further back, head to waist visible, one arm extended holding phone'},
+{id:'back_x',p:'selfie from a bit further back, fully nude, head to thighs visible, one arm extended holding phone, nothing hidden'},
 {id:'mirror',p:'mirror selfie, full body reflected in bedroom mirror, phone covering part of face'},
+{id:'mirror_x',p:'mirror selfie, fully nude in bedroom mirror, phone covering part of face, bare body head to toe reflected, confident stance'},
 {id:'lying',p:'lying down selfie, phone held above face looking up, hair spread out on pillow, shot from above'},
+{id:'lying_x',p:'lying down nude selfie, phone held above, legs parted, hair spread on pillow, body fully visible from above, hand resting on inner thigh'},
 {id:'shoulder',p:'over the shoulder selfie, looking back at camera, body turned away'},
+{id:'shoulder_x',p:'over the shoulder selfie, looking back at camera, bare back and ass visible, nothing on, glancing back seductively'},
 {id:'sitting',p:'sitting selfie, sitting on edge of bed, phone in hand, looking at camera'},
+{id:'sitting_x',p:'sitting nude on edge of bed, legs slightly apart, phone in hand, breasts visible, leaning forward, inviting expression'},
 {id:'kneeling',p:'kneeling on bed selfie, phone held at chest level, looking down at camera'},
+{id:'kneeling_x',p:'kneeling nude on bed, knees apart, phone held at chest level, looking down at camera, body fully exposed, hand on thigh'},
 {id:'leaning',p:'leaning against wall or doorframe, phone in one hand, casual pose, hip cocked'},
+{id:'leaning_x',p:'leaning nude against doorframe, one leg bent, hip cocked, hand trailing down stomach, phone in other hand, sultry look'},
 {id:'closeup',p:'close-up selfie of chest and face, one hand on breast, looking at camera with a smirk, intimate framing'},
+{id:'closeup_x',p:'close-up selfie, hand squeezing bare breast, nipple between fingers, biting lip, looking at camera, extreme intimate framing'},
 {id:'shirtup',p:'selfie pulling shirt up with one hand, one breast exposed, other hand holding phone, playful expression'},
+{id:'shirtup_x',p:'selfie shirt pulled up over both breasts, bare tits out, other hand pulling panties to the side, phone propped, naughty grin'},
 {id:'shower',p:'wet soapy selfie in shower, water and suds on skin, steamy mirror or glass, holding phone up, hair wet'},
+{id:'shower_x',p:'wet nude shower selfie, soapy hands sliding over breasts and between legs, water running down body, steamy glass, flushed skin, mouth open'},
 {id:'biting',p:'selfie biting lip, looking at camera, chest prominent in frame, one hand near collarbone, intimate close-up'},
+{id:'biting_x',p:'selfie biting lip hard, bare chest in frame, one hand pinching nipple, looking at camera with lust, flushed cheeks, intimate close-up'},
 {id:'bedmessy',p:'messy bed selfie, tangled sheets, lying on stomach propped on elbows, looking up at phone, hair messy'},
+{id:'bedmessy_x',p:'messy bed selfie, nude on stomach, ass up slightly, sheet draped across lower back barely covering, looking back at phone, freshly fucked hair'},
 {id:'towel',p:'fresh out of shower, towel barely wrapped, holding phone in bathroom mirror, damp skin, steam on mirror'},
+{id:'towel_x',p:'towel dropped to the floor, standing nude in bathroom mirror, damp skin glistening, one hand in wet hair, phone in other hand, everything visible'},
 {id:'behindglass',p:'pressed against glass shower door or window, phone held to the side, condensation and fog on glass, body partially obscured'},
 {id:'boobsglass',p:'breasts pressed flat against glass shower door, nipples visible through condensation, phone held to the side, steamy bathroom, skin fogged and wet'},
 {id:'assglass',p:'ass pressed against glass shower door, looking back over shoulder at camera, wet skin, condensation outlining curves, phone in hand, steamy bathroom'},
 {id:'stretching',p:'morning stretch in bed, arms above head, back arched, shirt riding up exposing stomach, phone propped on mattress, lazy morning light'},
+{id:'stretching_x',p:'morning stretch in bed nude, arms above head, back arched, breasts lifted, legs tangled in sheets, phone propped on mattress, lazy golden light on bare skin'},
 {id:'onknees',p:'on all fours on the bed, phone on the mattress in front, looking down into camera, hair hanging down, intimate angle from below'},
+{id:'onknees_x',p:'on all fours nude on bed, phone on mattress in front, breasts hanging down, ass raised behind, looking into camera with parted lips, hair curtaining face'},
 {id:'poolside',p:'wet skin glistening, sitting on edge of pool or bathtub with feet in water, phone held at arms length, water droplets on body'},
+{id:'poolside_x',p:'nude at edge of bathtub, wet skin glistening, legs open with feet in water, phone at arms length, water droplets on breasts and thighs, steam rising'},
 {id:'gettingdressed',p:'mid getting dressed, one leg in jeans or pulling on a shirt, candid caught off guard moment, messy room background'},
+{id:'gettingdressed_x',p:'caught completely naked mid getting dressed, holding panties in one hand not yet on, surprised playful expression, bare everything, phone grabbed quickly'},
 {id:'peekaboo',p:'peeking out from behind a door or curtain, only part of body visible, playful teasing expression, one eye and smile showing'},
+{id:'peekaboo_x',p:'peeking nude from behind door, one bare breast and hip visible, hand between legs just out of frame, teasing smile, daring the camera'},
 {id:'backarched',p:'lying face up on bed, back arched, phone held above at arms length, hair fanned out on sheets, body curved'},
+{id:'backarched_x',p:'lying nude face up on bed, back deeply arched, breasts pointing up, one hand gripping sheets, legs apart, phone held above, hair fanned out, ecstatic expression'},
 {id:'overbed',p:'standing at foot of bed looking down at phone on the sheets, shot from below looking up, body framed above'},
+{id:'overbed_x',p:'standing nude at foot of bed, shot from below looking up between legs, body towering above phone on sheets, dominant angle, hand on hip'},
 {id:'robe',p:'loosely tied robe falling off one shoulder, holding phone, casual morning after vibe, soft bedroom light, relaxed expression'},
+{id:'openrobe',p:'robe hanging fully open, nothing underneath, one hand holding phone, other hand on inner thigh, standing in doorway'},
 {id:'tanlines',p:'showing tan lines, pulling strap to the side, sun kissed skin, golden hour outdoor light or window light, warm tones'},
+{id:'tanlines_x',p:'nude showing tan lines everywhere, pale untanned breasts and bikini area contrasting bronzed skin, golden hour light, hand tracing tan line on hip'},
 {id:'topless',p:'topless selfie, bare breasts exposed, holding phone with one hand, other arm relaxed at side, confident expression, bedroom lighting'},
 {id:'bentover',p:'bent over selfie, looking back at camera over shoulder, ass prominent in frame, arched back, phone held behind, tight underwear or thong'},
 {id:'spreadlegs',p:'lying on bed with legs spread, phone held between knees looking up at face and body, sheets tangled, intimate POV'},
@@ -933,48 +957,69 @@ var POSES_SPICY=[
 {id:'touchingself',p:'lying back on bed, one hand between thighs, other holding phone above, biting lip, eyes half closed, intimate selfie'},
 {id:'nude',p:'fully nude selfie in bathroom mirror, hand on hip, confident pose, bare skin head to toe, steam on mirror edges'},
 {id:'assup',p:'face down ass up on bed, looking back at camera, phone on mattress behind, back arched deeply, sheets bunched'},
-{id:'openrobe',p:'robe hanging fully open, nothing underneath, one hand holding phone, other hand on inner thigh, standing in doorway'},
 {id:'wetshirt',p:'wet white t-shirt clinging to body, nipples visible through fabric, water dripping, holding phone, freshly splashed'},
 {id:'pantiepull',p:'thumbs hooked in panties pulling them down on one side, hip bone exposed, teasing selfie, looking at camera with lip bite'},
 {id:'afterorgasm',p:'post-orgasm selfie, flushed skin, messy hair stuck to forehead, sweaty glow, satisfied lazy smile, lying in tangled sheets, blissed out expression'}
 ];
 var dl=desc.toLowerCase();
 var pickedPose;
-if(/mirror/i.test(dl))pickedPose=POSES_SPICY[3];
-else if(/lying|laying|bed.*down|on.*(back|stomach)/i.test(dl))pickedPose=POSES_SPICY[4];
-else if(/sitting|sat|edge|couch/i.test(dl))pickedPose=POSES_SPICY[6];
-else if(/kneeling|knees/i.test(dl))pickedPose=POSES_SPICY[7];
-else if(/leaning|standing|doorway/i.test(dl))pickedPose=POSES_SPICY[8];
-else if(/behind|shoulder|back.*camera|from behind/i.test(dl))pickedPose=POSES_SPICY[5];
-else if(/shower|bath|soapy|wet/i.test(dl))pickedPose=POSES_SPICY[11];
-else if(/towel|fresh out|just got out/i.test(dl))pickedPose=POSES_SPICY[14];
-else if(/close.?up|holding.*breast|grabbing/i.test(dl))pickedPose=POSES_SPICY[9];
-else if(/pull.*up|lift.*shirt|flash/i.test(dl))pickedPose=POSES_SPICY[10];
-else if(/boobs.*glass|tits.*glass|breast.*glass|pressed.*glass.*boob/i.test(dl))pickedPose=POSES_SPICY[16];
-else if(/ass.*glass|butt.*glass|pressed.*glass.*ass/i.test(dl))pickedPose=POSES_SPICY[17];
-else if(/glass|fog|condensation|pressed/i.test(dl))pickedPose=POSES_SPICY[15];
-else if(/stretch|morning|arched.*bed/i.test(dl))pickedPose=POSES_SPICY[18];
-else if(/all fours|hands and knees|crawl/i.test(dl))pickedPose=POSES_SPICY[19];
-else if(/pool|tub|swim|water/i.test(dl))pickedPose=POSES_SPICY[20];
-else if(/getting dressed|changing|putting on/i.test(dl))pickedPose=POSES_SPICY[21];
-else if(/peek|hiding|behind.*door|curtain/i.test(dl))pickedPose=POSES_SPICY[22];
-else if(/arch.*back|face up|curved/i.test(dl))pickedPose=POSES_SPICY[23];
-else if(/above|looking down|standing over/i.test(dl))pickedPose=POSES_SPICY[24];
-else if(/robe|morning after|silk/i.test(dl))pickedPose=POSES_SPICY[25];
-else if(/tan.?line|strap|sun/i.test(dl))pickedPose=POSES_SPICY[26];
-else if(/topless|top off|shirt off|bare.*breast|tits out/i.test(dl))pickedPose=POSES_SPICY[27];
-else if(/bent over|bend over|from behind.*ass/i.test(dl))pickedPose=POSES_SPICY[28];
-else if(/spread|legs.*open|between.*legs/i.test(dl))pickedPose=POSES_SPICY[29];
-else if(/hand.*bra|covering.*breast|teasing/i.test(dl))pickedPose=POSES_SPICY[30];
-else if(/thong|ass.*mirror|booty/i.test(dl))pickedPose=POSES_SPICY[31];
-else if(/straddle|riding|pillow/i.test(dl))pickedPose=POSES_SPICY[32];
-else if(/touch.*self|touching|finger|masturbat/i.test(dl))pickedPose=POSES_SPICY[33];
-else if(/nude|naked|nothing on|bare.*all/i.test(dl))pickedPose=POSES_SPICY[34];
-else if(/ass.*up|face.*down|doggy/i.test(dl))pickedPose=POSES_SPICY[35];
-else if(/open.*robe|robe.*open|nothing under/i.test(dl))pickedPose=POSES_SPICY[36];
-else if(/wet.*shirt|see.*through|cling/i.test(dl))pickedPose=POSES_SPICY[37];
-else if(/pull.*panties|pulling.*down|underwear.*off/i.test(dl))pickedPose=POSES_SPICY[38];
-else if(/after.*orgasm|post.*orgasm|just came|finished|bliss/i.test(dl))pickedPose=POSES_SPICY[39];
+if(/boobs.*glass|tits.*glass|breast.*glass|pressed.*glass.*boob/i.test(dl))pickedPose=POSES_SPICY[31];
+else if(/ass.*glass|butt.*glass|pressed.*glass.*ass/i.test(dl))pickedPose=POSES_SPICY[32];
+else if(/glass|fog|condensation|pressed/i.test(dl))pickedPose=POSES_SPICY[30];
+else if(/mirror.*nude|naked.*mirror/i.test(dl))pickedPose=POSES_SPICY[7];
+else if(/mirror/i.test(dl))pickedPose=POSES_SPICY[6];
+else if(/lying.*nude|naked.*bed.*down|nude.*on.*(back|stomach)/i.test(dl))pickedPose=POSES_SPICY[9];
+else if(/lying|laying|bed.*down|on.*(back|stomach)/i.test(dl))pickedPose=POSES_SPICY[8];
+else if(/sitting.*nude|naked.*sitting/i.test(dl))pickedPose=POSES_SPICY[13];
+else if(/sitting|sat|edge|couch/i.test(dl))pickedPose=POSES_SPICY[12];
+else if(/kneeling.*nude|naked.*kneel/i.test(dl))pickedPose=POSES_SPICY[15];
+else if(/kneeling|knees/i.test(dl))pickedPose=POSES_SPICY[14];
+else if(/leaning.*nude|naked.*lean|naked.*door/i.test(dl))pickedPose=POSES_SPICY[17];
+else if(/leaning|standing|doorway/i.test(dl))pickedPose=POSES_SPICY[16];
+else if(/behind.*nude|shoulder.*naked|bare.*back.*behind/i.test(dl))pickedPose=POSES_SPICY[11];
+else if(/behind|shoulder|back.*camera|from behind/i.test(dl))pickedPose=POSES_SPICY[10];
+else if(/shower.*nude|naked.*shower|shower.*finger/i.test(dl))pickedPose=POSES_SPICY[23];
+else if(/shower|bath|soapy|wet/i.test(dl))pickedPose=POSES_SPICY[22];
+else if(/towel.*drop|towel.*off|drop.*towel/i.test(dl))pickedPose=POSES_SPICY[29];
+else if(/towel|fresh out|just got out/i.test(dl))pickedPose=POSES_SPICY[28];
+else if(/close.?up.*nipple|squeeze.*breast|pinch/i.test(dl))pickedPose=POSES_SPICY[19];
+else if(/close.?up|holding.*breast|grabbing/i.test(dl))pickedPose=POSES_SPICY[18];
+else if(/flash.*both|both.*tits|panties.*side/i.test(dl))pickedPose=POSES_SPICY[21];
+else if(/pull.*up|lift.*shirt|flash/i.test(dl))pickedPose=POSES_SPICY[20];
+else if(/bite.*nipple|pinch.*nipple|lust/i.test(dl))pickedPose=POSES_SPICY[25];
+else if(/biting|bite.*lip/i.test(dl))pickedPose=POSES_SPICY[24];
+else if(/messy.*nude|naked.*messy|fucked/i.test(dl))pickedPose=POSES_SPICY[27];
+else if(/messy.*bed|tangled/i.test(dl))pickedPose=POSES_SPICY[26];
+else if(/stretch.*nude|naked.*stretch/i.test(dl))pickedPose=POSES_SPICY[34];
+else if(/stretch|morning|arched.*bed/i.test(dl))pickedPose=POSES_SPICY[33];
+else if(/all fours.*nude|naked.*all fours|crawl.*naked/i.test(dl))pickedPose=POSES_SPICY[36];
+else if(/all fours|hands and knees|crawl/i.test(dl))pickedPose=POSES_SPICY[35];
+else if(/pool.*nude|naked.*pool|bath.*nude|naked.*bath/i.test(dl))pickedPose=POSES_SPICY[38];
+else if(/pool|tub|swim|water/i.test(dl))pickedPose=POSES_SPICY[37];
+else if(/caught.*naked|naked.*caught|undress.*caught/i.test(dl))pickedPose=POSES_SPICY[40];
+else if(/getting dressed|changing|putting on/i.test(dl))pickedPose=POSES_SPICY[39];
+else if(/peek.*nude|peek.*naked|peek.*between/i.test(dl))pickedPose=POSES_SPICY[42];
+else if(/peek|hiding|behind.*door|curtain/i.test(dl))pickedPose=POSES_SPICY[41];
+else if(/arch.*nude|arch.*naked|arch.*ecsta/i.test(dl))pickedPose=POSES_SPICY[44];
+else if(/arch.*back|face up|curved/i.test(dl))pickedPose=POSES_SPICY[43];
+else if(/above.*nude|below.*nude|dominant|tower/i.test(dl))pickedPose=POSES_SPICY[46];
+else if(/above|looking down|standing over/i.test(dl))pickedPose=POSES_SPICY[45];
+else if(/open.*robe|robe.*open|nothing under/i.test(dl))pickedPose=POSES_SPICY[48];
+else if(/robe|morning after|silk/i.test(dl))pickedPose=POSES_SPICY[47];
+else if(/tan.*nude|naked.*tan|tan.*everything/i.test(dl))pickedPose=POSES_SPICY[50];
+else if(/tan.?line|strap|sun/i.test(dl))pickedPose=POSES_SPICY[49];
+else if(/topless|top off|shirt off|bare.*breast|tits out/i.test(dl))pickedPose=POSES_SPICY[51];
+else if(/bent over|bend over|from behind.*ass/i.test(dl))pickedPose=POSES_SPICY[52];
+else if(/spread|legs.*open|between.*legs/i.test(dl))pickedPose=POSES_SPICY[53];
+else if(/hand.*bra|covering.*breast|teasing/i.test(dl))pickedPose=POSES_SPICY[54];
+else if(/thong|ass.*mirror|booty/i.test(dl))pickedPose=POSES_SPICY[55];
+else if(/straddle|riding|pillow/i.test(dl))pickedPose=POSES_SPICY[56];
+else if(/touch.*self|touching|finger|masturbat/i.test(dl))pickedPose=POSES_SPICY[57];
+else if(/nude|naked|nothing on|bare.*all/i.test(dl))pickedPose=POSES_SPICY[58];
+else if(/ass.*up|face.*down|doggy/i.test(dl))pickedPose=POSES_SPICY[59];
+else if(/wet.*shirt|see.*through|cling/i.test(dl))pickedPose=POSES_SPICY[60];
+else if(/pull.*panties|pulling.*down|underwear.*off/i.test(dl))pickedPose=POSES_SPICY[61];
+else if(/after.*orgasm|post.*orgasm|just came|finished|bliss/i.test(dl))pickedPose=POSES_SPICY[62];
 else{
 S._lastPoses=S._lastPoses||[];
 var avail=POSES_SPICY.filter(function(p){return S._lastPoses.indexOf(p.id)<0});
