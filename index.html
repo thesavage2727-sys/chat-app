@@ -2887,7 +2887,7 @@ job.saving();if(output){output.src=du;output.style.display='block'}job.done();
 }catch(e){message('Error: '+(job.reason||job.error||e.message))}
 }
 if(test)test.onclick=()=>photoJobs.run('merge','Test merge',async job=>{
-if(gid('mergeMode').value==='venice')return veniceFormTest(job);
+if(S.falKey&&S.veniceKey)return veniceFormTest(job);
 if(gid('mergeMode').value!=='original')return formTest(job,false);
 try{
 var im=gid('mergeTestImg');if(im)im.style.display='none';
