@@ -2120,7 +2120,7 @@ st('Merging... ('+tm.name+': '+pj.status+')');
 if(got)break;
 }
 throw new Error('Timed out');
-}catch(e){job.check();job.partial=true;job.error=job.error||(/timed out/i.test(e.message)?'Timed out':'Merge failed');st('merge: '+job.error);return null}
+}catch(e){console.error('[mergeFace] error:',e);job.check();job.partial=true;job.error=job.error||(/timed out/i.test(e.message)?'Timed out':'Merge failed: '+e.message);st('merge: '+job.error);return null}
 };
 
 var REP_TICKETS='rep_pending_pics';
@@ -2902,11 +2902,13 @@ var editCT=editRes.headers.get('content-type')||'';
 if(editCT.includes('image')){du=await toData(await editRes.blob())}else{var ed=await editRes.json();if(ed.images&&ed.images[0])du='data:image/png;base64,'+ed.images[0];else if(ed.image)du=ed.image.startsWith('data:')?ed.image:'data:image/png;base64,'+ed.image;else throw Error('No image in Venice response')}
 var verImg=new Image();verImg.src=du;await verImg.decode();
 var hasFace=!!localStorage.getItem('merge_face'),hasRep=!!S.repKey,canMerge=mergeOn();
+console.log('[veniceFormTest] merge check: face='+hasFace+' repKey='+hasRep+' mergeOn='+canMerge);
 if(canMerge){
 message('Step 3/3: Merging saved face...');
-var merged=await mergeFace(du,false,job);
+try{var merged=await mergeFace(du,false,job)}catch(mergeErr){console.error('[veniceFormTest] mergeFace threw:',mergeErr);merged=null}
+console.log('[veniceFormTest] mergeFace returned:',merged?'image ('+merged.length+' chars)':'null/falsy');
 if(merged){du=merged;message('Done! Form07 body → Venice edit → face merge. Pose: '+pickedPose.id)}
-else{message('Venice edit done but face merge failed. Showing without merge. Pose: '+pickedPose.id)}
+else{message('Venice edit OK but face merge returned nothing (error: '+(job.error||'unknown')+').')}
 }else{message('Done! Form07 body → Venice edit. No merge (face saved='+hasFace+', repKey='+hasRep+'). Pose: '+pickedPose.id)}
 job.saving();if(output){output.src=du;output.style.display='block'}job.done();
 }catch(e){message('Error: '+(job.reason||job.error||e.message))}
