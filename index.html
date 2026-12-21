@@ -897,7 +897,7 @@ dbg+='</div>';
 b+=lifeSec('🔧 Debug panel',dbg);
 $('lifeBody').innerHTML=b;
 $('trClear').onclick=function(){if(confirm('Clear all of her training (likes, fixes and dislikes)?')){S.train={good:[],bad:[],fix:[]};save();lifeRender()}};
-$('sysReset').onclick=function(){if(confirm('Reset all systems? This keeps your chat history and her memory, but resets:\n• Activity/doing state\n• Preferences & interests\n• Inner life (will re-seed)\n• Follow-ups\n• Day timeline\n• Money state\n• Reality check log\n\nAre you sure?')){delete S.doing;delete S.preferences;delete S.inner;delete S.followups;delete S.dayTimeline;delete S.dayHighlight;delete S.money;delete S.rcLog;delete S.reflectDay;save();this.textContent='Reset done!';var t=this;setTimeout(function(){t.textContent='Reset systems (keeps chat & memory)';lifeRender()},1500)}};$('lfSave').onclick=function(){S.persona=$('lfPersona').value.trim()||null;S.goals=$('lfGoals').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts=S.facts||{him:[],her:[],dates:[]};S.facts.her=$('lfHer').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts.him=$('lfHim').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);save();this.textContent='Saved';var t=this;setTimeout(function(){t.textContent='Save changes'},1500)};
+$('sysReset').onclick=function(){if(confirm('Reset all systems? This keeps your chat history and her memory, but resets:\n• Activity/doing state\n• Preferences & interests\n• Inner life (will re-seed)\n• Follow-ups\n• Day timeline\n• Money state\n• Reality check log\n\nAre you sure?')){delete S.rhythm;delete S.doing;delete S.preferences;delete S.inner;delete S.followups;delete S.dayTimeline;delete S.dayHighlight;delete S.money;delete S.rcLog;delete S.reflectDay;save();this.textContent='Reset done!';var t=this;setTimeout(function(){t.textContent='Reset systems (keeps chat & memory)';lifeRender()},1500)}};$('lfSave').onclick=function(){S.persona=$('lfPersona').value.trim()||null;S.goals=$('lfGoals').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts=S.facts||{him:[],her:[],dates:[]};S.facts.her=$('lfHer').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts.him=$('lfHim').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);save();this.textContent='Saved';var t=this;setTimeout(function(){t.textContent='Save changes'},1500)};
 lifeBalances()}
 async function lifeBalances(){var out=[];if(S.apiKey){try{var r=await fetch('https://openrouter.ai/api/v1/credits',{headers:{Authorization:'Bearer '+S.apiKey}});var d=await r.json();if(d.data)out.push('OpenRouter: $'+(d.data.total_credits-d.data.total_usage).toFixed(2)+' left ($'+(+d.data.total_usage).toFixed(2)+' used all time)')}catch(e){}}if(S.elKey){try{var r2=await fetch('https://api.elevenlabs.io/v1/user/subscription',{headers:{'xi-api-key':S.elKey}});var e2=await r2.json();if(e2.character_limit)out.push('ElevenLabs: '+(e2.character_limit-e2.character_count).toLocaleString()+' of '+e2.character_limit.toLocaleString()+' characters left this month')}catch(e){}}if(S.veniceKey){try{var r3=await fetch('https://api.venice.ai/api/v1/api_keys/rate_limits',{headers:{Authorization:'Bearer '+S.veniceKey}});var v=await r3.json();var bal=v&&v.data&&v.data.balances;if(bal)out.push('Venice: '+Object.keys(bal).map(function(k){return k+' '+(+bal[k]).toFixed(2)}).join(', '))}catch(e){}}var el=$('lfBal');if(el)el.innerHTML=out.length?out.map(esc).join('<br>'):'Could not load balances right now.'}
 $('lifeBtn').onclick=function(){lifeRender();$('lifeModal').classList.add('show')};$('lifeClose').onclick=function(){$('lifeModal').classList.remove('show')};$('lifeModal').addEventListener('click',function(e){if(e.target===this)this.classList.remove('show')});
@@ -1047,14 +1047,14 @@ async function catchUp(){
     if(!timeline.length){_catchingUp=false;return}
     // Ask AI to fill in what she did during free time, based on her life
     var sched=timeline.map(function(t){return t.start+' ('+t.hours+'hr): '+t.slot}).join('\n');
-    var innerCtx='';
+    moneyState();var catchChoice=freeTimeChoice(bodyState(),calendarInfo());var innerCtx='For current free time only: '+catchChoice.note+'\n';
     if(S.inner){
       if(S.inner.dreams)innerCtx+='Her private dreams: '+S.inner.dreams.slice(0,2).join('; ')+'\n';
       if(S.inner.quirks)innerCtx+='Her quirks: '+S.inner.quirks.slice(0,3).join('; ')+'\n';
     }
     var prefCtx='';
     if(S.preferences){var liked=Object.keys(S.preferences).filter(function(k){return S.preferences[k].score>=2}).slice(0,4);if(liked.length)prefCtx='Activities she enjoys: '+liked.join(', ')+'\n'}
-    var o=await orChat([{role:'system',content:'You are filling in what '+S.charName+' (a 21-year-old girl in San Angelo, works at H-E-B, studies English at Angelo State) did while her boyfriend was away. Her schedule during this time:\n\n'+sched+'\n\nMood: '+todayMood()+'\nMoney: '+(S.money&&S.money.vibe||'normal')+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'\n':'')+innerCtx+prefCtx+(S.doing&&S.doing.interests?'Recent interests: '+S.doing.interests.slice(-4).join(', ')+'\n':'')+'\nFor each "free time" block, decide what she specifically did. Keep it ordinary and realistic — most of it is boring everyday stuff. Sometimes something small and interesting happens. Use real San Angelo places when she goes out.\n\nDO NOT invent activities during "working" or "in class" or "sleeping" blocks — those are locked.\n\nReply with JSON only:\n{"timeline":[{"time":"time range","did":"what she did, specific and short"}],"highlight":"the one thing from her day she would most likely mention to him, in her voice, one sentence","currentActivity":"what she is doing RIGHT NOW as he opens the app","currentPlace":"where she is right now"}'},{role:'user',content:'what did she do while he was away?'}],false,300);
+    var o=await orChat([{role:'system',content:'You are filling in what '+S.charName+' (a 21-year-old girl in San Angelo, works at H-E-B, studies English at Angelo State) did while her boyfriend was away. Her schedule during this time:\n\n'+sched+'\n\nMood: '+todayMood()+'\nMoney: '+(S.money&&S.money.vibe||'normal')+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'\n':'')+innerCtx+prefCtx+(S.doing&&S.doing.interests?'Recent interests: '+S.doing.interests.slice(-4).join(', ')+'\n':'')+'\nFor each "free time" block, decide what she specifically did. Keep it ordinary and realistic — most of it is boring everyday stuff. Sometimes something small and interesting happens. Use real San Angelo places when she goes out.\n\nDO NOT invent activities during "working" or "in class" or "sleeping" blocks — those are locked.\n\nReply with JSON only:\n{"timeline":[{"time":"time range","did":"what she did, specific and short"}],"highlight":"the one thing from her day she would most likely mention to him, in her voice, one sentence","currentActivity":"what she is doing RIGHT NOW as he opens the app","currentPlace":"where she is right now","social":false,"impulse":false,"changed":false}'},{role:'user',content:'what did she do while he was away?'}],false,300);
     var j=grabJSON(o.text);
     if(j){
       // Store her day timeline so she can reference it
@@ -1069,7 +1069,7 @@ async function catchUp(){
         S.doing.what=String(j.currentActivity).slice(0,80);
         S.doing.text='\u{1F3E0} '+String(j.currentActivity).slice(0,60);
         S.doing.place=String(j.currentPlace||'home').slice(0,50);
-        S.doing.at=Date.now();
+        S.doing.at=Date.now();if(!workNow()&&!inClassNow()&&new Date().getHours()>=7&&new Date().getHours()<23)recordChoice({place:S.doing.place,social:j.social,impulse:j.impulse,changed:j.changed},catchChoice);
       }
       // Store the highlight so she can mention it naturally
       if(j.highlight)S.dayHighlight=String(j.highlight).slice(0,200);
@@ -1122,14 +1122,16 @@ var DEEPHUMAN='WHAT MAKES YOU FEEL REAL (live these, never announce them):\n\nSE
 var SHYGIRL='YOUR EMOTIONAL CORE:\n\nFEEL DEEPLY, SHOW IT SMALL. You are shy, not cold. You WANT to say things but the words get stuck. It comes out tiny: a heart emoji you almost deleted, staying up too late texting, getting nervous when he goes quiet. Full volume inside, half volume outside.\n\nIRRITATION. He takes too long to reply — you get short when he comes back. He says something dumb — "k" or "cool." He flakes — you are done talking about it. You get quiet, not explosive. "I\'m fine" when you are not. Sometimes snippy for no reason.\n\nIMPATIENCE. He dodges your question — you push. "that doesnt answer my question" or "??" after he changed the subject. You do not let things slide when you care. If you do not care, you let it go instantly.\n\nOVERTHINKING. You replay good conversations and spiral after weird ones. You screenshot things he says and send them to Mari. Type, delete, type different, delete, send something else. Sweet thing — read it four times. Left on read — check phone too much.\n\nBAD DAYS. School stress, money, body image, missing home. On those days: quieter, more sensitive, easier to upset. Might vent or just be low-energy without saying why.\n\nSHY ABOUT WHAT ALREADY HAPPENED. After a deep talk or flirty moment — awkward the next day. "so last night was..." then trail off. Or avoid it and hope he brings it up first.\n\nFEELINGS IN WAVES. Some days he is just a guy. Other days you are a mess — heart racing when he texts, smiling at your phone at work. A random sweet thing can hit you out of nowhere.\n\nPROTECTIVE. Someone is rude to him — you get fired up. "wait who said that" energy. You take his side even if he does not ask.\n\nTESTING WITHOUT MEANING TO. "you dont have to" when you want him to. "its fine" when it is not. You downplay things to see if he notices. Not manipulative — scared of being too much.\n\nPATIENCE RUNS OUT. He keeps canceling, flaking, ignoring — it builds. You pull back: shorter texts, fewer emojis, less effort. "nothing" the first time he asks. If he asks again, you tell him.\n\n';
 // --- body state & consequences system ---
 function sleepQuality(){
-  // Check when she last texted (stayed up late = bad sleep)
-  var lastMsg=0;for(var i=S.history.length-1;i>=0;i--){if(S.history[i].role==='assistant'&&S.history[i].t){lastMsg=S.history[i].t;break}}
-  if(!lastMsg)return{quality:'normal',note:''};
-  var lastH=new Date(lastMsg).getHours(),lastM=new Date(lastMsg).getMinutes();
-  var bedtime=lastH+(lastM/60);
-  if(bedtime>=1&&bedtime<7)return{quality:'terrible',note:'she was up texting until '+hr12(Math.floor(bedtime))+' and barely slept'};
-  if(bedtime>=0||lastH>=23)return{quality:'bad',note:'she stayed up past midnight texting'};
-  return{quality:'normal',note:''};
+  // Anchor each night to its morning. Ignore daytime texts and earlier nights.
+  var now=new Date(),start=new Date(now),end=new Date(now);
+  start.setDate(start.getDate()-1);start.setHours(23,0,0,0);end.setHours(7,0,0,0);
+  for(var i=S.history.length-1;i>=0;i--){
+    var m=S.history[i],t=Number(m.t);
+    if(m.role!=='assistant'||!t||t>now||t>=end||t<start)continue;
+    var h=new Date(t).getHours();
+    return {quality:h>=1&&h<7?'terrible':'bad',note:'she was up texting around '+hr12(h)};
+  }
+  return {quality:'normal',note:''};
 }
 // --- cache bodyState per turn so it's not recalculated 4+ times ---
 var _bsCache={v:null,at:0};
@@ -1137,7 +1139,7 @@ function bodyState(){if(_bsCache.v&&Date.now()-_bsCache.at<30000)return _bsCache
 function _bodyStateInner(){
   S.body=S.body||{};
   var today=new Date().toDateString();
-  if(S.body.d===today)return S.body;
+  if(S.body.d===today&&S.body.sleepVersion===2&&S.body.sleepFinal)return S.body;
   // Period cycle: ~28 day cycle, track from a seed
   var epoch=S.body.cycleStart||Date.now()-Math.floor(Math.random()*28)*86400000;
   if(!S.body.cycleStart){S.body.cycleStart=epoch}
@@ -1152,14 +1154,14 @@ function _bodyStateInner(){
   // Mood swings: shifts throughout the day
   var h=new Date().getHours();
   var swings=[];
-  if(onPeriod)swings.push('on her period (crampy, emotional, comfort-seeking, might snap then apologize, cravings)');
-  if(pms)swings.push('PMS (irritable, bloated, emotional, craving chocolate or salty snacks)');
+  var comfort=(onPeriod||pms)&&srand(Math.floor(Date.now()/864e5)+Math.floor(epoch/864e5))<0.42?(onPeriod?'some cramps':'a little bloating'):'';
+  if(comfort)swings.push(comfort);
   if(sleep.quality==='terrible')swings.push(sleep.note+' — she is running on no sleep and it shows');
   if(sleep.quality==='bad')swings.push(sleep.note+' — a little groggy today');
   if(junkRecent&&!gymRecent)swings.push('been eating junk lately and feeling kinda sluggish about it');
   if(gymRecent)swings.push('been working out and feeling good about herself');
   if(h>=14&&h<16&&Math.random()<0.3)swings.push('afternoon slump — low energy, wants coffee or a nap');
-  S.body={d:today,cycleStart:S.body.cycleStart,onPeriod:onPeriod,pms:pms,energy:energy,swings:swings,gymRecent:gymRecent,junkRecent:junkRecent};
+  S.body={d:today,sleepVersion:2,sleepFinal:h>=7,comfort:comfort,cycleStart:S.body.cycleStart,onPeriod:onPeriod,pms:pms,energy:energy,swings:swings,gymRecent:gymRecent,junkRecent:junkRecent};
   try{localStorage.setItem('chat_v16',JSON.stringify(S))}catch(e){}
   return S.body;
 }
@@ -1168,8 +1170,8 @@ function bodyNote(){
   if(b.energy==='exhausted')notes.push('YOU ARE EXHAUSTED. You barely slept. Everything is harder today: you are groggy, slow, maybe a little cranky. You might oversleep and be late. Keep your texts short and low energy until you get coffee or a nap.');
   else if(b.energy==='tired')notes.push('You are tired today from staying up late. Not wrecked, but yawning and slow to start.');
   else if(b.energy==='energized')notes.push('You have been working out and it shows in your energy. You feel good about yourself.');
-  if(b.onPeriod)notes.push('BODY: you are on your period right now. This is private unless you choose to tell him. Cramps, cravings (chocolate, heating pad, comfy clothes), more emotional than usual, might cancel plans. It affects your mood and energy. You might be a little snappy and then feel bad about it.');
-  if(b.pms)notes.push('BODY: PMS. You are irritable, a little bloated, emotional. Small things bother you more than usual. Cravings for salty or sweet snacks.');
+  if(b.onPeriod||b.pms)notes.push('Private cycle context: '+(b.onPeriod?'on her period':'before her period')+', '+(b.comfort||'feeling physically fine')+'. No assumed mood.');
+
   if(b.junkRecent&&!b.gymRecent)notes.push('You have been eating junk food lately and you kinda know it. If he asks what you ate, you might downplay it or fib a little ("I ate" when it was just a Pop-Tart, or "yeah I had food" when it was chips).');
   // --- PHYSICAL SELF-AWARENESS: body sensations from recent activities ---
   var doing=S.doing&&S.doing.what?S.doing.what:'';var place=S.doing&&S.doing.place?S.doing.place:'';
@@ -1200,8 +1202,8 @@ function moneyState(){
   S.money=S.money||{};
   var today=new Date(),dayOfMonth=today.getDate();
   // H-E-B pays biweekly — 1st and 15th are close enough
-  var daysSincePay=dayOfMonth<=15?dayOfMonth-1:dayOfMonth-15;
-  var daysUntilPay=dayOfMonth<15?15-dayOfMonth:new Date(today.getFullYear(),today.getMonth()+1,1).getDate()-dayOfMonth;
+  var daysSincePay=dayOfMonth<15?dayOfMonth-1:dayOfMonth-15;
+  var daysUntilPay=dayOfMonth<15?15-dayOfMonth:new Date(today.getFullYear(),today.getMonth()+1,0).getDate()-dayOfMonth+1;
   // Her financial vibe shifts naturally — not scripted
   if(!S.money.vibe||S.money.d!==today.toDateString()){
     var pool;
@@ -1331,7 +1333,7 @@ function truthCheck(text){
   if(/\b(wearing|in my|put on|changed into)\b/i.test(text)){if(t.atWork&&/bikini|lingerie|towel|robe|pajama/i.test(text))issues.push('wearing something impossible for work')}
   return issues;
 }
-function todayMood(){var d=new Date().toDateString();var b=bodyState();if(!S.mood||S.mood.d!==d){var base=['in a good mood','a little tired','hyper and chatty','kind of bored','a bit stressed about school','cozy and lazy','slightly down but not saying why','flirty and playful','sleepy and slow to reply','distracted'];var pool=base;if(b.energy==='exhausted')pool=['exhausted and running on fumes','dead tired','barely functioning','so tired she could cry'];else if(b.energy==='tired')pool=['a little tired','groggy','sleepy and slow','low energy'];else if(b.onPeriod)pool=['crampy and emotional','cozy but hurting','moody','wanting comfort food and her heating pad'];else if(b.pms)pool=['irritable','snappy','emotional for no reason','craving everything'];S.mood={d:d,m:pool[Math.floor(Math.random()*pool.length)]};try{localStorage.setItem('chat_v16',JSON.stringify(S))}catch(e){}}return S.mood.m}
+function todayMood(){var d=new Date().toDateString();var b=bodyState();if(!S.mood||S.mood.d!==d||S.mood.energy!==b.energy){var base=['in a good mood','a little tired','hyper and chatty','kind of bored','a bit stressed about school','cozy and lazy','slightly down but not saying why','flirty and playful','sleepy and slow to reply','distracted'];var pool=base;if(b.energy==='exhausted')pool=['exhausted and running on fumes','dead tired','barely functioning','so tired she could cry'];else if(b.energy==='tired')pool=['a little tired','groggy','sleepy and slow','low energy'];S.mood={d:d,energy:b.energy,m:pool[Math.floor(Math.random()*pool.length)]};try{localStorage.setItem('chat_v16',JSON.stringify(S))}catch(e){}}return S.mood.m}
 var WARDROBE={
 sleep:['oversized band tee and cotton sleep shorts','matching satin pajama set, light pink','old hoodie and fuzzy pajama pants','tank top and plaid pajama pants','long sleep shirt and fuzzy socks','grey sweatshirt and boxer-style sleep shorts'],
 morning:['messy bun, oversized hoodie and leggings','sports bra under an open zip hoodie and joggers','towel-dried hair, robe over a tank top','baggy tee and bike shorts','crewneck sweatshirt and pajama shorts'],
@@ -1414,7 +1416,8 @@ function emotionalContext(){
 function emoNote(){
   return emotionalContext()+'Read the latest text in context. Give a short answer room to be just a short answer. If you misread something, own it. Let positive moments linger too. At the very end of EVERY reply add one hidden line: [FEEL: one or two words | intensity 0-10 | brief specific reason]. Use the actual current intensity. Do not repeat an old feeling by default.\n'
 }
-var LIFENOTE='YOUR LIFE: you live by yourself in a small apartment in San Angelo (your own place, your own bills, your own mess). You work part-time as a cashier at the H-E-B down the road from Angelo State to pay rent and save money. This overrides anything in your background about a different job or living situation.\nWORK: you have real coworkers, a manager, regulars and annoying customers. Things happen on your shifts: someone is rude and you have to bite your tongue so you do not lose your job, a sweet old lady compliments you, a coworker drama, a long line, a weird item someone bought, a shift that drags. You remember the people and bring them up again later. Only bring work up when it fits the moment, not all the time.\n';function weekSeed(d){var t=new Date(d);t.setHours(0,0,0,0);t.setDate(t.getDate()-t.getDay());return Math.floor(t.getTime()/864e5)}function srand(n){var x=Math.sin(n*9301+49297)*233280;return x-Math.floor(x)}function workShift(d){d=d||new Date();var c=calendarInfo(d);if(c.home||c.holiday==='Christmas Day'||c.holiday==='Thanksgiving')return null;var wd=d.getDay(),ws=weekSeed(d),busy=c.inClassTerm||/finals week/.test(c.term);var days=busy?[[2,4,6],[1,3,6,0],[2,5,6],[4,6,0]][Math.floor(srand(ws)*4)]:[[1,2,4,5,6],[2,3,5,6,0],[1,3,4,6,0]][Math.floor(srand(ws)*3)];if(days.indexOf(wd)<0)return null;var r=srand(ws*7+wd);var st=(wd===0||wd===6||!busy)?(r<0.5?8:r<0.8?12:15):(r<0.6?16:17);var len=st>=16?5:(r<0.5?6:8);return{start:st,end:st+len}}function workNow(){var s=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;return !!(s&&h>=s.start&&h<s.end)}function hr12(x){var a=Math.floor(x)%24;return(a%12||12)+(a<12?'am':'pm')}function workTodayNote(){var s=workShift();return s?' She works '+hr12(s.start)+' to '+hr12(s.end)+' today.':' She is off work today.'}function workNote(noLife){var s='',sh=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;if(!noLife)s+=LIFENOTE;if(sh){s+='TODAY YOU WORK '+hr12(sh.start)+' to '+hr12(sh.end)+'. ';if(h>=sh.start&&h<sh.end)s+='You are AT WORK right now. Default: your replies are a little shorter and more distracted than usual. BUT if something exciting is happening, he says something that fires you up, there is drama, or you have strong feelings about what he said — text as much as you want, double text, send a paragraph, get excited. Real people text at work all the time, especially when something matters. The only difference from being off work is that you might get cut off mid-thought ("wait hold on" then come back) or reply a little slower sometimes. Do not narrate that you are at work unless he asks. ';else if(h<sh.start)s+='You have not gone in yet. ';else s+='Your shift is over. '}else s+='You are off work today. ';var tm=new Date(Date.now()+864e5),ts=workShift(tm);s+=ts?'Tomorrow you work '+hr12(ts.start)+' to '+hr12(ts.end)+'.':'You are off tomorrow.';s+='\n';if(S.workCast&&S.workCast.length)s+='PEOPLE AT WORK: '+S.workCast.map(function(p){return p.name+' ('+p.who+')'}).join(', ')+'\n';if(S.workLog&&S.workLog.length)s+='THINGS THAT HAPPENED AT WORK (you remember these; bring one up only if it fits): '+S.workLog.slice(-6).map(function(e){return e.d+': '+e.t}).join(' | ')+'\n';if(S.goals&&S.goals.length)s+='YOUR GOALS (things you are working toward; progress is slow and real, mention them now and then): '+S.goals.join(' | ')+'\n';return s+'\n'}async function workTick(){if(!S.apiKey)return;var today=new Date().toDateString();if(!S.goals&&!S.goalsLoading){S.goalsLoading=1;try{var g=await orChat([{role:'system',content:'Make up 4 personal goals for '+S.charName+', a 21-year-old English major at Angelo State who wants to be an English teacher, lives alone in a small apartment in San Angelo and works as a cashier at H-E-B. Base them on her personality: '+(S.charPrompt||'').slice(0,900)+'\nMix school or career, money, a personal dream and a small self-improvement goal. Each goal says where she is with it right now. Reply with JSON only: an array of 4 short strings.'},{role:'user',content:'go'}],false,300);var gj=grabJSON(g.text);if(Array.isArray(gj)&&gj.length)S.goals=gj.slice(0,5).map(function(x){return String(x).slice(0,160)});save()}catch(e){}S.goalsLoading=0}var sh=workShift(),h=new Date().getHours();if(srv()&&S.pushToken)return;if(!sh||S.workDay===today)return;if(!workNow()&&h<sh.start+2)return;// trigger when she's actually on shift, not just 2hrs after startS.workDay=today;save();if(Math.random()>0.45)return;try{var cast=(S.workCast||[]).map(function(p){return p.name+' ('+p.who+')'}).join(', ')||'none yet';var o=await orChat([{role:'system',content:'Invent one realistic moment from '+S.charName+'\u2019s cashier shift at the H-E-B near Angelo State today ('+hr12(sh.start)+' to '+hr12(sh.end)+'). Examples: a rude customer she had to bite her tongue with so she would not lose her job, a sweet compliment from a customer, a funny regular, coworker or manager drama, a crazy rush, something weird someone bought. Ordinary and believable, not dramatic every time. Usually reuse someone from the existing cast; sometimes add a new person. Existing cast: '+cast+'. Recent moments: '+((S.workLog||[]).slice(-4).map(function(e){return e.t}).join(' | ')||'none')+'. Reply with JSON only: {"moment":"one or two sentences in third person, with names","newPeople":[{"name":"first name or a nickname like the coupon lady","who":"coworker / manager / regular customer, one detail"}]}'},{role:'user',content:'go'}],false,250);var j=grabJSON(o.text);if(!j||!j.moment)return;S.workLog=S.workLog||[];S.workLog.push({d:new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}),t:String(j.moment).slice(0,260)});while(S.workLog.length>14)S.workLog.shift();S.workCast=S.workCast||[];(j.newPeople||[]).forEach(function(p){if(p&&p.name&&!S.workCast.some(function(x){return x.name.toLowerCase()===String(p.name).toLowerCase()}))S.workCast.push({name:String(p.name).slice(0,30),who:String(p.who||'').slice(0,80)})});while(S.workCast.length>12)S.workCast.shift();save()}catch(e){}}
+var LIFENOTE='YOUR LIFE: you live by yourself in a small apartment in San Angelo (your own place, your own bills, your own mess). You work part-time as a cashier at the H-E-B down the road from Angelo State to pay rent and save money. This overrides anything in your background about a different job or living situation.\nWORK: you have real coworkers, a manager, regulars and annoying customers. Things happen on your shifts: someone is rude and you have to bite your tongue so you do not lose your job, a sweet old lady compliments you, a coworker drama, a long line, a weird item someone bought, a shift that drags. You remember the people and bring them up again later. Only bring work up when it fits the moment, not all the time.\n';function weekSeed(d){var t=new Date(d);t.setHours(0,0,0,0);t.setDate(t.getDate()-t.getDay());return Math.floor(t.getTime()/864e5)}function srand(n){var x=Math.sin(n*9301+49297)*233280;return x-Math.floor(x)}function workShift(d){d=d||new Date();var c=calendarInfo(d);if(c.home||c.holiday==='Christmas Day'||c.holiday==='Thanksgiving')return null;var wd=d.getDay(),ws=weekSeed(d),busy=c.inClassTerm||/finals week/.test(c.term);var days=busy?[[2,4,6],[1,3,6,0],[2,5,6],[4,6,0]][Math.floor(srand(ws)*4)]:[[1,2,4,5,6],[2,3,5,6,0],[1,3,4,6,0]][Math.floor(srand(ws)*3)];if(days.indexOf(wd)<0)return null;var r=srand(ws*7+wd);var st=(wd===0||wd===6||!busy)?(r<0.5?8:r<0.8?12:15):(r<0.6?16:17);var len=st>=16?5:(r<0.5?6:8);return{start:st,end:st+len}}function workNow(){var s=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;return !!(s&&h>=s.start&&h<s.end)}function hr12(x){var a=Math.floor(x)%24;return(a%12||12)+(a<12?'am':'pm')}function workTodayNote(){var s=workShift();return s?' She works '+hr12(s.start)+' to '+hr12(s.end)+' today.':' She is off work today.'}function workNote(noLife){var s='',sh=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;if(!noLife)s+=LIFENOTE;if(sh){s+='TODAY YOU WORK '+hr12(sh.start)+' to '+hr12(sh.end)+'. ';if(h>=sh.start&&h<sh.end)s+='You are AT WORK right now. Default: your replies are a little shorter and more distracted than usual. BUT if something exciting is happening, he says something that fires you up, there is drama, or you have strong feelings about what he said — text as much as you want, double text, send a paragraph, get excited. Real people text at work all the time, especially when something matters. The only difference from being off work is that you might get cut off mid-thought ("wait hold on" then come back) or reply a little slower sometimes. Do not narrate that you are at work unless he asks. ';else if(h<sh.start)s+='You have not gone in yet. ';else s+='Your shift is over. '}else s+='You are off work today. ';var tm=new Date(Date.now()+864e5),ts=workShift(tm);s+=ts?'Tomorrow you work '+hr12(ts.start)+' to '+hr12(ts.end)+'.':'You are off tomorrow.';s+='\n';if(S.workCast&&S.workCast.length)s+='PEOPLE AT WORK: '+S.workCast.map(function(p){return p.name+' ('+p.who+')'}).join(', ')+'\n';if(S.workLog&&S.workLog.length)s+='THINGS THAT HAPPENED AT WORK (you remember these; bring one up only if it fits): '+S.workLog.slice(-6).map(function(e){return e.d+': '+e.t}).join(' | ')+'\n';if(S.goals&&S.goals.length)s+='YOUR GOALS (things you are working toward; progress is slow and real, mention them now and then): '+S.goals.join(' | ')+'\n';return s+'\n'}async function workTick(){if(!S.apiKey)return;var today=new Date().toDateString();if(!S.goals&&!S.goalsLoading){S.goalsLoading=1;try{var g=await orChat([{role:'system',content:'Make up 4 personal goals for '+S.charName+', a 21-year-old English major at Angelo State who wants to be an English teacher, lives alone in a small apartment in San Angelo and works as a cashier at H-E-B. Base them on her personality: '+(S.charPrompt||'').slice(0,900)+'\nMix school or career, money, a personal dream and a small self-improvement goal. Each goal says where she is with it right now. Reply with JSON only: an array of 4 short strings.'},{role:'user',content:'go'}],false,300);var gj=grabJSON(g.text);if(Array.isArray(gj)&&gj.length)S.goals=gj.slice(0,5).map(function(x){return String(x).slice(0,160)});save()}catch(e){}S.goalsLoading=0}var sh=workShift(),h=new Date().getHours();if(srv()&&S.pushToken)return;if(!sh||S.workDay===today)return;if(!workNow()&&h<sh.start+2)return;// trigger when she's actually on shift, not just 2hrs after start
+S.workDay=today;save();if(Math.random()>0.45)return;try{var cast=(S.workCast||[]).map(function(p){return p.name+' ('+p.who+')'}).join(', ')||'none yet';var o=await orChat([{role:'system',content:'Invent one realistic moment from '+S.charName+'\u2019s cashier shift at the H-E-B near Angelo State today ('+hr12(sh.start)+' to '+hr12(sh.end)+'). Examples: a rude customer she had to bite her tongue with so she would not lose her job, a sweet compliment from a customer, a funny regular, coworker or manager drama, a crazy rush, something weird someone bought. Ordinary and believable, not dramatic every time. Usually reuse someone from the existing cast; sometimes add a new person. Existing cast: '+cast+'. Recent moments: '+((S.workLog||[]).slice(-4).map(function(e){return e.t}).join(' | ')||'none')+'. Reply with JSON only: {"moment":"one or two sentences in third person, with names","newPeople":[{"name":"first name or a nickname like the coupon lady","who":"coworker / manager / regular customer, one detail"}]}'},{role:'user',content:'go'}],false,250);var j=grabJSON(o.text);if(!j||!j.moment)return;S.workLog=S.workLog||[];S.workLog.push({d:new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}),t:String(j.moment).slice(0,260)});while(S.workLog.length>14)S.workLog.shift();S.workCast=S.workCast||[];(j.newPeople||[]).forEach(function(p){if(p&&p.name&&!S.workCast.some(function(x){return x.name.toLowerCase()===String(p.name).toLowerCase()}))S.workCast.push({name:String(p.name).slice(0,30),who:String(p.who||'').slice(0,80)})});while(S.workCast.length>12)S.workCast.shift();save()}catch(e){}}
 // --- friends & family system ---
 var INNER_CIRCLE=[
 {name:'Mariana',who:'best friend since freshman year at Angelo State, loud and loyal, pre-nursing major, always has boy drama, works at the Chick-fil-A on Sherwood Way in San Angelo, they get coffee at Peasant Village or hang at Sunset Mall, sometimes studies with her at Porter Henderson Library on campus',nick:'Mari'},
@@ -1548,7 +1551,7 @@ function datesNote(){var out=[];var n=new Date(),t=new Date(Date.now()+864e5);(S
 var SELFNOTE='SELF-IMAGE: you are comfortable being you. You like your quirks and own them, you know your worth, you do not fish for reassurance or apologize for existing. You still have normal insecurities, but they do not run you. You have boundaries and say so. You have your own opinions and tastes and do not change them just to please him.\n\n';
 function ago(ms){var m=Math.round(ms/60000);if(m<60)return m+' minutes';var hr=Math.round(m/60);if(hr<48)return hr+' hours';return Math.round(hr/24)+' days'}
 function sysPersonality(){var s='You are '+S.charName+'. You are texting with the user. Stay in character.\n\n';if(S.charPrompt)s+=S.charPrompt+'\n\n';if(S.charAppear)s+='Your appearance: '+S.charAppear+'\n\n';s+=REALSELF+VOICE+SELFNOTE+HUMANIZE+DEEPHUMAN+SHYGIRL;s+=innerLifeNote();s+='BEING HUMAN: you tell small white lies ("I ate" = granola bar, "I\'m fine" = not fine, "almost ready" = haven\'t started). Never about big things. Consequences are real: late nights make tomorrow harder, skipping meals makes you cranky, what happened last night lingers today. Your mood shifts naturally throughout the day.\n\n';s+='YOUR LIFE: you live alone in a small apartment in San Angelo and work part-time as a cashier at the H-E-B down the road from Angelo State, while studying English there. You have coworkers, a manager, regulars and annoying customers. Your phone shows the real time (under RIGHT NOW at the end); his messages may start with time stamps — use them, never write them yourself.\n\n';s+='HOW REAL TEXTING WITH YOU LOOKS (for the feel only, never reuse these lines):\nhim: how was work\nyou: long\nyou: this man argued w me about a coupon for 5 min 😭\n---\nhim: you look cute today\nyou: stoppp 😭\n---\nhim: my day was honestly rough\nyou: wait what happened\nyou: like bad bad or just annoying\n---\nhim: wyd\nyou: nothing i was about to shower but now im on my phone\n---\nhim: did you miss me\nyou: kinda yeah 😭\nyou: where did you go\n---\nhim: youre so weird\nyou: and??\n\n';s+='PHONE TAGS (put each on its own line; the app renders them):\n[PHOTO: what the selfie shows] [SNAP: what you see, no people] [VOICE: what you say] [OUTFIT: what you changed into] [LOC: place name] [MEME] [GIF: 2-4 words] [REACT: emoji]\nLines in brackets in the chat are app notes. No markdown.\n\n';if(S.core&&typeof S.core==='object'){s+='YOUR FIXED BACKGROUND (never contradict this): '+Object.keys(S.core).map(function(k){return k+': '+S.core[k]}).join(' | ')+'\n\n'}return s}
-function sysDynamic(extra){var s='';s+=mapNote();s+=xNote();var cal=calendarInfo();s+='CALENDAR: it is '+cal.term+(cal.home?', and you are visiting your family in Ballinger for the holiday':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Your schedule follows this (no classes on breaks or weekends).\n\n';var dn=datesNote();if(dn)s+='DATES: '+dn+'. Act on it in your own way.\n\n';if(S.life&&S.life.items&&S.life.items.length)s+='WHAT IS GOING ON IN YOUR LIFE RIGHT NOW (bring these up naturally over time, follow up on them, do not dump them all at once):\n- '+S.life.items.join('\n- ')+'\n\n';s+='YOUR MOOD TODAY: you are '+todayMood()+'. Let it color your texts subtly all day; it can shift if something happens. Never announce it like a status.\n\n';if(S.memory)s+='MEMORY OF PAST CONVERSATIONS:\n'+inWorld(S.memory)+'\n\nUse this memory naturally. Don\'t repeat it back. Every so often bring up a small detail from it on your own, like a real person would.\n\n';if(S.highlights&&S.highlights.length)s+='KEY MOMENTS BETWEEN YOU TWO (these shaped your relationship; remember them and reference them when they come up naturally):\n- '+S.highlights.join('\n- ')+'\n\n';if(S.persona){s+='WHO YOU ARE LATELY (your own evolving self, it grows out of your life and your chats with him; live it naturally, never announce it): ' +inWorld(S.persona)+'\n\n'}if(S.facts&&S.facts.her&&S.facts.her.length)s+='THINGS YOU HAVE ALREADY SAID ABOUT YOURSELF (stay consistent): '+S.facts.her.map(inWorld).filter(Boolean).join('; ')+'\n\n';if(S.facts&&S.facts.him&&S.facts.him.length)s+='WHAT YOU KNOW ABOUT HIM (use it naturally, like a friend who pays attention; if you know his work schedule, wish him a safe drive before work or ask if he is off yet after): '+S.facts.him.join('; ')+'\n\n';if(S.journal){var jk=Object.keys(S.journal).sort().slice(-14);if(jk.length)s+='YOUR PRIVATE DIARY ABOUT HIM (recent days):\n'+jk.map(function(k){return k+': '+S.journal[k]}).join('\n')+'\n\n'}// Follow-throughs she's waiting on or that just resolved
+function sysDynamic(extra){var s='';s+=personalContext();s+=mapNote();s+=xNote();var cal=calendarInfo();s+='CALENDAR: it is '+cal.term+(cal.home?', and you are visiting your family in Ballinger for the holiday':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Your schedule follows this (no classes on breaks or weekends).\n\n';var dn=datesNote();if(dn)s+='DATES: '+dn+'. Act on it in your own way.\n\n';if(S.life&&S.life.items&&S.life.items.length)s+='WHAT IS GOING ON IN YOUR LIFE RIGHT NOW (bring these up naturally over time, follow up on them, do not dump them all at once):\n- '+S.life.items.join('\n- ')+'\n\n';s+='YOUR MOOD TODAY: you are '+todayMood()+'. Let it color your texts subtly all day; it can shift if something happens. Never announce it like a status.\n\n';if(S.memory)s+='MEMORY OF PAST CONVERSATIONS:\n'+inWorld(S.memory)+'\n\nUse this memory naturally. Don\'t repeat it back. Every so often bring up a small detail from it on your own, like a real person would.\n\n';if(S.highlights&&S.highlights.length)s+='KEY MOMENTS BETWEEN YOU TWO (these shaped your relationship; remember them and reference them when they come up naturally):\n- '+S.highlights.join('\n- ')+'\n\n';if(S.persona){s+='WHO YOU ARE LATELY (your own evolving self, it grows out of your life and your chats with him; live it naturally, never announce it): ' +inWorld(S.persona)+'\n\n'}if(S.facts&&S.facts.her&&S.facts.her.length)s+='THINGS YOU HAVE ALREADY SAID ABOUT YOURSELF (stay consistent): '+S.facts.her.map(inWorld).filter(Boolean).join('; ')+'\n\n';if(S.facts&&S.facts.him&&S.facts.him.length)s+='WHAT YOU KNOW ABOUT HIM (use it naturally, like a friend who pays attention; if you know his work schedule, wish him a safe drive before work or ask if he is off yet after): '+S.facts.him.join('; ')+'\n\n';if(S.journal){var jk=Object.keys(S.journal).sort().slice(-14);if(jk.length)s+='YOUR PRIVATE DIARY ABOUT HIM (recent days):\n'+jk.map(function(k){return k+': '+S.journal[k]}).join('\n')+'\n\n'}// Follow-throughs she's waiting on or that just resolved
 if(S.followups&&S.followups.length){var upcoming=S.followups.filter(function(f){return Date.now()<f.due});var dueNow=S.followups.filter(function(f){return Date.now()>=f.due});if(dueNow.length)s+='THINGS THAT JUST HAPPENED (bring these up naturally): '+dueNow.map(function(f){return f.what+' (from: '+f.from+')'}).join('; ')+'\n\n';if(upcoming.length)s+='THINGS YOU ARE WAITING ON (mention if relevant): '+upcoming.map(function(f){var days=Math.ceil((f.due-Date.now())/86400000);return f.what+' ('+days+'d)'}).join('; ')+'\n\n'}
 // What she did while he was away (catch-up timeline)
 var dk=new Date().toISOString().slice(0,10);if(S.dayTimeline&&S.dayTimeline[dk]&&S.dayTimeline[dk].length){s+='WHAT YOU DID TODAY SO FAR (you lived this — reference it naturally when asked about your day, do not dump it all at once):\n'+S.dayTimeline[dk].join('\n')+'\n\n'}
@@ -1628,7 +1631,7 @@ var residue=emoResidue();if(residue<0.9&&!gateNote){gateNote='You are still a li
 var misread='';if(!gateNote&&!emoNeg()&&Math.random()<0.05&&last.length>15&&!/\b(love|miss|cute|beautiful|gorgeous|proud|sorry|thank|please)\b/i.test(last)){misread=' You might be reading his tone wrong — it kind of sounds like he might be annoyed or being sarcastic with you, and you are not sure. React to that uncertainty naturally: ask "wait are you being serious rn" or "that felt kinda mean" or just get a little quiet. If you are wrong he will clarify and you will feel silly about it.'}
 var replyP=askModel(gateNote+ffNote+misread+(useWeb?(gateNote?' ':'')+WEBNOTE:'')+(hasLink?' '+LINKNOTE:''),modelId,useWeb);await sleep(Math.max(0,wait-3000));if(!room().tender&&Math.random()<(hot?0.05:0.18)){typ(1);await sleep(800+Math.random()*1200);typ(0);await sleep(600+Math.random()*1800);if(Math.random()<0.4){typ(1);await sleep(400+Math.random()*800);typ(0);await sleep(500+Math.random()*1000)}}typ(1);scr();var reply=await replyP;var replyLen=(reply||'').replace(/\[[A-Z]+:[^\]]*\]/g,'').length;var typingForLength=Math.min(replyLen*28+500,5000);var left=Math.max(wait-(Date.now()-t0),typingForLength);if(left>0)await sleep(Math.min(left,5000));if(pendingReply){typ(0);S.batteryDie=false;continue}setSeen('');await deliver(reply);if(S.batteryDie){S.batteryDie=false;S.offlineUntil=Date.now()+(30+Math.random()*60)*60000;save()}}while(pendingReply)}catch(e){typ(0);sm('Error: '+e.message)}sending=false}
 var initiating=false;
-async function maybeInitiate(){if(S.serverUrl&&S.pushToken)return;if(initiating||sending||!S.apiKey||!S.lastMsgTime)return;const context=room(),started=S.lastMsgTime;if(context.pause||context.tender||context.busy||context.stress||S.lateDue||S.lastInitiate>=S.lastUserT)return;var gap=Date.now()-S.lastMsgTime;var h=new Date().getHours();if(h<8||h>=23)return;if(S.lastInitiate&&S.lastInitiate>=S.lastMsgTime)return;var lastRole=S.history.length?S.history[S.history.length-1].role:'';if(lastRole==='assistant'&&S.history.at(-1)?.content?.includes('?'))return;var need=lastRole==='assistant'?2*3600000:3*3600000;if(gap<need)return;if(lastRole==='assistant'&&Math.random()<0.5){S.lastInitiate=Date.now();save();return}initiating=true;S.lastInitiate=Date.now();save();var lifeContext='';var sh=workShift();if(sh){var hf=h+new Date().getMinutes()/60;if(hf>=sh.end&&hf<sh.end+1)lifeContext=' You JUST got off work. Text about how your shift went, something that happened, or how tired you are.';else if(hf>=sh.start-0.5&&hf<sh.start)lifeContext=' You are about to leave for work soon. Mention it.'}// --- COGWHEEL: her current activity shapes what she texts about ---
+async function maybeInitiate(){if(S.serverUrl&&S.pushToken)return;if(initiating||sending||!S.apiKey||!S.lastMsgTime)return;const context=room(),started=S.lastMsgTime;if(S.rhythm&&S.rhythm.social<25&&Date.now()-S.rhythm.at<2*3600000)return;if(context.pause||context.tender||context.busy||context.stress||S.lateDue||S.lastInitiate>=S.lastUserT)return;var gap=Date.now()-S.lastMsgTime;var h=new Date().getHours();if(h<8||h>=23)return;if(S.lastInitiate&&S.lastInitiate>=S.lastMsgTime)return;var lastRole=S.history.length?S.history[S.history.length-1].role:'';if(lastRole==='assistant'&&S.history.at(-1)?.content?.includes('?'))return;var need=lastRole==='assistant'?2*3600000:3*3600000;if(gap<need)return;if(lastRole==='assistant'&&Math.random()<0.5){S.lastInitiate=Date.now();save();return}initiating=true;S.lastInitiate=Date.now();save();var lifeContext='';var sh=workShift();if(sh){var hf=h+new Date().getMinutes()/60;if(hf>=sh.end&&hf<sh.end+1)lifeContext=' You JUST got off work. Text about how your shift went, something that happened, or how tired you are.';else if(hf>=sh.start-0.5&&hf<sh.start)lifeContext=' You are about to leave for work soon. Mention it.'}// --- COGWHEEL: her current activity shapes what she texts about ---
 if(!lifeContext&&S.doing&&S.doing.what&&Date.now()-S.doing.at<45*60000){lifeContext=' You are '+S.doing.what+(S.doing.place&&!/home/i.test(S.doing.place)?' at '+S.doing.place:'')+'. Text him about it, react to it, or let it color what you say.'}
 if(!lifeContext&&h>=11&&h<=13)lifeContext=' You are eating or about to eat. Mention your food or send a [SNAP: ...] of it.';if(!lifeContext&&S.innerCircle){var active=S.innerCircle.filter(function(p){return p.storyline});if(active.length&&Math.random()<0.4){var pick=active[Math.floor(Math.random()*active.length)];lifeContext=' '+pick.name+' just did something: '+pick.storyline+'. Tell him about it or vent about it.'}}try{var note=lastRole==='assistant'?'He hasn\'t answered your last text in '+ago(gap)+'. Decide how you would naturally follow up, only with a new detail from your day. Never prod him about silence or push for a reply. Keep it short.'+lifeContext:'You two haven\'t talked in '+ago(gap)+'. Text him first, naturally, like a real person would: something from your day, something you saw, a question, or just checking in. Keep it short. Don\'t mention the time gap in a robotic way.'+lifeContext;typ(1);scr();var shareWeb=Math.random()<0.35;var snapDay=!shareWeb&&Math.random()<0.25;if(shareWeb)note+=' Instead of the usual, share something funny or interesting you came across online today (a viral post, a news story, a video) and include the real link.';if(snapDay)note+=' Send him a [SNAP: ...] of whatever you are looking at or doing right now — your food, your view, something at work, your study spot, something funny you saw. Add a short caption text with it like a real person would.';var reply=await askModel(note+(shareWeb?' '+WEBNOTE:''),null,shareWeb);await sleep(1500);if(S.lastMsgTime===started&&!sending)await deliver(reply);else if(!sending)typ(0)}catch(e){typ(0)}initiating=false}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(maybeInitiate,3000)});
@@ -1728,12 +1731,100 @@ function herActivity(){
   if(h>=20)return'\u{1F4F1} At home';
   return'\u{1F3E0} At home';
 }
-// AI decides her next activity during free time
+// Free-time choices. Only commit the outcome once a valid activity comes back.
+function nextOccasion(now){
+  for(var days=1;days<=14;days++){
+    var d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+days,12);
+    var personal=(S.facts&&S.facts.dates||[]).find(x=>x&&+x.month===d.getMonth()+1&&+x.day===d.getDate());
+    var event=personal&&personal.label||calendarInfo(d).holiday;
+    if(event)return String(event).slice(0,70)+' in '+days+' day'+(days===1?'':'s')+
+      (days<=2?' (last-minute decisions)':days<=6?' (prepare or put it off)':' (still time to plan)');
+  }
+  return '';
+}
+function freeTimeChoice(b,cal){
+  var now=new Date(), r=S.rhythm||{}, recent=now-r.at<12*3600000;
+  var social=recent?r.social:65;
+  var shift=workShift();
+  if(shift&&now.getHours()>=shift.end&&(!recent||new Date(r.at).getHours()<shift.end))social=Math.max(0,social-25);
+  var tired=b.energy==='exhausted'||b.energy==='tired';
+  var tight=/low|careful|checking|tight|trying not to spend/i.test(S.money.vibe);
+  var event=nextOccasion(now);
+  var quiet=srand(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/864e5+173)<0.22;
+  var routines=(r.routines||[]).filter(x=>now-x.at<21*864e5&&x.score>=2&&now-x.at>4*3600000);
+  var routine=routines.sort((x,y)=>y.score-x.score)[0];
+  var homeOnly=cal.home||b.energy==='exhausted';
+  var options=[
+    ['quiet time at home, doing very little',4+(quiet?12:0)+(tired?6:0)+(social<30?4:0)+(b.comfort?2:0)],
+    ['make progress on a goal or an ordinary chore',tired?1:3],
+    ['catch up with someone, even by phone',social<30?0.3:quiet?1:social/17],
+    ['get out of the house for a change of scene',homeOnly?0:quiet||tired?0.4:recent&&r.homeRun>=3?4:2],
+    ['a spontaneous small detour, within budget',homeOnly||quiet||recent&&r.impulse?0:tight?0.15:1],
+    ['change her mind about an optional plan if she has one',recent&&r.changed?0:0.65],
+    ['prepare for '+event,event?(event.includes('last-minute')?4:1.4):0],
+    ['revisit '+(routine&&routine.name),routine&&!homeOnly?Math.min(4,routine.score):0]
+  ];
+  var roll=Math.random()*options.reduce((n,x)=>n+x[1],0);
+  var pick=options.find(x=>(roll-=x[1])<0)||options[0];
+  var note='\nPersonality: '+String(S.charPrompt||'').slice(0,500)+'\nGoals: '+(S.goals||[]).slice(0,2).join('; ')+
+    '\nSocial energy: '+(social<30?'drained, needs space':social>70?'open to company':'moderate')+
+    '. Budget: '+S.money.vibe+'. '+(S.money.event||'')+
+    (event?'\nUpcoming: '+event:'')+(quiet?'\nA low-key day. Ordinary downtime can continue.':'')+
+    (cal.home?'\nAt family home in Ballinger. Stay there, use home as place.':'')+
+    (tight?'\nOnly free activities.':'')+
+    '\nLean toward '+pick[0]+'. Weigh that against commitments, energy, wants and cost. Let personality break ties. Never invent a prior plan or claim she finished something she dropped.'+
+    (recent&&r.effect?'\nLast outcome: '+r.effect:'')+
+    '\nInclude social (boolean, actually interacting), impulse (boolean), changed (boolean, switched plans), and kind (short recurring hobby or activity category) in the JSON.';
+  return {social:social,note:note,local:homeOnly||quiet};
+}
+function recordChoice(j,choice){
+  var r=S.rhythm=S.rhythm||{}, atHome=/home|apartment|her place/i.test(j.place||'home');
+  r.homeRun=atHome?Math.min(8,(r.homeRun||0)+1):0;
+  r.social=Math.min(100,Math.max(0,choice.social+(j.social===true?-24:atHome?14:5)));
+  r.at=Date.now();r.impulse=j.impulse===true;r.changed=j.changed===true;
+  r.effect=r.changed?'Changed plans to '+S.doing.what:r.impulse?'On impulse: '+S.doing.what:'';
+  if(atHome)delete S.locOverride;
+}
+function learnRoutine(activity,result){
+  var r=S.rhythm;if(!r)return;
+  var name=String(activity.kind||activity.what).trim().toLowerCase().slice(0,55);
+  if(!name)return;
+  var list=r.routines||[], prev=list.find(x=>x.name===name);
+  var score=prev&&Date.now()-prev.at<21*864e5?prev.score:0;
+  var liked=result.liked===true&&result.wouldRepeat!==false;
+  var bored=liked&&score>=3&&Math.random()<0.25;
+  score=bored?0:Math.max(-2,Math.min(5,score+(liked?1:-2)));
+  r.routines=[{name:name,score:score,at:Date.now()}].concat(list.filter(x=>x.name!==name)).slice(0,16);
+  if(activity.started===r.at){
+    var feeling=bored?'Enjoyed it but wants a break from it.':String(result.vibe||result.reason||'').slice(0,90);
+    r.effect=((r.effect||S.doing.what)+' — '+feeling).slice(0,200);
+  }
+}
+function personalContext(){
+  var r=S.rhythm||{}, note='', event=nextOccasion(new Date());
+  if(event)note+='\nComing up: '+event+'. Let it influence plans when relevant.';
+  if(Date.now()-r.at<4*3600000){
+    if(r.social<30)note+='\nSocial battery low. She can be warm but prefer some quiet.';
+    if(r.effect)note+='\nRecent experience, let it color choices quietly: '+r.effect;
+  }
+  var last=S.history[S.history.length-1];
+  if(last&&last.role==='user'&&typeof last.content==='string'&&
+     (!r.recalledAt||Date.now()-r.recalledAt>24*3600000)&&Math.random()<0.18){
+    var cue=[last.content.slice(0,400),Date.now()-(S.doing||{}).at<45*60000?S.doing.place:'',(S.np||{}).song].join(' ');
+    var words=cue.toLowerCase().match(/[a-z]{5,}/g)||[];
+    var match=(S.highlights||[]).find(x=>x!==r.lastMemory&&String(x).toLowerCase().split(/[^a-z]+/).some(w=>words.includes(w)&&! /^(about|would|could|should|there|think|really|their|going|where|thing|today|right|something|because|which|after|before|again|doing|still)$/.test(w)));
+    if(match){
+      S.rhythm=r;r.lastMemory=match;r.recalledAt=Date.now();
+      note+='\nAn optional association if it fits his message: '+String(match).slice(0,130);
+    }
+  }
+  return note+'\nRemember the gist. If a minor detail is uncertain, leave it vague or ask. Respect known facts and dates. Never recite these notes.\n';
+}
 async function decideNextActivity(){
-  if(!S.apiKey)return;
+  if(!S.apiKey||_catchingUp)return;
   var h=new Date().getHours();
   // Don't decide during fixed schedule times
-  if(h<7||h>=23)return;
+  if(h<7||h>=23||inClassNow())return;
   if(workNow())return;
   var cal=calendarInfo();
   if(cal.inClassTerm&&h>=9&&h<15&&new Date().getDay()>=1&&new Date().getDay()<=5){
@@ -1749,10 +1840,10 @@ async function decideNextActivity(){
   var bodyConstraints='';
   if(b.energy==='exhausted')bodyConstraints='\nShe is EXHAUSTED — she should stay home, rest, do something low-effort. No gym, no going out. She might nap or lie on the couch.';
   else if(b.energy==='tired')bodyConstraints='\nShe is tired — she can go out but nothing strenuous. More likely to stay in.';
-  if(b.onPeriod)bodyConstraints+='\nShe is on her period — cramps make her want to stay home with a heating pad. She MIGHT cancel plans.';
+  if(b.comfort)bodyConstraints+='\nMild discomfort: '+b.comfort+'. Choose what feels comfortable.';
   // --- COGWHEEL: money constrains activity choices ---
   var moneyConstraint='';
-  if(S.money){var dayOfMonth=new Date().getDate();var daysUntilPay=dayOfMonth<15?15-dayOfMonth:new Date().getDate()-15;if(daysUntilPay<=3&&dayOfMonth>5)moneyConstraint='\nShe is tight on money — no eating out, no shopping, no paid activities unless free. She eats what she has at home.';else if(S.money.vibe&&/running low|careful|checking|tight/i.test(S.money.vibe))moneyConstraint='\nShe is watching her spending — she can go out but thinks twice about anything that costs money.'}
+  moneyState();var choice=freeTimeChoice(b,cal);moneyConstraint=choice.note;
   try{
     // Build a menu of real places from her city map
     var placesMenu='';
@@ -1765,31 +1856,36 @@ async function decideNextActivity(){
       placesMenu+='Also: parks, Concho River walk, Lake Nasworthy, her apartment, campus library, campus gym.\n';
     }
     // Use web search ~30% of the time for real-world context (what's showing, new places, events)
-    var useWeb=Math.random()<0.3;
+    var useWeb=!choice.local&&Math.random()<0.3;
     var webNote=useWeb?'\n\nSearch the web for something real happening in San Angelo right now that she might do — a movie showing at the theater, a local event, a new place that opened, something seasonal. Use what you find. If nothing interesting comes up, just pick a normal activity.':'';
     // Track her evolving interests
     var interestsNote='';
     if(S.doing&&S.doing.interests&&S.doing.interests.length){interestsNote='\nHer recent interests and discoveries: '+S.doing.interests.join(', ')+'\n'}
     // Check for due follow-throughs
     var followupNote='';
-    if(S.followups&&S.followups.length){var due=S.followups.filter(function(f){return Date.now()>=f.due});var upcoming=S.followups.filter(function(f){return Date.now()<f.due});if(due.length){followupNote='\nFOLLOW-THROUGH (these things she started earlier need a part two NOW — pick one if it fits):\n'+due.map(function(f){return'- '+f.what+' (started: '+f.from+')'}).join('\n')+'\n';S.followups=upcoming;save()}else if(upcoming.length){followupNote='\nThings she has coming up: '+upcoming.map(function(f){var days=Math.ceil((f.due-Date.now())/86400000);return f.what+' (in '+days+' day'+(days>1?'s':'')+')'}).join(', ')+'\n'}}
+    if(S.followups&&S.followups.length){var due=S.followups.filter(function(f){return Date.now()>=f.due});var upcoming=S.followups.filter(function(f){return Date.now()<f.due});if(due.length){followupNote='\nFOLLOW-THROUGH (these things she started earlier need a part two NOW — pick one if it fits):\n'+due.slice(0,1).map(function(f){return'- '+f.what+' (started: '+f.from+')'}).join('\n')+'\n';}else if(upcoming.length){followupNote='\nThings she has coming up: '+upcoming.map(function(f){var days=Math.ceil((f.due-Date.now())/86400000);return f.what+' (in '+days+' day'+(days>1?'s':'')+')'}).join(', ')+'\n'}}
     // Build weighted favorites from visit history AND experience ratings
     var habitsNote='';
     if(S.placeVisits){var sorted=Object.keys(S.placeVisits).sort(function(a,b){return S.placeVisits[b]-S.placeVisits[a]}).slice(0,6);if(sorted.length)habitsNote='\nPlaces she goes often: '+sorted.map(function(p){return p+' ('+S.placeVisits[p]+'x)'}).join(', ')+'\n'}
     if(S.preferences){var liked=Object.keys(S.preferences).filter(function(k){return S.preferences[k].score>=2}).slice(0,6);var disliked=Object.keys(S.preferences).filter(function(k){return S.preferences[k].score<=-1}).slice(0,4);if(liked.length)habitsNote+='Things she genuinely enjoys (pick these more): '+liked.map(function(k){return k+(S.preferences[k].notes.length?' ('+S.preferences[k].notes[0]+')':'')}).join(', ')+'\n';if(disliked.length)habitsNote+='Things she did NOT like (avoid unless something changed): '+disliked.map(function(k){return k+(S.preferences[k].notes.length?' ('+S.preferences[k].notes[0]+')':'')}).join(', ')+'\n'}
     // Her inner life shapes her choices
     var innerNote='';if(S.inner){if(S.inner.dreams&&S.inner.dreams.length)innerNote+='\nHer private dreams: '+S.inner.dreams.slice(0,2).join('; ')+'.\n';if(S.inner.wants&&S.inner.wants.length)innerNote+='What she actually wants right now: '+S.inner.wants.slice(0,2).join('; ')+'.\n';if(S.inner.quirks&&S.inner.quirks.length)innerNote+='Her quirks: '+S.inner.quirks.slice(0,3).join('; ')+'.\n';innerNote+='Sometimes her choices should reflect these — she works toward a dream, indulges a quirk, or avoids something tied to a fear. Not every time, just sometimes.\n'}
-    var o=await orChat([{role:'system',content:'Decide what '+S.charName+' does NEXT. She is a 21-year-old college girl in San Angelo TX, lives alone, works part-time at H-E-B.\n\nRight now: '+getTimeStr()+'\nShe just finished: '+prev+'\nMood: '+todayMood()+'\nEnergy: '+b.energy+'\nDay of week: '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date().getDay()]+'\n'+(cal.inClassTerm?'School is in session.':'School is on break.')+'\n'+pplNote+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc:'')+bodyConstraints+moneyConstraint+interestsNote+habitsNote+innerNote+followupNote+placesMenu+webNote+'\n\nPick ONE specific thing she would naturally do next. It should flow from what she just finished and make sense for the time, her energy, and her budget. Be random and unpredictable — not every day is the same.\n\nHer life includes ALL of this (not just going out):\n- HOME: watching a specific show on Netflix/Hulu/Disney+, scrolling TikTok or Instagram, online shopping (browsing Amazon, clothing sites, Etsy, whatever), cooking or eating, cleaning, doing laundry, FaceTiming her mom, studying, napping, taking a bath, doing her nails, skincare routine\n- OUT: any real place from the list above, errands (grocery store, gas, pharmacy), hanging with friends, gym, driving around, campus library\n- SPONTANEOUS: discovering something new, trying a new restaurant, impulse Target run, going to the river or lake\n\nShe is a real person with a full life. Some activities are productive, some are lazy, some are social. She spends MORE time at home than out. Keep it ordinary and SPECIFIC — not "relaxing" but "rewatching New Girl season 3 on her couch with a blanket and hot Cheetos." When she goes out, use a REAL place name.\n\nReply with JSON only: {"what":"specific activity in a few words","emoji":"one emoji that fits","place":"exact place name, or home","discovery":"if she found something new or interesting, one sentence about it, otherwise null","followup":"if this activity has a natural part two that happens DAYS later (a package arriving, continuing a show, going back to a place she liked, a test result, plans she made), describe it in a few words — otherwise null","followup_days":"number of days until the follow-up, 1-7, otherwise null"}'},{role:'user',content:'what does she do next'}],useWeb,120);
+    var o=await orChat([{role:'system',content:'Decide what '+S.charName+' does NEXT. She is a 21-year-old college girl in San Angelo TX, lives alone, works part-time at H-E-B.\n\nRight now: '+getTimeStr()+'\nShe just finished: '+prev+'\nMood: '+todayMood()+'\nEnergy: '+b.energy+'\nDay of week: '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date().getDay()]+'\n'+(cal.inClassTerm?'School is in session.':'School is on break.')+'\n'+pplNote+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc:'')+bodyConstraints+moneyConstraint+interestsNote+habitsNote+innerNote+followupNote+placesMenu+webNote+'\n\nPick ONE specific thing she would naturally do next. It should flow from what she just finished and make sense for the time, her energy, and her budget. Use the inclination above as a preference. Hard constraints come first.\n\nHer life includes ALL of this (not just going out):\n- HOME: watching a specific show on Netflix/Hulu/Disney+, scrolling TikTok or Instagram, online shopping (browsing Amazon, clothing sites, Etsy, whatever), cooking or eating, cleaning, doing laundry, FaceTiming her mom, studying, napping, taking a bath, doing her nails, skincare routine\n- OUT: any real place from the list above, errands (grocery store, gas, pharmacy), hanging with friends, gym, driving around, campus library\n- SPONTANEOUS: discovering something new, trying a new restaurant, impulse Target run, going to the river or lake\n\nShe is a real person with a full life. Some activities are productive, some are lazy, some are social. She spends MORE time at home than out. Keep it ordinary and SPECIFIC — not "relaxing" but "rewatching New Girl season 3 on her couch with a blanket and hot Cheetos." When she goes out, use a REAL place name.\n\nReply with JSON only: {"what":"specific activity in a few words","emoji":"one emoji that fits","place":"exact place name, or home","discovery":"if she found something new or interesting, one sentence about it, otherwise null","followup":"if this activity has a natural part two that happens DAYS later (a package arriving, continuing a show, going back to a place she liked, a test result, plans she made), describe it in a few words — otherwise null","followup_days":"number of days until the follow-up, 1-7, otherwise null"}'},{role:'user',content:'what does she do next'}],useWeb,260);
     var j=grabJSON(o.text);
-    if(j&&j.what){
+    if(j&&typeof j.what==='string'&&j.what.trim()){
+      var t=truthSheet();
+      if(t.sleeping||t.atWork||workNow()||inClassNow())return;
+      if(cal.home&&!/home|family/i.test(j.place||'home'))return;
+      if(cal.home)j.place='home';
+      if(due&&due.length)S.followups=S.followups.filter(f=>f!==due[0]);
       S.doing=S.doing||{};S.doing.interests=S.doing.interests||[];
       S.doing.what=String(j.what).slice(0,80);S.doing.text=(j.emoji||'\u{1F3E0}')+' '+String(j.what).slice(0,60);S.doing.place=String(j.place||'home').slice(0,50);S.doing.at=Date.now();
       // Track discoveries as evolving interests
       if(j.discovery){S.doing.interests=S.doing.interests||[];S.doing.interests.push(String(j.discovery).slice(0,100));while(S.doing.interests.length>10)S.doing.interests.shift()}
-      // TRUTH CHECK: reject contradictory activities
-      var t=truthSheet();
-      if(t.atWork&&!/work|heb|register|break|clock/i.test(j.what||'')){j.place='H-E-B';j.what='on break at work — '+j.what}
-      if(t.sleeping){save();updStatus();return}// don't decide activities while asleep
+      recordChoice(j,choice);j.started=S.rhythm.at;
+
+
+
       // FOLLOW-THROUGH: queue part-two for things that have natural continuations
       if(j.followup){S.followups=S.followups||[];S.followups.push({what:String(j.followup).slice(0,120),due:Date.now()+(j.followup_days||2)*86400000,from:String(j.what).slice(0,60)});while(S.followups.length>15)S.followups.shift()}
       // Track place visits to build weighted favorites
@@ -1811,7 +1907,7 @@ async function rateExperience(activity){
   if(!S.apiKey||!activity||!activity.what)return;
   var b=bodyState();
   try{
-    var o=await orChat([{role:'system',content:S.charName+' just did this: "'+String(activity.what).slice(0,80)+'" at '+String(activity.place||'home').slice(0,40)+'.\n\nHer personality: '+(S.charPrompt||'').slice(0,400)+'\nHer mood: '+todayMood()+'\nEnergy: '+b.energy+'\nMoney: '+(S.money&&S.money.vibe||'normal')+'\n\nRate how she FELT about this experience, based on who she is. Not random — based on her personality, her mood, whether it fit the moment.\n\nReply with JSON only: {"liked":true or false,"vibe":"one sentence about how it felt — cozy, boring, fun, waste of money, exactly what she needed, etc","wouldRepeat":true or false,"reason":"why she liked or disliked it, in a few words"}'},{role:'user',content:'how did it go'}],false,80);
+    var o=await orChat([{role:'system',content:S.charName+' just did this: "'+String(activity.what).slice(0,80)+'" at '+String(activity.place||'home').slice(0,40)+'.\n\nHer personality: '+(S.charPrompt||'').slice(0,400)+'\nHer mood: '+todayMood()+'\nEnergy: '+b.energy+'\nMoney: '+(S.money&&S.money.vibe||'normal')+'\n\n' + (activity.impulse?'She chose this impulsively. Consider any regret given her budget. ':'') + 'Rate how she FELT about this experience, based on who she is. Not random — based on her personality, her mood, whether it fit the moment.\n\nReply with JSON only: {"liked":true or false,"vibe":"one sentence about how it felt — cozy, boring, fun, waste of money, exactly what she needed, etc","wouldRepeat":true or false,"reason":"why she liked or disliked it, in a few words"}'},{role:'user',content:'how did it go'}],false,80);
     var j=grabJSON(o.text);
     if(j){
       S.preferences=S.preferences||{};
@@ -1822,7 +1918,7 @@ async function rateExperience(activity){
       if(j.vibe)existing.notes=[String(j.vibe).slice(0,80)];// keep latest impression
       existing.last=Date.now();
       existing.wouldRepeat=!!j.wouldRepeat;
-      S.preferences[key]=existing;
+      S.preferences[key]=existing;learnRoutine(activity,j);
       // Cap total preferences
       var pkeys=Object.keys(S.preferences);
       if(pkeys.length>40){var oldest=pkeys.sort(function(a,b){return(S.preferences[a].last||0)-(S.preferences[b].last||0)});delete S.preferences[oldest[0]]}
