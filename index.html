@@ -1184,7 +1184,7 @@ if(test)test.onclick=async function(){
 var im=gid('mergeTestImg');if(im)im.style.display='none';
 if(!S.loraUrl){st('Need a LoRA URL first');return}
 var pose=(gid('mTestPose')&&gid('mTestPose').value.trim())||'sitting on bed, looking at camera';
-var testMirror=/mirror/i.test(pose)?'mirror selfie, full body reflected in mirror, phone in hand':POSES_SPICY[Math.floor(Math.random()*POSES_SPICY.length)];
+var testMirror=/mirror/i.test(pose)?'mirror selfie, full body reflected in mirror, phone in hand':POSES_SPICY[Math.floor(Math.random()*POSES_SPICY.length)].p;
 var lp='raw photorealistic iPhone photo of ohwx woman, face visible, looking at camera, head in frame, '+testMirror+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+pose+', wearing '+currentOutfit()+', amateur iPhone photo, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
 var du=null;
 st('falKey='+(S.falKey?'yes':'NO')+' repKey='+(S.repKey?'yes':'NO')+' loraUrl='+(S.loraUrl?'yes':'NO'));
