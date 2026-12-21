@@ -823,41 +823,68 @@ throw new Error('Timed out');
 }catch(e){st('merge: '+e.message);return null}
 };
 
+var REP_TICKETS='rep_pending_pics';
+function saveTicket(t){try{var all=JSON.parse(localStorage.getItem(REP_TICKETS)||'[]');all.push(t);localStorage.setItem(REP_TICKETS,JSON.stringify(all))}catch(e){}}
+function clearTicket(id){try{var all=JSON.parse(localStorage.getItem(REP_TICKETS)||'[]');localStorage.setItem(REP_TICKETS,JSON.stringify(all.filter(function(t){return t.id!==id})))}catch(e){}}
+
+async function repPoll(pollUrl,id){
+var proxyGet=pollUrl.replace('https://api.replicate.com',REP_PROXY);
+for(var i=0;i<90;i++){
+await new Promise(function(r){setTimeout(r,2000)});
+try{
+var pr=await fetch(proxyGet,{headers:{'Authorization':'Bearer '+S.repKey}});
+var pj=await pr.json();
+if(pj.status==='succeeded'){
+clearTicket(id);
+var out=pj.output;
+if(!out||!out.length)return null;
+var outUrl=Array.isArray(out)?out[0]:(typeof out==='string'?out:null);
+if(!outUrl)return null;
+return await toData(await (await fetch(outUrl)).blob());
+}
+if(pj.status==='failed'){clearTicket(id);return null}
+}catch(e){return null}
+}
+clearTicket(id);return null;
+}
+
 async function repLoRA(prompt){
 if(!S.repKey||!S.loraUrl)return null;
 try{
 st('Generating with Replicate LoRA...');
-console.log('repLoRA: starting, lora=',S.loraUrl.slice(0,60));
 var r=await fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'b111e6faec9777ea523353928890f68a63cdb7a539d948d5ea32670eccbd764f',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:40,guidance_scale:6,megapixels:'1'}})});
-console.log('repLoRA: response status=',r.status);
-if(!r.ok){var err=await r.text().catch(function(){return''});console.log('repLoRA: error body=',err.slice(0,300));st('Replicate error: '+r.status+' '+err.slice(0,100));return null}
+if(!r.ok){var err=await r.text().catch(function(){return''});st('Replicate error: '+r.status+' '+err.slice(0,100));return null}
 var d=await r.json();
-console.log('repLoRA: response=',JSON.stringify(d).slice(0,300));
 if(d.output){
 var outUrl=Array.isArray(d.output)?d.output[0]:(typeof d.output==='string'?d.output:null);
 if(outUrl){st('Downloading...');return await toData(await (await fetch(outUrl)).blob())}
 }
 var getUrl=d.urls&&d.urls.get;
-if(!getUrl){st('No poll URL: '+JSON.stringify(d).slice(0,120));return null}
-var proxyGet=getUrl.replace('https://api.replicate.com',REP_PROXY);
-for(var i=0;i<60;i++){
-await new Promise(function(r){setTimeout(r,2000)});
-var pr=await fetch(proxyGet,{headers:{'Authorization':'Bearer '+S.repKey}});
-var pj=await pr.json();
-if(pj.status==='succeeded'){
-var out=pj.output;
-if(!out||!out.length){st('Empty output');return null}
-var outUrl2=Array.isArray(out)?out[0]:(typeof out==='string'?out:null);
-if(!outUrl2)return null;
-st('Downloading...');
-return await toData(await (await fetch(outUrl2)).blob());
+if(!getUrl){st('No poll URL');return null}
+saveTicket({id:d.id,pollUrl:getUrl,at:Date.now()});
+st('Generating...');
+var result=await repPoll(getUrl,d.id);
+if(result)st('');
+return result;
+}catch(e){st('Replicate LoRA error: '+e.message);return null}
 }
-if(pj.status==='failed'){st('Failed: '+(pj.error||'').slice(0,120));return null}
-st('Generating... ('+pj.status+')');
+
+async function resumeTickets(){
+try{var all=JSON.parse(localStorage.getItem(REP_TICKETS)||'[]');if(!all.length)return;
+var fresh=all.filter(function(t){return Date.now()-t.at<3600000});
+localStorage.setItem(REP_TICKETS,JSON.stringify(fresh));
+for(var i=0;i<fresh.length;i++){
+var t=fresh[i];
+var du=await repPoll(t.pollUrl,t.id);
+if(du){
+var ck=hc('ticket'+t.id);if(db)try{await dbPut('images',String(ck),du)}catch(e){}
+var last=document.querySelectorAll('.msg.them');last=last[last.length-1];
+if(last){var img=document.createElement('img');img.src=du;img.alt='';last.appendChild(img);scr()}
+st('');
 }
-return null;
-}catch(e){console.error('repLoRA error:',e);st('Replicate LoRA error: '+e.message);return null}
+}}catch(e){}
 }
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')resumeTickets()});
 
 gpV=async function(desc,mi2,p,faceless){
 if(!S.veniceKey&&!S.repKey)return;var mg=mergeOn();
