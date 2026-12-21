@@ -966,18 +966,21 @@ if(!S.loraUrl){st('Need a LoRA URL first');return}
 var pose=(gid('mTestPose')&&gid('mTestPose').value.trim())||'sitting on bed, looking at camera';
 var lp='raw photorealistic iPhone photo of ohwx woman, '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+pose+', wearing '+currentOutfit()+', amateur iPhone photo, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
 var du=null;
+st('falKey='+(S.falKey?'yes':'NO')+' repKey='+(S.repKey?'yes':'NO')+' loraUrl='+(S.loraUrl?'yes':'NO'));
+await new Promise(function(r){setTimeout(r,1500)});
 if(S.falKey){
-st('Trying fal.ai LoRA...');
+st('Step 1: Trying fal.ai...');
 try{
 var lr=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:lp,loras:[{path:S.loraUrl,scale:1.0}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:false,output_format:'jpeg'})});
 var ld=await lr.json();
-if(ld.images&&ld.images[0]&&ld.images[0].url){var bl=await(await fetch(ld.images[0].url)).blob();du=await toData(bl)}
-else st('fal.ai blocked, trying Replicate...');
-}catch(e){st('fal error: '+e.message+', trying Replicate...')}
+if(ld.images&&ld.images[0]&&ld.images[0].url){var bl=await(await fetch(ld.images[0].url)).blob();du=await toData(bl);st('fal.ai worked!')}
+else{st('fal.ai blocked: '+JSON.stringify(ld).slice(0,100));await new Promise(function(r){setTimeout(r,2000)})}
+}catch(e){st('fal error: '+e.message);await new Promise(function(r){setTimeout(r,2000)})}
 }
-if(!du&&S.repKey){du=await repLoRA(lp)}
+if(!du&&S.repKey){st('Step 2: Trying Replicate...');await new Promise(function(r){setTimeout(r,1000)});du=await repLoRA(lp)}
+else if(!du){st('Skipped Replicate: repKey='+(S.repKey?'yes':'NO'));await new Promise(function(r){setTimeout(r,2000)})}
 if(du){if(im){im.src=du;im.style.display='block'}st('Done.')}
-else{st('Generation failed. Check your keys.')}
+else{st('All paths failed. Check keys and balance.')}
 };
 }
 
