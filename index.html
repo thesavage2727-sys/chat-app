@@ -2039,7 +2039,7 @@ function setReply(i){var m=S.history[i];if(!m)return;replyQuote=(m.content||'').
 function clearReply(){replyQuote=null;$('replyBar').style.display='none'}
 $('testBtn').onclick=()=>photoJobs.run('portrait','Portrait test',async job=>{
 /* Always use form07 wardrobe path — auto-picks scene, outfit, and merges trained face */
-var pm=gid('pictureMode');if(pm)pm.value='wardrobe';
+var pm=document.getElementById('pictureMode');if(pm)pm.value='wardrobe';
 return window.form07Test(job,true);
 });
 $('replyX').onclick=clearReply;
