@@ -332,6 +332,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <button class="ref-btn" id="bkLoad" type="button" style="margin-top:8px">Restore from backup</button>
 <button class="ref-btn" id="ckSave" type="button" style="margin-top:8px">Back up to cloud</button>
 <button class="ref-btn" id="ckLoad" type="button" style="margin-top:8px">Restore from cloud</button>
+<p id="ckInfo" style="font-size:11px;color:#555;margin-top:4px">Cloud backup runs by itself once a day once notifications are set up.</p>
 <p style="font-size:11px;color:#555;margin-top:8px">Cloud backup runs daily once notifications are set up. Backups contain your API keys — keep them private.</p>
 <button class="danger-btn" id="clearChat" style="margin-top:12px">Clear Chat</button>
 <button class="warn-btn" id="clearMemory">Erase Memory</button>
@@ -348,7 +349,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='138';
+const APP_VERSION='139';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
