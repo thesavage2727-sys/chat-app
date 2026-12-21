@@ -304,6 +304,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <button class="ref-btn" id="mFaceTest" type="button" style="margin-top:8px">Test merge</button>
 <div class="train-status" id="mergeStatus"></div>
 <img id="mergeTestImg" style="display:none;width:100%;border-radius:12px;margin-top:8px">
+<button id="albumOpen" type="button" style="width:100%;margin-top:10px">★ Photo favorites &amp; ratings</button>
+<p style="color:#aaa;font-size:13px">Hold a test result or chat photo to rate it. On desktop, right-click. Reveal blurred photos first.</p>
 <details style="margin-top:12px;font-size:13px;line-height:1.5">
 <summary>Standard photos &amp; diagnostics</summary>
 <p>Use the pose above for a standard photo. Save settings first. Tests use paid fal.ai generation. Optional face merging also sends the saved face and photo to Replicate and may cost extra.</p>
@@ -372,7 +374,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 #photoLog{max-height:25dvh;overflow:auto;margin:8px 0}
 #photoLog div{border-top:1px solid #393941;padding:7px 0;white-space:pre-line}
 #photoBadge{position:fixed;right:12px;top:calc(65px + env(safe-area-inset-top));z-index:2147483645;background:#302146;font-size:13px;max-width:90vw}
-html.maskPhotos :is(.msg.them img,#mergeTestImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPostImg,#ctPhotos img):not(.photoShown){filter:blur(22px) brightness(.52)!important;clip-path:inset(0 round 12px);cursor:pointer}
+html.maskPhotos :is(.msg.them img,#mergeTestImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPostImg,#ctPhotos img,#ratingGrid img,#ratingPreview):not(.photoShown){filter:blur(22px) brightness(.52)!important;clip-path:inset(0 round 12px);cursor:pointer}
 </style>
 <button type="button" hidden id="photoBadge" aria-haspopup="dialog"></button>
 <dialog id="photoDialog" aria-labelledby="photoTitle">
@@ -442,7 +444,7 @@ const photoJobs=(()=>{
   document.addEventListener('visibilitychange',()=>{if(document.hidden)hide()});
   window.addEventListener('pagehide',hide);
   document.addEventListener('click',e=>{
-    if(!mask.checked||!e.target.matches('.msg.them img,#mergeTestImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPostImg,#ctPhotos img')||e.target.classList.contains('photoShown'))return;
+    if(!mask.checked||!e.target.matches('.msg.them img,#mergeTestImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPostImg,#ctPhotos img,#ratingGrid img,#ratingPreview')||e.target.classList.contains('photoShown'))return;
     e.preventDefault();e.stopImmediatePropagation();e.target.classList.add('photoShown');
   },true);
   new MutationObserver(records=>records.forEach(r=>r.target.classList.remove('photoShown')))
@@ -572,7 +574,7 @@ function everydayPose(desc){
   const options=['a small smile with one eyebrow raised','caught mid-laugh','head tilted slightly with a relaxed smile','a quick candid glance over one shoulder','tucking a strand of hair behind one ear'];
   const recent=S.recentAngles||[];
   const pool=options.filter(v=>!recent.includes(v));
-  const pose=pool[Math.floor(Math.random()*pool.length)]||options[0];
+  const pose=photoRatings.choose(pool)||options[0];
   S.recentAngles=recent.slice(-2).concat(pose);
   return pose+', '
 }
@@ -685,8 +687,8 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='144';
-async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
+const APP_VERSION='145';
+async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION&&!document.querySelector('#ratePhoto[open],#ratingShelf[open]')&&!['mergeTestImg','testImg','regularPreview'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth)){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
 const KEYS_STORAGE='chat_permanent_keys';
@@ -932,7 +934,7 @@ bx.appendChild(b('✏️  She should\u2019ve said...',function(){var v=prompt('W
 bx.appendChild(b('Cancel',null,'#0a84ff'));ov.appendChild(bx);ov.onclick=function(e){if(e.target===ov)ov.remove()};document.body.appendChild(ov)}
 function trExamples(){var T=S.train;if(!T)return '';var pool=(T.fix||[]).concat(T.fix||[]).concat(T.good||[]);if(!pool.length)return '';var pick=[],used={};for(var k=0;k<12&&pick.length<5;k++){var e=pool[Math.floor(Math.random()*pool.length)];var key=e.her;if(used[key])continue;used[key]=1;pick.push(e)}return 'TEXTS OF YOURS HE SAID SOUND REAL (match this feel; never reuse these exact lines):\n'+pick.map(function(e){return (e.him?'him: '+e.him+'\n':'')+'you: '+e.her}).join('\n---\n')+'\n\n'}
 function trIsBad(t){var T=S.train;if(!T||!T.bad||!T.bad.length)return false;var n=trNorm(t);if(n.length<4)return false;return T.bad.some(function(b){return b===n||(b.length>12&&(n.indexOf(b)>=0||b.indexOf(n)>=0))})}
-(function(){var box=$('messages'),tm=null,sx=0,sy=0;box.addEventListener('touchstart',function(e){if(e.target.closest(".voice-note"))return;var row=e.target.closest('.msg-row.them');if(!row)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;clearTimeout(tm);tm=setTimeout(function(){tm=null;try{navigator.vibrate&&navigator.vibrate(10)}catch(x){}trSheet(Number(row.dataset.i))},550)},{passive:true});box.addEventListener('touchmove',function(e){if(tm&&(Math.abs(e.touches[0].clientX-sx)>8||Math.abs(e.touches[0].clientY-sy)>8)){clearTimeout(tm);tm=null}},{passive:true});box.addEventListener('touchend',function(){if(tm){clearTimeout(tm);tm=null}},{passive:true});box.addEventListener('touchcancel',()=>clearTimeout(tm));box.addEventListener('contextmenu',function(e){if(e.target.closest(".voice-note"))return;var row=e.target.closest('.msg-row.them');if(row){e.preventDefault();trSheet(Number(row.dataset.i))}})})();
+(function(){var box=$('messages'),tm=null,sx=0,sy=0;box.addEventListener('touchstart',function(e){if(e.target.closest(".voice-note,img"))return;var row=e.target.closest('.msg-row.them');if(!row)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;clearTimeout(tm);tm=setTimeout(function(){tm=null;try{navigator.vibrate&&navigator.vibrate(10)}catch(x){}trSheet(Number(row.dataset.i))},550)},{passive:true});box.addEventListener('touchmove',function(e){if(tm&&(Math.abs(e.touches[0].clientX-sx)>8||Math.abs(e.touches[0].clientY-sy)>8)){clearTimeout(tm);tm=null}},{passive:true});box.addEventListener('touchend',function(){if(tm){clearTimeout(tm);tm=null}},{passive:true});box.addEventListener('touchcancel',()=>clearTimeout(tm));box.addEventListener('contextmenu',function(e){if(e.target.closest('img'))return;if(e.target.closest(".voice-note,img"))return;var row=e.target.closest('.msg-row.them');if(row){e.preventDefault();trSheet(Number(row.dataset.i))}})})();
 
 // --- what she has seen on X lately (refreshed about every 8 hours via web search)
 async function refreshX(){if(!S.apiKey||S.xLoading)return;if(S.xfeed&&Date.now()-S.xfeed.at<8*3600000)return;S.xLoading=1;try{var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:MODELS.deepseek.id,messages:[{role:'user',content:'Search for the funniest viral tweets and what people are joking about on X (Twitter) this week, and anything trending on X today. From the search results only, list 8 specific things (a specific tweet or joke, a trend, a viral moment), each with the link of the page where you found it. Reply with JSON only: [{"what":"one casual line describing the specific post or trend","url":"link from the results"}]'}],max_tokens:1400,plugins:[{id:'web',max_results:8}]})});var d=await r.json();var c=(d.choices&&d.choices[0].message.content)||'';var real=((d.choices&&d.choices[0].message.annotations)||[]).map(function(a){return a.url_citation&&a.url_citation.url}).filter(Boolean);var j=grabJSON(c);if(Array.isArray(j)&&j.length){S.xfeed={at:Date.now(),items:j.slice(0,8).map(function(x){var u=String(x.url||'');return{what:String(x.what||'').slice(0,160),url:real.indexOf(u)>=0?u:''}}).filter(function(x){return x.what})};save()}}catch(e){}S.xLoading=0}
@@ -1183,7 +1185,7 @@ function gp(desc,mi2){
 async function generatePhoto(desc,mi2,job){
 if(!/\b(selfie|me|my face|myself|mirror|wearing|outfit|pose|posing|face|smile|smiling|hair|makeup|in bed|lying|laying|sitting|standing|holding up|cheesing|pout)\b/i.test(desc)&&/\b(food|plate|container|bowl|cup|drink|coffee|boba|pizza|burger|fries|chicken|tacos?|sushi|dessert|view|sunset|sky|car|street|store|shelf|cat|dog|pet|room|desk|table|book|screen|tv|parking|campus|class|work)\b/i.test(desc)&&typeof gpSnap==='function'){return generateSnap(desc,mi2,job)}var p=desc;if(S.charAppear){p=S.charAppear.slice(0,500)+', '+desc.slice(0,300)+', selfie, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting'}else{p='photo of person, '+desc.slice(0,500)+', selfie'}p=p.slice(0,1400);var lingerieOn=WARDROBE.lingerie.indexOf(currentOutfit())>=0||/\b(lingerie|lace|bralette|teddy|babydoll|garter|panties|negligee|thong)\b/i.test(currentOutfit());var nsfwDesc=lingerieOn||/\b(nude|naked|topless|lingerie|underwear|panties|bra|butt|ass|booty|braless|nsfw|explicit|undress|undressing|stripping|bikini|cleavage|sexy|spicy)\b/i.test(desc);if((isSpicyContext()||nsfwDesc)&&S.veniceKey){var sp=BODY_DESC+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', setting matches: '+currentOutfit()+', amateur iPhone photo, faceless, cropped at the chin, head out of frame, no face visible, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting';if(S.madeFace!==false){var mf=MADE_FACE+', '+BODY_DESC+', '+desc.slice(0,300)+', setting matches: '+currentOutfit()+', amateur iPhone photo, face visible, natural head size, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting';return gpV(desc,mi2,mf.slice(0,1400),false,job)}return gpV(desc,mi2,sp.slice(0,1400),true,job)}
 if(!nsfwDesc && window.standardChatPhoto && !isSpicyContext() && window.standardChatPhoto.enabled())return window.standardChatPhoto(desc,mi2,job);
-if(S.falKey&&S.loraUrl){try{var bodyTxt=', wearing '+currentOutfit();var SELFIE_FRAMES=['arm\'s-length selfie, phone held out at arm\'s length, head, shoulders and upper body in frame','high-angle selfie, phone held slightly above her, looking up into the lens, head and shoulders in frame','casual selfie from a little further back, head to waist in frame','mirror selfie, phone in hand, waist up in frame'];var frame=/mirror/i.test(desc)?SELFIE_FRAMES[3]:SELFIE_FRAMES[Math.floor(Math.random()*3)];var pose=everydayPose(desc);var fp='raw photorealistic iPhone photo of ohwx woman, '+BODY_SFW+', '+frame+', looking directly into the camera lens, eye contact with the viewer, face fully visible, '+pose+desc.slice(0,300)+bodyTxt+', casual, ohwx woman face, not a close-up, natural head size, natural camera distance, realistic skin texture, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting, not anime, not illustration';var body={prompt:fp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'};var r=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(body)});var d=await r.json();if(d.has_nsfw_concepts&&d.has_nsfw_concepts[0]){job.error='Provider declined image';return}if(d.images&&d.images[0]&&d.images[0].url){var ir=await job.fetch(d.images[0].url);var ib=await ir.blob();var du=await new Promise(function(resolve,reject){var fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=reject;fr.readAsDataURL(ib)});job.saving();var ck=hc(desc+mi2);if(db)try{await dbPut('images',String(ck),du)}catch(e){}var last=document.querySelectorAll('.msg.them');last=last[last.length-1];if(last){var img=document.createElement('img');img.src=du;img.alt='';last.appendChild(img);scr()}job.done();}else if(!(d.has_nsfw_concepts&&d.has_nsfw_concepts[0])){photoFailed(mi2,errText(d.detail||d.error||d).slice(0,140))}}catch(e){job.check();photoFailed(mi2,e.message)}}else{return gpV(desc,mi2,p,false,job)}}
+if(S.falKey&&S.loraUrl){try{var bodyTxt=', wearing '+currentOutfit();var SELFIE_FRAMES=['arm\'s-length selfie, phone held out at arm\'s length, head, shoulders and upper body in frame','high-angle selfie, phone held slightly above her, looking up into the lens, head and shoulders in frame','casual selfie from a little further back, head to waist in frame','mirror selfie, phone in hand, waist up in frame'];var frame=/mirror/i.test(desc)?SELFIE_FRAMES[3]:SELFIE_FRAMES[Math.floor(Math.random()*3)];var pose=everydayPose(desc);var fp='raw photorealistic iPhone photo of ohwx woman, '+BODY_SFW+', '+frame+', looking directly into the camera lens, eye contact with the viewer, face fully visible, '+pose+desc.slice(0,300)+bodyTxt+', casual, ohwx woman face, not a close-up, natural head size, natural camera distance, realistic skin texture, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting, not anime, not illustration';var body={prompt:fp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'};var r=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(body)});var d=await r.json();if(d.has_nsfw_concepts&&d.has_nsfw_concepts[0]){job.error='Provider declined image';return}if(d.images&&d.images[0]&&d.images[0].url){var ir=await job.fetch(d.images[0].url);var ib=await ir.blob();var du=await new Promise(function(resolve,reject){var fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=reject;fr.readAsDataURL(ib)});job.saving();photoRatings.tag(du,pose);var ck=hc(desc+mi2);if(db)try{await dbPut('images',String(ck),du)}catch(e){}var last=document.querySelectorAll('.msg.them');last=last[last.length-1];if(last){var img=document.createElement('img');img.src=du;img.alt='';last.appendChild(img);scr()}job.done();}else if(!(d.has_nsfw_concepts&&d.has_nsfw_concepts[0])){photoFailed(mi2,errText(d.detail||d.error||d).slice(0,140))}}catch(e){job.check();photoFailed(mi2,e.message)}}else{return gpV(desc,mi2,p,false,job)}}
 
 function cropTop(src,frac){return new Promise(function(res){var im=new Image();im.onload=function(){var c=document.createElement('canvas'),top=Math.round(im.height*frac);c.width=im.width;c.height=im.height-top;c.getContext('2d').drawImage(im,0,top,im.width,c.height,0,0,im.width,c.height);res(c.toDataURL('image/jpeg',0.9))};im.onerror=function(){res(src)};im.src=src})}
 async function gpV(desc,mi2,p,faceless){if(!S.veniceKey)return;try{var body={model:S.imgModel,prompt:p,seed:FACE_SEED};var r=await fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify(body)});var d=await r.json();if(d.images&&d.images[0]){var du='data:image/jpeg;base64,'+d.images[0];if(faceless)du=await cropTop(du,0.33);var ck=hc(desc+mi2);if(db)try{await dbPut('images',String(ck),du)}catch(e){}var last=document.querySelectorAll('.msg.them');last=last[last.length-1];if(last){var img=document.createElement('img');img.src=du;img.alt='';last.appendChild(img);scr()}}}catch(e){}}
@@ -1213,7 +1215,7 @@ function setReply(i){var m=S.history[i];if(!m)return;replyQuote=(m.content||'').
 function clearReply(){replyQuote=null;$('replyBar').style.display='none'}
 $('testBtn').onclick=()=>photoJobs.run('portrait','Portrait test',async job=>{var st=$('testStatus'),im=$('testImg');var key=$('mFalKey').value.trim()||S.falKey,lora=$('mLoraUrl').value.trim()||S.loraUrl;st.style.display='block';im.style.display='none';if(!key||!lora){st.textContent='Need fal.ai key and LoRA URL first';return}var ap=$('mAppear').value.trim();var fp='raw photorealistic iPhone photo of ohwx woman, arm\'s-length selfie, head, shoulders and upper body in frame, looking directly into the camera lens, eye contact, '+($('testPrompt').value.trim()||'selfie')+', ohwx woman face, not a close-up, natural head size, natural camera distance, no wide-angle distortion, realistic skin texture, natural photo, not anime';st.textContent='Making picture...';try{var r=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+key,'Content-Type':'application/json'},body:JSON.stringify({prompt:fp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});var d=await r.json();if(d.images&&d.images[0]){im.src=d.images[0].url;im.style.display='block';var flagged=d.has_nsfw_concepts&&d.has_nsfw_concepts[0];if(flagged){im.style.display='none';st.textContent='Blocked: face pictures are kept non-sexual'}else{job.done();st.textContent='Done'}}else{st.textContent='Error: '+errText(d.detail||d).slice(0,250)}}catch(e){st.textContent=job.reason||job.error||'Request failed'}});
 $('replyX').onclick=clearReply;
-(function(){var box=$('messages'),sx=0,sy=0,row=null,dx=0,lastTap=0,lastRow=null;box.addEventListener('touchstart',function(e){if(e.target.closest(".voice-note"))return;row=e.target.closest('.msg-row');if(!row)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;dx=0},{passive:true});var tsOff=0;box.addEventListener('touchmove',function(e){if(!row)return;var x=e.touches[0].clientX-sx,y=e.touches[0].clientY-sy;if(Math.abs(y)>Math.abs(x)){return}if(x<0){tsOff=Math.max(-62,x);box.classList.add('show-ts');box.querySelectorAll('.msg-row').forEach(function(r){r.style.transform='translateX('+tsOff+'px)'});dx=0;return}dx=Math.max(0,Math.min(70,x));row.style.transform='translateX('+dx+'px)'},{passive:true});box.addEventListener('touchend',function(e){if(tsOff){tsOff=0;box.classList.remove('show-ts');box.querySelectorAll('.msg-row').forEach(function(r){r.style.transition='transform .2s';r.style.transform='';setTimeout(function(){r.style.transition=''},210)})}if(!row)return;row.style.transition='transform .15s';row.style.transform='';var r=row;setTimeout(function(){r.style.transition=''},160);if(dx>55){setReply(Number(row.dataset.i))}else if(dx<5&&e.target.tagName!=='IMG'){var now=Date.now();if(now-lastTap<300&&lastRow===row){var m=S.history[Number(row.dataset.i)];if(m&&m.role==='assistant'){m.react=m.react?null:'\u2764\ufe0f';save();render(true)}}lastTap=now;lastRow=row}row=null});box.addEventListener('touchcancel',()=>{row=null;tsOff=0;box.classList.remove('show-ts');box.querySelectorAll('.msg-row').forEach(r=>r.style.transform='')})})();
+(function(){var box=$('messages'),sx=0,sy=0,row=null,dx=0,lastTap=0,lastRow=null;box.addEventListener('touchstart',function(e){if(e.target.closest(".voice-note,img"))return;row=e.target.closest('.msg-row');if(!row)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;dx=0},{passive:true});var tsOff=0;box.addEventListener('touchmove',function(e){if(!row)return;var x=e.touches[0].clientX-sx,y=e.touches[0].clientY-sy;if(Math.abs(y)>Math.abs(x)){return}if(x<0){tsOff=Math.max(-62,x);box.classList.add('show-ts');box.querySelectorAll('.msg-row').forEach(function(r){r.style.transform='translateX('+tsOff+'px)'});dx=0;return}dx=Math.max(0,Math.min(70,x));row.style.transform='translateX('+dx+'px)'},{passive:true});box.addEventListener('touchend',function(e){if(tsOff){tsOff=0;box.classList.remove('show-ts');box.querySelectorAll('.msg-row').forEach(function(r){r.style.transition='transform .2s';r.style.transform='';setTimeout(function(){r.style.transition=''},210)})}if(!row)return;row.style.transition='transform .15s';row.style.transform='';var r=row;setTimeout(function(){r.style.transition=''},160);if(dx>55){setReply(Number(row.dataset.i))}else if(dx<5&&e.target.tagName!=='IMG'){var now=Date.now();if(now-lastTap<300&&lastRow===row){var m=S.history[Number(row.dataset.i)];if(m&&m.role==='assistant'){m.react=m.react?null:'\u2764\ufe0f';save();render(true)}}lastTap=now;lastRow=row}row=null});box.addEventListener('touchcancel',()=>{row=null;tsOff=0;box.classList.remove('show-ts');box.querySelectorAll('.msg-row').forEach(r=>r.style.transform='')})})();
 
 
 function hc(s){var h=0;for(var i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h|=0}return Math.abs(h)}
@@ -1644,10 +1646,10 @@ function standardOptions(){
   return opts;
 }
 var regular=standardOptions();
-function standardPrompt(desc,body){
+function standardPrompt(desc,body,angle){
   var shape=body?'Petite adult build, slender arms and legs, narrow waist, full naturally low-set bust, rounded hips, warm golden tan with freckles on exposed arms.':BODY_SFW;
   return ['Natural fully clothed iPhone photo of ohwx woman',shape,S.charAppear,
-    everydayPose(desc)+desc,'wearing '+currentOutfit(),'face visible, natural lighting, realistic fabric texture'].filter(Boolean).join(', ');
+    angle+desc,'wearing '+currentOutfit(),'face visible, natural lighting, realistic fabric texture'].filter(Boolean).join(', ');
 }
 async function standardPhoto(desc,index,job){
   var test=index===undefined, origin=test?null:S.history[index], started=Date.now();
@@ -1666,7 +1668,7 @@ async function standardPhoto(desc,index,job){
   try{
     if(!S.loraUrl||!S.falKey)throw Error('Save a face LoRA URL and fal.ai key first.');
     if(want&&!mergeOn())throw Error('Save a face and Replicate key or turn off standard face merge.');
-    var request={prompt:standardPrompt(desc,body),loras:buildLoras(),image_size:'portrait_4_3',
+    var angle=everydayPose(desc),request={prompt:standardPrompt(desc,body,angle),loras:buildLoras(),image_size:'portrait_4_3',
       num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'};
     provider='fal.ai';face='Requested';shape=(body?'Form07 text':'Default text')+(request.loras.length>1?' + LoRA requested':'')+' · no image input';
     phase='Generation';show('Generating');
@@ -1690,7 +1692,7 @@ async function standardPhoto(desc,index,job){
       if(!du)throw Error('No merged image returned.');
       image=await verify(du);merge='Succeeded';
     }
-    job.saving();
+    job.saving();photoRatings.tag(du,angle);
     if(test){preview.src=du;preview.style.display='block';job.done();show('Ready');return}
     if(!origin||S.history[index]!==origin){show('Message changed. Result discarded.');return}
     var cached=false;
@@ -1797,5 +1799,220 @@ if(sb)sb.addEventListener('click',function(){setTimeout(buildUI,0)},true);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();</script>
+<style>
+#ratingShelf,#ratePhoto{background:#1c1c1e;color:white;border:1px solid #444;border-radius:22px;width:min(94vw,480px);max-height:88dvh;overflow:auto;padding:16px;margin:auto;color-scheme:dark}
+:is(#ratingShelf,#ratePhoto)::backdrop{background:#000b}
+:is(#ratingShelf,#ratePhoto) button,#albumOpen{border:0;font:inherit;background:#303035;color:#58adff;border-radius:12px;min-height:42px;padding:8px}
+:is(#ratingShelf,#ratePhoto) button:disabled{opacity:.5}
+.ratingRow{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0}
+#ratePhoto img{display:block;max-width:100%;max-height:48dvh;margin:8px auto;border-radius:15px}
+#ratingGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-block:12px}
+#ratingGrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px}
+#ratingGrid button{padding:4px;font-size:13px}
+#scoreList button{flex:1;font-size:14px;padding:6px 2px}
+#scoreList button[aria-pressed=true]{background:#007aff;color:white}
+#ratingShelf p,#ratePhoto p{font-size:13px;line-height:1.45;color:#c7c7cc}
+#ratingShelf output,#ratePhoto output{display:block;font-size:14px;margin:10px 0}
+:is(#mergeTestImg,#regularPreview,#testImg,.msg.them img){-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+</style>
+<dialog id="ratingShelf" aria-label="Photo favorites">
+<div class="ratingRow"><strong>Photo favorites</strong><button id="albumDone">Done</button></div>
+<p>Good and Amazing keep the full photo on this device, separately from chat backups. Okay and Bad keep just the rating and available pose details. Clearing site data removes this collection. Export to keep a copy.</p>
+<div class="ratingRow"><button id="addRating">Import photo</button><button id="exportRating">Export ZIP</button></div>
+<input hidden type="file" accept="image/jpeg,image/png,image/webp" id="ratingFile">
+<output id="ratingSummary" aria-live="polite"></output>
+<div id="ratingGrid"></div>
+</dialog>
+<dialog id="ratePhoto" aria-label="Rate photo">
+<div class="ratingRow"><strong id="ratingTitle">Rate photo</strong><button id="rateDone">Done</button></div>
+<img id="ratingPreview" alt="Selected photo">
+<div class="ratingRow" id="scoreList"></div>
+<output id="ratingStatus" aria-live="polite"></output>
+<p>Ratings influence automatic everyday selfie poses when pose data is available. They do not train a LoRA or change your saved face.</p>
+<div class="ratingRow"><button id="forgetRating">Remove rating</button><button id="viewShelf">Favorites</button></div>
+</dialog>
+<script>
+const photoRatings=(()=>{
+ const id=x=>document.getElementById(x),shelf=id('ratingShelf'),sheet=id('ratePhoto'),grid=id('ratingGrid');
+ const ratings=['Bad','Okay','Good','Amazing'],weights=[-2,0,1,3],selector='#mergeTestImg,#regularPreview,#testImg,.msg.them img';
+ const info=new Map(),scores=new Map();
+ let current,opening,version=0,busy=false;
+ function database(){
+   if(!opening)opening=new Promise((resolve,reject)=>{
+     const req=indexedDB.open('ChatPhotoRatings',1);
+     req.onupgradeneeded=()=>{req.result.createObjectStore('votes');req.result.createObjectStore('photos')};
+     req.onsuccess=()=>resolve(req.result);
+     req.onerror=()=>reject(req.error)
+   }).catch(err=>{opening=null;throw err});
+   return opening
+ }
+ async function read(store,key){
+   const db=await database();
+   return new Promise((resolve,reject)=>{
+     const table=db.transaction(store).objectStore(store),q=key?table.get(key):table.getAll();
+     q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)
+   })
+ }
+ async function write(entry,vote){
+   const db=await database();
+   await new Promise((resolve,reject)=>{
+     const tx=db.transaction(['votes','photos'],'readwrite'),v=tx.objectStore('votes'),p=tx.objectStore('photos');
+     tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+     if(vote)v.put(vote,entry.key);else v.delete(entry.key);
+     if(vote&&vote.score>=2)p.put(entry.blob,entry.key);else p.delete(entry.key)
+   })
+ }
+ async function refresh(){
+   const votes=await read('votes');
+   scores.clear();
+   for(const v of votes)if(v.angle)scores.set(v.angle,(scores.get(v.angle)||0)+weights[v.score]);
+   return votes.sort((a,b)=>b.score-a.score||b.time-a.time)
+ }
+ function choose(pool){
+   const weights=pool.map(p=>Math.max(.15,Math.min(6,1+(scores.get(p)||0)*.5)));
+   let n=Math.random()*weights.reduce((a,b)=>a+b,0);
+   return pool.find((p,i)=>(n-=weights[i])<0)||pool[0]
+ }
+ function tag(data,angle){
+   if(!angle)return;
+   const key=data.length+'-'+hc(data);
+   info.set(key,angle.replace(/,\s*$/,''));
+   if(info.size>100)info.delete(info.keys().next().value);
+   try{localStorage.setItem('everydayPhotoAngles',JSON.stringify([...info]))}catch{}
+ }
+ try{for(const [k,v] of JSON.parse(localStorage.getItem('everydayPhotoAngles')||'[]'))info.set(k,v)}catch{}
+ refresh().catch(()=>{});
+ function controls(){
+   const ready=!!current&&!busy;
+   id('forgetRating').hidden=!current?.vote;
+   id('forgetRating').disabled=!ready;
+   id('rateDone').disabled=id('viewShelf').disabled=busy;
+   [...id('scoreList').children].forEach((btn,i)=>{
+     btn.disabled=!ready;btn.setAttribute('aria-pressed',String(current?.vote?.score===i))
+   })
+ }
+ function release(img){if(img.src.startsWith('blob:'))URL.revokeObjectURL(img.src);img.removeAttribute('src')}
+ function clearSheet(){
+   ++version;current=null;release(id('ratingPreview'));controls()
+ }
+ async function start(src,label){
+   if(busy||sheet.open)return;
+   clearSheet();const token=version,preview=id('ratingPreview');
+   id('ratingStatus').textContent='Opening photo…';id('ratingTitle').textContent=label;
+   sheet.showModal();
+   try{
+     let blob=src;
+     if(typeof src==='string'){
+       if(!/^(data:image\/|blob:|https:)/i.test(src))throw Error();
+       const res=await fetch(src,{credentials:'omit',referrerPolicy:'no-referrer'});
+       if(!res.ok)throw Error();blob=await res.blob()
+     }
+     if(token!==version)return;
+     if(!/^image\/(jpeg|jpg|png|webp|avif)$/i.test(blob.type))throw Error();
+     preview.src=URL.createObjectURL(blob);await preview.decode();
+     const hash=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+     const key=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+     const vote=await read('votes',key);
+     if(token!==version)return;
+     const angle=vote?.angle||(typeof src==='string'&&info.get(src.length+'-'+hc(src)))||'';
+     current={key,blob,vote,angle,source:vote?.source||label};
+     id('ratingStatus').textContent=(vote?'Rated '+ratings[vote.score]:'Choose a rating')+(angle?' · '+angle:'');controls()
+   }catch{if(token===version)id('ratingStatus').textContent='Could not open this photo or local storage. Try importing a saved JPG or PNG.'}
+ }
+ async function rate(score){
+   if(!current||busy)return;
+   if(current.vote?.score>=2&&score<2&&!confirm('Remove this saved copy from Favorites? The original chat photo stays in place.'))return;
+   busy=true;controls();
+   try{
+     const {key,angle,source}=current;
+     const vote=score<0?null:{key,score,angle,source,time:Date.now()};
+     await write(current,vote);current.vote=vote;
+     id('ratingStatus').textContent=score<0?'Rating removed':score>=2?ratings[score]+' · Saved to Favorites':ratings[score]+' · Feedback saved';
+     await refresh()
+   }catch{id('ratingStatus').textContent='Could not update local storage. Check free space and try again.'}
+   finally{busy=false;controls()}
+ }
+ ratings.forEach((name,i)=>{
+   const btn=document.createElement('button');btn.textContent=name;btn.onclick=()=>rate(i);id('scoreList').append(btn)
+ });
+ id('forgetRating').onclick=()=>rate(-1);
+ sheet.oncancel=e=>{if(busy)e.preventDefault()};
+ sheet.onclose=()=>{clearSheet();if(shelf.open)album()};
+ id('rateDone').onclick=()=>sheet.close();
+ id('viewShelf').onclick=()=>{sheet.close();if(!shelf.open)album()};
+ let load=0;
+ function clearGrid(){
+   load++;grid.querySelectorAll('img').forEach(release);grid.replaceChildren()
+ }
+ async function album(){
+   clearGrid();const token=load,status=id('ratingSummary');
+   if(!shelf.open)shelf.showModal();
+   status.textContent='Loading…';
+   try{
+     const list=await refresh();if(token!==load)return;
+     status.textContent=ratings.map((name,i)=>list.filter(v=>v.score===i).length+' '+name).reverse().join(' · ');
+     id('exportRating').disabled=!list.length;
+     for(const v of list.filter(v=>v.score>=2)){
+       const photo=await read('photos',v.key);if(token!==load)return;
+       if(!photo)continue;
+       const btn=document.createElement('button'),img=new Image();
+       img.loading='lazy';img.src=URL.createObjectURL(photo);img.alt='Photo';
+       btn.append(img,ratings[v.score]);btn.onclick=e=>{
+         if(id('photoMask').checked&&!img.classList.contains('photoShown')){img.classList.add('photoShown');return}
+         start(photo,v.source)
+       };grid.append(btn)
+     }
+   }catch{status.textContent='Local storage unavailable.'}
+ }
+ shelf.onclose=clearGrid;
+ id('albumOpen').onclick=album;id('albumDone').onclick=()=>shelf.close();
+ id('addRating').onclick=()=>id('ratingFile').click();
+ id('ratingFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)start(f,'Imported photo')};
+ id('exportRating').onclick=async()=>{
+   const status=id('ratingSummary');
+   if(!window.JSZip){status.textContent='ZIP tool unavailable. Reconnect and reload to export.';return}
+   id('exportRating').disabled=true;
+   try{
+     const zip=new JSZip(),list=await refresh(),manifest=[];
+     for(const v of list){
+       let file=null;
+       if(v.score>=2){
+         const blob=await read('photos',v.key);
+         file='Favorites/'+ratings[v.score]+'/'+v.key+'.'+blob.type.split('/')[1];
+         zip.file(file,await blob.arrayBuffer())
+       }
+       manifest.push({...v,rating:ratings[v.score],file})
+     }
+     zip.file('ratings.json',JSON.stringify(manifest,null,2));
+     const a=document.createElement('a');a.download='Photo-Favorites.zip';
+     a.href=URL.createObjectURL(await zip.generateAsync({type:'blob'}));a.click();
+     setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+   }catch{status.textContent='Export failed. Your local photos are unchanged.'}
+   finally{id('exportRating').disabled=false}
+ };
+ let timer,hold,suppress=0;
+ function cancel(){clearTimeout(timer);hold=null}
+ function target(e){
+   const img=e.target.closest(selector);
+   return img&&(!id('photoMask').checked||img.classList.contains('photoShown'))?img:null
+ }
+ function show(img){
+   cancel();suppress=Date.now()+800;
+   start(img.src,({mergeTestImg:'Merge test',regularPreview:'Standard photo',testImg:'Portrait test'})[img.id]||'Chat image')
+ }
+ document.addEventListener('pointerdown',e=>{
+   cancel();const img=target(e);if(!img||!e.isPrimary||e.button!==0)return;
+   hold={x:e.clientX,y:e.clientY};timer=setTimeout(()=>show(img),520)
+ },true);
+ document.addEventListener('pointermove',e=>{if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>9)cancel()},true);
+ for(const event of ['pointerup','pointercancel','scroll'])document.addEventListener(event,cancel,true);
+ document.addEventListener('contextmenu',e=>{
+   const img=target(e);if(!img)return;
+   e.preventDefault();e.stopImmediatePropagation();show(img)
+ },true);
+ document.addEventListener('click',e=>{if(Date.now()<suppress&&e.target.matches(selector)){e.preventDefault();e.stopImmediatePropagation()}},true);
+ return {choose,tag}
+})();
+</script>
 </body>
 </html>
