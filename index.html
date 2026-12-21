@@ -1460,7 +1460,17 @@ async function decideNextActivity(){
   var ppl=getInnerCircle().filter(function(p){return p.storyline}).slice(0,3);
   var pplNote=ppl.length?'Friends: '+ppl.map(function(p){return p.name+' ('+p.storyline+')'}).join(', '):'';
   try{
-    var o=await orChat([{role:'system',content:'Decide what '+S.charName+' does NEXT. She is a 21-year-old college girl in San Angelo TX, lives alone, works part-time at H-E-B.\n\nRight now: '+getTimeStr()+'\nShe just finished: '+prev+'\nMood: '+todayMood()+'\nEnergy: '+b.energy+'\nDay of week: '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date().getDay()]+'\n'+(cal.inClassTerm?'School is in session.':'School is on break.')+'\n'+pplNote+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc:'')+'\n\nPick ONE specific thing she would naturally do next. It should flow from what she just finished. Keep it ordinary and specific — not "relaxing" but "watching Gilmore Girls on her couch with a blanket." Use real San Angelo places when she goes out.\n\nReply with JSON only: {"what":"specific activity in a few words","emoji":"one emoji that fits","place":"where she is (home, a specific place in San Angelo, campus, etc)"}'},{role:'user',content:'what does she do next'}],false,100);
+    // Build a menu of real places from her city map
+    var placesMenu='';
+    if(S.cityMap&&S.cityMap.list&&S.cityMap.list.length){
+      var favNote=S.cityMap.fav?Object.keys(S.cityMap.fav).filter(function(k){return S.cityMap.fav[k]}).map(function(k){return k+': '+S.cityMap.fav[k]}).join(', '):'';
+      var byType={};S.cityMap.list.forEach(function(p){var t=p.type||'other';if(!byType[t])byType[t]=[];byType[t].push(p.name)});
+      placesMenu='\nREAL PLACES IN SAN ANGELO (pick from these when she goes out):\n';
+      if(favNote)placesMenu+='Her favorites: '+favNote+'\n';
+      Object.keys(byType).forEach(function(t){placesMenu+=t+': '+byType[t].join(', ')+'\n'});
+      placesMenu+='Also: parks, Concho River walk, Lake Nasworthy, her apartment, campus library, campus gym.\n';
+    }
+    var o=await orChat([{role:'system',content:'Decide what '+S.charName+' does NEXT. She is a 21-year-old college girl in San Angelo TX, lives alone, works part-time at H-E-B.\n\nRight now: '+getTimeStr()+'\nShe just finished: '+prev+'\nMood: '+todayMood()+'\nEnergy: '+b.energy+'\nDay of week: '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date().getDay()]+'\n'+(cal.inClassTerm?'School is in session.':'School is on break.')+'\n'+pplNote+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc:'')+placesMenu+'\n\nPick ONE specific thing she would naturally do next. It should flow from what she just finished and make sense for the time and her energy. Be random and unpredictable — not every day is the same. Sometimes she stays in, sometimes she goes out on a whim. Sometimes productive, sometimes lazy. Keep it ordinary and SPECIFIC — not "relaxing" but "watching Gilmore Girls on her couch with a blanket." When she goes out, use a REAL place name from the list above.\n\nReply with JSON only: {"what":"specific activity in a few words","emoji":"one emoji that fits","place":"exact place name from the list, or home"}'},{role:'user',content:'what does she do next'}],false,100);
     var j=grabJSON(o.text);
     if(j&&j.what){
       S.doing={what:String(j.what).slice(0,80),text:(j.emoji||'\u{1F3E0}')+' '+String(j.what).slice(0,60),place:String(j.place||'home').slice(0,50),at:Date.now()};
