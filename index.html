@@ -765,7 +765,7 @@ if(window.__mergePatch)return;window.__mergePatch=2;
 if(typeof S==='undefined'){console.warn('merge: no state');return}
 
 function gid(i){return document.getElementById(i)}
-function st(m){var e=gid('mergeStatus');if(e){e.style.display='block';e.textContent=m}}
+function st(m){var e=gid('mb_status')||gid('mergeStatus');if(e){e.style.display='block';e.textContent=m}}
 function toData(b){return new Promise(function(r){var f=new FileReader();f.onload=function(){r(f.result)};f.readAsDataURL(b)})}
 function d2b(u){var p=u.split(','),m=p[0].match(/:(.*?);/)[1],b=atob(p[1]),n=b.length,a=new Uint8Array(n);while(n--)a[n]=b.charCodeAt(n);return new Blob([a],{type:m})}
 function down(d,max){return new Promise(function(res){var im=new Image();im.onload=function(){var q=Math.min(1,max/Math.max(im.width,im.height));if(q>=1)return res(d);var c=document.createElement('canvas');c.width=Math.round(im.width*q);c.height=Math.round(im.height*q);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.85))};im.onerror=function(){res(d)};im.src=d})}
@@ -1153,11 +1153,10 @@ if(last){var img=document.createElement('img');img.src=du;img.alt='';last.append
 }catch(e){console.warn('gpV',e)}
 };
 
-function bindUI(){
-var box=gid('mergeBox');if(!box)return;
-var file=box.querySelector('#mFaceFile'),btn=box.querySelector('#mFaceBtn'),test=box.querySelector('#mFaceTest');
+function bindUI2(){
+var file=gid('mb_file'),btn=gid('mb_upload'),test=gid('mb_test');
 if(!file)return;
-var genFace=box.querySelector('#mGenFace');
+var genFace=gid('mb_gen');
 if(genFace)genFace.onclick=async function(){
 if(!S.falKey||!S.loraUrl){st('Need fal.ai key and LoRA URL first');return}
 st('Generating face from LoRA model...');
@@ -1170,7 +1169,7 @@ var bl=await (await fetch(d.images[0].url)).blob();
 var du=await toData(bl);
 localStorage.setItem('merge_face',du);
 st('LoRA face saved for merging. Tap Test merge.');
-var prev=gid('mergeTestImg');if(prev){prev.src=du;prev.style.display='block'}
+var prev=gid('mb_img');if(prev){prev.src=du;prev.style.display='block'}
 }else{st('Error: '+errText(d.detail||d).slice(0,200))}
 }catch(e){st('Error: '+e.message)}
 };
@@ -1182,9 +1181,9 @@ st('Saving face...');
 try{var du=await shrink(f);localStorage.setItem('merge_face',du);st('Face saved. Tap Test merge.')}catch(err){st('Could not save face: '+err.message)}
 };
 if(test)test.onclick=async function(){
-var im=gid('mergeTestImg');if(im)im.style.display='none';
+var im=gid('mb_img');if(im)im.style.display='none';
 if(!S.loraUrl){st('Need a LoRA URL first');return}
-var pose=(gid('mTestPose')&&gid('mTestPose').value.trim())||'sitting on bed, looking at camera';
+var pose=(gid('mb_pose')&&gid('mb_pose').value.trim())||'sitting on bed, looking at camera';
 var testMirror=/mirror/i.test(pose)?'mirror selfie, full body reflected in mirror, phone in hand':POSES_SPICY[Math.floor(Math.random()*POSES_SPICY.length)].p;
 var lp='raw photorealistic iPhone photo of ohwx woman, face visible, looking at camera, head in frame, '+testMirror+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+pose+', wearing '+currentOutfit()+', amateur iPhone photo, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
 var du=null;
@@ -1210,12 +1209,12 @@ function buildUI(){
 var modal=gid('settingsModal');if(!modal)return;
 if(!gid('mergeBox')){
 var box=document.createElement('div');box.id='mergeBox';
-box.innerHTML='<div class="section-title" style="margin-top:16px">Face Merge</div><button class="ref-btn" id="mGenFace" type="button">Generate face from LoRA model</button><input type="file" id="mFaceFile" accept="image/*" style="display:none"><button class="ref-btn" id="mFaceBtn" type="button" style="margin-top:8px;opacity:0.6;font-size:12px">Or upload a photo instead</button><label style="margin-top:8px;display:block;font-size:13px;opacity:0.7">Test pose (optional)</label><input type="text" id="mTestPose" placeholder="e.g. sitting on a couch, lying in bed, standing in mirror" autocomplete="off" style="margin-top:4px"><button class="ref-btn" id="mFaceTest" type="button" style="margin-top:8px">Test merge</button><div class="train-status" id="mergeStatus"></div><img id="mergeTestImg" style="display:none;width:100%;border-radius:12px;margin-top:8px">';
+box.innerHTML='<div class="section-title" style="margin-top:16px">Face Merge</div><button class="ref-btn" id="mb_gen" type="button">Generate face from LoRA model</button><input type="file" id="mb_file" accept="image/*" style="display:none"><button class="ref-btn" id="mb_upload" type="button" style="margin-top:8px;opacity:0.6;font-size:12px">Or upload a photo instead</button><label style="margin-top:8px;display:block;font-size:13px;opacity:0.7">Test pose (optional)</label><input type="text" id="mb_pose" placeholder="e.g. sitting on a couch, lying in bed, standing in mirror" autocomplete="off" style="margin-top:4px"><button class="ref-btn" id="mb_test" type="button" style="margin-top:8px">Test merge</button><div class="train-status" id="mb_status"></div><img id="mb_img" style="display:none;width:100%;border-radius:12px;margin-top:8px">';
 var ts=Array.prototype.slice.call(modal.querySelectorAll('.section-title')),an=null;
 for(var i=0;i<ts.length;i++){if(/Face Training/i.test(ts[i].textContent)){an=ts[i];break}}
 if(an)modal.insertBefore(box,an);else modal.appendChild(box);
 }
-bindUI();
+bindUI2();
 }
 
 function boot(){
