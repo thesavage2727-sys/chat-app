@@ -292,6 +292,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <div class="s-cat closed" id="catFace">
 <div class="s-cat-head" onclick="this.parentElement.classList.toggle('closed')">Face Merge & Training</div>
 <div class="s-cat-body">
+<button class="ref-btn" type="button" id="photoOpen" style="margin-bottom:12px">Photo activity &amp; privacy</button>
 <div id="mergeBox">
 <button class="ref-btn" id="mGenFace" type="button">Generate face from LoRA model</button>
 <input type="file" id="mFaceFile" accept="image/*" style="display:none">
@@ -356,10 +357,178 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 </div>
 </div>
 
+<style>
+#photoDialog{margin:auto;width:min(420px,94vw);max-height:84dvh;border:1px solid #424248;border-radius:20px;padding:18px;background:#18181b;color:#fafafa;font:14px/1.45 system-ui;overscroll-behavior:contain}
+#photoDialog::backdrop{background:#000a}
+#photoDialog button,#photoBadge,#photoOpen{border:1px solid #52525b;border-radius:12px;color:white;background:#303038;padding:9px 12px;font:inherit;cursor:pointer}
+#photoDialog h3{font-size:15px;margin:16px 0 6px}
+#photoDialog small,#photoLog{color:#b9b9c6;font-size:12px}
+#photoDialog label{display:flex;align-items:center;gap:8px;margin:8px 0}
+#photoDialog input[type=number]{margin-left:auto;width:112px;padding:7px;background:#121214;color:#fff;border:1px solid #555;border-radius:8px}
+#photoDialog input[type=checkbox]{width:19px;height:19px}
+#photoDialog header,#photoActive>div{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+#photoLog{max-height:25dvh;overflow:auto;margin:8px 0}
+#photoLog div{border-top:1px solid #393941;padding:7px 0;white-space:pre-line}
+#photoBadge{position:fixed;right:12px;top:calc(65px + env(safe-area-inset-top));z-index:2147483645;background:#302146;font-size:13px;max-width:90vw}
+html.maskPhotos :is(.msg.them img,#mergeTestImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPostImg):not(.photoShown){filter:blur(22px) brightness(.52)!important;clip-path:inset(0 round 12px);cursor:pointer}
+</style>
+<button type="button" hidden id="photoBadge" aria-haspopup="dialog"></button>
+<dialog id="photoDialog" aria-labelledby="photoTitle">
+<header><strong id="photoTitle">Photo activity</strong><button type="button" id="photoClose">Close</button></header>
+<div id="photoActive"></div>
+<small>Cancel stops local requests, waiting and delivery. A provider may still complete and bill a submitted job.</small>
+<label><input type="checkbox" id="photoMask"> Blur incoming photos, feed and previews</label>
+<small>Tap to reveal. Photos hide again when you leave the app. Original files are unchanged.</small>
+<h3>Estimated spend</h3><div id="photoSpend"></div>
+<details><summary>Set USD estimates per accepted request</summary><div id="photoRates"></div>
+<small>Use your own average rates. Estimates include accepted retries and merges. Actual charges can differ. Blank means unknown. Rate changes apply to future submissions.</small></details>
+<h3>Recent activity</h3><small>Last 50 photo jobs on this device. No prompts, images or credentials in this log. Totals cover these entries and active jobs.</small>
+<div id="photoLog"></div><button type="button" id="photoClear">Clear activity</button>
+</dialog>
+<script>
+const photoJobs=(()=>{
+  const el=id=>document.getElementById(id), active=new Map(),tickets=new Set();
+  const dialog=el('photoDialog'), badge=el('photoBadge');
+  const read=(key,def)=>{try{return JSON.parse(localStorage.getItem('photo.'+key))??def}catch{return def}};
+  const write=(key,value)=>{try{localStorage.setItem('photo.'+key,JSON.stringify(value))}catch{}};
+  let history=read('activity',[]),rates=read('rates',{}),timer,notice;
+  if(!Array.isArray(history))history=[];
+  const providers=['fal.ai','Venice','Replicate','Replicate merge'];
+  const mask=el('photoMask');
+  function hide(){document.querySelectorAll('.photoShown').forEach(x=>x.classList.remove('photoShown'))}
+  mask.checked=read('blur',false)===true;
+  mask.onchange=()=>{hide();document.documentElement.classList.toggle('maskPhotos',mask.checked);write('blur',mask.checked)};
+  mask.onchange();
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)hide()});
+  window.addEventListener('pagehide',hide);
+  document.addEventListener('click',e=>{
+    if(!mask.checked||!e.target.matches('.msg.them img,#mergeTestImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPostImg')||e.target.classList.contains('photoShown'))return;
+    e.preventDefault();e.stopImmediatePropagation();e.target.classList.add('photoShown');
+  },true);
+  new MutationObserver(records=>records.forEach(r=>r.target.classList.remove('photoShown')))
+    .observe(document.body,{subtree:true,attributes:true,attributeFilter:['src']});
+  function add(parent,tag,label){
+    const node=document.createElement(tag);node.textContent=label;parent.appendChild(node);return node;
+  }
+  providers.forEach(name=>{
+    const input=add(add(el('photoRates'),'label',name),'input','');
+    Object.assign(input,{type:'number',min:'0',step:'any',inputMode:'decimal',placeholder:'Unknown',value:rates[name]??''});
+    input.onchange=()=>{
+      if(!input.checkValidity()){input.reportValidity();return}
+      rates[name]=input.value===''?null:input.valueAsNumber;write('rates',rates);
+    };
+  });
+  const seconds=ms=>(ms/1000).toFixed(1)+'s';
+  function summary(attempts){
+    const known=attempts.filter(x=>Number.isFinite(x.usd));
+    return (known.length?'$'+known.reduce((a,x)=>a+x.usd,0).toFixed(4):'')+
+      (known.length<attempts.length?(known.length?' + ':'')+(attempts.length-known.length)+' unpriced':'');
+  }
+  function render(){
+    const jobs=[...active.values()];
+    if(jobs.length){
+      badge.hidden=false;badge.textContent=jobs.length>1?jobs.length+' photo jobs · View':jobs[0].stage+' · '+seconds(Date.now()-jobs[0].at)+' · View';
+    }
+    if(!dialog.open)return;
+    const box=el('photoActive');
+    for(const child of [...box.children])if(!active.has(child.jobKey))child.remove();
+    for(const j of jobs){
+      if(!j.row||!j.row.isConnected){
+        j.row=add(box,'div','');j.row.jobKey=j.key;
+        j.label=add(j.row,'span','');j.cancel=add(j.row,'button','Cancel');
+        j.cancel.onclick=()=>j.stop('Cancelled');
+      }
+      j.label.textContent=j.kind+' · '+j.stage+' · '+seconds(Date.now()-j.at);
+      j.cancel.disabled=j.locked||!!j.reason;
+    }
+    const all=[...history,...jobs].flatMap(j=>j.attempts);
+    const spend=el('photoSpend');spend.textContent=all.length?'':'No accepted requests recorded.';
+    if(all.length)add(spend,'strong','Total · '+summary(all));
+    for(const name of providers){
+      const list=all.filter(a=>a.name===name);
+      if(list.length)add(spend,'div',name+' × '+list.length+' · '+summary(list));
+    }
+  }
+  function log(){
+    const box=el('photoLog');box.textContent=history.length?'':'No completed photo jobs.';
+    history.forEach(j=>add(box,'div',new Date(j.at).toLocaleString()+' · '+j.kind+' · '+seconds(j.ms)+'\n'+j.result+
+      (j.attempts.length?'\n'+j.attempts.map(x=>x.name).join(' → ')+' · '+summary(j.attempts):'')));
+  }
+  el('photoOpen').onclick=badge.onclick=()=>{dialog.showModal();log();render();if(!active.size)badge.hidden=true};
+  el('photoClose').onclick=()=>dialog.close();
+  el('photoClear').onclick=()=>{history=[];write('activity',history);log();render()};
+  function issue(status,msg){
+    if(status===402||/insufficient (funds|credits|balance)|out of credits|billing limit/i.test(msg))return 'Insufficient credits';
+    if(status===401||status===403)return 'Access denied ('+status+')';
+    if(status===429)return 'Rate limited (429)';
+    if(status===408||status===504||/timed? ?out/i.test(msg))return 'Timed out';
+    return status?'Provider HTTP '+status:'Request failed';
+  }
+  async function run(key,kind,work){
+    if(active.has(key)){render();return null}
+    const ctrl=new AbortController(), signal=ctrl.signal;
+    const j={key,kind,at:Date.now(),stage:'Preparing',attempts:[],reason:'',error:'',ok:false,locked:false,
+      stop(reason){
+        if(j.locked||j.reason)return;
+        j.reason=reason;j.stage=reason;ctrl.abort();if(j.cleanup)j.cleanup();render();
+      },
+      check(){signal.throwIfAborted()},
+      saving(){j.check();j.locked=true;j.stage='Saving';render()},
+      done(){j.check();j.ok=true},
+      wait(ms){
+        j.check();return new Promise((resolve,reject)=>{
+          const abort=()=>{clearTimeout(id);reject(signal.reason)};
+          const id=setTimeout(()=>{signal.removeEventListener('abort',abort);resolve()},ms);
+          signal.addEventListener('abort',abort,{once:true});
+        });
+      },
+      async fetch(url,init={}){
+        j.check();
+        const post=init.method==='POST',upload=post&&url.endsWith('/files');
+        const name=url.startsWith('https://fal.run/')?'fal.ai':url.startsWith('https://api.venice.ai/')?'Venice':
+          j.merging?'Replicate merge':'Replicate';
+        const poll=!post&&(url.includes('/predictions/'));
+        if(post&&!upload)j.lastProvider=name;
+        j.stage=upload?'Uploading':post?name+' · submitting':poll?name+' · processing':'Downloading';
+        render();
+        let res;
+        try{res=await window.fetch(url,{...init,signal})}catch(e){j.error='Network error';throw e}
+        j.check();
+
+        if(!res.ok){
+          let msg='';try{msg=await res.clone().text()}catch{}
+          j.error=issue(res.status,msg);
+          if(!post&&!poll)throw Error(j.error);
+        }else if(post&&!upload){
+          j.attempts.push({name,usd:rates[name]??null});render();
+        }
+        return res;
+      }
+    };
+    active.set(key,j);clearTimeout(notice);render();
+    if(!timer)timer=setInterval(render,1000);
+    const timeout=setTimeout(()=>j.stop('Timed out'),360000);
+    try{return await work(j)}catch(e){if(!j.error)j.error=issue(0,String(e))}
+    finally{
+      clearTimeout(timeout);active.delete(key);
+      const result=j.reason||(j.ok?(j.partial?'Original only · '+(j.error||'Merge failed'):'Completed'):(j.error||'No image returned · check settings'));
+      history.unshift({kind,at:j.at,ms:Date.now()-j.at,attempts:j.attempts,result:!j.ok&&j.lastProvider?j.lastProvider+' · '+result:result});
+      history=history.slice(0,50);write('activity',history);
+      if(!active.size){
+        clearInterval(timer);timer=null;badge.textContent=result;badge.hidden=dialog.open;
+        notice=setTimeout(()=>badge.hidden=true,6500);
+      }
+      if(dialog.open)log();render();
+    }
+  }
+  return {run,tickets};
+})();
+</script>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='142';
+const APP_VERSION='143';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -686,7 +855,11 @@ async function refreshPlaces(){if(!S.apiKey||S.mapLoading)return;if(S.cityMap&&S
 function mapNote(){var m=S.cityMap;if(!m||!m.list||!m.list.length){return S.places&&S.places.length&&S.places[0]!=='(loading)'?'REAL PLACES YOU GO (mention them by name when it fits, like a local would): '+S.places.join('; ')+'\n\n':''}var find=function(n){return m.list.filter(function(x){return x.name===n})[0]};var favs=Object.keys(m.fav||{}).filter(function(k){return m.fav[k]&&find(m.fav[k])}).map(function(k){var x=find(m.fav[k]);return k+': '+x.name+' on '+x.street});var seed=Math.floor(Date.now()/864e5),pool=m.list.slice(),pick=[];for(var i=0;i<14&&pool.length;i++){var ix=Math.floor(srand(seed*31+i)*pool.length);pick.push(pool.splice(ix,1)[0])}var s='YOUR CITY (San Angelo, you know it like a local; only name real places from here, with the street or area when it fits; never invent a business or an address):\n';if(favs.length)s+='Your regular spots: '+favs.join(' | ')+'\n';s+='Other places around town: '+pick.map(function(x){return x.name+' ('+x.type+', '+x.street+(x.area?', '+x.area:'')+')'}).join('; ')+'\n';s+='When you went somewhere (ate, saw a movie, got gas, washed your car), name the real place and street naturally, like "went to [place] on [street]". Your H-E-B is the one down the road from campus.\n\n';return s}
 // --- instagram
 function igUser(){return '@'+(S.charName||'her').toLowerCase().replace(/[^a-z]/g,'')+'.k'}
-async function igImage(scene,selfie){var key='ig_'+Date.now();var du=null;if(selfie&&S.falKey&&S.loraUrl){try{var r=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:'raw photorealistic iPhone photo of ohwx woman, fully clothed, wearing '+currentOutfit()+', '+scene.slice(0,250)+', instagram post, natural light, non-sexual, ohwx woman face, not anime',loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});var d=await r.json();if(d.images&&d.images[0]&&!(d.has_nsfw_concepts&&d.has_nsfw_concepts[0])){var b=await (await fetch(d.images[0].url)).blob();du=await new Promise(function(res){var fr=new FileReader();fr.onload=function(e){res(e.target.result)};fr.readAsDataURL(b)})}}catch(e){}}if(!du&&S.veniceKey){try{var r2=await fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'flux-2-max',prompt:'aesthetic instagram photo, no people, '+scene.slice(0,300)+(S.weather?', '+S.weather.desc:'')+', natural light, iPhone photo'})});var d2=await r2.json();if(d2.images&&d2.images[0])du='data:image/jpeg;base64,'+d2.images[0]}catch(e){}}if(!du)return null;if(!db)await openDB();await dbPut('images',key,du);return key}
+function igImage(scene,selfie){
+  return photoJobs.run('feed:'+selfie+':'+scene,'Feed photo',async job=>{
+var key='ig_'+Date.now();var du=null;if(selfie&&S.falKey&&S.loraUrl){try{var r=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:'raw photorealistic iPhone photo of ohwx woman, fully clothed, wearing '+currentOutfit()+', '+scene.slice(0,250)+', instagram post, natural light, non-sexual, ohwx woman face, not anime',loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});var d=await r.json();if(d.images&&d.images[0]&&!(d.has_nsfw_concepts&&d.has_nsfw_concepts[0])){var b=await (await job.fetch(d.images[0].url)).blob();du=await new Promise(function(res){var fr=new FileReader();fr.onload=function(e){res(e.target.result)};fr.readAsDataURL(b)})}}catch(e){}}if(!du&&S.veniceKey){try{var r2=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'flux-2-max',prompt:'aesthetic instagram photo, no people, '+scene.slice(0,300)+(S.weather?', '+S.weather.desc:'')+', natural light, iPhone photo'})});var d2=await r2.json();if(d2.images&&d2.images[0])du='data:image/jpeg;base64,'+d2.images[0]}catch(e){}}if(!du)return null;job.saving();if(!db)await openDB();await dbPut('images',key,du);job.done();return key;
+  });
+}
 async function igTick(force){if(!S.apiKey)return;S.ig=S.ig||{posts:[],stories:[]};var now=Date.now(),hr=new Date().getHours();if(!force&&(hr<9||hr>=23))return;if(!force&&S.ig.lastCheck&&now-S.ig.lastCheck<3600000)return;S.ig.lastCheck=now;S.ig.stories=(S.ig.stories||[]).filter(function(s){return now-s.t<864e5});var lastPost=S.ig.posts.length?S.ig.posts[0].t:0,lastStory=S.ig.stories.length?S.ig.stories[S.ig.stories.length-1].t:0;var kind=null;if(force==='post'||(!force&&now-lastPost>36*3600000&&Math.random()<0.5))kind='post';else if(force==='story'||(!force&&S.ig.stories.length<3&&now-lastStory>3*3600000&&Math.random()<0.35))kind='story';if(!kind){save();return}
 var cal=calendarInfo();try{var o=await orChat([{role:'system',content:'Decide what '+S.charName+' (21, English major, from Ballinger TX, cute comfy style) posts to her Instagram '+(kind==='post'?'feed':'story')+' right now. It is '+getTimeStr()+', '+cal.term+(cal.home?', visiting family in Ballinger for the holiday':'')+'. She is wearing '+currentOutfit()+'. '+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'. ':'')+(S.life&&S.life.items?'Her life lately: '+S.life.items.join('; ')+'. ':'')+'Keep it wholesome and normal, nothing revealing. Reply with JSON only: {"scene":"what the photo shows","selfie":true or false,"caption":"short lowercase caption, maybe an emoji"}'},{role:'user',content:'go'}],false,200);var j=grabJSON(o.text);if(!j||!j.scene){save();return}var k=await igImage(String(j.scene),!!j.selfie);if(!k){save();return}var item={k:k,caption:String(j.caption||'').slice(0,150),t:Date.now(),likes:40+Math.floor(Math.random()*160)};if(kind==='post')S.ig.posts.unshift(item);else S.ig.stories.push(item);save();igRender()}catch(e){save()}}
 function igRing(){var on=S.ig&&S.ig.stories&&S.ig.stories.some(function(s){return Date.now()-s.t<864e5});$('igAva').style.background=on?'linear-gradient(45deg,#fcb045,#fd1d1d,#833ab4)':'#333';return on}
@@ -738,15 +911,22 @@ var BODY_DESC='petite skinny slim frame, extremely large heavy natural breasts, 
 var BODY_SFW='petite slim build, very large bust, narrow waist, flat stomach, slim hips, slender arms and legs, small frame';
 function buildLoras(){var arr=[{path:S.loraUrl,scale:1.0}];if(S.loraBodyUrl)arr.push({path:S.loraBodyUrl,scale:0.85});return arr}
 function isScenePic(desc){return !/\b(selfie|me|my face|myself|mirror|wearing|outfit|pose|posing|face|smile|smiling|hair|makeup|in bed|lying|laying|sitting|standing|holding up|cheesing|pout)\b/i.test(desc)&&/\b(food|plate|container|bowl|cup|drink|coffee|boba|pizza|burger|fries|chicken|tacos?|sushi|dessert|view|sunset|sky|car|street|store|shelf|cat|dog|pet|room|desk|table|book|screen|tv|parking|campus|class|work)\b/i.test(desc)}
-async function gp(desc,mi2){if(!/\b(selfie|me|my face|myself|mirror|wearing|outfit|pose|posing|face|smile|smiling|hair|makeup|in bed|lying|laying|sitting|standing|holding up|cheesing|pout)\b/i.test(desc)&&/\b(food|plate|container|bowl|cup|drink|coffee|boba|pizza|burger|fries|chicken|tacos?|sushi|dessert|view|sunset|sky|car|street|store|shelf|cat|dog|pet|room|desk|table|book|screen|tv|parking|campus|class|work)\b/i.test(desc)&&typeof gpSnap==='function'){return gpSnap(desc,mi2)}var p=desc;if(S.charAppear){p=S.charAppear.slice(0,500)+', '+desc.slice(0,300)+', selfie, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting'}else{p='photo of person, '+desc.slice(0,500)+', selfie'}p=p.slice(0,1400);var lingerieOn=WARDROBE.lingerie.indexOf(currentOutfit())>=0||/\b(lingerie|lace|bralette|teddy|babydoll|garter|panties|negligee|thong)\b/i.test(currentOutfit());var nsfwDesc=lingerieOn||/\b(nude|naked|topless|lingerie|underwear|panties|bra|butt|ass|booty|braless|nsfw|explicit|undress|undressing|stripping|bikini|cleavage|sexy|spicy)\b/i.test(desc);if((isSpicyContext()||nsfwDesc)&&S.veniceKey){var sp=BODY_DESC+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', setting matches: '+currentOutfit()+', amateur iPhone photo, faceless, cropped at the chin, head out of frame, no face visible, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting';if(S.madeFace!==false){var mf=MADE_FACE+', '+BODY_DESC+', '+desc.slice(0,300)+', setting matches: '+currentOutfit()+', amateur iPhone photo, face visible, natural head size, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting';gpV(desc,mi2,mf.slice(0,1400),false);return}gpV(desc,mi2,sp.slice(0,1400),true);return}
-if(!nsfwDesc && window.standardChatPhoto && !isSpicyContext() && window.standardChatPhoto(desc,mi2))return;
-if(S.falKey&&S.loraUrl){try{var bodyTxt=', wearing '+currentOutfit();var SELFIE_FRAMES=['arm\'s-length selfie, phone held out at arm\'s length, head, shoulders and upper body in frame','high-angle selfie, phone held slightly above her, looking up into the lens, head and shoulders in frame','casual selfie from a little further back, head to waist in frame','mirror selfie, phone in hand, waist up in frame'];var frame=/mirror/i.test(desc)?SELFIE_FRAMES[3]:SELFIE_FRAMES[Math.floor(Math.random()*3)];var SELFIE_POSES=['sitting cross-legged on the couch', 'lying on her bed holding the phone above her face', 'sitting in the driver\'s seat of her car with the seatbelt on', 'leaning against the kitchen counter', 'throwing up a peace sign', 'running a hand through her hair', 'resting her chin on her hand', 'mid-laugh with her eyes a little squinted', 'sticking her tongue out playfully', 'soft half-smile', 'doing a pouty kissy face', 'holding an iced coffee', 'sitting on the floor against her bed', 'standing outside with the sky behind her', 'tilting her head to the side', 'hiding half her face with a hoodie sleeve, eyes still on the camera', 'bundled in a blanket', 'hair up in a messy bun','making a goofy silly face','scrunching her nose','winking at the camera','puffing out her cheeks','crossing her eyes as a joke','peace sign next to her face with tongue out','biting her lip trying not to laugh'];var pose=Math.random()<0.75?SELFIE_POSES[Math.floor(Math.random()*SELFIE_POSES.length)]+', ':'';var fp='raw photorealistic iPhone photo of ohwx woman, '+BODY_SFW+', '+frame+', looking directly into the camera lens, eye contact with the viewer, face fully visible, '+pose+desc.slice(0,300)+bodyTxt+', casual, ohwx woman face, not a close-up, natural head size, natural camera distance, realistic skin texture, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting, not anime, not illustration';var body={prompt:fp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'};var r=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(body)});var d=await r.json();if(d.has_nsfw_concepts&&d.has_nsfw_concepts[0]){return}if(d.images&&d.images[0]&&d.images[0].url){var ir=await fetch(d.images[0].url);var ib=await ir.blob();var fr=new FileReader();fr.onload=async function(ev){var du=ev.target.result;var ck=hc(desc+mi2);if(db)try{await dbPut('images',String(ck),du)}catch(e){}var last=document.querySelectorAll('.msg.them');last=last[last.length-1];if(last){var img=document.createElement('img');img.src=du;img.alt='';last.appendChild(img);scr()}};fr.readAsDataURL(ib)}else if(!(d.has_nsfw_concepts&&d.has_nsfw_concepts[0])){photoFailed(mi2,errText(d.detail||d.error||d).slice(0,140))}}catch(e){photoFailed(mi2,e.message)}}else{gpV(desc,mi2,p)}}
+function gp(desc,mi2){
+  return photoJobs.run('photo:'+mi2+':'+desc.trim(),'Chat photo',job=>generatePhoto(desc,mi2,job));
+}
+async function generatePhoto(desc,mi2,job){
+if(!/\b(selfie|me|my face|myself|mirror|wearing|outfit|pose|posing|face|smile|smiling|hair|makeup|in bed|lying|laying|sitting|standing|holding up|cheesing|pout)\b/i.test(desc)&&/\b(food|plate|container|bowl|cup|drink|coffee|boba|pizza|burger|fries|chicken|tacos?|sushi|dessert|view|sunset|sky|car|street|store|shelf|cat|dog|pet|room|desk|table|book|screen|tv|parking|campus|class|work)\b/i.test(desc)&&typeof gpSnap==='function'){return generateSnap(desc,mi2,job)}var p=desc;if(S.charAppear){p=S.charAppear.slice(0,500)+', '+desc.slice(0,300)+', selfie, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting'}else{p='photo of person, '+desc.slice(0,500)+', selfie'}p=p.slice(0,1400);var lingerieOn=WARDROBE.lingerie.indexOf(currentOutfit())>=0||/\b(lingerie|lace|bralette|teddy|babydoll|garter|panties|negligee|thong)\b/i.test(currentOutfit());var nsfwDesc=lingerieOn||/\b(nude|naked|topless|lingerie|underwear|panties|bra|butt|ass|booty|braless|nsfw|explicit|undress|undressing|stripping|bikini|cleavage|sexy|spicy)\b/i.test(desc);if((isSpicyContext()||nsfwDesc)&&S.veniceKey){var sp=BODY_DESC+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', setting matches: '+currentOutfit()+', amateur iPhone photo, faceless, cropped at the chin, head out of frame, no face visible, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting';if(S.madeFace!==false){var mf=MADE_FACE+', '+BODY_DESC+', '+desc.slice(0,300)+', setting matches: '+currentOutfit()+', amateur iPhone photo, face visible, natural head size, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting';return gpV(desc,mi2,mf.slice(0,1400),false,job)}return gpV(desc,mi2,sp.slice(0,1400),true,job)}
+if(!nsfwDesc && window.standardChatPhoto && !isSpicyContext() && window.standardChatPhoto.enabled())return window.standardChatPhoto(desc,mi2,job);
+if(S.falKey&&S.loraUrl){try{var bodyTxt=', wearing '+currentOutfit();var SELFIE_FRAMES=['arm\'s-length selfie, phone held out at arm\'s length, head, shoulders and upper body in frame','high-angle selfie, phone held slightly above her, looking up into the lens, head and shoulders in frame','casual selfie from a little further back, head to waist in frame','mirror selfie, phone in hand, waist up in frame'];var frame=/mirror/i.test(desc)?SELFIE_FRAMES[3]:SELFIE_FRAMES[Math.floor(Math.random()*3)];var SELFIE_POSES=['sitting cross-legged on the couch', 'lying on her bed holding the phone above her face', 'sitting in the driver\'s seat of her car with the seatbelt on', 'leaning against the kitchen counter', 'throwing up a peace sign', 'running a hand through her hair', 'resting her chin on her hand', 'mid-laugh with her eyes a little squinted', 'sticking her tongue out playfully', 'soft half-smile', 'doing a pouty kissy face', 'holding an iced coffee', 'sitting on the floor against her bed', 'standing outside with the sky behind her', 'tilting her head to the side', 'hiding half her face with a hoodie sleeve, eyes still on the camera', 'bundled in a blanket', 'hair up in a messy bun','making a goofy silly face','scrunching her nose','winking at the camera','puffing out her cheeks','crossing her eyes as a joke','peace sign next to her face with tongue out','biting her lip trying not to laugh'];var pose=Math.random()<0.75?SELFIE_POSES[Math.floor(Math.random()*SELFIE_POSES.length)]+', ':'';var fp='raw photorealistic iPhone photo of ohwx woman, '+BODY_SFW+', '+frame+', looking directly into the camera lens, eye contact with the viewer, face fully visible, '+pose+desc.slice(0,300)+bodyTxt+', casual, ohwx woman face, not a close-up, natural head size, natural camera distance, realistic skin texture, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting, not anime, not illustration';var body={prompt:fp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'};var r=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(body)});var d=await r.json();if(d.has_nsfw_concepts&&d.has_nsfw_concepts[0]){job.error='Provider declined image';return}if(d.images&&d.images[0]&&d.images[0].url){var ir=await job.fetch(d.images[0].url);var ib=await ir.blob();var du=await new Promise(function(resolve,reject){var fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=reject;fr.readAsDataURL(ib)});job.saving();var ck=hc(desc+mi2);if(db)try{await dbPut('images',String(ck),du)}catch(e){}var last=document.querySelectorAll('.msg.them');last=last[last.length-1];if(last){var img=document.createElement('img');img.src=du;img.alt='';last.appendChild(img);scr()}job.done();}else if(!(d.has_nsfw_concepts&&d.has_nsfw_concepts[0])){photoFailed(mi2,errText(d.detail||d.error||d).slice(0,140))}}catch(e){job.check();photoFailed(mi2,e.message)}}else{return gpV(desc,mi2,p,false,job)}}
 
 function cropTop(src,frac){return new Promise(function(res){var im=new Image();im.onload=function(){var c=document.createElement('canvas'),top=Math.round(im.height*frac);c.width=im.width;c.height=im.height-top;c.getContext('2d').drawImage(im,0,top,im.width,c.height,0,0,im.width,c.height);res(c.toDataURL('image/jpeg',0.9))};im.onerror=function(){res(src)};im.src=src})}
 async function gpV(desc,mi2,p,faceless){if(!S.veniceKey)return;try{var body={model:S.imgModel,prompt:p,seed:FACE_SEED};var r=await fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify(body)});var d=await r.json();if(d.images&&d.images[0]){var du='data:image/jpeg;base64,'+d.images[0];if(faceless)du=await cropTop(du,0.33);var ck=hc(desc+mi2);if(db)try{await dbPut('images',String(ck),du)}catch(e){}var last=document.querySelectorAll('.msg.them');last=last[last.length-1];if(last){var img=document.createElement('img');img.src=du;img.alt='';last.appendChild(img);scr()}}}catch(e){}}
 
 function photoFailed(mi2,err){var m=S.history[mi2];if(m){m.photoFailed=true;save()}try{console.warn('photo failed',err)}catch(e){}}
-async function gpSnap(desc,mi2){var row=document.querySelector('.msg-row[data-i="'+mi2+'"] .msg');if(!row){var all=document.querySelectorAll('.msg.them');row=all[all.length-1]}var ph=null;try{typ(1);scr()}catch(e){}var w=S.weather?', '+S.weather.desc+' weather':'';var p='amateur iPhone photo, no people, '+desc.slice(0,300)+w+', casual snapshot, slightly imperfect framing, natural light, realistic';var du=null,err='';if(S.veniceKey){for(var mdl of ['flux-2-max','flux-dev','venice-sd35']){try{var r=await fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:mdl,prompt:p})});var d=await r.json();if(d.images&&d.images[0]){du='data:image/jpeg;base64,'+d.images[0];break}err=(d.error&&(d.error.message||d.error))||d.message||('Venice '+r.status)}catch(e){err=e.message}}}if(!du&&S.falKey){try{var r2=await fetch('https://fal.run/fal-ai/flux/dev',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:p,image_size:'portrait_4_3',enable_safety_checker:true})});var d2=await r2.json();var u2=d2.images&&d2.images[0]&&d2.images[0].url;if(u2&&!(d2.has_nsfw_concepts&&d2.has_nsfw_concepts[0])){var bl=await (await fetch(u2)).blob();du=await new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.readAsDataURL(bl)})}else err=err||(d2.detail&&JSON.stringify(d2.detail).slice(0,120))||'fal error'}catch(e){err=err||e.message}}if(du){var ck=hc(desc+mi2);if(db)try{await dbPut('images',String(ck),du)}catch(e){}try{typ(0)}catch(e){}if(row){var img=document.createElement('img');img.src=du;img.alt='';row.appendChild(img);scr()}}else{try{typ(0)}catch(e){}photoFailed(mi2,err)}}
+function gpSnap(desc,mi2){
+  return photoJobs.run('photo:'+mi2+':'+desc.trim(),'Snapshot',job=>generateSnap(desc,mi2,job));
+}
+async function generateSnap(desc,mi2,job){var row=document.querySelector('.msg-row[data-i="'+mi2+'"] .msg');if(!row){var all=document.querySelectorAll('.msg.them');row=all[all.length-1]}var ph=null;try{typ(1);scr()}catch(e){}var w=S.weather?', '+S.weather.desc+' weather':'';var p='amateur iPhone photo, no people, '+desc.slice(0,300)+w+', casual snapshot, slightly imperfect framing, natural light, realistic';var du=null,err='';if(S.veniceKey){for(var mdl of ['flux-2-max','flux-dev','venice-sd35']){try{var r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:mdl,prompt:p})});var d=await r.json();if(d.images&&d.images[0]){du='data:image/jpeg;base64,'+d.images[0];break}err=(d.error&&(d.error.message||d.error))||d.message||('Venice '+r.status)}catch(e){err=e.message}}}if(!du&&S.falKey){try{var r2=await job.fetch('https://fal.run/fal-ai/flux/dev',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:p,image_size:'portrait_4_3',enable_safety_checker:true})});var d2=await r2.json();var u2=d2.images&&d2.images[0]&&d2.images[0].url;if(u2&&!(d2.has_nsfw_concepts&&d2.has_nsfw_concepts[0])){var bl=await (await job.fetch(u2)).blob();du=await new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.readAsDataURL(bl)})}else err=err||(d2.detail&&JSON.stringify(d2.detail).slice(0,120))||'fal error'}catch(e){err=err||e.message}}if(job.reason){typ(0);return}if(du){job.saving();var ck=hc(desc+mi2);if(db)try{await dbPut('images',String(ck),du)}catch(e){}try{typ(0)}catch(e){}if(row){var img=document.createElement('img');img.src=du;img.alt='';row.appendChild(img);scr()}job.done()}else{try{typ(0)}catch(e){}photoFailed(mi2,err)}}
 async function gv(text,mi2){var txt=text.slice(0,220);if(!S.elKey||!S.elVoice)return;var vid='v-'+Date.now();var ex=document.getElementById('vn-'+hc(text+mi2));if(ex)vid=ex.id;var last=document.querySelectorAll('.msg.them');last=last[last.length-1];if(!ex&&last){var vn=document.createElement('div');vn.className='voice-note';vn.id=vid;vn.innerHTML='<button>&#9654;</button><div class="vn-bar"><div class="vn-fill"></div></div><div class="vn-time">...</div>';last.appendChild(vn);scr()}try{var r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+S.elVoice,{method:'POST',headers:{'xi-api-key':S.elKey,'Content-Type':'application/json'},body:JSON.stringify({text:txt,model_id:'eleven_v4',voice_settings:{stability:0.5,similarity_boost:0.75}})});if(!r.ok){r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+S.elVoice,{method:'POST',headers:{'xi-api-key':S.elKey,'Content-Type':'application/json'},body:JSON.stringify({text:txt,model_id:'eleven_v3',voice_settings:{stability:0.5,similarity_boost:0.75}})})}if(!r.ok){r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+S.elVoice,{method:'POST',headers:{'xi-api-key':S.elKey,'Content-Type':'application/json'},body:JSON.stringify({text:txt.replace(/\[(laughs|sighs|giggles|whispers|yawns)\]/gi,''),model_id:'eleven_multilingual_v2',voice_settings:{stability:0.4,similarity_boost:0.75}})})}if(!r.ok){var el=document.getElementById(vid);if(el)el.querySelector('.vn-time').textContent='err';var et='';try{et=await r.text()}catch(x){}var msg=et;try{var ej=JSON.parse(et);msg=(ej.detail&&(ej.detail.message||ej.detail.status))||ej.message||et}catch(x){}sm('Voice note failed ('+r.status+'): '+String(msg).slice(0,160));return}var blob=await r.blob();var url=URL.createObjectURL(blob);var ck=hc(text+mi2);if(db){try{var reader=new FileReader();reader.onload=function(){dbPut('audio',String(ck),reader.result).catch(function(){})};reader.readAsDataURL(blob)}catch(e){}}var el=document.getElementById(vid);if(el){var audio=new Audio(url);var btn=el.querySelector('button'),fill=el.querySelector('.vn-fill'),time=el.querySelector('.vn-time');audio.onloadedmetadata=function(){time.textContent=Math.ceil(audio.duration)+'s'};btn.onclick=function(){if(audio.paused){audio.play();btn.innerHTML='&#9646;&#9646;'}else{audio.pause();btn.innerHTML='&#9654;'}};audio.ontimeupdate=function(){if(audio.duration)fill.style.width=(audio.currentTime/audio.duration*100)+'%'};audio.onended=function(){btn.innerHTML='&#9654;';fill.style.width='0'}}}catch(e){var el=document.getElementById(vid);if(el)el.querySelector('.vn-time').textContent='err'}}
 
 function sm(t){var d=document.createElement('div');d.style.cssText='text-align:center;padding:8px;color:#ff6b6b;font-size:12px';d.textContent=t;$('messages').insertBefore(d,$('typing'));scr()}
@@ -765,7 +945,7 @@ function updStatus(){var el=$('headerModel');if(!el)return;el.style.whiteSpace='
 setInterval(updStatus,30000);setInterval(function(){checkLate();refreshNP();igTick()},10*60000);
 function setReply(i){var m=S.history[i];if(!m)return;replyQuote=(m.content||'').replace(/\[(PHOTO|VOICE):(?:[^\[\]]|\[[^\[\]]*\])*\]/gi,'').trim().slice(0,120)||'(photo)';$('replyTxt').textContent='Replying to: '+replyQuote;$('replyBar').style.display='flex';mi.focus()}
 function clearReply(){replyQuote=null;$('replyBar').style.display='none'}
-$('testBtn').onclick=async function(){var st=$('testStatus'),im=$('testImg');var key=$('mFalKey').value.trim()||S.falKey,lora=$('mLoraUrl').value.trim()||S.loraUrl;st.style.display='block';im.style.display='none';if(!key||!lora){st.textContent='Need fal.ai key and LoRA URL first';return}var ap=$('mAppear').value.trim();var fp='raw photorealistic iPhone photo of ohwx woman, arm\'s-length selfie, head, shoulders and upper body in frame, looking directly into the camera lens, eye contact, '+($('testPrompt').value.trim()||'selfie')+', ohwx woman face, not a close-up, natural head size, natural camera distance, no wide-angle distortion, realistic skin texture, natural photo, not anime';st.textContent='Making picture...';try{var r=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+key,'Content-Type':'application/json'},body:JSON.stringify({prompt:fp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});var d=await r.json();if(d.images&&d.images[0]){im.src=d.images[0].url;im.style.display='block';var flagged=d.has_nsfw_concepts&&d.has_nsfw_concepts[0];if(flagged){im.style.display='none';st.textContent='Blocked: face pictures are kept non-sexual'}else{st.textContent='Done'}}else{st.textContent='Error: '+errText(d.detail||d).slice(0,250)}}catch(e){st.textContent='Error: '+e.message}};
+$('testBtn').onclick=()=>photoJobs.run('portrait','Portrait test',async job=>{var st=$('testStatus'),im=$('testImg');var key=$('mFalKey').value.trim()||S.falKey,lora=$('mLoraUrl').value.trim()||S.loraUrl;st.style.display='block';im.style.display='none';if(!key||!lora){st.textContent='Need fal.ai key and LoRA URL first';return}var ap=$('mAppear').value.trim();var fp='raw photorealistic iPhone photo of ohwx woman, arm\'s-length selfie, head, shoulders and upper body in frame, looking directly into the camera lens, eye contact, '+($('testPrompt').value.trim()||'selfie')+', ohwx woman face, not a close-up, natural head size, natural camera distance, no wide-angle distortion, realistic skin texture, natural photo, not anime';st.textContent='Making picture...';try{var r=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+key,'Content-Type':'application/json'},body:JSON.stringify({prompt:fp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});var d=await r.json();if(d.images&&d.images[0]){im.src=d.images[0].url;im.style.display='block';var flagged=d.has_nsfw_concepts&&d.has_nsfw_concepts[0];if(flagged){im.style.display='none';st.textContent='Blocked: face pictures are kept non-sexual'}else{job.done();st.textContent='Done'}}else{st.textContent='Error: '+errText(d.detail||d).slice(0,250)}}catch(e){st.textContent=job.reason||job.error||'Request failed'}});
 $('replyX').onclick=clearReply;
 (function(){var box=$('messages'),sx=0,sy=0,row=null,dx=0,lastTap=0,lastRow=null;box.addEventListener('touchstart',function(e){row=e.target.closest('.msg-row');if(!row)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;dx=0},{passive:true});var tsOff=0;box.addEventListener('touchmove',function(e){if(!row)return;var x=e.touches[0].clientX-sx,y=e.touches[0].clientY-sy;if(Math.abs(y)>Math.abs(x)){return}if(x<0){tsOff=Math.max(-62,x);box.classList.add('show-ts');box.querySelectorAll('.msg-row').forEach(function(r){r.style.transform='translateX('+tsOff+'px)'});dx=0;return}dx=Math.max(0,Math.min(70,x));row.style.transform='translateX('+dx+'px)'},{passive:true});box.addEventListener('touchend',function(e){if(tsOff){tsOff=0;box.classList.remove('show-ts');box.querySelectorAll('.msg-row').forEach(function(r){r.style.transition='transform .2s';r.style.transform='';setTimeout(function(){r.style.transition=''},210)})}if(!row)return;row.style.transition='transform .15s';row.style.transform='';var r=row;setTimeout(function(){r.style.transition=''},160);if(dx>55){setReply(Number(row.dataset.i))}else if(dx<5&&e.target.tagName!=='IMG'){var now=Date.now();if(now-lastTap<300&&lastRow===row){var m=S.history[Number(row.dataset.i)];if(m&&m.role==='assistant'){m.react=m.react?null:'\u2764\ufe0f';save();render(true)}}lastTap=now;lastRow=row}row=null})})();
 
@@ -787,22 +967,23 @@ function headInFrame(p){var o=String(p).replace(/\bfaceless\b/gi,'').replace(/\b
 var REP_PROXY='https://faceswap.the-savage2727.workers.dev';
 var mergeOn=function(){try{return !!(S.repKey&&localStorage.getItem('merge_face'))}catch(e){return false}};
 
-async function repUpload(dataUrl){
+async function repUpload(dataUrl,job){
 var blob=d2b(dataUrl);
 var form=new FormData();
 form.append('content',blob,'image.jpg');
-var r=await fetch(REP_PROXY+'/v1/files',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey},body:form});
+var r=await job.fetch(REP_PROXY+'/v1/files',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey},body:form});
 if(!r.ok)throw new Error('Upload failed: '+r.status);
 var j=await r.json();
 return j.urls&&j.urls.get?j.urls.get:j.url;
 }
-var mergeFace=async function(d,standardQuality){
+var mergeFace=async function(d,standardQuality,job){
+job.check();job.merging=true;
 var f=localStorage.getItem('merge_face');if(!f||!S.repKey)return null;
 try{
 var faceData=await down(f,standardQuality?1000:512),bodyData=await down(d,standardQuality?1536:800);
 st('Uploading images...');
-var faceUrl=await repUpload(faceData);
-var bodyUrl=await repUpload(bodyData);
+var faceUrl=await repUpload(faceData,job);
+var bodyUrl=await repUpload(bodyData,job);
 st('Swapping face...');
 var tryModels=[
 {version:'25bdae46f2713138640b6e8c04dc4ca18625ce95b1863936b053eee42d9ba6db',input:{source_img:faceUrl,target_img:bodyUrl,face_restore:true,background_enhance:false,face_upsample:false,upscale:1},name:'inswapper'},
@@ -811,8 +992,8 @@ var tryModels=[
 for(var mi=0;mi<tryModels.length;mi++){
 var tm=tryModels[mi],sub=null;
 for(var rt=0;rt<3;rt++){
-sub=await fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:tm.version,input:tm.input})});
-if(sub.status===429){st('Rate limited, waiting '+(12*(rt+1))+'s...');await new Promise(function(r){setTimeout(r,12000*(rt+1))});continue}
+sub=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:tm.version,input:tm.input})});
+if(sub.status===429){st('Rate limited, waiting '+(12*(rt+1))+'s...');await job.wait(12000*(rt+1));continue}
 if(sub.status===404||sub.status===422){sub=null;break}
 if(sub.ok)break;
 var se=await sub.json().catch(function(){return{}});if(mi<tryModels.length-1){sub=null;break}
@@ -825,8 +1006,8 @@ if(!getUrl)throw new Error('No poll URL from '+tm.name);
 var proxyGet=getUrl.replace('https://api.replicate.com',REP_PROXY);
 var got=false;
 for(var i=0;i<90;i++){
-await new Promise(function(r){setTimeout(r,2000)});
-var pr=await fetch(proxyGet,{headers:{'Authorization':'Bearer '+S.repKey}});
+await job.wait(2000);
+var pr=await job.fetch(proxyGet,{headers:{'Authorization':'Bearer '+S.repKey}});
 var pj=await pr.json();
 if(pj.status==='succeeded'){
 var out=pj.output;
@@ -834,7 +1015,7 @@ if(!out){if(mi<tryModels.length-1){st(tm.name+' returned empty, trying '+tryMode
 throw new Error('No output from '+tm.name+': '+JSON.stringify(pj).slice(0,200))}
 var outUrl=typeof out==='string'?out:(Array.isArray(out)?out[0]:(out.url||out));
 if(typeof outUrl!=='string'){if(mi<tryModels.length-1){break}throw new Error('Bad output format: '+JSON.stringify(out).slice(0,200))}
-return await toData(await (await fetch(outUrl)).blob());
+return await toData(await (await job.fetch(outUrl)).blob());
 }
 if(pj.status==='failed'){if(mi<tryModels.length-1){st(tm.name+' failed, trying '+tryModels[mi+1].name+'...');break}
 throw new Error(pj.error||('Failed: '+JSON.stringify(pj).slice(0,200)))}
@@ -843,19 +1024,23 @@ st('Merging... ('+tm.name+': '+pj.status+')');
 if(got)break;
 }
 throw new Error('Timed out');
-}catch(e){st('merge: '+e.message);return null}
+}catch(e){job.check();job.partial=true;job.error=job.error||(/timed out/i.test(e.message)?'Timed out':'Merge failed');st('merge: '+job.error);return null}
 };
 
 var REP_TICKETS='rep_pending_pics';
 function saveTicket(t){try{var all=JSON.parse(localStorage.getItem(REP_TICKETS)||'[]');all.push(t);localStorage.setItem(REP_TICKETS,JSON.stringify(all))}catch(e){}}
 function clearTicket(id){try{var all=JSON.parse(localStorage.getItem(REP_TICKETS)||'[]');localStorage.setItem(REP_TICKETS,JSON.stringify(all.filter(function(t){return t.id!==id})))}catch(e){}}
 
-async function repPoll(pollUrl,id){
+async function repPoll(pollUrl,id,job){
+if(photoJobs.tickets.has(id))return null;
+photoJobs.tickets.add(id);
+job.cleanup=()=>clearTicket(id);
+try{
 var proxyGet=pollUrl.replace('https://api.replicate.com',REP_PROXY);
 for(var i=0;i<150;i++){
-await new Promise(function(r){setTimeout(r,2000)});
+await job.wait(2000);
 try{
-var pr=await fetch(proxyGet,{headers:{'Authorization':'Bearer '+S.repKey}});
+var pr=await job.fetch(proxyGet,{headers:{'Authorization':'Bearer '+S.repKey}});
 var pj=await pr.json();
 if(pj.status==='succeeded'){
 clearTicket(id);
@@ -863,34 +1048,36 @@ var out=pj.output;
 if(!out||!out.length)return null;
 var outUrl=Array.isArray(out)?out[0]:(typeof out==='string'?out:null);
 if(!outUrl)return null;
-return await toData(await (await fetch(outUrl)).blob());
+return await toData(await (await job.fetch(outUrl)).blob());
 }
 if(pj.status==='failed'){clearTicket(id);return null}
 st('Generating... ('+(pj.status||'waiting')+')');
-}catch(e){continue}
+}catch(e){job.check();continue}
 }
-clearTicket(id);return null;
+job.error=job.error||'Timed out';clearTicket(id);return null;
+}finally{photoJobs.tickets.delete(id);job.cleanup=null}
 }
 
-async function repLoRA(prompt){
+async function repLoRA(prompt,job){
 if(!S.repKey||!S.loraUrl)return null;
 try{
 st('Generating with Replicate LoRA...');
-var r=await fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'b111e6faec9777ea523353928890f68a63cdb7a539d948d5ea32670eccbd764f',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:40,guidance_scale:7.5,megapixels:'1'}})});
+var r=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'b111e6faec9777ea523353928890f68a63cdb7a539d948d5ea32670eccbd764f',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:40,guidance_scale:7.5,megapixels:'1'}})});
 if(!r.ok){var err=await r.text().catch(function(){return''});st('Replicate error: '+r.status+' '+err.slice(0,100));return null}
 var d=await r.json();
 if(d.output){
 var outUrl=Array.isArray(d.output)?d.output[0]:(typeof d.output==='string'?d.output:null);
-if(outUrl){st('Downloading...');return await toData(await (await fetch(outUrl)).blob())}
+if(outUrl){st('Downloading...');return await toData(await (await job.fetch(outUrl)).blob())}
 }
 var getUrl=d.urls&&d.urls.get;
 if(!getUrl){st('No poll URL');return null}
+job.check();
 saveTicket({id:d.id,pollUrl:getUrl,at:Date.now()});
 st('Generating...');
-var result=await repPoll(getUrl,d.id);
+var result=await repPoll(getUrl,d.id,job);
 if(result)st('');
 return result;
-}catch(e){st('Replicate LoRA error: '+e.message);return null}
+}catch(e){job.check();st('Replicate LoRA error: '+e.message);return null}
 }
 
 async function resumeTickets(){
@@ -898,14 +1085,19 @@ try{var all=JSON.parse(localStorage.getItem(REP_TICKETS)||'[]');if(!all.length)r
 var fresh=all.filter(function(t){return Date.now()-t.at<3600000});
 localStorage.setItem(REP_TICKETS,JSON.stringify(fresh));
 for(var i=0;i<fresh.length;i++){
-var t=fresh[i];
-var du=await repPoll(t.pollUrl,t.id);
+const t=fresh[i];
+if(photoJobs.tickets.has(t.id))continue;
+await photoJobs.run('resume:'+t.id,'Resumed photo',async job=>{
+var du=await repPoll(t.pollUrl,t.id,job);
 if(du){
+job.saving();
 var ck=hc('ticket'+t.id);if(db)try{await dbPut('images',String(ck),du)}catch(e){}
 var last=document.querySelectorAll('.msg.them');last=last[last.length-1];
 if(last){var img=document.createElement('img');img.src=du;img.alt='';last.appendChild(img);scr()}
 st('');
+job.done();
 }
+});
 }}catch(e){}
 }
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')resumeTickets()});
@@ -1037,7 +1229,7 @@ var POSES_SPICY=[
 {id:'scissors',t:4,p:'lying on bed with legs in scissors position, one leg up high, nude, flexible pose showing everything, looking at camera playfully'}
 ];
 
-gpV=async function(desc,mi2,p,faceless){
+gpV=async function(desc,mi2,p,faceless,job){
 if(!S.veniceKey&&!S.repKey)return;var mg=mergeOn();
 if(mg&&S.loraUrl){
 var dl=desc.toLowerCase();
@@ -1127,26 +1319,28 @@ var lp='raw photorealistic iPhone photo of ohwx woman, '+BODY_SFW+', face visibl
 if(S.falKey){
 try{
 st('Generating with LoRA...');
-var lr=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:lp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});
+var lr=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:lp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});
 var ld=await lr.json();
 if(ld.images&&ld.images[0]&&ld.images[0].url&&!(ld.has_nsfw_concepts&&ld.has_nsfw_concepts[0])){
-var bl=await (await fetch(ld.images[0].url)).blob();
+var bl=await (await job.fetch(ld.images[0].url)).blob();
 var du=await toData(bl);
+job.saving();
 var ck=hc(desc+mi2);if(db)try{await dbPut('images',String(ck),du)}catch(e){}
 var last=document.querySelectorAll('.msg.them');last=last[last.length-1];
 if(last){var img=document.createElement('img');img.src=du;img.alt='';last.appendChild(img);scr()}
-st('');return;
+job.done();st('');return;
 }
 st('fal.ai blocked, trying Replicate...');
-}catch(e){st('fal error: '+e.message+', trying Replicate...')}
+}catch(e){job.check();st('fal error: '+e.message+', trying Replicate...')}
 }
 if(S.repKey){
-var du2=await repLoRA(lp);
+var du2=await repLoRA(lp,job);
 if(du2){
+job.saving();
 var ck=hc(desc+mi2);if(db)try{await dbPut('images',String(ck),du2)}catch(e){}
 var last=document.querySelectorAll('.msg.them');last=last[last.length-1];
 if(last){var img=document.createElement('img');img.src=du2;img.alt='';last.appendChild(img);scr()}
-st('');return;
+job.done();st('');return;
 }
 st('Replicate LoRA failed, falling back to Venice...');
 }
@@ -1155,16 +1349,18 @@ if(!S.veniceKey)return;
 if(mg)p=BODY_SFW+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', wearing '+currentOutfit()+', amateur iPhone selfie, close-up portrait, face and upper body, looking at camera, head fully in frame, beautiful face with clear features, eye contact, natural lighting, slightly blurry phone camera, imperfect framing';
 try{
 var veniceBody={model:mg?'flux-2-max':S.imgModel,prompt:p,seed:FACE_SEED,height:1024,width:768};
-var r=await fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify(veniceBody)});
+var r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify(veniceBody)});
 var d=await r.json();
 if(!(d.images&&d.images[0])){st('venice: '+JSON.stringify(d).slice(0,140));return}
 var du='data:image/jpeg;base64,'+d.images[0];
+job.check();
 try{localStorage.setItem('merge_lastBody',du)}catch(e){}
-if(mg){var o=await mergeFace(du);du=o||(faceless?await cropTop(du,0.33):du)}else if(faceless){du=await cropTop(du,0.33)}
+if(mg){var o=await mergeFace(du,false,job);du=o||(faceless?await cropTop(du,0.33):du)}else if(faceless){du=await cropTop(du,0.33)}
+job.saving();
 var ck=hc(desc+mi2);if(db)try{await dbPut('images',String(ck),du)}catch(e){}
 var last=document.querySelectorAll('.msg.them');last=last[last.length-1];
-if(last){var img=document.createElement('img');img.src=du;img.alt='';last.appendChild(img);scr()}
-}catch(e){console.warn('gpV',e)}
+job.done();if(last){var img=document.createElement('img');img.src=du;img.alt='';last.appendChild(img);scr()}
+}catch(e){if(!job.reason)console.warn('Photo request failed')}
 };
 
 // Separate opt-in path. Do not change legacy pose lists, provider routing or settings.
@@ -1187,7 +1383,7 @@ function standardPrompt(desc,body){
   return ['Natural fully clothed iPhone photo of ohwx woman',shape,S.charAppear,
     desc,'wearing '+currentOutfit(),'face visible, natural lighting, realistic fabric texture'].filter(Boolean).join(', ');
 }
-async function standardPhoto(desc,index){
+async function standardPhoto(desc,index,job){
   var test=index===undefined, origin=test?null:S.history[index], started=Date.now();
   var button=gid('regularTest'),preview=gid('regularPreview'),report=gid('regularReport');
   if(test&&button.disabled)return;
@@ -1208,14 +1404,14 @@ async function standardPhoto(desc,index){
       num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'};
     provider='fal.ai';face='Requested';shape=(body?'Form07 text':'Default text')+(request.loras.length>1?' + LoRA requested':'')+' · no image input';
     phase='Generation';show('Generating');
-    var result=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{Authorization:'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(request)});
+    var result=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{Authorization:'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(request)});
     if(!result.ok)throw Error('HTTP '+result.status);
     var data=await result.json();
     if(data.has_nsfw_concepts&&data.has_nsfw_concepts[0])throw Error('Provider declined this image.');
     var url=data.images&&data.images[0]&&data.images[0].url;
     if(!url)throw Error('No image returned.');
     phase='Download';
-    var file=await fetch(url);
+    var file=await job.fetch(url);
     if(!file.ok)throw Error('HTTP '+file.status);
     var du=await toData(await file.blob());
     async function verify(src){
@@ -1224,19 +1420,22 @@ async function standardPhoto(desc,index){
     var image=await verify(du);
     if(want){
       phase='Merge';merge='Running';show('Merging');
-      du=await mergeFace(du,true);
+      du=await mergeFace(du,true,job);
       if(!du)throw Error('No merged image returned.');
       image=await verify(du);merge='Succeeded';
     }
-    if(test){preview.src=du;preview.style.display='block';show('Ready');return}
+    job.saving();
+    if(test){preview.src=du;preview.style.display='block';job.done();show('Ready');return}
     if(!origin||S.history[index]!==origin){show('Message changed. Result discarded.');return}
     var cached=false;
     if(db)try{await dbPut('images',String(hc(desc+index)),du);cached=true}catch(e){}
     if(S.history[index]!==origin)return;
     var row=document.querySelector('.msg-row[data-i="'+index+'"] .msg');
     if(row){image.alt='';row.appendChild(image);scr()}
+    job.done();
     show(cached?'Ready':'Image ready. Cache unavailable.');
   }catch(e){
+    if(job.reason){show(job.reason);return}
     if(merge==='Running')merge='Failed';else if(merge==='Pending')merge='Skipped';
     var msg=phase+': '+(phase==='Setup'||/^(HTTP \d+|Provider declined|No image returned|No merged image)/.test(e.message)?e.message:'Request failed or image invalid.');
     show(msg);
@@ -1245,34 +1444,36 @@ async function standardPhoto(desc,index){
 }
 standardPhoto.sequence=0;
 gid('regularTest').onclick=function(){
-  return standardPhoto(gid('mTestPose').value.trim()||'Standing, looking at the camera');
+  return photoJobs.run('standard','Standard test',job=>standardPhoto(gid('mTestPose').value.trim()||'Standing, looking at the camera',undefined,job));
 };
-window.standardChatPhoto=function(desc,index){
-  if(!regular.regularChat.checked)return false;
-  standardPhoto(desc,index);
-  return true;
-};
+window.standardChatPhoto=standardPhoto;
+window.standardChatPhoto.enabled=()=>regular.regularChat.checked;
+
+
+
 
 function bindUI2(){
 var file=gid('mFaceFile'),btn=gid('mFaceBtn'),test=gid('mFaceTest');
 if(!file)return;
 var genFace=gid('mGenFace');
-if(genFace)genFace.onclick=async function(){
+if(genFace)genFace.onclick=()=>photoJobs.run('face','Face preview',async job=>{
 if(!S.falKey||!S.loraUrl){st('Need fal.ai key and LoRA URL first');return}
 st('Generating face from LoRA model...');
 try{
 var fp='raw photorealistic close-up portrait photo of ohwx woman, face clearly visible, looking at camera, neutral expression, good lighting, sharp focus, head and shoulders, plain background, not anime';
-var r=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:fp,loras:buildLoras(),image_size:'square_hd',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});
+var r=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:fp,loras:buildLoras(),image_size:'square_hd',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});
 var d=await r.json();
 if(d.images&&d.images[0]&&d.images[0].url){
-var bl=await (await fetch(d.images[0].url)).blob();
+var bl=await (await job.fetch(d.images[0].url)).blob();
 var du=await toData(bl);
+job.saving();
 localStorage.setItem('merge_face',du);
 st('LoRA face saved for merging. Tap Test merge.');
+job.done();
 var prev=gid('mergeTestImg');if(prev){prev.src=du;prev.style.display='block'}
 }else{st('Error: '+errText(d.detail||d).slice(0,200))}
 }catch(e){st('Error: '+e.message)}
-};
+});
 if(btn)btn.onclick=function(){file.click()};
 if(file)file.onchange=async function(e){
 var f=e.target.files[0];e.target.value='';if(!f)return;
@@ -1280,7 +1481,8 @@ if(!S.falKey){st('Enter your fal.ai key first');return}
 st('Saving face...');
 try{var du=await shrink(f);localStorage.setItem('merge_face',du);st('Face saved. Tap Test merge.')}catch(err){st('Could not save face: '+err.message)}
 };
-if(test)test.onclick=async function(){
+if(test)test.onclick=()=>photoJobs.run('merge','Test merge',async job=>{
+try{
 var im=gid('mergeTestImg');if(im)im.style.display='none';
 if(!S.loraUrl){st('Need a LoRA URL first');return}
 var pose=(gid('mTestPose')&&gid('mTestPose').value.trim())||'sitting on bed, looking at camera';
@@ -1288,25 +1490,27 @@ var testMirror=/mirror/i.test(pose)?'mirror selfie, full body reflected in mirro
 var lp='raw photorealistic iPhone photo of ohwx woman, face visible, looking at camera, head in frame, '+testMirror+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+pose+', wearing '+currentOutfit()+', amateur iPhone photo, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
 var du=null;
 st('falKey='+(S.falKey?'yes':'NO')+' repKey='+(S.repKey?'yes':'NO')+' loraUrl='+(S.loraUrl?'yes':'NO'));
-await new Promise(function(r){setTimeout(r,1500)});
+await job.wait(1500);
 if(S.falKey){
 st('Step 1: Trying fal.ai...');
 try{
-var lr=await fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:lp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});
+var lr=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:lp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});
 var ld=await lr.json();
-if(ld.images&&ld.images[0]&&ld.images[0].url&&!(ld.has_nsfw_concepts&&ld.has_nsfw_concepts[0])){var bl=await(await fetch(ld.images[0].url)).blob();du=await toData(bl);st('fal.ai worked!')}
-else{st('fal.ai blocked: '+JSON.stringify(ld).slice(0,100));await new Promise(function(r){setTimeout(r,2000)})}
-}catch(e){st('fal error: '+e.message);await new Promise(function(r){setTimeout(r,2000)})}
+if(ld.images&&ld.images[0]&&ld.images[0].url&&!(ld.has_nsfw_concepts&&ld.has_nsfw_concepts[0])){var bl=await(await job.fetch(ld.images[0].url)).blob();du=await toData(bl);st('fal.ai worked!')}
+else{st('fal.ai blocked: '+JSON.stringify(ld).slice(0,100));await job.wait(2000)}
+}catch(e){st('fal error: '+e.message);await job.wait(2000)}
 }
-if(!du&&S.repKey){st('Step 2: Trying Replicate...');await new Promise(function(r){setTimeout(r,1000)});du=await repLoRA(lp)}
-else if(!du){st('Skipped Replicate: repKey='+(S.repKey?'yes':'NO'));await new Promise(function(r){setTimeout(r,2000)})}
+if(!du&&S.repKey){st('Step 2: Trying Replicate...');await job.wait(1000);du=await repLoRA(lp,job)}
+else if(!du){st('Skipped Replicate: repKey='+(S.repKey?'yes':'NO'));await job.wait(2000)}
 if(du){
 var outcome='Photo generated. Merge skipped (requires a saved face and Replicate key).';
-if(mergeOn()){st('Merging face...');var merged=await mergeFace(du);if(merged){du=merged;outcome='Face merge succeeded.'}else{outcome='Merge failed. Showing original image. '+(gid('mergeStatus').textContent||'')}}
+if(mergeOn()){st('Merging face...');var merged=await mergeFace(du,false,job);if(merged){du=merged;outcome='Face merge succeeded.'}else{outcome='Merge failed. Showing original image. '+(gid('mergeStatus').textContent||'')}}
+job.saving();job.done();
 if(im){im.src=du;im.style.display='block'}st(outcome)
 }
 else{st('All paths failed. Check keys and balance.')}
-};
+}finally{if(job.reason)st(job.reason);else if(!job.ok&&job.error)st(job.error)}
+});
 }
 
 function buildUI(){
