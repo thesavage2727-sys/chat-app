@@ -312,7 +312,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <p>Use the pose above for a standard photo. Save settings first. Tests use paid fal.ai generation. Optional face merging also sends the saved face and photo to Replicate and may cost extra.</p>
 <label><input type="checkbox" id="regularChat" style="width:auto"> Use this workflow for standard chat photos</label>
 <label><input type="checkbox" id="regularBody" style="width:auto"> Form07 body guidance (text only)</label>
-<label><input type="checkbox" id="regularReference" style="width:auto"> Use the Form07 image for fully clothed chat selfies and standard tests</label>
+<label><input type="checkbox" id="regularReference" checked style="width:auto"> Use the Form07 image for fully clothed selfies, outfit photos and standard tests (on by default)</label>
 <p>Uses a paid fal.ai Kontext edit of the built-in reference instead of LoRAs. Includes playful, fully dressed selfies. Face merge follows the setting below. Results may vary. No automatic paid retry.</p>
 <label><input type="checkbox" id="regularMerge" style="width:auto"> Merge saved face after generation</label>
 <button type="button" id="regularTest" class="ref-btn">Test standard photo</button>
@@ -2564,7 +2564,11 @@ function standardOptions(){
   var opts={};
   ['regularChat','regularReference','regularBody','regularMerge'].forEach(function(id){
     var box=gid(id);
-    try{box.checked=localStorage.getItem('photo.'+id)==='1'}catch(e){}
+    box.checked=id==='regularReference';
+    try{
+      const saved=localStorage.getItem('photo.'+id);
+      if(saved!==null)box.checked=saved==='1';
+    }catch(e){}
     box.onchange=function(){
       try{localStorage.setItem('photo.'+id,box.checked?'1':'0')}
       catch(e){gid('regularReport').textContent='Storage unavailable. This choice lasts until reload.'}
