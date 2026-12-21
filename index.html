@@ -921,7 +921,20 @@ var POSES_SPICY=[
 {id:'backarched',p:'lying face up on bed, back arched, phone held above at arms length, hair fanned out on sheets, body curved'},
 {id:'overbed',p:'standing at foot of bed looking down at phone on the sheets, shot from below looking up, body framed above'},
 {id:'robe',p:'loosely tied robe falling off one shoulder, holding phone, casual morning after vibe, soft bedroom light, relaxed expression'},
-{id:'tanlines',p:'showing tan lines, pulling strap to the side, sun kissed skin, golden hour outdoor light or window light, warm tones'}
+{id:'tanlines',p:'showing tan lines, pulling strap to the side, sun kissed skin, golden hour outdoor light or window light, warm tones'},
+{id:'topless',p:'topless selfie, bare breasts exposed, holding phone with one hand, other arm relaxed at side, confident expression, bedroom lighting'},
+{id:'bentover',p:'bent over selfie, looking back at camera over shoulder, ass prominent in frame, arched back, phone held behind, tight underwear or thong'},
+{id:'spreadlegs',p:'lying on bed with legs spread, phone held between knees looking up at face and body, sheets tangled, intimate POV'},
+{id:'handbra',p:'hand bra selfie, covering breasts with one arm, other hand holding phone, teasing smirk, bare shoulders and stomach'},
+{id:'thong',p:'mirror selfie turned sideways showing thong and bare ass, looking back at phone over shoulder, full body in mirror'},
+{id:'riding',p:'straddling a pillow on the bed, knees apart, phone held at chest level looking down, hair messy, flushed skin'},
+{id:'touchingself',p:'lying back on bed, one hand between thighs, other holding phone above, biting lip, eyes half closed, intimate selfie'},
+{id:'nude',p:'fully nude selfie in bathroom mirror, hand on hip, confident pose, bare skin head to toe, steam on mirror edges'},
+{id:'assup',p:'face down ass up on bed, looking back at camera, phone on mattress behind, back arched deeply, sheets bunched'},
+{id:'openrobe',p:'robe hanging fully open, nothing underneath, one hand holding phone, other hand on inner thigh, standing in doorway'},
+{id:'wetshirt',p:'wet white t-shirt clinging to body, nipples visible through fabric, water dripping, holding phone, freshly splashed'},
+{id:'pantiepull',p:'thumbs hooked in panties pulling them down on one side, hip bone exposed, teasing selfie, looking at camera with lip bite'},
+{id:'afterorgasm',p:'post-orgasm selfie, flushed skin, messy hair stuck to forehead, sweaty glow, satisfied lazy smile, lying in tangled sheets, blissed out expression'}
 ];
 var dl=desc.toLowerCase();
 var pickedPose;
@@ -945,6 +958,19 @@ else if(/arch.*back|face up|curved/i.test(dl))pickedPose=POSES_SPICY[21];
 else if(/above|looking down|standing over/i.test(dl))pickedPose=POSES_SPICY[22];
 else if(/robe|morning after|silk/i.test(dl))pickedPose=POSES_SPICY[23];
 else if(/tan.?line|strap|sun/i.test(dl))pickedPose=POSES_SPICY[24];
+else if(/topless|top off|shirt off|bare.*breast|tits out/i.test(dl))pickedPose=POSES_SPICY[25];
+else if(/bent over|bend over|from behind.*ass/i.test(dl))pickedPose=POSES_SPICY[26];
+else if(/spread|legs.*open|between.*legs/i.test(dl))pickedPose=POSES_SPICY[27];
+else if(/hand.*bra|covering.*breast|teasing/i.test(dl))pickedPose=POSES_SPICY[28];
+else if(/thong|ass.*mirror|booty/i.test(dl))pickedPose=POSES_SPICY[29];
+else if(/straddle|riding|pillow/i.test(dl))pickedPose=POSES_SPICY[30];
+else if(/touch.*self|touching|finger|masturbat/i.test(dl))pickedPose=POSES_SPICY[31];
+else if(/nude|naked|nothing on|bare.*all/i.test(dl))pickedPose=POSES_SPICY[32];
+else if(/ass.*up|face.*down|doggy/i.test(dl))pickedPose=POSES_SPICY[33];
+else if(/open.*robe|robe.*open|nothing under/i.test(dl))pickedPose=POSES_SPICY[34];
+else if(/wet.*shirt|see.*through|cling/i.test(dl))pickedPose=POSES_SPICY[35];
+else if(/pull.*panties|pulling.*down|underwear.*off/i.test(dl))pickedPose=POSES_SPICY[36];
+else if(/after.*orgasm|post.*orgasm|just came|finished|bliss/i.test(dl))pickedPose=POSES_SPICY[37];
 else{
 S._lastPoses=S._lastPoses||[];
 var avail=POSES_SPICY.filter(function(p){return S._lastPoses.indexOf(p.id)<0});
