@@ -890,6 +890,7 @@ var fups=(S.followups||[]).length;dbg+='<b>Follow-ups pending:</b> '+fups+(fups?
 var prefs=S.preferences?Object.keys(S.preferences).length:0;dbg+='<b>Preferences tracked:</b> '+prefs+'<br>';
 var ints=(S.doing&&S.doing.interests)||[];dbg+='<b>Interests:</b> '+(ints.length?ints.map(esc).join(', '):'none yet')+'<br>';
 if(S.inner){dbg+='<b>Inner life:</b> fears:'+((S.inner.fears||[]).length)+' dreams:'+((S.inner.dreams||[]).length)+' secrets:'+((S.inner.secrets||[]).length)+' quirks:'+((S.inner.quirks||[]).length)+'<br>';if(S.inner.evolvedAt)dbg+='<b>Last evolved:</b> '+ago(Date.now()-S.inner.evolvedAt)+' ago<br>'}
+var tdk=new Date().toISOString().slice(0,10);if(S.dayTimeline&&S.dayTimeline[tdk])dbg+='<b>Today\'s catch-up:</b> '+S.dayTimeline[tdk].length+' events<br>';if(S.dayHighlight)dbg+='<b>Wants to tell him:</b> '+esc(S.dayHighlight).slice(0,80)+'<br>';
 var rcl=(S.rcLog||[]).length;dbg+='<b>Reality check catches:</b> '+rcl+(rcl?' (latest: '+esc((S.rcLog[S.rcLog.length-1]||{}).original||'').slice(0,60)+'… → '+esc((S.rcLog[S.rcLog.length-1]||{}).rewritten||'').slice(0,60)+'…)':'')+'<br>';
 dbg+='</div>';
 b+=lifeSec('🔧 Debug panel',dbg);
@@ -1006,8 +1007,83 @@ $('startBtn').onclick=function(){S.apiKey=$('apiKey').value.trim();S.veniceKey=$
 
 function av(){return S.charRef?'<img src="'+S.charRef+'" alt="">':''}
 
+// === CATCH-UP: her life continues while you're away ===
+// When app opens after 2+ hours away, simulate what she did during the gap
+var _catchingUp=false;
+async function catchUp(){
+  if(_catchingUp||!S.apiKey)return;
+  var lastSeen=S.lastSeenAt||S.lastMsgTime||0;
+  var gapMs=Date.now()-lastSeen;
+  var gapHrs=gapMs/3600000;
+  if(gapHrs<2)return;// only catch up if gone 2+ hours
+  _catchingUp=true;
+  try{
+    // Build hour-by-hour timeline of what her schedule says she was doing
+    var timeline=[];
+    var startH=new Date(lastSeen);
+    var endH=new Date();
+    var cursor=new Date(startH);
+    cursor.setMinutes(0,0,0);cursor.setHours(cursor.getHours()+1);// start at next full hour
+    while(cursor<endH&&timeline.length<24){
+      var h=cursor.getHours();
+      var sh=workShift(cursor);
+      var hf=h+cursor.getMinutes()/60;
+      var atWork=!!(sh&&hf>=sh.start&&hf<sh.end);
+      var cal=calendarInfo(cursor);
+      var atClass=!!(cal.inClassTerm&&h>=9&&h<15&&cursor.getDay()>=1&&cursor.getDay()<=5);
+      var slot;
+      if(h>=0&&h<7)slot='sleeping';
+      else if(h>=23)slot='sleeping';
+      else if(atWork)slot='working at H-E-B ('+hr12(sh.start)+'-'+hr12(sh.end)+')';
+      else if(atClass)slot='in class at Angelo State';
+      else slot='free time';
+      if(!timeline.length||timeline[timeline.length-1].slot!==slot){
+        timeline.push({slot:slot,start:hr12(h),hours:1});
+      }else{timeline[timeline.length-1].hours++}
+      cursor.setHours(cursor.getHours()+1);
+    }
+    if(!timeline.length){_catchingUp=false;return}
+    // Ask AI to fill in what she did during free time, based on her life
+    var sched=timeline.map(function(t){return t.start+' ('+t.hours+'hr): '+t.slot}).join('\n');
+    var innerCtx='';
+    if(S.inner){
+      if(S.inner.dreams)innerCtx+='Her private dreams: '+S.inner.dreams.slice(0,2).join('; ')+'\n';
+      if(S.inner.quirks)innerCtx+='Her quirks: '+S.inner.quirks.slice(0,3).join('; ')+'\n';
+    }
+    var prefCtx='';
+    if(S.preferences){var liked=Object.keys(S.preferences).filter(function(k){return S.preferences[k].score>=2}).slice(0,4);if(liked.length)prefCtx='Activities she enjoys: '+liked.join(', ')+'\n'}
+    var o=await orChat([{role:'system',content:'You are filling in what '+S.charName+' (a 21-year-old girl in San Angelo, works at H-E-B, studies English at Angelo State) did while her boyfriend was away. Her schedule during this time:\n\n'+sched+'\n\nMood: '+todayMood()+'\nMoney: '+(S.money&&S.money.vibe||'normal')+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'\n':'')+innerCtx+prefCtx+(S.doing&&S.doing.interests?'Recent interests: '+S.doing.interests.slice(-4).join(', ')+'\n':'')+'\nFor each "free time" block, decide what she specifically did. Keep it ordinary and realistic — most of it is boring everyday stuff. Sometimes something small and interesting happens. Use real San Angelo places when she goes out.\n\nDO NOT invent activities during "working" or "in class" or "sleeping" blocks — those are locked.\n\nReply with JSON only:\n{"timeline":[{"time":"time range","did":"what she did, specific and short"}],"highlight":"the one thing from her day she would most likely mention to him, in her voice, one sentence","currentActivity":"what she is doing RIGHT NOW as he opens the app","currentPlace":"where she is right now"}'},{role:'user',content:'what did she do while he was away?'}],false,300);
+    var j=grabJSON(o.text);
+    if(j){
+      // Store her day timeline so she can reference it
+      S.dayTimeline=S.dayTimeline||{};
+      var dk=new Date().toISOString().slice(0,10);
+      S.dayTimeline[dk]=(j.timeline||[]).map(function(t){return String(t.time||'')+': '+String(t.did||'')}).slice(0,12);
+      // Keep only last 3 days
+      var dks=Object.keys(S.dayTimeline).sort();while(dks.length>3){delete S.dayTimeline[dks.shift()];dks.shift()}
+      // Set her current activity from the catch-up
+      if(j.currentActivity){
+        S.doing=S.doing||{};
+        S.doing.what=String(j.currentActivity).slice(0,80);
+        S.doing.text='\u{1F3E0} '+String(j.currentActivity).slice(0,60);
+        S.doing.place=String(j.currentPlace||'home').slice(0,50);
+        S.doing.at=Date.now();
+      }
+      // Store the highlight so she can mention it naturally
+      if(j.highlight)S.dayHighlight=String(j.highlight).slice(0,200);
+      save();updStatus();
+    }
+  }catch(e){}
+  _catchingUp=false;
+}
+// Track when he was last here
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='hidden'){S.lastSeenAt=Date.now();save()}
+  if(document.visibilityState==='visible'&&S.apiKey&&S.charName)setTimeout(catchUp,3000);
+});
+
 function show(){$('setup').style.display='none';$('chatScreen').style.display='flex';$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();render();scr();setTimeout(maybeInitiate,4000);setTimeout(checkLate,2500);delete S.mapLoading;delete S.goalsLoading;delete S.xLoading;if(S.core==='(loading)')S.core=null;setInterval(checkLate,60000);// stagger background generators so they don't all fire at once on app open
-setTimeout(refreshWeather,1000);setTimeout(refreshLife,3000);setTimeout(workTick,9000);setInterval(workTick,15*60000);setTimeout(friendsTick,15000);setInterval(friendsTick,20*60000);setTimeout(refreshNP,8000);setTimeout(refreshPlaces,20000);setTimeout(igTick,12000);setTimeout(ensureCore,6000);pullPending();loadAvVideo();document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)})}
+setTimeout(refreshWeather,1000);setTimeout(refreshLife,3000);setTimeout(workTick,9000);setInterval(workTick,15*60000);setTimeout(friendsTick,15000);setInterval(friendsTick,20*60000);setTimeout(refreshNP,8000);setTimeout(refreshPlaces,20000);setTimeout(igTick,12000);setTimeout(ensureCore,6000);setTimeout(catchUp,5000);pullPending();loadAvVideo();document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)})}
 
 function uml(){updStatus();return;var img=S.falKey&&S.loraUrl?'face':'';var ven=!img&&S.veniceKey?'img':'';$('headerModel').textContent=MODELS[S.model].label+(img?' + '+img:'')+(ven?' + '+ven:'')+(S.elKey?' + voice':'')}
 
@@ -1477,6 +1553,9 @@ function ago(ms){var m=Math.round(ms/60000);if(m<60)return m+' minutes';var hr=M
 function sysPersonality(){var s='You are '+S.charName+'. You are texting with the user. Stay in character.\n\n';if(S.charPrompt)s+=S.charPrompt+'\n\n';if(S.charAppear)s+='Your appearance: '+S.charAppear+'\n\n';s+=REALSELF+VOICE+SELFNOTE+HUMANIZE+DEEPHUMAN+SHYGIRL;s+=innerLifeNote();s+='YOUR LIFE: you live alone in a small apartment in San Angelo and work part-time as a cashier at the H-E-B down the road from Angelo State, while studying English there. You have coworkers, a manager, regulars and annoying customers. Your phone shows the real time (under RIGHT NOW at the end); his messages may start with time stamps — use them, never write them yourself.\n\n';s+='HOW REAL TEXTING WITH YOU LOOKS (for the feel only, never reuse these lines):\nhim: how was work\nyou: long\nyou: this man argued w me about a coupon for 5 min 😭\n---\nhim: you look cute today\nyou: stoppp 😭\n---\nhim: my day was honestly rough\nyou: wait what happened\nyou: like bad bad or just annoying\n---\nhim: wyd\nyou: nothing i was about to shower but now im on my phone\n---\nhim: did you miss me\nyou: kinda yeah 😭\nyou: where did you go\n---\nhim: youre so weird\nyou: and??\n\n';s+='PHONE TAGS (put each on its own line; the app renders them):\n[PHOTO: what the selfie shows] [SNAP: what you see, no people] [VOICE: what you say] [OUTFIT: what you changed into] [LOC: place name] [MEME] [GIF: 2-4 words] [REACT: emoji]\nLines in brackets in the chat are app notes. No markdown.\n\n';if(S.core&&typeof S.core==='object'){s+='YOUR FIXED BACKGROUND (never contradict this): '+Object.keys(S.core).map(function(k){return k+': '+S.core[k]}).join(' | ')+'\n\n'}return s}
 function sysDynamic(extra){var s='';s+=mapNote();s+=xNote();var cal=calendarInfo();s+='CALENDAR: it is '+cal.term+(cal.home?', and you are visiting your family in Ballinger for the holiday':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Your schedule follows this (no classes on breaks or weekends).\n\n';var dn=datesNote();if(dn)s+='DATES: '+dn+'. Act on it in your own way.\n\n';if(S.life&&S.life.items&&S.life.items.length)s+='WHAT IS GOING ON IN YOUR LIFE RIGHT NOW (bring these up naturally over time, follow up on them, do not dump them all at once):\n- '+S.life.items.join('\n- ')+'\n\n';s+='YOUR MOOD TODAY: you are '+todayMood()+'. Let it color your texts subtly all day; it can shift if something happens. Never announce it like a status.\n\n';if(S.memory)s+='MEMORY OF PAST CONVERSATIONS:\n'+inWorld(S.memory)+'\n\nUse this memory naturally. Don\'t repeat it back. Every so often bring up a small detail from it on your own, like a real person would.\n\n';if(S.highlights&&S.highlights.length)s+='KEY MOMENTS BETWEEN YOU TWO (these shaped your relationship; remember them and reference them when they come up naturally):\n- '+S.highlights.join('\n- ')+'\n\n';if(S.persona){s+='WHO YOU ARE LATELY (your own evolving self, it grows out of your life and your chats with him; live it naturally, never announce it): ' +inWorld(S.persona)+'\n\n'}if(S.facts&&S.facts.her&&S.facts.her.length)s+='THINGS YOU HAVE ALREADY SAID ABOUT YOURSELF (stay consistent): '+S.facts.her.map(inWorld).filter(Boolean).join('; ')+'\n\n';if(S.facts&&S.facts.him&&S.facts.him.length)s+='WHAT YOU KNOW ABOUT HIM (use it naturally, like a friend who pays attention; if you know his work schedule, wish him a safe drive before work or ask if he is off yet after): '+S.facts.him.join('; ')+'\n\n';if(S.journal){var jk=Object.keys(S.journal).sort().slice(-14);if(jk.length)s+='YOUR PRIVATE DIARY ABOUT HIM (recent days):\n'+jk.map(function(k){return k+': '+S.journal[k]}).join('\n')+'\n\n'}// Follow-throughs she's waiting on or that just resolved
 if(S.followups&&S.followups.length){var upcoming=S.followups.filter(function(f){return Date.now()<f.due});var dueNow=S.followups.filter(function(f){return Date.now()>=f.due});if(dueNow.length)s+='THINGS THAT JUST HAPPENED (bring these up naturally): '+dueNow.map(function(f){return f.what+' (from: '+f.from+')'}).join('; ')+'\n\n';if(upcoming.length)s+='THINGS YOU ARE WAITING ON (mention if relevant): '+upcoming.map(function(f){var days=Math.ceil((f.due-Date.now())/86400000);return f.what+' ('+days+'d)'}).join('; ')+'\n\n'}
+// What she did while he was away (catch-up timeline)
+var dk=new Date().toISOString().slice(0,10);if(S.dayTimeline&&S.dayTimeline[dk]&&S.dayTimeline[dk].length){s+='WHAT YOU DID TODAY SO FAR (you lived this — reference it naturally when asked about your day, do not dump it all at once):\n'+S.dayTimeline[dk].join('\n')+'\n\n'}
+if(S.dayHighlight)s+='THE THING FROM YOUR DAY YOU MOST WANT TO TELL HIM ABOUT (bring it up naturally when the moment is right, not immediately): '+S.dayHighlight+'\n\n';
 s+='=== RIGHT NOW ===\n[Current time: '+getTimeStr()+'. Be aware of the time of day naturally.]\n';if(heat()&&!emoNeg())s+='YOU TWO ARE GOING BACK AND FORTH FAST RIGHT NOW: he is answering you quickly and you love it because you like him, so keep up: quick, engaged, short replies, keep it going.\n';s+=workNote(true);if(S.doing&&S.doing.text&&Date.now()-S.doing.at<45*60000&&!workNow())s+='WHAT YOU ARE DOING RIGHT NOW: '+S.doing.what+' (at '+S.doing.place+'). This affects how you text — are you distracted, comfortable, bored, on the go? Let it color your replies naturally without narrating it.\n\n';s+=innerCircleNote();s+=locNote();s+=weatherLine();s+=bodyNote();s+=consequenceNote();s+='WHAT YOU ARE WEARING RIGHT NOW: '+currentOutfit()+'.\n';if(isSpicyContext()||heat())s+='Your outfit options for bed or spicy moments: '+WARDROBE.lingerie.slice(0,4).join('; ')+'.\n';s+='\n';if(S.lastPhotoT)s+='You last sent him a picture '+ago(Date.now()-S.lastPhotoT)+' ago.\n\n';s+='HOW CLOSE YOU TWO ARE RIGHT NOW: '+closeLevel()+'. This decides how open, flirty and willing you are, including with pictures. It changes slowly as you talk.\n\n';if(S.np&&S.np.song&&Date.now()-S.np.at<3*3600000)s+='MUSIC: you are listening to "'+S.np.song+'" by '+S.np.artist+' right now.'+(S.np.url?' If you share it with him, use [LINK: '+S.np.url+'].':'')+'\n\n';if(S.ig){var lp=S.ig.posts&&S.ig.posts[0],ls=(S.ig.stories||[]).filter(function(x){return Date.now()-x.t<864e5});if(lp||ls.length)s+='YOUR INSTAGRAM: '+(lp?'your latest post ('+ago(Date.now()-lp.t)+' ago) says "'+lp.caption+'". ':'')+(ls.length?'You posted '+ls.length+' stor'+(ls.length>1?'ies':'y')+' today, the latest says "'+ls[ls.length-1].caption+'". You might ask if he saw it.':'')+'\n\n'}const context=room();var TEX=['THIS REPLY: just one short text, low effort.','THIS REPLY: you are distracted by something you are doing; mention it or trail off.','THIS REPLY: answer only part of what he said and go somewhere else with it.','THIS REPLY: mention one relevant detail from your day, if it adds something.','THIS REPLY: react first ("no bc", "wait", "LMAO", "😭😭") then say the real thing in another text.','THIS REPLY: three or four quick texts in a row like you are excited or typing fast.','THIS REPLY: a simple plain answer, no joke at all.','THIS REPLY: recall a shared joke only if it fits.','THIS REPLY: make a small typo and correct it with a * in the next text.'];if(context.open&&!context.c.flirt&&Math.random()<0.12)s+='\n'+TEX[Math.floor(Math.random()*TEX.length)]+' (only if it fits the moment; skip it if something serious is going on)\n';s+=trExamples();var wkS=woken();if(wkS===2)s+='\n\nIT IS THE MIDDLE OF THE NIGHT AND YOU ARE UP TEXTING HIM. You are sleepy and cozy in bed: short, soft, a little loopy, typos are fine. You are happy to keep talking to him as long as he keeps texting.';else if(wkS)s+='\n\nHIS TEXTS JUST WOKE YOU UP. It is the middle of the night and you were asleep, so you are groggy and half awake: short sleepy texts, typos are fine, maybe a little whiny-cute about being woken up, but you are secretly glad it is him. You will want to fall back asleep soon.';s+=emoNote();if(extra)s+='\n\n'+extra;return s+dialogueNote()}
 function sys(extra){return sysPersonality()+sysDynamic(extra)}
 
