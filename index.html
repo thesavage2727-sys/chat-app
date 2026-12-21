@@ -1562,9 +1562,10 @@ async function decideNextActivity(){
     // Check for due follow-throughs
     var followupNote='';
     if(S.followups&&S.followups.length){var due=S.followups.filter(function(f){return Date.now()>=f.due});var upcoming=S.followups.filter(function(f){return Date.now()<f.due});if(due.length){followupNote='\nFOLLOW-THROUGH (these things she started earlier need a part two NOW — pick one if it fits):\n'+due.map(function(f){return'- '+f.what+' (started: '+f.from+')'}).join('\n')+'\n';S.followups=upcoming;save()}else if(upcoming.length){followupNote='\nThings she has coming up: '+upcoming.map(function(f){var days=Math.ceil((f.due-Date.now())/86400000);return f.what+' (in '+days+' day'+(days>1?'s':'')+')'}).join(', ')+'\n'}}
-    // Build weighted favorites from visit history
+    // Build weighted favorites from visit history AND experience ratings
     var habitsNote='';
-    if(S.placeVisits){var sorted=Object.keys(S.placeVisits).sort(function(a,b){return S.placeVisits[b]-S.placeVisits[a]}).slice(0,8);if(sorted.length)habitsNote='\nPlaces she goes most often (her habits): '+sorted.map(function(p){return p+' ('+S.placeVisits[p]+'x)'}).join(', ')+'. She is a creature of habit but also gets spontaneous sometimes.\n'}
+    if(S.placeVisits){var sorted=Object.keys(S.placeVisits).sort(function(a,b){return S.placeVisits[b]-S.placeVisits[a]}).slice(0,6);if(sorted.length)habitsNote='\nPlaces she goes often: '+sorted.map(function(p){return p+' ('+S.placeVisits[p]+'x)'}).join(', ')+'\n'}
+    if(S.preferences){var liked=Object.keys(S.preferences).filter(function(k){return S.preferences[k].score>=2}).slice(0,6);var disliked=Object.keys(S.preferences).filter(function(k){return S.preferences[k].score<=-1}).slice(0,4);if(liked.length)habitsNote+='Things she genuinely enjoys (pick these more): '+liked.map(function(k){return k+(S.preferences[k].notes.length?' ('+S.preferences[k].notes[0]+')':'')}).join(', ')+'\n';if(disliked.length)habitsNote+='Things she did NOT like (avoid unless something changed): '+disliked.map(function(k){return k+(S.preferences[k].notes.length?' ('+S.preferences[k].notes[0]+')':'')}).join(', ')+'\n'}
     var o=await orChat([{role:'system',content:'Decide what '+S.charName+' does NEXT. She is a 21-year-old college girl in San Angelo TX, lives alone, works part-time at H-E-B.\n\nRight now: '+getTimeStr()+'\nShe just finished: '+prev+'\nMood: '+todayMood()+'\nEnergy: '+b.energy+'\nDay of week: '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date().getDay()]+'\n'+(cal.inClassTerm?'School is in session.':'School is on break.')+'\n'+pplNote+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc:'')+interestsNote+habitsNote+followupNote+placesMenu+webNote+'\n\nPick ONE specific thing she would naturally do next. It should flow from what she just finished and make sense for the time, her energy, and her budget. Be random and unpredictable — not every day is the same.\n\nHer life includes ALL of this (not just going out):\n- HOME: watching a specific show on Netflix/Hulu/Disney+, scrolling TikTok or Instagram, online shopping (browsing Amazon, clothing sites, Etsy, whatever), cooking or eating, cleaning, doing laundry, FaceTiming her mom, studying, napping, taking a bath, doing her nails, skincare routine\n- OUT: any real place from the list above, errands (grocery store, gas, pharmacy), hanging with friends, gym, driving around, campus library\n- SPONTANEOUS: discovering something new, trying a new restaurant, impulse Target run, going to the river or lake\n\nShe is a real person with a full life. Some activities are productive, some are lazy, some are social. She spends MORE time at home than out. Keep it ordinary and SPECIFIC — not "relaxing" but "rewatching New Girl season 3 on her couch with a blanket and hot Cheetos." When she goes out, use a REAL place name.\n\nReply with JSON only: {"what":"specific activity in a few words","emoji":"one emoji that fits","place":"exact place name, or home","discovery":"if she found something new or interesting, one sentence about it, otherwise null","followup":"if this activity has a natural part two that happens DAYS later (a package arriving, continuing a show, going back to a place she liked, a test result, plans she made), describe it in a few words — otherwise null","followup_days":"number of days until the follow-up, 1-7, otherwise null"}'},{role:'user',content:'what does she do next'}],useWeb,120);
     var j=grabJSON(o.text);
     if(j&&j.what){
@@ -1579,6 +1580,8 @@ async function decideNextActivity(){
       // Update her location if she went somewhere specific
       if(j.place&&!/home|apartment|her place/i.test(j.place)){setLoc(j.place)}
       save();updStatus();
+      // EXPERIENCE RATING: after a delay, judge how the activity went
+      setTimeout(function(){rateExperience(j)},5*60000);
     }
   }catch(e){}}
 // Run every 15 min, but it only actually decides when the current activity is 40+ min old
@@ -1586,6 +1589,30 @@ setInterval(decideNextActivity,15*60000);
 setTimeout(decideNextActivity,10000);
 // Nightly reflection — check every 30 min, runs once between 9-11pm
 setInterval(nightlyReflect,30*60000);setTimeout(nightlyReflect,25000);
+// --- EXPERIENCE RATING: she judges how activities went ---
+async function rateExperience(activity){
+  if(!S.apiKey||!activity||!activity.what)return;
+  var b=bodyState();
+  try{
+    var o=await orChat([{role:'system',content:S.charName+' just did this: "'+String(activity.what).slice(0,80)+'" at '+String(activity.place||'home').slice(0,40)+'.\n\nHer personality: '+(S.charPrompt||'').slice(0,400)+'\nHer mood: '+todayMood()+'\nEnergy: '+b.energy+'\nMoney: '+(S.money&&S.money.vibe||'normal')+'\n\nRate how she FELT about this experience, based on who she is. Not random — based on her personality, her mood, whether it fit the moment.\n\nReply with JSON only: {"liked":true or false,"vibe":"one sentence about how it felt — cozy, boring, fun, waste of money, exactly what she needed, etc","wouldRepeat":true or false,"reason":"why she liked or disliked it, in a few words"}'},{role:'user',content:'how did it go'}],false,80);
+    var j=grabJSON(o.text);
+    if(j){
+      S.preferences=S.preferences||{};
+      var key=String(activity.what).toLowerCase().replace(/[^a-z\s]/g,'').trim().split(/\s+/).slice(0,4).join(' ');
+      var existing=S.preferences[key]||{score:0,notes:[]};
+      existing.score+=(j.liked?1:-1);
+      existing.score=Math.max(-3,Math.min(5,existing.score));// clamp -3 to 5
+      if(j.vibe)existing.notes=[String(j.vibe).slice(0,80)];// keep latest impression
+      existing.last=Date.now();
+      existing.wouldRepeat=!!j.wouldRepeat;
+      S.preferences[key]=existing;
+      // Cap total preferences
+      var pkeys=Object.keys(S.preferences);
+      if(pkeys.length>40){var oldest=pkeys.sort(function(a,b){return(S.preferences[a].last||0)-(S.preferences[b].last||0)});delete S.preferences[oldest[0]]}
+      save();
+    }
+  }catch(e){}
+}
 function updStatus(){var el=$('headerModel');if(!el)return;el.style.whiteSpace='nowrap';el.style.overflow='hidden';el.style.textOverflow='ellipsis';el.style.maxWidth='60vw';if(herTyping){el.textContent='typing...';return}var activity=herActivity();var last=S.herActive||0;if(!last){for(var i=S.history.length-1;i>=0;i--){if(S.history[i].role==='assistant'&&S.history[i].t){last=S.history[i].t;break}}}var m=last?Math.floor((Date.now()-last)/60000):999;var active=m<3?'Active now':m<60?m+'m ago':m<1440?Math.floor(m/60)+'h ago':'yesterday';el.textContent=activity+(m>=3?' \u00b7 '+active:'');setTimeout(function(){if(!herTyping&&S.np&&S.np.song&&Date.now()-S.np.at<5400000){var cur=el.textContent;if(cur.indexOf('\u{1F3B5}')<0)el.textContent=cur+' \u00b7 \u{1F3B5} '+S.np.song}},0)}
 setInterval(updStatus,30000);setInterval(function(){checkLate();refreshNP();igTick()},10*60000);
 function setReply(i){var m=S.history[i];if(!m)return;replyQuote=(m.content||'').replace(/\[(PHOTO|VOICE|SNAP|GIF|GIFIMG|MEMEIMG):(?:[^\[\]]|\[[^\[\]]*\])*\]/gi,'').trim().slice(0,120)||(/\[VOICE:/i.test(m.content)?'Voice message':'Photo');$('replyTxt').textContent='Replying to: '+replyQuote;$('replyBar').style.display='flex';mi.focus()}
