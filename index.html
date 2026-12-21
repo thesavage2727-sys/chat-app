@@ -2633,8 +2633,14 @@ async function formTest(job,portrait){
   output.style.display='none';output.removeAttribute('src');
   try{
     if(!mergeOn())throw Error('Generate or upload a saved face and save a Replicate key first.');
-    const guided=mode==='wardrobe',desc=gid(portrait?'testPrompt':'mTestPose').value.trim();
-    if(guided&&!S.falKey)throw Error('Save a fal.ai key for wardrobe edits.');
+    const guided=mode==='wardrobe';
+    var desc=gid(portrait?'testPrompt':'mTestPose').value.trim();
+    /* Auto-pick a scene and outfit when the prompt is empty */
+    if(!desc){
+      var TEST_SCENES=['standing in a grocery store aisle','sitting at a coffee shop with a latte','walking through a park','leaning against a car in a parking lot','standing in front of a mirror at home','sitting on the couch watching TV','standing outside on campus','at the gym stretching','in the kitchen cooking','lying on the bed scrolling her phone','standing at a gas station','walking through a mall','sitting at a desk studying','standing in a bathroom mirror'];
+      desc=TEST_SCENES[Math.floor(Math.random()*TEST_SCENES.length)]+', wearing '+currentOutfit();
+    }
+    if(guided&&!S.falKey&&!S.veniceKey)throw Error('Save a fal.ai key or Venice key for wardrobe edits.');
     const framing=gid(portrait?'pictureFrame':'mergeFrame').value;
     const n=nextView[+portrait]++,side=n%formViews.length;
     const full=framing==='full'||(framing==='auto'&&(n%3!==1||/full.body|head.to.toe/i.test(desc)));
@@ -2642,14 +2648,21 @@ async function formTest(job,portrait){
     let result,detail;
     if(guided){
       const scene=photoScene(desc),outfit=scene?scene.outfit:currentOutfit();
-      message('Editing the reference photo with her wardrobe…');
       const prompt=['Photograph the same adult woman. Preserve her proportions and identity. Keep her fully dressed, face visible.',
         full?'Full body, head to shoes.':'Waist-up photo.',scene?.angle,desc,'Outfit: '+outfit].filter(Boolean).join(' ');
-      const res=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{Authorization:'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:base,prompt,output_format:'jpeg',sync_mode:true})});
-      if(!res.ok)throw Error('Wardrobe edit failed ('+res.status+').');
-      const data=await res.json(),url=data.images?.[0]?.url;
-      if(!url||data.has_nsfw_concepts?.[0])throw Error('No usable wardrobe image returned.');
-      const src=url.startsWith('data:image/')?url:await toData(await (await job.fetch(url)).blob());
+      var src;
+      if(S.falKey){
+        message('Editing the reference photo with fal.ai…');
+        const res=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{Authorization:'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:base,prompt,output_format:'jpeg',sync_mode:true})});
+        if(!res.ok)throw Error('Wardrobe edit failed ('+res.status+').');
+        const data=await res.json(),url=data.images?.[0]?.url;
+        if(!url||data.has_nsfw_concepts?.[0])throw Error('No usable wardrobe image returned.');
+        src=url.startsWith('data:image/')?url:await toData(await (await job.fetch(url)).blob());
+      }else if(S.veniceKey){
+        message('Editing the reference photo with Venice…');
+        src=await veniceEdit(base,prompt,job);
+        if(!src)throw Error('Venice edit returned nothing.');
+      }else throw Error('No fal.ai or Venice key available.');
       await formImage(src);
       message('Applying saved face…');
       result=await mergeFace(src,true,job);
