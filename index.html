@@ -2655,12 +2655,20 @@ async function formTest(job,portrait){
         full?'Full body, head to shoes.':'Waist-up photo.',scene?.angle,desc,'Outfit: '+outfit].filter(Boolean).join(' ');
       var src;
       if(S.falKey){
-        message('Editing the reference photo with fal.ai…');
-        const res=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{Authorization:'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:base,prompt,output_format:'jpeg',sync_mode:true})});
-        if(!res.ok)throw Error('Wardrobe edit failed ('+res.status+').');
-        const data=await res.json(),url=data.images?.[0]?.url;
-        if(!url||data.has_nsfw_concepts?.[0])throw Error('No usable wardrobe image returned.');
-        src=url.startsWith('data:image/')?url:await toData(await (await job.fetch(url)).blob());
+        try{
+          message('Editing the reference photo with fal.ai…');
+          const res=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{Authorization:'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:base,prompt,output_format:'jpeg',sync_mode:true})});
+          if(!res.ok)throw Error('fal.ai '+res.status);
+          const data=await res.json(),url=data.images?.[0]?.url;
+          if(!url||data.has_nsfw_concepts?.[0])throw Error('No usable image');
+          src=url.startsWith('data:image/')?url:await toData(await (await job.fetch(url)).blob());
+        }catch(falErr){
+          if(S.veniceKey){
+            message('fal.ai failed, trying Venice edit…');
+            src=await veniceEdit(base,prompt,job);
+          }
+          if(!src)throw Error('Wardrobe edit failed: '+falErr.message);
+        }
       }else if(S.veniceKey){
         message('Editing the reference photo with Venice…');
         src=await veniceEdit(base,prompt,job);
