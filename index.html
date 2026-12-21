@@ -959,7 +959,19 @@ var POSES_SPICY=[
 {id:'assup',p:'face down ass up on bed, looking back at camera, phone on mattress behind, back arched deeply, sheets bunched'},
 {id:'wetshirt',p:'wet white t-shirt clinging to body, nipples visible through fabric, water dripping, holding phone, freshly splashed'},
 {id:'pantiepull',p:'thumbs hooked in panties pulling them down on one side, hip bone exposed, teasing selfie, looking at camera with lip bite'},
-{id:'afterorgasm',p:'post-orgasm selfie, flushed skin, messy hair stuck to forehead, sweaty glow, satisfied lazy smile, lying in tangled sheets, blissed out expression'}
+{id:'afterorgasm',p:'post-orgasm selfie, flushed skin, messy hair stuck to forehead, sweaty glow, satisfied lazy smile, lying in tangled sheets, blissed out expression'},
+{id:'oncouch',p:'draped across couch, one leg over armrest, nude, lazy relaxed pose, arm behind head, body stretched across cushions, soft ambient light'},
+{id:'windowlight',p:'standing nude in front of window, backlit silhouette, rim lighting outlining curves, golden hour glow on skin edges, face in shadow, artistic'},
+{id:'handcuffed',p:'hands above head gripping headboard like handcuffed, wrists together, nude body stretched out on bed, back arched, vulnerable and exposed'},
+{id:'eatingfruit',p:'biting into strawberry, juice dripping on lips and chin, topless, suggestive eye contact, tongue visible, fruit juice trailing down to chest'},
+{id:'foxyfeet',p:'lying back nude, bare legs and feet up in the air, looking at camera between spread legs, playful grin, everything visible from below'},
+{id:'iceplay',p:'ice cube melting on bare chest, water trails running down between breasts and over stomach, gasping expression, goosebumps on skin, nipples hard'},
+{id:'bodyoil',p:'oiled up nude body glistening, hands sliding over breasts and stomach, shiny curves catching light, skin slippery and reflective, sultry expression'},
+{id:'choker',p:'close-up with hand wrapped around own throat wearing choker, bare chest visible, submissive upward gaze, lips parted, neck and collarbone highlighted'},
+{id:'staircase',p:'sitting nude on stairs, legs on different steps spread apart, leaning back on elbows, looking up at camera, body on full display'},
+{id:'kitchencounter',p:'sitting on kitchen counter completely nude, legs dangling and apart, leaning back on hands, casual confident expression, bare skin on cold countertop'},
+{id:'videocall',p:'POV laptop camera angle, topless in bed, propped on pillows, looking into camera like a naughty FaceTime, sheet barely covering lap, intimate framing'},
+{id:'caught',p:'looking over shoulder surprised, hand covering mouth, completely nude as if someone walked in, other hand reaching for towel or sheet, candid shock'}
 ];
 var dl=desc.toLowerCase();
 var pickedPose;
@@ -1020,6 +1032,18 @@ else if(/ass.*up|face.*down|doggy/i.test(dl))pickedPose=POSES_SPICY[59];
 else if(/wet.*shirt|see.*through|cling/i.test(dl))pickedPose=POSES_SPICY[60];
 else if(/pull.*panties|pulling.*down|underwear.*off/i.test(dl))pickedPose=POSES_SPICY[61];
 else if(/after.*orgasm|post.*orgasm|just came|finished|bliss/i.test(dl))pickedPose=POSES_SPICY[62];
+else if(/couch|sofa|draped|lounging/i.test(dl))pickedPose=POSES_SPICY[63];
+else if(/window.*light|silhouette|backlit/i.test(dl))pickedPose=POSES_SPICY[64];
+else if(/handcuff|cuff|tied.*up|restrained|bound/i.test(dl))pickedPose=POSES_SPICY[65];
+else if(/fruit|strawberry|peach|licking|juice/i.test(dl))pickedPose=POSES_SPICY[66];
+else if(/feet.*up|legs.*up|from.*below/i.test(dl))pickedPose=POSES_SPICY[67];
+else if(/ice|cold|goosebump|melting/i.test(dl))pickedPose=POSES_SPICY[68];
+else if(/oil|oiled|glistening|shiny|slippery/i.test(dl))pickedPose=POSES_SPICY[69];
+else if(/choker|throat|collar|choke/i.test(dl))pickedPose=POSES_SPICY[70];
+else if(/stair|steps/i.test(dl))pickedPose=POSES_SPICY[71];
+else if(/kitchen|counter|countertop/i.test(dl))pickedPose=POSES_SPICY[72];
+else if(/facetime|video.*call|laptop|webcam/i.test(dl))pickedPose=POSES_SPICY[73];
+else if(/caught|walked.*in|surprised|someone.*came/i.test(dl))pickedPose=POSES_SPICY[74];
 else{
 S._lastPoses=S._lastPoses||[];
 var avail=POSES_SPICY.filter(function(p){return S._lastPoses.indexOf(p.id)<0});
