@@ -301,7 +301,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <button class="ref-btn" id="mFaceBtn" type="button" style="margin-top:8px;opacity:0.6;font-size:12px">Or upload a photo instead</button>
 <label style="margin-top:8px;display:block;font-size:13px;opacity:0.7">Test pose (optional)</label>
 <input type="text" id="mTestPose" placeholder="e.g. sitting on a couch, lying in bed" autocomplete="off" style="margin-top:4px">
-<label>Test method<select id="mergeMode"><option value="fixed">Photo · fixed reference</option><option value="wardrobe">Photo · wardrobe and pose</option><option value="original">Original test</option></select></label><label>Photo framing<select id="mergeFrame"><option value="auto">Mix · full body first</option><option value="full">Full body</option><option value="half">Waist up</option></select></label><p>Fixed uses the original photo and outfit and ignores prompts. Wardrobe uses your prompt and her outfit, and may change proportions. Both use your saved face and paid Replicate merge. Wardrobe also uses paid fal.ai editing. Original keeps previous behavior.</p>
+<label>Test method<select id="mergeMode"><option value="fixed">Photo · fixed reference</option><option value="wardrobe">Photo · wardrobe and pose</option><option value="venice">Form07 + Venice edit</option><option value="original">Original test</option></select></label><label>Photo framing<select id="mergeFrame"><option value="auto">Mix · full body first</option><option value="full">Full body</option><option value="half">Waist up</option></select></label><p>Fixed uses the original photo and outfit and ignores prompts. Wardrobe uses your prompt and her outfit, and may change proportions. Venice builds a consistent body from Form07, then applies your prompt via Venice uncensored editor. All three use your saved face and paid Replicate merge. Original keeps previous behavior.</p>
 <button class="ref-btn" id="mFaceTest" type="button" style="margin-top:8px">Test merge</button>
 <div class="train-status" id="mergeStatus"></div>
 <img id="mergeTestImg" style="display:none;width:100%;border-radius:12px;margin-top:8px">
@@ -2839,7 +2839,55 @@ if(!S.falKey){st('Enter your fal.ai key first');return}
 st('Saving face...');
 try{var du=await shrink(f);localStorage.setItem('merge_face',du);st('Face saved. Tap Test merge.')}catch(err){st('Could not save face: '+err.message)}
 };
+async function veniceFormTest(job){
+var status=gid('mergeStatus'),output=gid('mergeTestImg');
+var message=function(t){status.style.display='block';status.textContent=t};
+if(output){output.style.display='none';output.removeAttribute('src')}
+try{
+if(!S.falKey)throw Error('Save a fal.ai key first (needed for Form07 body).');
+if(!S.veniceKey)throw Error('Save a Venice key first (needed for uncensored edit).');
+var desc=gid('mTestPose').value.trim()||'selfie, looking at camera';
+var cl=S.close||0;
+var maxTier=cl<25?1:cl<60?2:cl<80?3:4;
+var allowed=POSES_SPICY.filter(function(p){return p.t<=maxTier});
+var pickedPose=allowed[Math.floor(Math.random()*allowed.length)];
+// Match pose to prompt if possible
+var dl=desc.toLowerCase();
+for(var ki=0;ki<allowed.length;ki++){if(new RegExp(allowed[ki].id.replace(/_x$/,''),'i').test(dl)){pickedPose=allowed[ki];break}}
+var scene=photoScene(desc);
+var sfwOutfit=currentOutfit();
+if(WARDROBE.lingerie&&WARDROBE.lingerie.includes(sfwOutfit))sfwOutfit='casual shirt and jeans';
+var kontextPrompt=['Edit the reference photo of the same adult woman.','Preserve her proportions, tan skin and freckles.','Keep her fully clothed, face visible.','Natural phone photograph.',scene?.angle||'',pickedPose.p.replace(/\bnude\b|\bnaked\b|\bbare\b|\btopless\b|\bexposed\b|\bnipple\b|\bbreast\b|\bass\b|\bthong\b/gi,'standing naturally'),'Fully dressed in '+sfwOutfit].filter(Boolean).join(' ');
+message('Step 1/3: Building consistent body from Form07...');
+var kontextRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:formViews[0],prompt:kontextPrompt,output_format:'jpeg',sync_mode:true})});
+if(!kontextRes.ok)throw Error('Kontext HTTP '+kontextRes.status);
+var kontextData=await kontextRes.json();
+if(kontextData.has_nsfw_concepts&&kontextData.has_nsfw_concepts[0])throw Error('Kontext safety block');
+var kontextUrl=kontextData.images&&kontextData.images[0]&&kontextData.images[0].url;
+if(!kontextUrl)throw Error('No Kontext image returned');
+var baseImage;
+if(!kontextUrl.startsWith('data:image/')){baseImage=await toData(await(await job.fetch(kontextUrl)).blob())}else{baseImage=kontextUrl}
+var testBase=new Image();testBase.src=baseImage;await testBase.decode();
+message('Step 2/3: Applying scene via Venice editor ('+pickedPose.id+')...');
+var base64Data=baseImage.split(',')[1];
+var editPrompt=[pickedPose.p,S.charAppear?S.charAppear.slice(0,300):'',desc.slice(0,300),'amateur iPhone photo, natural lighting, intimate framing'].filter(Boolean).join(', ');
+var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen-edit-uncensored',prompt:editPrompt,image:'data:image/jpeg;base64,'+base64Data,safe_mode:false,enhance_prompt:true})});
+if(!editRes.ok){var errText=await editRes.text().catch(function(){return''});throw Error('Venice edit HTTP '+editRes.status+': '+errText.slice(0,120))}
+var du;
+var editCT=editRes.headers.get('content-type')||'';
+if(editCT.includes('image')){du=await toData(await editRes.blob())}else{var ed=await editRes.json();if(ed.images&&ed.images[0])du='data:image/png;base64,'+ed.images[0];else if(ed.image)du=ed.image.startsWith('data:')?ed.image:'data:image/png;base64,'+ed.image;else throw Error('No image in Venice response')}
+var verImg=new Image();verImg.src=du;await verImg.decode();
+if(mergeOn()){
+message('Step 3/3: Merging saved face...');
+var merged=await mergeFace(du,false,job);
+if(merged){du=merged;message('Done! Form07 body → Venice edit → face merge. Pose: '+pickedPose.id)}
+else{message('Venice edit done but face merge failed. Showing without merge. Pose: '+pickedPose.id)}
+}else{message('Done! Form07 body → Venice edit. No face merge (save a face + Replicate key to enable). Pose: '+pickedPose.id)}
+job.saving();if(output){output.src=du;output.style.display='block'}job.done();
+}catch(e){message('Error: '+(job.reason||job.error||e.message))}
+}
 if(test)test.onclick=()=>photoJobs.run('merge','Test merge',async job=>{
+if(gid('mergeMode').value==='venice')return veniceFormTest(job);
 if(gid('mergeMode').value!=='original')return formTest(job,false);
 try{
 var im=gid('mergeTestImg');if(im)im.style.display='none';
