@@ -853,7 +853,7 @@ async function repLoRA(prompt){
 if(!S.repKey||!S.loraUrl)return null;
 try{
 st('Generating with Replicate LoRA...');
-var r=await fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'b111e6faec9777ea523353928890f68a63cdb7a539d948d5ea32670eccbd764f',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:40,guidance_scale:6,megapixels:'1'}})});
+var r=await fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'b111e6faec9777ea523353928890f68a63cdb7a539d948d5ea32670eccbd764f',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:40,guidance_scale:7.5,megapixels:'1'}})});
 if(!r.ok){var err=await r.text().catch(function(){return''});st('Replicate error: '+r.status+' '+err.slice(0,100));return null}
 var d=await r.json();
 if(d.output){
@@ -890,7 +890,7 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
 gpV=async function(desc,mi2,p,faceless){
 if(!S.veniceKey&&!S.repKey)return;var mg=mergeOn();
 if(mg&&S.loraUrl){
-var lp='raw photorealistic iPhone photo of ohwx woman, face visible, looking at camera, head in frame, '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', wearing '+currentOutfit()+', amateur iPhone photo, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
+var lp='raw photorealistic iPhone selfie of ohwx woman, face visible, looking at camera, head in frame, '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', wearing '+currentOutfit()+', amateur iPhone selfie, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
 if(S.falKey){
 try{
 st('Generating with LoRA...');
@@ -965,7 +965,7 @@ if(test)test.onclick=async function(){
 var im=gid('mergeTestImg');if(im)im.style.display='none';
 if(!S.loraUrl){st('Need a LoRA URL first');return}
 var pose=(gid('mTestPose')&&gid('mTestPose').value.trim())||'sitting on bed, looking at camera';
-var lp='raw photorealistic iPhone photo of ohwx woman, face visible, looking at camera, head in frame, '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+pose+', wearing '+currentOutfit()+', amateur iPhone photo, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
+var lp='raw photorealistic iPhone selfie of ohwx woman, face visible, looking at camera, head in frame, '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+pose+', wearing '+currentOutfit()+', amateur iPhone selfie, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
 var du=null;
 st('falKey='+(S.falKey?'yes':'NO')+' repKey='+(S.repKey?'yes':'NO')+' loraUrl='+(S.loraUrl?'yes':'NO'));
 await new Promise(function(r){setTimeout(r,1500)});
