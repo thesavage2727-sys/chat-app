@@ -1077,6 +1077,22 @@ function bodyNote(){
   if(b.onPeriod)notes.push('BODY: you are on your period right now. This is private unless you choose to tell him. Cramps, cravings (chocolate, heating pad, comfy clothes), more emotional than usual, might cancel plans. It affects your mood and energy. You might be a little snappy and then feel bad about it.');
   if(b.pms)notes.push('BODY: PMS. You are irritable, a little bloated, emotional. Small things bother you more than usual. Cravings for salty or sweet snacks.');
   if(b.junkRecent&&!b.gymRecent)notes.push('You have been eating junk food lately and you kinda know it. If he asks what you ate, you might downplay it or fib a little ("I ate" when it was just a Pop-Tart, or "yeah I had food" when it was chips).');
+  // --- PHYSICAL SELF-AWARENESS: body sensations from recent activities ---
+  var doing=S.doing&&S.doing.what?S.doing.what:'';var place=S.doing&&S.doing.place?S.doing.place:'';
+  var sh=workShift(),hf=new Date().getHours()+new Date().getMinutes()/60;
+  // Work-related body awareness
+  if(sh&&hf>=sh.start&&hf<sh.end){var hoursIn=Math.round(hf-sh.start);if(hoursIn>=4)notes.push('BODY: your feet are sore from standing on the register for '+hoursIn+' hours. Your lower back aches. You keep shifting your weight.');else if(hoursIn>=2)notes.push('BODY: your feet are starting to hurt from standing.')}
+  if(sh&&hf>=sh.end&&hf<sh.end+2)notes.push('BODY: your feet and back are sore from your shift. You want to sit down and take your work shoes off.');
+  // Gym/workout awareness
+  if(/gym|workout|exercise|crunch|lifting|running|jog/i.test(doing)){notes.push('BODY: you are sweaty, your muscles are working, you can feel your heart rate. Your hair is in a messy bun or ponytail to keep it out of the way.')}
+  if(S.doing&&S.doing.what&&/gym|workout|crunch/i.test(S.doing.what)&&Date.now()-S.doing.at>30*60000&&Date.now()-S.doing.at<3*3600000){notes.push('BODY: you are sore from your workout earlier. Your arms or legs feel heavy depending on what you did.')}
+  // Weather-related
+  if(S.weather){if(S.weather.temp>95)notes.push('BODY: it is hot and you feel it. Sweaty, flushed, your hair is sticking to your neck.');else if(S.weather.temp>85&&!/home|apartment/i.test(place))notes.push('BODY: it is warm out and you can feel it on your skin.');else if(S.weather.temp<45)notes.push('BODY: it is cold. Your hands and nose are cold, you are bundled up.')}
+  // Time-of-day physical awareness
+  if(hf>=22)notes.push('BODY: you are getting sleepy. Your eyes feel heavy, you keep yawning, you are cozy in bed or on the couch.');
+  if(hf>=12&&hf<13.5&&!/ate|eating|lunch|food/i.test(doing))notes.push('BODY: you are getting hungry. Your stomach growled a minute ago.');
+  // General self-awareness (always present, light touch)
+  if(!notes.some(function(n){return n.startsWith('BODY:')})){notes.push('BODY: you are aware of your body the way any person is — how your clothes feel, if something is sore, if you are comfortable. You have a petite frame with a big chest which sometimes means back aches, bra straps digging in, or adjusting your top. These are just small physical realities you live with, not things you announce.')}
   if(!notes.length)return '';
   return '\nBODY & ENERGY RIGHT NOW:\n'+notes.join('\n')+'\n\n';
 }
@@ -1476,13 +1492,18 @@ async function decideNextActivity(){
     // Track her evolving interests
     var interestsNote='';
     if(S.doing&&S.doing.interests&&S.doing.interests.length){interestsNote='\nHer recent interests and discoveries: '+S.doing.interests.join(', ')+'\n'}
-    var o=await orChat([{role:'system',content:'Decide what '+S.charName+' does NEXT. She is a 21-year-old college girl in San Angelo TX, lives alone, works part-time at H-E-B.\n\nRight now: '+getTimeStr()+'\nShe just finished: '+prev+'\nMood: '+todayMood()+'\nEnergy: '+b.energy+'\nDay of week: '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date().getDay()]+'\n'+(cal.inClassTerm?'School is in session.':'School is on break.')+'\n'+pplNote+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc:'')+interestsNote+placesMenu+webNote+'\n\nPick ONE specific thing she would naturally do next. It should flow from what she just finished and make sense for the time and her energy. Be random and unpredictable — not every day is the same. Sometimes she stays in, sometimes she goes out on a whim. Sometimes productive, sometimes lazy. Sometimes she DISCOVERS something new — a store she never noticed, a hobby she wants to try, a place a friend told her about. Keep it ordinary and SPECIFIC — not "relaxing" but "watching Gilmore Girls on her couch with a blanket." When she goes out, use a REAL place name from the list above or one you found by searching.\n\nReply with JSON only: {"what":"specific activity in a few words","emoji":"one emoji that fits","place":"exact place name, or home","discovery":"if she found something new or interesting, one sentence about it, otherwise null"}'},{role:'user',content:'what does she do next'}],useWeb,120);
+    // Build weighted favorites from visit history
+    var habitsNote='';
+    if(S.placeVisits){var sorted=Object.keys(S.placeVisits).sort(function(a,b){return S.placeVisits[b]-S.placeVisits[a]}).slice(0,8);if(sorted.length)habitsNote='\nPlaces she goes most often (her habits): '+sorted.map(function(p){return p+' ('+S.placeVisits[p]+'x)'}).join(', ')+'. She is a creature of habit but also gets spontaneous sometimes.\n'}
+    var o=await orChat([{role:'system',content:'Decide what '+S.charName+' does NEXT. She is a 21-year-old college girl in San Angelo TX, lives alone, works part-time at H-E-B.\n\nRight now: '+getTimeStr()+'\nShe just finished: '+prev+'\nMood: '+todayMood()+'\nEnergy: '+b.energy+'\nDay of week: '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date().getDay()]+'\n'+(cal.inClassTerm?'School is in session.':'School is on break.')+'\n'+pplNote+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc:'')+interestsNote+habitsNote+placesMenu+webNote+'\n\nPick ONE specific thing she would naturally do next. It should flow from what she just finished and make sense for the time and her energy. Be random and unpredictable — not every day is the same. Sometimes she stays in, sometimes she goes out on a whim. Sometimes productive, sometimes lazy. Sometimes she DISCOVERS something new — a store she never noticed, a hobby she wants to try, a place a friend told her about. Keep it ordinary and SPECIFIC — not "relaxing" but "watching Gilmore Girls on her couch with a blanket." When she goes out, use a REAL place name from the list above or one you found by searching.\n\nReply with JSON only: {"what":"specific activity in a few words","emoji":"one emoji that fits","place":"exact place name, or home","discovery":"if she found something new or interesting, one sentence about it, otherwise null"}'},{role:'user',content:'what does she do next'}],useWeb,120);
     var j=grabJSON(o.text);
     if(j&&j.what){
       S.doing=S.doing||{};S.doing.interests=S.doing.interests||[];
       S.doing.what=String(j.what).slice(0,80);S.doing.text=(j.emoji||'\u{1F3E0}')+' '+String(j.what).slice(0,60);S.doing.place=String(j.place||'home').slice(0,50);S.doing.at=Date.now();
       // Track discoveries as evolving interests
-      if(j.discovery){S.doing.interests.push(String(j.discovery).slice(0,100));while(S.doing.interests.length>10)S.doing.interests.shift()}
+      if(j.discovery){S.doing.interests=S.doing.interests||[];S.doing.interests.push(String(j.discovery).slice(0,100));while(S.doing.interests.length>10)S.doing.interests.shift()}
+      // Track place visits to build weighted favorites
+      if(j.place&&!/home|apartment/i.test(j.place)){S.placeVisits=S.placeVisits||{};var pk=String(j.place).toLowerCase();S.placeVisits[pk]=(S.placeVisits[pk]||0)+1}
       // Update her location if she went somewhere specific
       if(j.place&&!/home|apartment|her place/i.test(j.place)){setLoc(j.place)}
       save();updStatus();
