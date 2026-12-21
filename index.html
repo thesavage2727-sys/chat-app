@@ -1204,8 +1204,8 @@ async function maybeInitiate(){if(S.serverUrl&&S.pushToken)return;if(initiating|
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(maybeInitiate,3000)});
 setInterval(maybeInitiate,10*60000);
 
-var BODY_DESC='petite skinny slim frame, extremely large heavy natural breasts, oversized round chest, tiny narrow waist, flat stomach, slim hips, thin arms, slender legs, small frame with disproportionately huge breasts';
-var BODY_SFW='petite slim build, very large bust, narrow waist, flat stomach, slim hips, slender arms and legs, small frame';
+var BODY_DESC='petite adult build, slender arms and legs, narrow waist, full naturally low-set bust, rounded hips, warm golden tan with freckles on exposed arms, extremely large heavy natural breasts, oversized round chest, tiny waist, flat stomach, slim hips, small frame with disproportionately huge breasts';
+var BODY_SFW='Petite adult build, slender arms and legs, narrow waist, full naturally low-set bust, rounded hips, warm golden tan with freckles on exposed arms';
 function buildLoras(){var arr=[{path:S.loraUrl,scale:1.0}];if(S.loraBodyUrl)arr.push({path:S.loraBodyUrl,scale:0.85});return arr}
 function isScenePic(desc){return !/\b(selfie|me|my face|myself|mirror|wearing|outfit|pose|posing|face|smile|smiling|hair|makeup|in bed|lying|laying|sitting|standing|holding up|cheesing|pout)\b/i.test(desc)&&/\b(food|plate|container|bowl|cup|drink|coffee|boba|pizza|burger|fries|chicken|tacos?|sushi|dessert|view|sunset|sky|car|street|store|shelf|cat|dog|pet|room|desk|table|book|screen|tv|parking|campus|class|work)\b/i.test(desc)}
 function gp(desc,mi2){
