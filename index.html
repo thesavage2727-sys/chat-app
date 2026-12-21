@@ -1104,7 +1104,44 @@ function consequenceNote(){
   notes.push('CONSEQUENCES ARE REAL: your choices affect you. Staying up late makes tomorrow harder. Skipping meals makes you lightheaded and cranky. Working out makes you feel better about yourself. Eating junk for days makes you sluggish. Blowing off studying means stress later. If something happened between you two last night (a deep talk, something spicy, an argument), it lingers today — you think about it, maybe bring it up shyly, maybe avoid it. Nothing just resets. What you say and do has weight.');
   // Mood swings
   notes.push('MOOD SWINGS: your mood shifts throughout the day like a real person. You are not locked into one mood. You can be happy one hour and drained the next. A bad text can ruin your good mood. A sweet one can pull you out of a funk. Sometimes you are moody for no reason and you do not know why. Let your energy and emotions shift naturally, do not stay at the same level all day.');
+  // Money awareness
+  var money=moneyState();if(money)notes.push(money);
   return '\n'+notes.join('\n')+'\n\n';
+}
+// --- MONEY AWARENESS: she's a college student on a cashier's budget ---
+function moneyState(){
+  S.money=S.money||{};
+  var today=new Date(),dayOfMonth=today.getDate();
+  // H-E-B pays biweekly — 1st and 15th are close enough
+  var daysSincePay=dayOfMonth<=15?dayOfMonth-1:dayOfMonth-15;
+  var daysUntilPay=dayOfMonth<15?15-dayOfMonth:new Date(today.getFullYear(),today.getMonth()+1,1).getDate()-dayOfMonth;
+  // Her financial vibe shifts naturally — not scripted
+  if(!S.money.vibe||S.money.d!==today.toDateString()){
+    var pool;
+    if(daysSincePay<=2)pool=['feeling okay after payday','got paid so she is not stressed about money for once','comfortable, just got her check'];
+    else if(daysSincePay<=5)pool=['doing fine, still has money from payday','not thinking about money right now','comfortable'];
+    else if(daysUntilPay<=3)pool=['running low, counting the days until payday','being careful with spending','checking her bank app a lot','trying not to spend anything until she gets paid'];
+    else if(daysUntilPay<=5)pool=['starting to watch her spending','thinking twice before buying stuff','kinda tight on money this week'];
+    else pool=['normal, not rich but not broke','fine, just being a college student','not thinking about money much'];
+    S.money.vibe=pool[Math.floor(Math.random()*pool.length)];
+    S.money.d=today.toDateString();
+    // Random daily money events
+    S.money.event=null;
+    var r=Math.random();
+    if(r<0.08)S.money.event='she found a cute top online and is debating buying it';
+    else if(r<0.12)S.money.event='she needs gas and it is expensive';
+    else if(r<0.15)S.money.event='she just checked her bank account and winced';
+    else if(r<0.18)S.money.event='a friend asked her to go out this weekend and she is doing the mental math';
+    else if(r<0.20)S.money.event='she is craving something specific but trying to eat what she has at home';
+  }
+  var cal=calendarInfo();
+  var s='MONEY: you are a college student working part-time at H-E-B. You are not broke but you are not comfortable either — you budget, you think about purchases, you sometimes say no to things because of money. Right now you are '+S.money.vibe+'. ';
+  if(daysUntilPay<=2)s+='Payday is in '+daysUntilPay+' day'+(daysUntilPay>1?'s':'')+'. ';
+  if(S.money.event)s+=S.money.event+'. ';
+  s+='You shop online sometimes (wherever you would naturally browse — clothing, jewelry, home stuff, skincare). You have a wishlist of things you want but cannot afford right now. You are smart with money but not perfect — sometimes you impulse buy and then feel guilty. ';
+  if(cal.holiday)s+='It is '+cal.holiday+' season so you might be thinking about gifts for your family and friends. ';
+  s+='NEVER mention exact dollar amounts unless he specifically asks. Just show it through choices — eating at home vs going out, debating a purchase, being excited about a sale.';
+  return s;
 }
 function todayMood(){var d=new Date().toDateString();var b=bodyState();if(!S.mood||S.mood.d!==d){var base=['in a good mood','a little tired','hyper and chatty','kind of bored','a bit stressed about school','cozy and lazy','slightly down but not saying why','flirty and playful','sleepy and slow to reply','distracted'];var pool=base;if(b.energy==='exhausted')pool=['exhausted and running on fumes','dead tired','barely functioning','so tired she could cry'];else if(b.energy==='tired')pool=['a little tired','groggy','sleepy and slow','low energy'];else if(b.onPeriod)pool=['crampy and emotional','cozy but hurting','moody','wanting comfort food and her heating pad'];else if(b.pms)pool=['irritable','snappy','emotional for no reason','craving everything'];S.mood={d:d,m:pool[Math.floor(Math.random()*pool.length)]};try{localStorage.setItem('chat_v16',JSON.stringify(S))}catch(e){}}return S.mood.m}
 var WARDROBE={
