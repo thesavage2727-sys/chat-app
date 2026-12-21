@@ -897,253 +897,208 @@ gpV=async function(desc,mi2,p,faceless){
 if(!S.veniceKey&&!S.repKey)return;var mg=mergeOn();
 if(mg&&S.loraUrl){
 var POSES_SPICY=[
-{id:'arms',p:'arms length selfie, head shoulders and upper body visible, holding phone in one hand'},
-{id:'arms_x',p:'arms length selfie, topless, bare breasts visible, holding phone in one hand, confident smirk, bedroom'},
-{id:'high',p:'high angle selfie, phone held above looking up at camera, shot from above, foreshortened body'},
-{id:'high_x',p:'high angle selfie, phone held above, looking up with mouth open, cleavage or bare chest prominent from above, shot looking down body'},
-{id:'back',p:'selfie from a bit further back, head to waist visible, one arm extended holding phone'},
-{id:'back_x',p:'selfie from a bit further back, fully nude, head to thighs visible, one arm extended holding phone, nothing hidden'},
-{id:'mirror',p:'mirror selfie, full body reflected in bedroom mirror, phone covering part of face'},
-{id:'mirror_x',p:'mirror selfie, fully nude in bedroom mirror, phone covering part of face, bare body head to toe reflected, confident stance'},
-{id:'lying',p:'lying down selfie, phone held above face looking up, hair spread out on pillow, shot from above'},
-{id:'lying_x',p:'lying down nude selfie, phone held above, legs parted, hair spread on pillow, body fully visible from above, hand resting on inner thigh'},
-{id:'shoulder',p:'over the shoulder selfie, looking back at camera, body turned away'},
-{id:'shoulder_x',p:'over the shoulder selfie, looking back at camera, bare back and ass visible, nothing on, glancing back seductively'},
-{id:'sitting',p:'sitting selfie, sitting on edge of bed, phone in hand, looking at camera'},
-{id:'sitting_x',p:'sitting nude on edge of bed, legs slightly apart, phone in hand, breasts visible, leaning forward, inviting expression'},
-{id:'kneeling',p:'kneeling on bed selfie, phone held at chest level, looking down at camera'},
-{id:'kneeling_x',p:'kneeling nude on bed, knees apart, phone held at chest level, looking down at camera, body fully exposed, hand on thigh'},
-{id:'leaning',p:'leaning against wall or doorframe, phone in one hand, casual pose, hip cocked'},
-{id:'leaning_x',p:'leaning nude against doorframe, one leg bent, hip cocked, hand trailing down stomach, phone in other hand, sultry look'},
-{id:'closeup',p:'close-up selfie of chest and face, one hand on breast, looking at camera with a smirk, intimate framing'},
-{id:'closeup_x',p:'close-up selfie, hand squeezing bare breast, nipple between fingers, biting lip, looking at camera, extreme intimate framing'},
-{id:'shirtup',p:'selfie pulling shirt up with one hand, one breast exposed, other hand holding phone, playful expression'},
-{id:'shirtup_x',p:'selfie shirt pulled up over both breasts, bare tits out, other hand pulling panties to the side, phone propped, naughty grin'},
-{id:'shower',p:'wet soapy selfie in shower, water and suds on skin, steamy mirror or glass, holding phone up, hair wet'},
-{id:'shower_x',p:'wet nude shower selfie, soapy hands sliding over breasts and between legs, water running down body, steamy glass, flushed skin, mouth open'},
-{id:'biting',p:'selfie biting lip, looking at camera, chest prominent in frame, one hand near collarbone, intimate close-up'},
-{id:'biting_x',p:'selfie biting lip hard, bare chest in frame, one hand pinching nipple, looking at camera with lust, flushed cheeks, intimate close-up'},
-{id:'bedmessy',p:'messy bed selfie, tangled sheets, lying on stomach propped on elbows, looking up at phone, hair messy'},
-{id:'bedmessy_x',p:'messy bed selfie, nude on stomach, ass up slightly, sheet draped across lower back barely covering, looking back at phone, freshly fucked hair'},
-{id:'towel',p:'fresh out of shower, towel barely wrapped, holding phone in bathroom mirror, damp skin, steam on mirror'},
-{id:'towel_x',p:'towel dropped to the floor, standing nude in bathroom mirror, damp skin glistening, one hand in wet hair, phone in other hand, everything visible'},
-{id:'behindglass',p:'pressed against glass shower door or window, phone held to the side, condensation and fog on glass, body partially obscured'},
-{id:'boobsglass',p:'breasts pressed flat against glass shower door, nipples visible through condensation, phone held to the side, steamy bathroom, skin fogged and wet'},
-{id:'assglass',p:'ass pressed against glass shower door, looking back over shoulder at camera, wet skin, condensation outlining curves, phone in hand, steamy bathroom'},
-{id:'stretching',p:'morning stretch in bed, arms above head, back arched, shirt riding up exposing stomach, phone propped on mattress, lazy morning light'},
-{id:'stretching_x',p:'morning stretch in bed nude, arms above head, back arched, breasts lifted, legs tangled in sheets, phone propped on mattress, lazy golden light on bare skin'},
-{id:'onknees',p:'on all fours on the bed, phone on the mattress in front, looking down into camera, hair hanging down, intimate angle from below'},
-{id:'onknees_x',p:'on all fours nude on bed, phone on mattress in front, breasts hanging down, ass raised behind, looking into camera with parted lips, hair curtaining face'},
-{id:'poolside',p:'wet skin glistening, sitting on edge of pool or bathtub with feet in water, phone held at arms length, water droplets on body'},
-{id:'poolside_x',p:'nude at edge of bathtub, wet skin glistening, legs open with feet in water, phone at arms length, water droplets on breasts and thighs, steam rising'},
-{id:'gettingdressed',p:'mid getting dressed, one leg in jeans or pulling on a shirt, candid caught off guard moment, messy room background'},
-{id:'gettingdressed_x',p:'caught completely naked mid getting dressed, holding panties in one hand not yet on, surprised playful expression, bare everything, phone grabbed quickly'},
-{id:'peekaboo',p:'peeking out from behind a door or curtain, only part of body visible, playful teasing expression, one eye and smile showing'},
-{id:'peekaboo_x',p:'peeking nude from behind door, one bare breast and hip visible, hand between legs just out of frame, teasing smile, daring the camera'},
-{id:'backarched',p:'lying face up on bed, back arched, phone held above at arms length, hair fanned out on sheets, body curved'},
-{id:'backarched_x',p:'lying nude face up on bed, back deeply arched, breasts pointing up, one hand gripping sheets, legs apart, phone held above, hair fanned out, ecstatic expression'},
-{id:'overbed',p:'standing at foot of bed looking down at phone on the sheets, shot from below looking up, body framed above'},
-{id:'overbed_x',p:'standing nude at foot of bed, shot from below looking up between legs, body towering above phone on sheets, dominant angle, hand on hip'},
-{id:'robe',p:'loosely tied robe falling off one shoulder, holding phone, casual morning after vibe, soft bedroom light, relaxed expression'},
-{id:'openrobe',p:'robe hanging fully open, nothing underneath, one hand holding phone, other hand on inner thigh, standing in doorway'},
-{id:'tanlines',p:'showing tan lines, pulling strap to the side, sun kissed skin, golden hour outdoor light or window light, warm tones'},
-{id:'tanlines_x',p:'nude showing tan lines everywhere, pale untanned breasts and bikini area contrasting bronzed skin, golden hour light, hand tracing tan line on hip'},
-{id:'topless',p:'topless selfie, bare breasts exposed, holding phone with one hand, other arm relaxed at side, confident expression, bedroom lighting'},
-{id:'bentover',p:'bent over selfie, looking back at camera over shoulder, ass prominent in frame, arched back, phone held behind, tight underwear or thong'},
-{id:'spreadlegs',p:'lying on bed with legs spread, phone held between knees looking up at face and body, sheets tangled, intimate POV'},
-{id:'handbra',p:'hand bra selfie, covering breasts with one arm, other hand holding phone, teasing smirk, bare shoulders and stomach'},
-{id:'thong',p:'mirror selfie turned sideways showing thong and bare ass, looking back at phone over shoulder, full body in mirror'},
-{id:'riding',p:'straddling a pillow on the bed, knees apart, phone held at chest level looking down, hair messy, flushed skin'},
-{id:'touchingself',p:'lying back on bed, one hand between thighs, other holding phone above, biting lip, eyes half closed, intimate selfie'},
-{id:'nude',p:'fully nude selfie in bathroom mirror, hand on hip, confident pose, bare skin head to toe, steam on mirror edges'},
-{id:'assup',p:'face down ass up on bed, looking back at camera, phone on mattress behind, back arched deeply, sheets bunched'},
-{id:'wetshirt',p:'wet white t-shirt clinging to body, nipples visible through fabric, water dripping, holding phone, freshly splashed'},
-{id:'pantiepull',p:'thumbs hooked in panties pulling them down on one side, hip bone exposed, teasing selfie, looking at camera with lip bite'},
-{id:'afterorgasm',p:'post-orgasm selfie, flushed skin, messy hair stuck to forehead, sweaty glow, satisfied lazy smile, lying in tangled sheets, blissed out expression'},
-{id:'oncouch',p:'draped across couch, one leg over armrest, nude, lazy relaxed pose, arm behind head, body stretched across cushions, soft ambient light'},
-{id:'windowlight',p:'standing nude in front of window, backlit silhouette, rim lighting outlining curves, golden hour glow on skin edges, face in shadow, artistic'},
-{id:'handcuffed',p:'hands above head gripping headboard like handcuffed, wrists together, nude body stretched out on bed, back arched, vulnerable and exposed'},
-{id:'eatingfruit',p:'biting into strawberry, juice dripping on lips and chin, topless, suggestive eye contact, tongue visible, fruit juice trailing down to chest'},
-{id:'foxyfeet',p:'lying back nude, bare legs and feet up in the air, looking at camera between spread legs, playful grin, everything visible from below'},
-{id:'iceplay',p:'ice cube melting on bare chest, water trails running down between breasts and over stomach, gasping expression, goosebumps on skin, nipples hard'},
-{id:'bodyoil',p:'oiled up nude body glistening, hands sliding over breasts and stomach, shiny curves catching light, skin slippery and reflective, sultry expression'},
-{id:'choker',p:'close-up with hand wrapped around own throat wearing choker, bare chest visible, submissive upward gaze, lips parted, neck and collarbone highlighted'},
-{id:'staircase',p:'sitting nude on stairs, legs on different steps spread apart, leaning back on elbows, looking up at camera, body on full display'},
-{id:'kitchencounter',p:'sitting on kitchen counter completely nude, legs dangling and apart, leaning back on hands, casual confident expression, bare skin on cold countertop'},
-{id:'videocall',p:'POV laptop camera angle, topless in bed, propped on pillows, looking into camera like a naughty FaceTime, sheet barely covering lap, intimate framing'},
-{id:'caught',p:'looking over shoulder surprised, hand covering mouth, completely nude as if someone walked in, other hand reaching for towel or sheet, candid shock'},
-{id:'suckfinger',p:'selfie sucking on own finger, looking at camera with half-lidded eyes, bare chest, tongue wrapped around finger, drool on lip'},
-{id:'spank',p:'looking back at camera, one hand on own ass mid-spank, red mark on cheek, biting lip, bent slightly forward, nude'},
-{id:'collar',p:'wearing only a collar and leash, leash dangling between bare breasts, kneeling on bed, submissive upward gaze, hands on thighs'},
-{id:'fishnets',p:'wearing only ripped fishnet stockings and nothing else, lying on bed, legs crossed, phone held above, torn mesh framing bare skin'},
-{id:'heelsonly',p:'wearing nothing but high heels, standing in front of mirror, one hand on hip, confident power pose, full body nude in heels'},
-{id:'aprononly',p:'wearing only a kitchen apron, bare ass visible from behind, looking over shoulder, holding spatula playfully, nothing underneath'},
-{id:'tiedup',p:'wrists tied loosely with silk scarf to headboard, nude body stretched on bed, back arched, looking at camera desperately, exposed and helpless'},
-{id:'blindfold',p:'wearing blindfold or sleep mask, nude on bed, lips parted, hands gripping sheets, body tense with anticipation, vulnerable and exposed'},
-{id:'whippedcream',p:'whipped cream on bare nipples and stomach, licking finger clean, playful messy expression, cream dripping down curves'},
-{id:'honeypour',p:'honey drizzling down bare chest and stomach from above, golden sticky trails on skin, mouth open catching drops, glistening body'},
-{id:'bathtub',p:'lying in bathtub, bubbles barely covering anything, one leg draped over edge, wet hair slicked back, candles in background, steamy and intimate'},
-{id:'ridingpov',p:'POV shot from below as if straddling camera, looking down with hands on chest, hair hanging down, dominant angle, nude'},
-{id:'peeloff',p:'mid-peeling off a tight dress, fabric bunched at hips, bare chest exposed, stepping out of it, one foot still in, candid undressing'},
-{id:'yogapose',p:'nude yoga pose, downward dog or deep stretch, body in athletic position, muscles taut, ass prominent, shot from behind, flexible and toned'},
-{id:'facedown',p:'face buried in pillow, ass up high, back deeply curved, gripping pillow with both hands, nude from behind, submissive pose'},
-{id:'legspread',p:'sitting in chair with legs draped over armrests spread wide, leaning back, one hand between legs, other holding phone, daring expression'},
-{id:'bodysuit',p:'unzipping a bodysuit from the top, zipper pulled down past navel, bare skin underneath, nothing else, peeling it open with one hand'},
-{id:'socksonly',p:'wearing only thigh-high socks, nothing else, sitting on bed cross-legged, hands in lap barely covering, cute and naughty contrast'},
-{id:'messyfood',p:'chocolate sauce or syrup drizzled on bare chest and stomach, licking lips, messy and playful, sauce on fingers, smeared on thighs'},
-{id:'phonebite',p:'biting phone case while taking selfie, topless, looking at camera with wild eyes, phone between teeth, one hand squeezing breast'},
-{id:'bedsheet',p:'wrapped in white bedsheet like a toga falling off, one breast exposed, sheet draped between legs, classical pose gone naughty, soft light'},
-{id:'backarch2',p:'extreme back arch on bed, hands gripping headboard above, nude body forming a bridge, chest thrust upward, neck exposed, ecstatic expression'},
-{id:'lipstick',p:'fresh red lipstick, kiss marks trailing down own chest and stomach, nude, lipstick smeared, looking at camera like trouble'},
-{id:'wetfloor',p:'lying on wet tile bathroom floor, water pooling around nude body, hair fanned in water, steam rising, skin glistening, shot from above'},
-{id:'laundry',p:'sitting on top of running washing machine, nude, legs dangling, biting lip from the vibrations, hands gripping edge, laundry room setting'},
-{id:'overthigh',p:'close-up selfie shot between own thighs looking up at face, thighs framing the camera, nude, intimate POV from below'},
-{id:'handonwall',p:'pressed nude against wall, one hand flat on wall above head, body arched away from wall, looking over shoulder, ass and back visible'},
-{id:'tshirtbite',p:'biting hem of t-shirt and pulling it up over face, both breasts exposed below, stomach taut, shirt bunched in teeth, one eye peeking'},
-{id:'mirrorsteam',p:'drawing a heart or smiley in steamed bathroom mirror, nude body visible through the cleared spot, finger on glass, coy smile'},
-{id:'balcony',p:'leaning on balcony railing nude, city lights or nature behind, looking back at camera over shoulder, risky outdoor nude, nighttime'},
-{id:'paintbody',p:'body covered in paint splatters and handprints, nude underneath, colorful streaks across breasts and thighs, artistic messy creative'},
-{id:'spooning',p:'lying on side in spooning position, nude, one leg pulled up, arm draped over own body, looking at camera softly, intimate and warm'},
-{id:'standmirror',p:'standing with legs apart in front of full length mirror, completely nude, hands behind head, elbows out, confident full frontal display'},
-{id:'floorsprawl',p:'sprawled on bedroom floor nude, limbs in all directions, hair everywhere, looking up at camera held above, carefree and wild'},
-{id:'facesit',p:'kneeling over camera from above, shot from directly below looking up at body, thighs on either side, dominant pose over phone on floor'},
-{id:'handbehind',p:'standing nude with both hands clasped behind back, chest pushed forward, obedient pose, looking at camera with innocent eyes contrasting naked body'},
-{id:'countdown',p:'holding up fingers counting down from three, topless, teasing as if about to reveal more, playful anticipation, each finger drop shows more'},
-{id:'tongueout',p:'tongue out selfie, drooling slightly, nude, ahegao expression, eyes rolled up, hand on own chest, over the top lewd face'},
-{id:'pigtails',p:'nude selfie with hair in pigtails, tugging one pigtail with free hand, looking at camera with bratty expression, kneeling on bed'},
-{id:'chestpress',p:'pressing both breasts together with arms from the sides, pushing cleavage up, looking down at camera from above, squeezing tight, nude'},
-{id:'sidesplit',p:'doing a side split on the floor nude, impressive flexibility on display, hands on floor in front, looking at camera, legs fully extended'},
-{id:'coucharm',p:'bent over the arm of a couch, ass up, looking back at camera, nude, hair messy, gripping couch cushion, presented from behind'},
-{id:'doorpeek',p:'only head and one bare leg visible around doorframe, teasing that everything else is nude behind the door, beckoning finger, come hither'},
-{id:'showerhead',p:'holding detachable shower head between legs, head tilted back, eyes closed, water spraying, mouth open, nude in shower, pleasure expression'},
-{id:'bedpost',p:'gripping bedpost with one hand, body pressed against it, nude, one leg wrapped around post, riding it suggestively, hair wild'},
-{id:'floorhump',p:'lying face down on floor humping a pillow, ass clenching, looking sideways at camera, flushed face, desperate expression, nude'},
-{id:'necklace',p:'wearing only a long necklace dangling between bare breasts, holding pendant, otherwise completely nude, elegant and filthy contrast'},
-{id:'scissors',p:'lying on bed with legs in scissors position, one leg up high, nude, flexible pose showing everything, looking at camera playfully'}
+{id:'arms',t:1,p:'arms length selfie, head shoulders and upper body visible, holding phone in one hand'},
+{id:'high',t:1,p:'high angle selfie, phone held above looking up at camera, shot from above, foreshortened body'},
+{id:'back',t:1,p:'selfie from a bit further back, head to waist visible, one arm extended holding phone'},
+{id:'mirror',t:1,p:'mirror selfie, full body reflected in bedroom mirror, phone covering part of face'},
+{id:'lying',t:1,p:'lying down selfie, phone held above face looking up, hair spread out on pillow, shot from above'},
+{id:'shoulder',t:1,p:'over the shoulder selfie, looking back at camera, body turned away'},
+{id:'sitting',t:1,p:'sitting selfie, sitting on edge of bed, phone in hand, looking at camera'},
+{id:'kneeling',t:1,p:'kneeling on bed selfie, phone held at chest level, looking down at camera'},
+{id:'leaning',t:1,p:'leaning against wall or doorframe, phone in one hand, casual pose, hip cocked'},
+{id:'biting',t:2,p:'selfie biting lip, looking at camera, chest prominent in frame, one hand near collarbone, intimate close-up'},
+{id:'closeup',t:2,p:'close-up selfie of chest and face, one hand on breast, looking at camera with a smirk, intimate framing'},
+{id:'shirtup',t:2,p:'selfie pulling shirt up with one hand, one breast exposed, other hand holding phone, playful expression'},
+{id:'shower',t:2,p:'wet soapy selfie in shower, water and suds on skin, steamy mirror or glass, holding phone up, hair wet'},
+{id:'bedmessy',t:2,p:'messy bed selfie, tangled sheets, lying on stomach propped on elbows, looking up at phone, hair messy'},
+{id:'towel',t:2,p:'fresh out of shower, towel barely wrapped, holding phone in bathroom mirror, damp skin, steam on mirror'},
+{id:'behindglass',t:2,p:'pressed against glass shower door or window, phone held to the side, condensation and fog on glass, body partially obscured'},
+{id:'stretching',t:2,p:'morning stretch in bed, arms above head, back arched, shirt riding up exposing stomach, phone propped on mattress, lazy morning light'},
+{id:'onknees',t:2,p:'on all fours on the bed, phone on the mattress in front, looking down into camera, hair hanging down, intimate angle from below'},
+{id:'poolside',t:2,p:'wet skin glistening, sitting on edge of pool or bathtub with feet in water, phone held at arms length, water droplets on body'},
+{id:'gettingdressed',t:2,p:'mid getting dressed, one leg in jeans or pulling on a shirt, candid caught off guard moment, messy room background'},
+{id:'peekaboo',t:2,p:'peeking out from behind a door or curtain, only part of body visible, playful teasing expression, one eye and smile showing'},
+{id:'backarched',t:2,p:'lying face up on bed, back arched, phone held above at arms length, hair fanned out on sheets, body curved'},
+{id:'overbed',t:2,p:'standing at foot of bed looking down at phone on the sheets, shot from below looking up, body framed above'},
+{id:'robe',t:2,p:'loosely tied robe falling off one shoulder, holding phone, casual morning after vibe, soft bedroom light, relaxed expression'},
+{id:'tanlines',t:2,p:'showing tan lines, pulling strap to the side, sun kissed skin, golden hour outdoor light or window light, warm tones'},
+{id:'handbra',t:2,p:'hand bra selfie, covering breasts with one arm, other hand holding phone, teasing smirk, bare shoulders and stomach'},
+{id:'wetshirt',t:2,p:'wet white t-shirt clinging to body, nipples visible through fabric, water dripping, holding phone, freshly splashed'},
+{id:'bedsheet',t:2,p:'wrapped in white bedsheet like a toga falling off, one breast exposed, sheet draped between legs, classical pose gone naughty, soft light'},
+{id:'tshirtbite',t:2,p:'biting hem of t-shirt and pulling it up over face, both breasts exposed below, stomach taut, shirt bunched in teeth, one eye peeking'},
+{id:'videocall',t:2,p:'POV laptop camera angle, topless in bed, propped on pillows, looking into camera like a naughty FaceTime, sheet barely covering lap, intimate framing'},
+{id:'bathtub',t:2,p:'lying in bathtub, bubbles barely covering anything, one leg draped over edge, wet hair slicked back, candles in background, steamy and intimate'},
+{id:'bodysuit',t:2,p:'unzipping a bodysuit from the top, zipper pulled down past navel, bare skin underneath, nothing else, peeling it open with one hand'},
+{id:'doorpeek',t:2,p:'only head and one bare leg visible around doorframe, teasing that everything else is nude behind the door, beckoning finger, come hither'},
+{id:'countdown',t:2,p:'holding up fingers counting down from three, topless, teasing as if about to reveal more, playful anticipation, each finger drop shows more'},
+{id:'arms_x',t:3,p:'arms length selfie, topless, bare breasts visible, holding phone in one hand, confident smirk, bedroom'},
+{id:'high_x',t:3,p:'high angle selfie, phone held above, looking up with mouth open, cleavage or bare chest prominent from above, shot looking down body'},
+{id:'back_x',t:3,p:'selfie from a bit further back, fully nude, head to thighs visible, one arm extended holding phone, nothing hidden'},
+{id:'mirror_x',t:3,p:'mirror selfie, fully nude in bedroom mirror, phone covering part of face, bare body head to toe reflected, confident stance'},
+{id:'lying_x',t:3,p:'lying down nude selfie, phone held above, legs parted, hair spread on pillow, body fully visible from above, hand resting on inner thigh'},
+{id:'shoulder_x',t:3,p:'over the shoulder selfie, looking back at camera, bare back and ass visible, nothing on, glancing back seductively'},
+{id:'sitting_x',t:3,p:'sitting nude on edge of bed, legs slightly apart, phone in hand, breasts visible, leaning forward, inviting expression'},
+{id:'kneeling_x',t:3,p:'kneeling nude on bed, knees apart, phone held at chest level, looking down at camera, body fully exposed, hand on thigh'},
+{id:'leaning_x',t:3,p:'leaning nude against doorframe, one leg bent, hip cocked, hand trailing down stomach, phone in other hand, sultry look'},
+{id:'closeup_x',t:3,p:'close-up selfie, hand squeezing bare breast, nipple between fingers, biting lip, looking at camera, extreme intimate framing'},
+{id:'shirtup_x',t:3,p:'selfie shirt pulled up over both breasts, bare tits out, other hand pulling panties to the side, phone propped, naughty grin'},
+{id:'shower_x',t:3,p:'wet nude shower selfie, soapy hands sliding over breasts and between legs, water running down body, steamy glass, flushed skin, mouth open'},
+{id:'biting_x',t:3,p:'selfie biting lip hard, bare chest in frame, one hand pinching nipple, looking at camera with lust, flushed cheeks, intimate close-up'},
+{id:'bedmessy_x',t:3,p:'messy bed selfie, nude on stomach, ass up slightly, sheet draped across lower back barely covering, looking back at phone, freshly fucked hair'},
+{id:'towel_x',t:3,p:'towel dropped to the floor, standing nude in bathroom mirror, damp skin glistening, one hand in wet hair, phone in other hand, everything visible'},
+{id:'boobsglass',t:3,p:'breasts pressed flat against glass shower door, nipples visible through condensation, phone held to the side, steamy bathroom, skin fogged and wet'},
+{id:'assglass',t:3,p:'ass pressed against glass shower door, looking back over shoulder at camera, wet skin, condensation outlining curves, phone in hand, steamy bathroom'},
+{id:'stretching_x',t:3,p:'morning stretch in bed nude, arms above head, back arched, breasts lifted, legs tangled in sheets, phone propped on mattress, lazy golden light on bare skin'},
+{id:'onknees_x',t:3,p:'on all fours nude on bed, phone on mattress in front, breasts hanging down, ass raised behind, looking into camera with parted lips, hair curtaining face'},
+{id:'poolside_x',t:3,p:'nude at edge of bathtub, wet skin glistening, legs open with feet in water, phone at arms length, water droplets on breasts and thighs, steam rising'},
+{id:'gettingdressed_x',t:3,p:'caught completely naked mid getting dressed, holding panties in one hand not yet on, surprised playful expression, bare everything, phone grabbed quickly'},
+{id:'peekaboo_x',t:3,p:'peeking nude from behind door, one bare breast and hip visible, hand between legs just out of frame, teasing smile, daring the camera'},
+{id:'backarched_x',t:3,p:'lying nude face up on bed, back deeply arched, breasts pointing up, one hand gripping sheets, legs apart, phone held above, hair fanned out, ecstatic expression'},
+{id:'overbed_x',t:3,p:'standing nude at foot of bed, shot from below looking up between legs, body towering above phone on sheets, dominant angle, hand on hip'},
+{id:'openrobe',t:3,p:'robe hanging fully open, nothing underneath, one hand holding phone, other hand on inner thigh, standing in doorway'},
+{id:'tanlines_x',t:3,p:'nude showing tan lines everywhere, pale untanned breasts and bikini area contrasting bronzed skin, golden hour light, hand tracing tan line on hip'},
+{id:'topless',t:3,p:'topless selfie, bare breasts exposed, holding phone with one hand, other arm relaxed at side, confident expression, bedroom lighting'},
+{id:'bentover',t:3,p:'bent over selfie, looking back at camera over shoulder, ass prominent in frame, arched back, phone held behind, tight underwear or thong'},
+{id:'thong',t:3,p:'mirror selfie turned sideways showing thong and bare ass, looking back at phone over shoulder, full body in mirror'},
+{id:'nude',t:3,p:'fully nude selfie in bathroom mirror, hand on hip, confident pose, bare skin head to toe, steam on mirror edges'},
+{id:'pantiepull',t:3,p:'thumbs hooked in panties pulling them down on one side, hip bone exposed, teasing selfie, looking at camera with lip bite'},
+{id:'oncouch',t:3,p:'draped across couch, one leg over armrest, nude, lazy relaxed pose, arm behind head, body stretched across cushions, soft ambient light'},
+{id:'windowlight',t:3,p:'standing nude in front of window, backlit silhouette, rim lighting outlining curves, golden hour glow on skin edges, face in shadow, artistic'},
+{id:'peeloff',t:3,p:'mid-peeling off a tight dress, fabric bunched at hips, bare chest exposed, stepping out of it, one foot still in, candid undressing'},
+{id:'fishnets',t:3,p:'wearing only ripped fishnet stockings and nothing else, lying on bed, legs crossed, phone held above, torn mesh framing bare skin'},
+{id:'heelsonly',t:3,p:'wearing nothing but high heels, standing in front of mirror, one hand on hip, confident power pose, full body nude in heels'},
+{id:'aprononly',t:3,p:'wearing only a kitchen apron, bare ass visible from behind, looking over shoulder, holding spatula playfully, nothing underneath'},
+{id:'socksonly',t:3,p:'wearing only thigh-high socks, nothing else, sitting on bed cross-legged, hands in lap barely covering, cute and naughty contrast'},
+{id:'necklace',t:3,p:'wearing only a long necklace dangling between bare breasts, holding pendant, otherwise completely nude, elegant and filthy contrast'},
+{id:'choker',t:3,p:'close-up with hand wrapped around own throat wearing choker, bare chest visible, submissive upward gaze, lips parted, neck and collarbone highlighted'},
+{id:'mirrorsteam',t:3,p:'drawing a heart or smiley in steamed bathroom mirror, nude body visible through the cleared spot, finger on glass, coy smile'},
+{id:'spooning',t:3,p:'lying on side in spooning position, nude, one leg pulled up, arm draped over own body, looking at camera softly, intimate and warm'},
+{id:'standmirror',t:3,p:'standing with legs apart in front of full length mirror, completely nude, hands behind head, elbows out, confident full frontal display'},
+{id:'chestpress',t:3,p:'pressing both breasts together with arms from the sides, pushing cleavage up, looking down at camera from above, squeezing tight, nude'},
+{id:'caught',t:3,p:'looking over shoulder surprised, hand covering mouth, completely nude as if someone walked in, other hand reaching for towel or sheet, candid shock'},
+{id:'phonebite',t:3,p:'biting phone case while taking selfie, topless, looking at camera with wild eyes, phone between teeth, one hand squeezing breast'},
+{id:'balcony',t:3,p:'leaning on balcony railing nude, city lights or nature behind, looking back at camera over shoulder, risky outdoor nude, nighttime'},
+{id:'paintbody',t:3,p:'body covered in paint splatters and handprints, nude underneath, colorful streaks across breasts and thighs, artistic messy creative'},
+{id:'lipstick',t:3,p:'fresh red lipstick, kiss marks trailing down own chest and stomach, nude, lipstick smeared, looking at camera like trouble'},
+{id:'spreadlegs',t:4,p:'lying on bed with legs spread, phone held between knees looking up at face and body, sheets tangled, intimate POV'},
+{id:'riding',t:4,p:'straddling a pillow on the bed, knees apart, phone held at chest level looking down, hair messy, flushed skin'},
+{id:'touchingself',t:4,p:'lying back on bed, one hand between thighs, other holding phone above, biting lip, eyes half closed, intimate selfie'},
+{id:'assup',t:4,p:'face down ass up on bed, looking back at camera, phone on mattress behind, back arched deeply, sheets bunched'},
+{id:'afterorgasm',t:4,p:'post-orgasm selfie, flushed skin, messy hair stuck to forehead, sweaty glow, satisfied lazy smile, lying in tangled sheets, blissed out expression'},
+{id:'suckfinger',t:4,p:'selfie sucking on own finger, looking at camera with half-lidded eyes, bare chest, tongue wrapped around finger, drool on lip'},
+{id:'spank',t:4,p:'looking back at camera, one hand on own ass mid-spank, red mark on cheek, biting lip, bent slightly forward, nude'},
+{id:'eatingfruit',t:4,p:'biting into strawberry, juice dripping on lips and chin, topless, suggestive eye contact, tongue visible, fruit juice trailing down to chest'},
+{id:'foxyfeet',t:4,p:'lying back nude, bare legs and feet up in the air, looking at camera between spread legs, playful grin, everything visible from below'},
+{id:'iceplay',t:4,p:'ice cube melting on bare chest, water trails running down between breasts and over stomach, gasping expression, goosebumps on skin, nipples hard'},
+{id:'bodyoil',t:4,p:'oiled up nude body glistening, hands sliding over breasts and stomach, shiny curves catching light, skin slippery and reflective, sultry expression'},
+{id:'staircase',t:4,p:'sitting nude on stairs, legs on different steps spread apart, leaning back on elbows, looking up at camera, body on full display'},
+{id:'kitchencounter',t:4,p:'sitting on kitchen counter completely nude, legs dangling and apart, leaning back on hands, casual confident expression, bare skin on cold countertop'},
+{id:'ridingpov',t:4,p:'POV shot from below as if straddling camera, looking down with hands on chest, hair hanging down, dominant angle, nude'},
+{id:'yogapose',t:4,p:'nude yoga pose, downward dog or deep stretch, body in athletic position, muscles taut, ass prominent, shot from behind, flexible and toned'},
+{id:'facedown',t:4,p:'face buried in pillow, ass up high, back deeply curved, gripping pillow with both hands, nude from behind, submissive pose'},
+{id:'legspread',t:4,p:'sitting in chair with legs draped over armrests spread wide, leaning back, one hand between legs, other holding phone, daring expression'},
+{id:'messyfood',t:4,p:'chocolate sauce or syrup drizzled on bare chest and stomach, licking lips, messy and playful, sauce on fingers, smeared on thighs'},
+{id:'backarch2',t:4,p:'extreme back arch on bed, hands gripping headboard above, nude body forming a bridge, chest thrust upward, neck exposed, ecstatic expression'},
+{id:'wetfloor',t:4,p:'lying on wet tile bathroom floor, water pooling around nude body, hair fanned in water, steam rising, skin glistening, shot from above'},
+{id:'overthigh',t:4,p:'close-up selfie shot between own thighs looking up at face, thighs framing the camera, nude, intimate POV from below'},
+{id:'handonwall',t:4,p:'pressed nude against wall, one hand flat on wall above head, body arched away from wall, looking over shoulder, ass and back visible'},
+{id:'floorsprawl',t:4,p:'sprawled on bedroom floor nude, limbs in all directions, hair everywhere, looking up at camera held above, carefree and wild'},
+{id:'handbehind',t:4,p:'standing nude with both hands clasped behind back, chest pushed forward, obedient pose, looking at camera with innocent eyes contrasting naked body'},
+{id:'tongueout',t:4,p:'tongue out selfie, drooling slightly, nude, ahegao expression, eyes rolled up, hand on own chest, over the top lewd face'},
+{id:'pigtails',t:4,p:'nude selfie with hair in pigtails, tugging one pigtail with free hand, looking at camera with bratty expression, kneeling on bed'},
+{id:'sidesplit',t:4,p:'doing a side split on the floor nude, impressive flexibility on display, hands on floor in front, looking at camera, legs fully extended'},
+{id:'coucharm',t:4,p:'bent over the arm of a couch, ass up, looking back at camera, nude, hair messy, gripping couch cushion, presented from behind'},
+{id:'collar',t:4,p:'wearing only a collar and leash, leash dangling between bare breasts, kneeling on bed, submissive upward gaze, hands on thighs'},
+{id:'handcuffed',t:4,p:'hands above head gripping headboard like handcuffed, wrists together, nude body stretched out on bed, back arched, vulnerable and exposed'},
+{id:'tiedup',t:4,p:'wrists tied loosely with silk scarf to headboard, nude body stretched on bed, back arched, looking at camera desperately, exposed and helpless'},
+{id:'blindfold',t:4,p:'wearing blindfold or sleep mask, nude on bed, lips parted, hands gripping sheets, body tense with anticipation, vulnerable and exposed'},
+{id:'whippedcream',t:4,p:'whipped cream on bare nipples and stomach, licking finger clean, playful messy expression, cream dripping down curves'},
+{id:'honeypour',t:4,p:'honey drizzling down bare chest and stomach from above, golden sticky trails on skin, mouth open catching drops, glistening body'},
+{id:'facesit',t:4,p:'kneeling over camera from above, shot from directly below looking up at body, thighs on either side, dominant pose over phone on floor'},
+{id:'showerhead',t:4,p:'holding detachable shower head between legs, head tilted back, eyes closed, water spraying, mouth open, nude in shower, pleasure expression'},
+{id:'bedpost',t:4,p:'gripping bedpost with one hand, body pressed against it, nude, one leg wrapped around post, riding it suggestively, hair wild'},
+{id:'floorhump',t:4,p:'lying face down on floor humping a pillow, ass clenching, looking sideways at camera, flushed face, desperate expression, nude'},
+{id:'laundry',t:4,p:'sitting on top of running washing machine, nude, legs dangling, biting lip from the vibrations, hands gripping edge, laundry room setting'},
+{id:'scissors',t:4,p:'lying on bed with legs in scissors position, one leg up high, nude, flexible pose showing everything, looking at camera playfully'}
 ];
 var dl=desc.toLowerCase();
+var cl=S.close||0;
+var maxTier=cl<25?1:cl<60?2:cl<80?3:4;
+var allowed=POSES_SPICY.filter(function(p){return p.t<=maxTier});
+var KEYWORDS=[
+[/mirror/i,'mirror'],[/lying|laying|bed.*down|on.*(back|stomach)/i,'lying'],[/sitting|sat|edge/i,'sitting'],
+[/kneeling|knees/i,'kneeling'],[/leaning|standing|doorway/i,'leaning'],[/behind|shoulder|back.*camera|from behind/i,'shoulder'],
+[/biting|bite.*lip/i,'biting'],[/close.?up|holding.*breast|grabbing/i,'closeup'],[/pull.*up|lift.*shirt|flash/i,'shirtup'],
+[/shower|bath|soapy/i,'shower'],[/messy.*bed|tangled/i,'bedmessy'],[/towel|fresh out|just got out/i,'towel'],
+[/boobs.*glass|tits.*glass|breast.*glass/i,'boobsglass'],[/ass.*glass|butt.*glass/i,'assglass'],
+[/glass|fog|condensation|pressed/i,'behindglass'],[/stretch|morning/i,'stretching'],
+[/all fours|hands and knees|crawl/i,'onknees'],[/pool|tub|swim|water/i,'poolside'],
+[/getting dressed|changing|putting on/i,'gettingdressed'],[/peek|hiding|behind.*door|curtain/i,'peekaboo'],
+[/arch.*back|face up|curved/i,'backarched'],[/above|looking down|standing over/i,'overbed'],
+[/open.*robe|robe.*open|nothing under/i,'openrobe'],[/robe|morning after|silk/i,'robe'],
+[/tan.?line|strap|sun/i,'tanlines'],[/hand.*bra|covering.*breast/i,'handbra'],
+[/wet.*shirt|see.*through|cling/i,'wetshirt'],[/bedsheet|sheet.*toga|wrapped.*sheet/i,'bedsheet'],
+[/shirt.*bite|bite.*shirt|hem.*teeth/i,'tshirtbite'],[/facetime|video.*call|laptop|webcam/i,'videocall'],
+[/bathtub|bath.*candle|bubble.*bath/i,'bathtub'],[/bodysuit|unzip|zipper/i,'bodysuit'],
+[/peek.*door|around.*door|beckoning|come.*hither/i,'doorpeek'],[/count.*down|tease.*reveal|about.*to.*show/i,'countdown'],
+[/topless|top off|shirt off|bare.*breast|tits out/i,'topless'],[/bent over|bend over|from behind.*ass/i,'bentover'],
+[/thong|ass.*mirror|booty/i,'thong'],[/nude|naked|nothing on|bare.*all/i,'nude'],
+[/pull.*panties|pulling.*down|underwear.*off/i,'pantiepull'],[/couch|sofa|draped|lounging/i,'oncouch'],
+[/window.*light|silhouette|backlit/i,'windowlight'],[/peel.*off|taking.*off.*dress|undress/i,'peeloff'],
+[/fishnet|stockings.*ripped|torn.*stock/i,'fishnets'],[/heels.*only|nothing.*but.*heels|just.*heels/i,'heelsonly'],
+[/apron|kitchen.*naked|cooking.*nude/i,'aprononly'],[/thigh.*high|socks.*only|knee.*sock/i,'socksonly'],
+[/necklace.*only|pendant|just.*necklace|jewelry.*only/i,'necklace'],[/choker|throat|collar(?!.*leash)|choke/i,'choker'],
+[/steam.*mirror|draw.*mirror|heart.*mirror/i,'mirrorsteam'],[/spoon|side.*lying|on.*side/i,'spooning'],
+[/frontal|legs.*apart.*mirror|full.*display/i,'standmirror'],[/press.*together|squeeze.*boob|cleavage.*push/i,'chestpress'],
+[/caught|walked.*in|surprised|someone.*came/i,'caught'],[/bite.*phone|phone.*teeth|phone.*mouth/i,'phonebite'],
+[/balcony|outdoor.*nude|outside.*naked/i,'balcony'],[/paint|body.*paint|splatter|artistic/i,'paintbody'],
+[/lipstick|kiss.*mark|kiss.*trail/i,'lipstick'],
+[/spread|legs.*open|between.*legs/i,'spreadlegs'],[/straddle|riding|pillow/i,'riding'],
+[/touch.*self|touching|finger|masturbat/i,'touchingself'],[/ass.*up|face.*down|doggy/i,'assup'],
+[/after.*orgasm|post.*orgasm|just came|finished|bliss/i,'afterorgasm'],
+[/suck.*finger|finger.*mouth|finger.*suck/i,'suckfinger'],[/spank|slap.*ass|smack/i,'spank'],
+[/fruit|strawberry|peach|licking|juice/i,'eatingfruit'],[/feet.*up|legs.*up|from.*below/i,'foxyfeet'],
+[/ice|cold|goosebump|melting/i,'iceplay'],[/oil|oiled|glistening|shiny|slippery/i,'bodyoil'],
+[/stair|steps/i,'staircase'],[/kitchen|counter|countertop/i,'kitchencounter'],
+[/pov.*riding|straddle.*camera|riding.*pov|look.*down.*at/i,'ridingpov'],
+[/yoga|downward|flexible/i,'yogapose'],[/face.*down.*pillow|face.*in.*pillow/i,'facedown'],
+[/chair.*spread|legs.*armrest|legs.*chair/i,'legspread'],
+[/chocolate|syrup.*body|messy.*food|food.*body/i,'messyfood'],
+[/extreme.*arch|bridge|gripping.*headboard/i,'backarch2'],
+[/wet.*floor|tile.*floor|floor.*water/i,'wetfloor'],
+[/between.*thigh|thigh.*pov|thigh.*frame/i,'overthigh'],
+[/wall.*press|against.*wall|hand.*wall/i,'handonwall'],
+[/sprawl|floor.*spread|limbs.*everywhere/i,'floorsprawl'],
+[/hands.*behind.*back|obedient|clasped/i,'handbehind'],
+[/tongue.*out|ahegao|drool|lewd.*face/i,'tongueout'],
+[/pigtail|bratty|tugging.*hair/i,'pigtails'],
+[/split|splits|flexible.*floor/i,'sidesplit'],
+[/over.*arm.*couch|bent.*couch|present/i,'coucharm'],
+[/collar.*leash|leash|collar.*kneel/i,'collar'],
+[/handcuff|cuff|tied.*up|restrained|bound/i,'handcuffed'],
+[/tied|wrist.*tied|scarf.*tied|restrain/i,'tiedup'],
+[/blindfold|blind.*fold|eyes.*covered/i,'blindfold'],
+[/whipped.*cream|cream.*on|whip.*cream/i,'whippedcream'],
+[/honey|syrup|drizzle|sticky|pour/i,'honeypour'],
+[/face.*sit|sit.*face|above.*face|squat.*over/i,'facesit'],
+[/shower.*head|detachable|water.*between/i,'showerhead'],
+[/bedpost|grip.*post|riding.*post/i,'bedpost'],
+[/hump|grind|pillow.*between|floor.*hump/i,'floorhump'],
+[/washing.*machine|laundry|dryer|vibrat/i,'laundry'],
+[/scissor|legs.*scissor|legs.*cross.*nude/i,'scissors']
+];
 var pickedPose;
-if(/boobs.*glass|tits.*glass|breast.*glass|pressed.*glass.*boob/i.test(dl))pickedPose=POSES_SPICY[31];
-else if(/ass.*glass|butt.*glass|pressed.*glass.*ass/i.test(dl))pickedPose=POSES_SPICY[32];
-else if(/glass|fog|condensation|pressed/i.test(dl))pickedPose=POSES_SPICY[30];
-else if(/mirror.*nude|naked.*mirror/i.test(dl))pickedPose=POSES_SPICY[7];
-else if(/mirror/i.test(dl))pickedPose=POSES_SPICY[6];
-else if(/lying.*nude|naked.*bed.*down|nude.*on.*(back|stomach)/i.test(dl))pickedPose=POSES_SPICY[9];
-else if(/lying|laying|bed.*down|on.*(back|stomach)/i.test(dl))pickedPose=POSES_SPICY[8];
-else if(/sitting.*nude|naked.*sitting/i.test(dl))pickedPose=POSES_SPICY[13];
-else if(/sitting|sat|edge|couch/i.test(dl))pickedPose=POSES_SPICY[12];
-else if(/kneeling.*nude|naked.*kneel/i.test(dl))pickedPose=POSES_SPICY[15];
-else if(/kneeling|knees/i.test(dl))pickedPose=POSES_SPICY[14];
-else if(/leaning.*nude|naked.*lean|naked.*door/i.test(dl))pickedPose=POSES_SPICY[17];
-else if(/leaning|standing|doorway/i.test(dl))pickedPose=POSES_SPICY[16];
-else if(/behind.*nude|shoulder.*naked|bare.*back.*behind/i.test(dl))pickedPose=POSES_SPICY[11];
-else if(/behind|shoulder|back.*camera|from behind/i.test(dl))pickedPose=POSES_SPICY[10];
-else if(/shower.*nude|naked.*shower|shower.*finger/i.test(dl))pickedPose=POSES_SPICY[23];
-else if(/shower|bath|soapy|wet/i.test(dl))pickedPose=POSES_SPICY[22];
-else if(/towel.*drop|towel.*off|drop.*towel/i.test(dl))pickedPose=POSES_SPICY[29];
-else if(/towel|fresh out|just got out/i.test(dl))pickedPose=POSES_SPICY[28];
-else if(/close.?up.*nipple|squeeze.*breast|pinch/i.test(dl))pickedPose=POSES_SPICY[19];
-else if(/close.?up|holding.*breast|grabbing/i.test(dl))pickedPose=POSES_SPICY[18];
-else if(/flash.*both|both.*tits|panties.*side/i.test(dl))pickedPose=POSES_SPICY[21];
-else if(/pull.*up|lift.*shirt|flash/i.test(dl))pickedPose=POSES_SPICY[20];
-else if(/bite.*nipple|pinch.*nipple|lust/i.test(dl))pickedPose=POSES_SPICY[25];
-else if(/biting|bite.*lip/i.test(dl))pickedPose=POSES_SPICY[24];
-else if(/messy.*nude|naked.*messy|fucked/i.test(dl))pickedPose=POSES_SPICY[27];
-else if(/messy.*bed|tangled/i.test(dl))pickedPose=POSES_SPICY[26];
-else if(/stretch.*nude|naked.*stretch/i.test(dl))pickedPose=POSES_SPICY[34];
-else if(/stretch|morning|arched.*bed/i.test(dl))pickedPose=POSES_SPICY[33];
-else if(/all fours.*nude|naked.*all fours|crawl.*naked/i.test(dl))pickedPose=POSES_SPICY[36];
-else if(/all fours|hands and knees|crawl/i.test(dl))pickedPose=POSES_SPICY[35];
-else if(/pool.*nude|naked.*pool|bath.*nude|naked.*bath/i.test(dl))pickedPose=POSES_SPICY[38];
-else if(/pool|tub|swim|water/i.test(dl))pickedPose=POSES_SPICY[37];
-else if(/caught.*naked|naked.*caught|undress.*caught/i.test(dl))pickedPose=POSES_SPICY[40];
-else if(/getting dressed|changing|putting on/i.test(dl))pickedPose=POSES_SPICY[39];
-else if(/peek.*nude|peek.*naked|peek.*between/i.test(dl))pickedPose=POSES_SPICY[42];
-else if(/peek|hiding|behind.*door|curtain/i.test(dl))pickedPose=POSES_SPICY[41];
-else if(/arch.*nude|arch.*naked|arch.*ecsta/i.test(dl))pickedPose=POSES_SPICY[44];
-else if(/arch.*back|face up|curved/i.test(dl))pickedPose=POSES_SPICY[43];
-else if(/above.*nude|below.*nude|dominant|tower/i.test(dl))pickedPose=POSES_SPICY[46];
-else if(/above|looking down|standing over/i.test(dl))pickedPose=POSES_SPICY[45];
-else if(/open.*robe|robe.*open|nothing under/i.test(dl))pickedPose=POSES_SPICY[48];
-else if(/robe|morning after|silk/i.test(dl))pickedPose=POSES_SPICY[47];
-else if(/tan.*nude|naked.*tan|tan.*everything/i.test(dl))pickedPose=POSES_SPICY[50];
-else if(/tan.?line|strap|sun/i.test(dl))pickedPose=POSES_SPICY[49];
-else if(/topless|top off|shirt off|bare.*breast|tits out/i.test(dl))pickedPose=POSES_SPICY[51];
-else if(/bent over|bend over|from behind.*ass/i.test(dl))pickedPose=POSES_SPICY[52];
-else if(/spread|legs.*open|between.*legs/i.test(dl))pickedPose=POSES_SPICY[53];
-else if(/hand.*bra|covering.*breast|teasing/i.test(dl))pickedPose=POSES_SPICY[54];
-else if(/thong|ass.*mirror|booty/i.test(dl))pickedPose=POSES_SPICY[55];
-else if(/straddle|riding|pillow/i.test(dl))pickedPose=POSES_SPICY[56];
-else if(/touch.*self|touching|finger|masturbat/i.test(dl))pickedPose=POSES_SPICY[57];
-else if(/nude|naked|nothing on|bare.*all/i.test(dl))pickedPose=POSES_SPICY[58];
-else if(/ass.*up|face.*down|doggy/i.test(dl))pickedPose=POSES_SPICY[59];
-else if(/wet.*shirt|see.*through|cling/i.test(dl))pickedPose=POSES_SPICY[60];
-else if(/pull.*panties|pulling.*down|underwear.*off/i.test(dl))pickedPose=POSES_SPICY[61];
-else if(/after.*orgasm|post.*orgasm|just came|finished|bliss/i.test(dl))pickedPose=POSES_SPICY[62];
-else if(/couch|sofa|draped|lounging/i.test(dl))pickedPose=POSES_SPICY[63];
-else if(/window.*light|silhouette|backlit/i.test(dl))pickedPose=POSES_SPICY[64];
-else if(/handcuff|cuff|tied.*up|restrained|bound/i.test(dl))pickedPose=POSES_SPICY[65];
-else if(/fruit|strawberry|peach|licking|juice/i.test(dl))pickedPose=POSES_SPICY[66];
-else if(/feet.*up|legs.*up|from.*below/i.test(dl))pickedPose=POSES_SPICY[67];
-else if(/ice|cold|goosebump|melting/i.test(dl))pickedPose=POSES_SPICY[68];
-else if(/oil|oiled|glistening|shiny|slippery/i.test(dl))pickedPose=POSES_SPICY[69];
-else if(/choker|throat|collar|choke/i.test(dl))pickedPose=POSES_SPICY[70];
-else if(/stair|steps/i.test(dl))pickedPose=POSES_SPICY[71];
-else if(/kitchen|counter|countertop/i.test(dl))pickedPose=POSES_SPICY[72];
-else if(/facetime|video.*call|laptop|webcam/i.test(dl))pickedPose=POSES_SPICY[73];
-else if(/caught|walked.*in|surprised|someone.*came/i.test(dl))pickedPose=POSES_SPICY[74];
-else if(/suck.*finger|finger.*mouth|finger.*suck/i.test(dl))pickedPose=POSES_SPICY[75];
-else if(/spank|slap.*ass|smack/i.test(dl))pickedPose=POSES_SPICY[76];
-else if(/collar.*leash|leash|collar.*kneel/i.test(dl))pickedPose=POSES_SPICY[77];
-else if(/fishnet|stockings.*ripped|torn.*stock/i.test(dl))pickedPose=POSES_SPICY[78];
-else if(/heels.*only|nothing.*but.*heels|just.*heels/i.test(dl))pickedPose=POSES_SPICY[79];
-else if(/apron|kitchen.*naked|cooking.*nude/i.test(dl))pickedPose=POSES_SPICY[80];
-else if(/tied|wrist.*tied|scarf.*tied|restrain/i.test(dl))pickedPose=POSES_SPICY[81];
-else if(/blindfold|blind.*fold|eyes.*covered|can.*t.*see/i.test(dl))pickedPose=POSES_SPICY[82];
-else if(/whipped.*cream|cream.*on|whip.*cream/i.test(dl))pickedPose=POSES_SPICY[83];
-else if(/honey|syrup|drizzle|sticky|pour/i.test(dl))pickedPose=POSES_SPICY[84];
-else if(/bathtub|bath.*candle|bubble.*bath/i.test(dl))pickedPose=POSES_SPICY[85];
-else if(/pov.*riding|straddle.*camera|riding.*pov|look.*down.*at/i.test(dl))pickedPose=POSES_SPICY[86];
-else if(/peel.*off|taking.*off.*dress|undress/i.test(dl))pickedPose=POSES_SPICY[87];
-else if(/yoga|downward|stretch.*nude|flexible/i.test(dl))pickedPose=POSES_SPICY[88];
-else if(/face.*down.*pillow|face.*in.*pillow|ass.*up.*pillow/i.test(dl))pickedPose=POSES_SPICY[89];
-else if(/chair.*spread|legs.*armrest|legs.*chair/i.test(dl))pickedPose=POSES_SPICY[90];
-else if(/bodysuit|unzip|zipper/i.test(dl))pickedPose=POSES_SPICY[91];
-else if(/thigh.*high|socks.*only|knee.*sock/i.test(dl))pickedPose=POSES_SPICY[92];
-else if(/chocolate|syrup.*body|messy.*food|food.*body/i.test(dl))pickedPose=POSES_SPICY[93];
-else if(/bite.*phone|phone.*teeth|phone.*mouth/i.test(dl))pickedPose=POSES_SPICY[94];
-else if(/bedsheet|sheet.*toga|wrapped.*sheet/i.test(dl))pickedPose=POSES_SPICY[95];
-else if(/extreme.*arch|bridge|gripping.*headboard/i.test(dl))pickedPose=POSES_SPICY[96];
-else if(/lipstick|kiss.*mark|kiss.*trail/i.test(dl))pickedPose=POSES_SPICY[97];
-else if(/wet.*floor|tile.*floor|floor.*water/i.test(dl))pickedPose=POSES_SPICY[98];
-else if(/washing.*machine|laundry|dryer|vibrat/i.test(dl))pickedPose=POSES_SPICY[99];
-else if(/between.*thigh|thigh.*pov|thigh.*frame/i.test(dl))pickedPose=POSES_SPICY[100];
-else if(/wall.*press|against.*wall|hand.*wall/i.test(dl))pickedPose=POSES_SPICY[101];
-else if(/shirt.*bite|bite.*shirt|hem.*teeth/i.test(dl))pickedPose=POSES_SPICY[102];
-else if(/steam.*mirror|draw.*mirror|heart.*mirror/i.test(dl))pickedPose=POSES_SPICY[103];
-else if(/balcony|outdoor.*nude|outside.*naked/i.test(dl))pickedPose=POSES_SPICY[104];
-else if(/paint|body.*paint|splatter|artistic/i.test(dl))pickedPose=POSES_SPICY[105];
-else if(/spoon|side.*lying|on.*side.*nude/i.test(dl))pickedPose=POSES_SPICY[106];
-else if(/frontal|legs.*apart.*mirror|full.*display/i.test(dl))pickedPose=POSES_SPICY[107];
-else if(/sprawl|floor.*spread|limbs.*everywhere/i.test(dl))pickedPose=POSES_SPICY[108];
-else if(/face.*sit|sit.*face|above.*face|squat.*over/i.test(dl))pickedPose=POSES_SPICY[109];
-else if(/hands.*behind.*back|obedient|clasped/i.test(dl))pickedPose=POSES_SPICY[110];
-else if(/count.*down|tease.*reveal|about.*to.*show/i.test(dl))pickedPose=POSES_SPICY[111];
-else if(/tongue.*out|ahegao|drool|lewd.*face/i.test(dl))pickedPose=POSES_SPICY[112];
-else if(/pigtail|bratty|tugging.*hair/i.test(dl))pickedPose=POSES_SPICY[113];
-else if(/press.*together|squeeze.*boob|cleavage.*push/i.test(dl))pickedPose=POSES_SPICY[114];
-else if(/split|splits|flexible.*floor/i.test(dl))pickedPose=POSES_SPICY[115];
-else if(/over.*arm.*couch|bent.*couch|present/i.test(dl))pickedPose=POSES_SPICY[116];
-else if(/peek.*door|around.*door|beckoning|come.*hither/i.test(dl))pickedPose=POSES_SPICY[117];
-else if(/shower.*head|detachable|water.*between/i.test(dl))pickedPose=POSES_SPICY[118];
-else if(/bedpost|grip.*post|riding.*post/i.test(dl))pickedPose=POSES_SPICY[119];
-else if(/hump|grind|pillow.*between|floor.*hump/i.test(dl))pickedPose=POSES_SPICY[120];
-else if(/necklace.*only|pendant|just.*necklace|jewelry.*only/i.test(dl))pickedPose=POSES_SPICY[121];
-else if(/scissor|legs.*scissor|legs.*cross.*nude/i.test(dl))pickedPose=POSES_SPICY[122];
-else{
+for(var ki=0;ki<KEYWORDS.length;ki++){
+if(KEYWORDS[ki][0].test(dl)){
+var match=allowed.find(function(p){return p.id===KEYWORDS[ki][1]});
+if(!match){var xid=KEYWORDS[ki][1]+'_x';match=allowed.find(function(p){return p.id===xid})}
+if(match){pickedPose=match;break}
+}
+}
+if(!pickedPose){
 S._lastPoses=S._lastPoses||[];
-var avail=POSES_SPICY.filter(function(p){return S._lastPoses.indexOf(p.id)<0});
-if(!avail.length){S._lastPoses=[];avail=POSES_SPICY}
+var avail=allowed.filter(function(p){return S._lastPoses.indexOf(p.id)<0});
+if(!avail.length){S._lastPoses=[];avail=allowed}
 pickedPose=avail[Math.floor(Math.random()*avail.length)];
 S._lastPoses.push(pickedPose.id);
 if(S._lastPoses.length>4)S._lastPoses.shift();
