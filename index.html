@@ -349,7 +349,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='140';
+const APP_VERSION='141';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -899,9 +899,6 @@ st('');
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')resumeTickets()});
 
 function buildLoras(){var arr=[{path:S.loraUrl,scale:1.0}];if(S.loraBodyUrl)arr.push({path:S.loraBodyUrl,scale:0.85});return arr}
-gpV=async function(desc,mi2,p,faceless){
-if(!S.veniceKey&&!S.repKey)return;var mg=mergeOn();
-if(mg&&S.loraUrl){
 var POSES_SPICY=[
 {id:'arms',t:1,p:'arms length selfie, head shoulders and upper body visible, holding phone in one hand'},
 {id:'high',t:1,p:'high angle selfie, phone held above looking up at camera, shot from above, foreshortened body'},
@@ -1027,6 +1024,10 @@ var POSES_SPICY=[
 {id:'laundry',t:4,p:'sitting on top of running washing machine, nude, legs dangling, biting lip from the vibrations, hands gripping edge, laundry room setting'},
 {id:'scissors',t:4,p:'lying on bed with legs in scissors position, one leg up high, nude, flexible pose showing everything, looking at camera playfully'}
 ];
+
+gpV=async function(desc,mi2,p,faceless){
+if(!S.veniceKey&&!S.repKey)return;var mg=mergeOn();
+if(mg&&S.loraUrl){
 var dl=desc.toLowerCase();
 var cl=S.close||0;
 var maxTier=cl<25?1:cl<60?2:cl<80?3:4;
@@ -1201,7 +1202,10 @@ else{st('fal.ai blocked: '+JSON.stringify(ld).slice(0,100));await new Promise(fu
 }
 if(!du&&S.repKey){st('Step 2: Trying Replicate...');await new Promise(function(r){setTimeout(r,1000)});du=await repLoRA(lp)}
 else if(!du){st('Skipped Replicate: repKey='+(S.repKey?'yes':'NO'));await new Promise(function(r){setTimeout(r,2000)})}
-if(du){if(im){im.src=du;im.style.display='block'}st('Done.')}
+if(du){
+if(mergeOn()){st('Merging face...');var merged=await mergeFace(du);if(merged)du=merged}
+if(im){im.src=du;im.style.display='block'}st('Done.')
+}
 else{st('All paths failed. Check keys and balance.')}
 };
 }
