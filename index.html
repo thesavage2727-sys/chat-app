@@ -2441,6 +2441,20 @@ st('Replicate LoRA failed, falling back to Venice...');
 }
 }
 if(!S.veniceKey)return;
+/* When form07 reference is on and the photo is SFW, try Venice image-edit with the form07 body first */
+if(!faceless&&regular&&regular.regularReference&&regular.regularReference.checked&&ordinaryPhoto(desc)){
+  try{
+    var veScene=photoScene(desc,mi2),veOutfit=veScene?.outfit||currentOutfit();
+    var veOutfitText=WARDROBE.lingerie.includes(veOutfit)?'casual shirt and jeans':veOutfit;
+    var vePrompt=['Edit the reference photo of the same adult woman. Preserve her proportions, tan skin and freckles. Keep her fully clothed, face visible. Natural phone photograph.',veScene?.angle||everydayPose(desc),desc.slice(0,300),'Fully dressed in '+veOutfitText].filter(Boolean).join(' ');
+    var veDu=await veniceEdit(formViews[0],vePrompt,job);
+    if(veDu){
+      job.check();
+      if(mg){var vo=await mergeFace(veDu,true,job);veDu=vo||veDu}
+      job.saving();await storeChatPhoto(job,veDu);job.done();return;
+    }
+  }catch(ve){}
+}
 if(mg)p=BODY_SFW+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', wearing '+currentOutfit()+', amateur iPhone selfie, close-up portrait, face and upper body, looking at camera, head fully in frame, beautiful face with clear features, eye contact, natural lighting, slightly blurry phone camera, imperfect framing';
 try{
 var veniceBody={model:mg?'flux-2-max':S.imgModel,prompt:p,seed:FACE_SEED,height:1024,width:768};
@@ -2583,6 +2597,17 @@ function standardPrompt(desc,body,angle,scene){
   return ['Natural fully clothed iPhone photo of ohwx woman',shape,S.charAppear,
     (scene?.angle||angle)+desc,'wearing '+(scene?.outfit||currentOutfit()),'face visible, realistic fabric weave, natural skin texture, subtle phone sensor grain, true-to-life exposure, no beauty filter'].filter(Boolean).join(', ');
 }
+/* Venice image-edit helper: sends a reference image + prompt, returns a data URL.
+   Used for clothed-only edits with the form07 body as the base. */
+async function veniceEdit(imageBase64,prompt,job){
+  if(!S.veniceKey)return null;
+  var src=imageBase64;
+  if(src.indexOf(',')>0)src=src.split(',')[1];
+  var r=await job.fetch('https://api.venice.ai/api/v1/image/edit',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'firered-image-edit',image:src,prompt:prompt,safe_mode:true,output_format:'jpeg'})});
+  if(!r.ok)return null;
+  var blob=await r.blob();
+  return await new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.readAsDataURL(blob)});
+}
 async function standardPhoto(desc,index,job){
   var test=index===undefined, origin=test?null:S.history[index], started=Date.now();
   var button=gid('regularTest'),preview=gid('regularPreview'),report=gid('regularReport');
@@ -2599,13 +2624,24 @@ async function standardPhoto(desc,index,job){
   var phase='Setup';
   try{
     const reference=regular.regularReference.checked;
-    if(reference&&!S.falKey)throw Error('Save a fal.ai key first.');
+    var useVeniceEdit=reference&&!S.falKey&&S.veniceKey;
+    if(reference&&!S.falKey&&!S.veniceKey)throw Error('Save a fal.ai key or Venice key first.');
     if(!reference&&(!S.loraUrl||!S.falKey))throw Error('Save a face LoRA URL and fal.ai key first.');
     if(want&&!mergeOn())throw Error('Save a face and Replicate key or turn off standard face merge.');
     const angle=everydayPose(desc),scene=photoScene(desc,index);
     let request;
     let endpoint=FAL_GEN;
-    if(reference){
+    var du;
+    if(useVeniceEdit){
+      /* Venice image-edit path: send form07 body + scene prompt */
+      const outfit=scene?.outfit||currentOutfit();
+      const outfitText=WARDROBE.lingerie.includes(outfit)?'casual shirt and jeans':outfit;
+      const vePrompt=['Edit the reference photo of the same adult woman. Preserve her proportions, tan skin and freckles. Keep her fully clothed, face visible. Natural phone photograph.',scene?.angle||angle,desc,'Fully dressed in '+outfitText].filter(Boolean).join(' ');
+      face='Not used';shape='Form07 image via Venice edit';provider='Venice edit';
+      phase='Generation';show('Generating via Venice edit');
+      du=await veniceEdit(formViews[0],vePrompt,job);
+      if(!du)throw Error('Venice image edit returned nothing.');
+    }else if(reference){
       endpoint='fal-ai/flux-pro/kontext';
       const outfit=scene?.outfit||currentOutfit();
       const outfitText=WARDROBE.lingerie.includes(outfit)?'casual shirt and jeans':outfit;
@@ -2616,6 +2652,7 @@ async function standardPhoto(desc,index,job){
       num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'};
       provider='fal.ai';face='Requested';shape=(body?'Form07 text':'Default text')+(request.loras.length>1?' + LoRA requested':'')+' · no image input';
     }
+    if(!useVeniceEdit){
     phase='Generation';show('Generating');
     var result=await job.fetch('https://fal.run/'+endpoint,{method:'POST',headers:{Authorization:'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(request)});
     if(!result.ok)throw Error('HTTP '+result.status);
@@ -2624,12 +2661,13 @@ async function standardPhoto(desc,index,job){
     var url=data.images&&data.images[0]&&data.images[0].url;
     if(!url)throw Error('No image returned.');
     phase='Download';
-    var du=url;
+    du=url;
     if(!url.startsWith('data:image/')){
       var file=await job.fetch(url);
       if(!file.ok)throw Error('HTTP '+file.status);
       du=await toData(await file.blob());
     }
+    } /* end if(!useVeniceEdit) */
     async function verify(src){
       var image=new Image();image.src=src;await image.decode();return image;
     }
