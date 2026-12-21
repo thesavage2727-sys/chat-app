@@ -2450,7 +2450,7 @@ if(!faceless&&regular&&regular.regularReference&&regular.regularReference.checke
     var veDu=await veniceEdit(formViews[0],vePrompt,job);
     if(veDu){
       job.check();
-      if(mg){var vo=await mergeFace(veDu,true,job);veDu=vo||veDu}
+      {var vo=await mergeFace(veDu,true,job);veDu=vo||veDu}
       job.saving();await storeChatPhoto(job,veDu);job.done();return;
     }
   }catch(ve){}
@@ -2672,7 +2672,7 @@ async function standardPhoto(desc,index,job){
       var image=new Image();image.src=src;await image.decode();return image;
     }
     await verify(du);
-    if(want){
+    if(want||useVeniceEdit){
       phase='Merge';merge='Running';show('Merging');
       du=await mergeFace(du,true,job);
       if(!du)throw Error('No merged image returned.');
