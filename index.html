@@ -1154,9 +1154,10 @@ if(last){var img=document.createElement('img');img.src=du;img.alt='';last.append
 };
 
 function bindUI(){
-var file=gid('mFaceFile'),btn=gid('mFaceBtn'),test=gid('mFaceTest');
+var box=gid('mergeBox');if(!box)return;
+var file=box.querySelector('#mFaceFile'),btn=box.querySelector('#mFaceBtn'),test=box.querySelector('#mFaceTest');
 if(!file)return;
-var genFace=gid('mGenFace');
+var genFace=box.querySelector('#mGenFace');
 if(genFace)genFace.onclick=async function(){
 if(!S.falKey||!S.loraUrl){st('Need fal.ai key and LoRA URL first');return}
 st('Generating face from LoRA model...');
