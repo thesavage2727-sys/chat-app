@@ -829,7 +829,7 @@ function clearTicket(id){try{var all=JSON.parse(localStorage.getItem(REP_TICKETS
 
 async function repPoll(pollUrl,id){
 var proxyGet=pollUrl.replace('https://api.replicate.com',REP_PROXY);
-for(var i=0;i<90;i++){
+for(var i=0;i<150;i++){
 await new Promise(function(r){setTimeout(r,2000)});
 try{
 var pr=await fetch(proxyGet,{headers:{'Authorization':'Bearer '+S.repKey}});
@@ -843,7 +843,8 @@ if(!outUrl)return null;
 return await toData(await (await fetch(outUrl)).blob());
 }
 if(pj.status==='failed'){clearTicket(id);return null}
-}catch(e){return null}
+st('Generating... ('+(pj.status||'waiting')+')');
+}catch(e){continue}
 }
 clearTicket(id);return null;
 }
