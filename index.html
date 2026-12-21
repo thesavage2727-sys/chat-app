@@ -905,7 +905,13 @@ var POSES_SPICY=[
 {id:'shoulder',p:'over the shoulder selfie, looking back at camera, body turned away'},
 {id:'sitting',p:'sitting selfie, sitting on edge of bed, phone in hand, looking at camera'},
 {id:'kneeling',p:'kneeling on bed selfie, phone held at chest level, looking down at camera'},
-{id:'leaning',p:'leaning against wall or doorframe, phone in one hand, casual pose, hip cocked'}
+{id:'leaning',p:'leaning against wall or doorframe, phone in one hand, casual pose, hip cocked'},
+{id:'closeup',p:'close-up selfie of chest and face, one hand on breast, looking at camera with a smirk, intimate framing'},
+{id:'shirtup',p:'selfie pulling shirt up with one hand, one breast exposed, other hand holding phone, playful expression'},
+{id:'shower',p:'wet soapy selfie in shower, water and suds on skin, steamy mirror or glass, holding phone up, hair wet'},
+{id:'biting',p:'selfie biting lip, looking at camera, chest prominent in frame, one hand near collarbone, intimate close-up'},
+{id:'bedmessy',p:'messy bed selfie, tangled sheets, lying on stomach propped on elbows, looking up at phone, hair messy'},
+{id:'towel',p:'fresh out of shower, towel barely wrapped, holding phone in bathroom mirror, damp skin, steam on mirror'}
 ];
 var dl=desc.toLowerCase();
 var pickedPose;
@@ -915,6 +921,10 @@ else if(/sitting|sat|edge|couch/i.test(dl))pickedPose=POSES_SPICY[6];
 else if(/kneeling|knees/i.test(dl))pickedPose=POSES_SPICY[7];
 else if(/leaning|standing|doorway/i.test(dl))pickedPose=POSES_SPICY[8];
 else if(/behind|shoulder|back.*camera|from behind/i.test(dl))pickedPose=POSES_SPICY[5];
+else if(/shower|bath|soapy|wet/i.test(dl))pickedPose=POSES_SPICY[11];
+else if(/towel|fresh out|just got out/i.test(dl))pickedPose=POSES_SPICY[14];
+else if(/close.?up|holding.*breast|grabbing/i.test(dl))pickedPose=POSES_SPICY[9];
+else if(/pull.*up|lift.*shirt|flash/i.test(dl))pickedPose=POSES_SPICY[10];
 else{
 S._lastPoses=S._lastPoses||[];
 var avail=POSES_SPICY.filter(function(p){return S._lastPoses.indexOf(p.id)<0});
