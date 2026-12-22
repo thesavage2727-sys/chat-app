@@ -3388,9 +3388,7 @@ function runLoraVeniceTest(){
       // Step 2: Venice uncensored edit — only change clothing/body, NOT the face
       st('Step 2/2: Applying NSFW edit via Venice (preserving face)...');
       var base64Data=baseImage.split(',')[1];
-      var spicyPoses=POSES_SPICY.filter(function(p){return p.t<=2});
-      var pose=spicyPoses[Math.floor(Math.random()*spicyPoses.length)];
-      var editPrompt=[pose.p,S.charAppear?S.charAppear.slice(0,300):'',plan.desc,'amateur iPhone photo, natural lighting, intimate framing, realistic human body, natural skin texture with pores and subtle imperfections, realistic body proportions, photorealistic, not airbrushed, not plastic looking'].filter(Boolean).join(', ');
+      var editPrompt=['Remove clothing, make her undressed, intimate bedroom setting',S.charAppear?S.charAppear.slice(0,300):'',plan.desc,'amateur iPhone photo, natural lighting, intimate framing, realistic human body, natural skin texture with pores and subtle imperfections, realistic body proportions, photorealistic, not airbrushed, not plastic looking'].filter(Boolean).join(', ');
       var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen-edit-uncensored',prompt:editPrompt,image:base64Data,safe_mode:false})});
       if(!editRes.ok){var et=await editRes.text().catch(()=>'');throw Error('Venice HTTP '+editRes.status+': '+et.slice(0,200))}
       var du;
@@ -3402,7 +3400,7 @@ function runLoraVeniceTest(){
       st('Restoring original face...');
       du=await restoreFace(baseImage,du);
       job.saving();preview.src=du;preview.style.display='block';job.done();
-      st('Ready · Face 1.3 + Body 0.6 → Venice NSFW → face restored · pose: '+pose.id);
+      st('Ready · Face 1.3 + Body 0.6 → Venice NSFW → face restored');
     }catch(e){
       const reason=job.reason||e.message||'Could not generate preview.';
       job.error=reason;st(reason);
