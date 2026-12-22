@@ -318,8 +318,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <option value="original">Body 0.7 · 32 steps · JPEG</option>
 </select>
 <button class="ref-btn" id="bothBtn" type="button" style="margin-top:8px">Face + Body LoRA</button>
+<button class="ref-btn" id="nsfwTestBtn" type="button" style="margin-top:8px;background:#2a1a2e;border-color:#a855f7;color:#a855f7">NSFW Test</button>
 <p class="small">This test saves the URL on this device after success and leaves chat settings unchanged.</p>
-<p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly. Face + Body LoRA combines both trained models.</p>
+<p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly. Face + Body LoRA combines both trained models. NSFW Test uses Replicate flux-nsfw with the face LoRA + body trigger word.</p>
 <div class="train-status" id="mergeStatus"></div>
 <style>
 #testPair{display:flex;gap:8px;align-items:start;margin-top:8px}
@@ -331,6 +332,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <figure><figcaption id="standardCaption">Test selfie</figcaption><img id="mergeTestImg" alt="Standard preview" style="display:none"></figure>
 <figure><figcaption>Face LoRA Only</figcaption><img id="faceOnlyImg" alt="Direct face LoRA preview" style="display:none"></figure>
 <figure><figcaption>Face + Body LoRA</figcaption><img id="bothImg" alt="Combined LoRA preview" style="display:none"></figure>
+<figure><figcaption>NSFW Test</figcaption><img id="nsfwTestImg" alt="NSFW test preview" style="display:none"></figure>
 </div><div id="mergeDiagBox" style="display:flex;gap:10px;align-items:center;margin-top:8px"><img id="mergeFaceThumb" alt="Saved face" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none"><div id="mergeDiag" style="font-size:12px;opacity:.8;white-space:pre-line"></div></div>
 <button id="albumOpen" type="button" style="width:100%;margin-top:10px">★ Photo favorites &amp; ratings</button>
 <p style="color:#aaa;font-size:13px">Hold a test result or chat photo to rate it. On desktop, right-click. Reveal blurred photos first.</p>
@@ -2865,6 +2867,7 @@ gid('fillBodyTest').onclick=()=>{gid('mTestPose').value=fullBodyPreset};
 if(test)test.onclick=()=>runComparison(false);
 direct.onclick=()=>runComparison(true);
 gid('bothBtn').onclick=()=>runComparison('both');
+gid('nsfwTestBtn').onclick=()=>runNsfwTest();
 
 }
 const bodyTestKey='selfie.testBodyUrl';
@@ -2947,6 +2950,41 @@ function runComparison(only){
 
 }
 
+function runNsfwTest(){
+  return photoJobs.run('nsfwtest','NSFW Test',async job=>{
+    const btn=gid('nsfwTestBtn'),status=gid('mergeStatus'),preview=gid('nsfwTestImg');
+    const st=m=>{status.textContent=m};
+    btn.disabled=true;
+    preview.style.display='none';preview.removeAttribute('src');
+    try{
+      if(!S.repKey||!S.loraUrl){st('Save your Replicate key and face LoRA URL first.');return}
+      const plan=comparisonInputs();
+      const bodyTrigger=S.loraBodyUrl?', ohwx body proportions':'';
+      const prompt='raw photorealistic iPhone photo of ohwx woman'+bodyTrigger+', '+BODY_SFW+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+plan.desc+', wearing '+plan.clothes+', face visible, looking at camera, natural lighting, amateur photo';
+      st('Generating NSFW with Replicate flux-nsfw...');
+      var r=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'8625175575af3df665d665d2108a9e4e06cacf5c98295297502b52cc9c820b1c',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:28,guidance_scale:3.5,megapixels:'1'}})});
+      if(!r.ok){var err=await r.text().catch(()=>'');throw Error('HTTP '+r.status+': '+err.slice(0,120))}
+      var d=await r.json();
+      var src;
+      if(d.output){
+        var outUrl=Array.isArray(d.output)?d.output[0]:(typeof d.output==='string'?d.output:null);
+        if(outUrl){st('Downloading...');src=await toData(await(await job.fetch(outUrl)).blob())}
+      }
+      if(!src){
+        var getUrl=d.urls&&d.urls.get;
+        if(!getUrl)throw Error('No poll URL');
+        job.check();st('Generating...');
+        src=await repPoll(getUrl,d.id,job);
+      }
+      if(!src)throw Error('No image returned');
+      job.check();job.saving();preview.src=src;preview.style.display='block';job.done();
+      st('Ready · NSFW test · Replicate flux-nsfw · 28 steps');
+    }catch(e){
+      const reason=job.reason||(/^(HTTP |No image)/.test(e.message)?e.message:'NSFW test failed.');
+      job.error=reason;st(reason);
+    }finally{btn.disabled=false}
+  });
+}
 
 function buildUI(){
 var modal=gid('settingsModal');if(!modal)return;
