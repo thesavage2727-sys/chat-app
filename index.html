@@ -4352,7 +4352,7 @@ return result;
    Returns a data URL or null. */
 async function repGenerate(prompt,job,opt){
 // opt is only passed by the everyday selfie route. Every other caller gets the same settings as before.
-var inp={prompt:prompt,hf_lora:S.loraUrl,lora_scale:opt&&opt.scale||1.2,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:28,guidance_scale:3.5,megapixels:'1'};if(!(opt&&opt.noSeed))inp.seed=FACE_SEED;
+var inp={prompt:prompt,hf_lora:S.loraUrl,lora_scale:opt&&opt.scale||1.0,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:28,guidance_scale:3.5,megapixels:'1'};if(!(opt&&opt.noSeed))inp.seed=FACE_SEED;
 if(!S.repKey||!S.loraUrl)return null;
 try{
 var r=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'8625175575af3df665d665d2108a9e4e06cacf5c98295297502b52cc9c820b1c',input:inp})});
@@ -4724,7 +4724,7 @@ function standardPrompt(desc,body,angle,scene){
   var outfit=scene?.outfit||currentOutfit();if(WARDROBE.lingerie.includes(outfit))outfit='casual shirt and jeans';
   // Wording restored from the morning of Dec 22, when everyday selfies kept her face sharp.
   return ['Natural fully clothed iPhone photo of ohwx woman','ohwx body proportions',BODY_SFW,S.charAppear,
-    (scene?.angle||angle||'')+desc,'wearing '+outfit,'face visible, realistic fabric weave, natural skin texture, subtle phone sensor grain, true-to-life exposure, no beauty filter'].filter(Boolean).join(', ');
+    (scene?.angle||angle||'')+desc,'wearing '+outfit,(/mirror/i.test(desc)?'holding a normal full-size smartphone in one hand':/selfie/i.test(desc)?'taken with the front camera, the phone itself is not in the picture, no phone in her hands':''),'face visible, realistic fabric weave, natural skin texture, subtle phone sensor grain, true-to-life exposure, no beauty filter'].filter(Boolean).join(', ');
 }
 /* Venice image-edit helper: sends a reference image + prompt, returns a data URL.
    Used for clothed-only edits. */
@@ -5017,7 +5017,7 @@ function runNsfwTest(){
       const poseDesc=poseSelect&&poseSelect.value?poseSelect.value:'selfie, looking at camera';
       const prompt='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+poseDesc+', natural lighting, amateur photo';
       st('Generating NSFW with Replicate flux-nsfw...');
-      var r=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'8625175575af3df665d665d2108a9e4e06cacf5c98295297502b52cc9c820b1c',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.2,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:28,guidance_scale:3.5,seed:FACE_SEED,megapixels:'1'}})});
+      var r=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'8625175575af3df665d665d2108a9e4e06cacf5c98295297502b52cc9c820b1c',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:28,guidance_scale:3.5,seed:FACE_SEED,megapixels:'1'}})});
       if(!r.ok){var err=await r.text().catch(()=>'');throw Error('HTTP '+r.status+': '+err.slice(0,120))}
       var d=await r.json();
       var src;
