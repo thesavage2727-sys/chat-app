@@ -323,8 +323,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <button type="button" id="fillBodyTest" style="background:none;border:0;color:#64b5ff;padding:10px 0;font-size:14px">Use full-body test pose</button>
 <button class="ref-btn" id="mFaceTest" type="button" style="margin-top:8px">Test selfie</button>
 <button class="ref-btn" id="faceOnlyBtn" type="button" style="margin-top:8px">Face LoRA Only</button>
-<label for="nsfwPoseSelect">NSFW pose</label>
-<select id="nsfwPoseSelect" style="width:100%;padding:10px;border-radius:10px;font-size:16px"></select>
+<label for="nsfwPoseInput">NSFW prompt</label>
+<input type="text" id="nsfwPoseInput" placeholder="e.g. nude on bed, body oil glistening" autocomplete="off" style="width:100%;padding:10px;border-radius:10px;font-size:16px">
 <button class="ref-btn" id="nsfwTestBtn" type="button" style="margin-top:8px;background:#2a1a2e;border-color:#a855f7;color:#a855f7">NSFW Test</button>
 <p class="small">This test saves the URL on this device after success and leaves chat settings unchanged.</p>
 <p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly. NSFW Test uses Replicate flux-nsfw with your trained model.</p>
@@ -4508,17 +4508,7 @@ var POSES_SPICY=[
 {id:'scissors',t:4,p:'lying on bed with legs in scissors position, one leg up high, nude, flexible pose showing everything, looking at camera playfully'}
 ];
 
-// Populate NSFW pose picker
-(function(){
-  var sel=gid('nsfwPoseSelect');
-  if(!sel)return;
-  POSES_SPICY.forEach(function(pose){
-    var opt=document.createElement('option');
-    opt.value=pose.p;
-    opt.textContent=pose.id+(pose.t>1?' (t:'+pose.t+')':'');
-    sel.appendChild(opt);
-  });
-})();
+// POSES_SPICY is used by igSpicyPhoto and gpV for chat generation
 
 gpV=async function(desc,mi2,p,faceless,job){
 if(!S.veniceKey&&!S.repKey&&!S.falKey)return;var mg=mergeOn();
@@ -5011,18 +5001,11 @@ function runNsfwTest(){
     preview.style.display='none';preview.removeAttribute('src');
     try{
       if(!S.repKey||!S.loraUrl){st('Save your Replicate key and face LoRA URL first.');return}
-      const poseSelect=gid('nsfwPoseSelect');
-      const poseDesc=poseSelect&&poseSelect.value?poseSelect.value:'selfie, looking at camera';
-      // Determine tier of selected pose to decide if nude
-      var selIdx=poseSelect?poseSelect.selectedIndex:-1;
-      var poseTier=1;
-      if(selIdx>=0){var poseId=poseSelect.options[selIdx].textContent.replace(/ \(t:\d+\)/,'');var found=POSES_SPICY.find(function(p){return p.id===poseId});if(found)poseTier=found.t}
-      var nsfwTag=poseTier>=3?'nude, naked, no clothing, ':poseTier>=2?'topless, bare breasts, ':'';
-      const prompt=nsfwTag+'photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+poseDesc+', ohwx woman face, face in focus, eye contact, natural lighting';
+      const poseInput=gid('nsfwPoseInput');
+      const poseDesc=poseInput&&poseInput.value.trim()?poseInput.value.trim():'nude selfie, looking at camera';
+      const prompt='photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+poseDesc+', ohwx woman face, face in focus, natural lighting';
       st('Generating NSFW with Replicate flux-nsfw...');
-      var nsfwSeed=poseTier>=2?undefined:FACE_SEED;
       var inp={prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.3,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:40,guidance_scale:3.5,megapixels:'1'};
-      if(nsfwSeed!==undefined)inp.seed=nsfwSeed;
       var r=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'8625175575af3df665d665d2108a9e4e06cacf5c98295297502b52cc9c820b1c',input:inp})});
       if(!r.ok){var err=await r.text().catch(()=>'');throw Error('HTTP '+r.status+': '+err.slice(0,120))}
       var d=await r.json();
@@ -5039,8 +5022,7 @@ function runNsfwTest(){
       }
       if(!src)throw Error('No image returned');
       job.check();job.saving();preview.src=src;preview.style.display='block';job.done();
-      var poseName=poseSelect?poseSelect.options[poseSelect.selectedIndex].textContent:'unknown';
-      st('Ready · NSFW test · pose: '+poseName);
+      st('Ready · NSFW test · '+poseDesc.slice(0,40));
     }catch(e){
       const reason=job.reason||(/^(HTTP |No image)/.test(e.message)?e.message:'NSFW test failed.');
       job.error=reason;st(reason);
