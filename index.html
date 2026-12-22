@@ -307,20 +307,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <button type="button" id="fillBodyTest" style="background:none;border:0;color:#64b5ff;padding:10px 0;font-size:14px">Use full-body test pose</button>
 <button class="ref-btn" id="mFaceTest" type="button" style="margin-top:8px">Test selfie</button>
 <button class="ref-btn" id="faceOnlyBtn" type="button" style="margin-top:8px">Face LoRA Only</button>
-<label for="testBodyPath">Body LoRA URL · test only</label>
-<input type="url" id="testBodyPath" autocomplete="off" spellcheck="false" placeholder="Paste your fal.ai .safetensors link">
-<label for="bodyTestTrigger">Body trigger · match your training settings</label>
-<input id="bodyTestTrigger" type="text" maxlength="64" value="ohwx body" autocapitalize="none" spellcheck="false">
-<label for="bodyTestMode">Combined test · face strength 1.0</label>
-<select id="bodyTestMode" style="width:100%;padding:10px;border-radius:10px;font-size:16px">
-<option value="strength">Body 0.9 · 32 steps · JPEG</option>
-<option value="detail">Body 0.9 · 40 steps · PNG · daylight</option>
-<option value="original">Body 0.7 · 32 steps · JPEG</option>
-</select>
-<button class="ref-btn" id="bothBtn" type="button" style="margin-top:8px">Face + Body LoRA</button>
 <button class="ref-btn" id="nsfwTestBtn" type="button" style="margin-top:8px;background:#2a1a2e;border-color:#a855f7;color:#a855f7">NSFW Test</button>
 <p class="small">This test saves the URL on this device after success and leaves chat settings unchanged.</p>
-<p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly. Face + Body LoRA combines both trained models. NSFW Test uses Replicate flux-nsfw with the face LoRA + body trigger word.</p>
+<p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly. NSFW Test uses Replicate flux-nsfw with your trained model.</p>
 <div class="train-status" id="mergeStatus"></div>
 <style>
 #testPair{display:flex;gap:8px;align-items:start;margin-top:8px}
@@ -331,7 +320,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <div id="testPair">
 <figure><figcaption id="standardCaption">Test selfie</figcaption><img id="mergeTestImg" alt="Standard preview" style="display:none"></figure>
 <figure><figcaption>Face LoRA Only</figcaption><img id="faceOnlyImg" alt="Direct face LoRA preview" style="display:none"></figure>
-<figure><figcaption>Face + Body LoRA</figcaption><img id="bothImg" alt="Combined LoRA preview" style="display:none"></figure>
 <figure><figcaption>NSFW Test</figcaption><img id="nsfwTestImg" alt="NSFW test preview" style="display:none"></figure>
 </div><div id="mergeDiagBox" style="display:flex;gap:10px;align-items:center;margin-top:8px"><img id="mergeFaceThumb" alt="Saved face" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none"><div id="mergeDiag" style="font-size:12px;opacity:.8;white-space:pre-line"></div></div>
 <button id="albumOpen" type="button" style="width:100%;margin-top:10px">★ Photo favorites &amp; ratings</button>
@@ -348,7 +336,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 </details>
 </div>
 <label style="margin-top:14px;border-top:1px solid #333;padding-top:10px">Face LoRA URL</label><input type="text" id="mLoraUrl" autocomplete="off">
-<label>Body LoRA URL</label><input type="text" id="mLoraBodyUrl" placeholder="Optional — trained body LoRA" autocomplete="off">
 <label>Train on Photos</label>
 <input type="file" id="mTrainFiles" accept="image/*" multiple style="display:none">
 <button class="ref-btn" id="mTrainBtn" type="button">Select photos to train</button>
@@ -405,7 +392,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 #photoLog{max-height:25dvh;overflow:auto;margin:8px 0}
 #photoLog div{border-top:1px solid #393941;padding:7px 0;white-space:pre-line}
 #photoBadge{position:fixed;right:12px;top:calc(65px + env(safe-area-inset-top));z-index:2147483645;background:#302146;font-size:13px;max-width:90vw}
-html.maskPhotos :is(.msg.them img,#mergeTestImg,#faceOnlyImg,#bothImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPostImg,#ctPhotos img,#ratingGrid img,#ratingPreview,#ratingReferenceImage):not(.photoShown){filter:blur(22px) brightness(.52)!important;clip-path:inset(0 round 12px);cursor:pointer}
+html.maskPhotos :is(.msg.them img,#mergeTestImg,#faceOnlyImg,#nsfwTestImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPostImg,#ctPhotos img,#ratingGrid img,#ratingPreview,#ratingReferenceImage):not(.photoShown){filter:blur(22px) brightness(.52)!important;clip-path:inset(0 round 12px);cursor:pointer}
 </style>
 <button type="button" hidden id="photoBadge" aria-haspopup="dialog"></button>
 <dialog id="photoDialog" aria-labelledby="photoTitle">
@@ -475,7 +462,7 @@ const photoJobs=(()=>{
   document.addEventListener('visibilitychange',()=>{if(document.hidden)hide()});
   window.addEventListener('pagehide',hide);
   document.addEventListener('click',e=>{
-    if(!mask.checked||!e.target.matches('.msg.them img,#mergeTestImg,#faceOnlyImg,#bothImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPostImg,#ctPhotos img,#ratingGrid img,#ratingPreview,#ratingReferenceImage')||e.target.classList.contains('photoShown'))return;
+    if(!mask.checked||!e.target.matches('.msg.them img,#mergeTestImg,#faceOnlyImg,#nsfwTestImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPostImg,#ctPhotos img,#ratingGrid img,#ratingPreview,#ratingReferenceImage')||e.target.classList.contains('photoShown'))return;
     e.preventDefault();e.stopImmediatePropagation();e.target.classList.add('photoShown');
   },true);
   new MutationObserver(records=>records.forEach(r=>r.target.classList.remove('photoShown')))
@@ -732,10 +719,10 @@ const MADE_FACE='photo of a fictional 24 year old woman (an invented person, not
 const FAL_TRAIN='fal-ai/flux-lora-fast-training';
 const FAL_GEN='fal-ai/flux-lora';
 
-let S={apiKey:'',veniceKey:'',falKey:'',repKey:'',loraUrl:'',loraBodyUrl:'',imgModel:'lustify-sdxl',elKey:'',elVoice:'',charName:'',charPrompt:'',charAppear:'',charRef:'',chatBg:'',model:'deepseek',history:[],memory:'',msgCount:0};
+let S={apiKey:'',veniceKey:'',falKey:'',repKey:'',loraUrl:'',imgModel:'lustify-sdxl',elKey:'',elVoice:'',charName:'',charPrompt:'',charAppear:'',charRef:'',chatBg:'',model:'deepseek',history:[],memory:'',msgCount:0};
 
-function loadKeys(){try{var k=localStorage.getItem(KEYS_STORAGE);if(k){var keys=JSON.parse(k);if(keys.apiKey)S.apiKey=keys.apiKey;if(keys.veniceKey)S.veniceKey=keys.veniceKey;if(keys.falKey)S.falKey=keys.falKey;if(keys.loraUrl)S.loraUrl=keys.loraUrl;if(keys.elKey)S.elKey=keys.elKey;if(keys.elVoice)S.elVoice=keys.elVoice;if(keys.repKey)S.repKey=keys.repKey;if(keys.loraBodyUrl)S.loraBodyUrl=keys.loraBodyUrl;if(keys.giphyKey)S.giphyKey=keys.giphyKey;if(!S.elVoice||S.elVoice.trim()==='wDLC27KqHKaIUVFUNm4X'){S.elVoice='L4ILeZ6hcjuPhXi29GJ6';try{keys.elVoice=S.elVoice;localStorage.setItem(KEYS_STORAGE,JSON.stringify(keys))}catch(x){}}if(keys.serverUrl)S.serverUrl=keys.serverUrl;if(keys.pushToken)S.pushToken=keys.pushToken}}catch(e){}}
-function saveKeys(){try{localStorage.setItem(KEYS_STORAGE,JSON.stringify({apiKey:S.apiKey,veniceKey:S.veniceKey,falKey:S.falKey,repKey:S.repKey,loraUrl:S.loraUrl,loraBodyUrl:S.loraBodyUrl,elKey:S.elKey,elVoice:S.elVoice,giphyKey:S.giphyKey,serverUrl:S.serverUrl,pushToken:S.pushToken}))}catch(e){}}
+function loadKeys(){try{var k=localStorage.getItem(KEYS_STORAGE);if(k){var keys=JSON.parse(k);if(keys.apiKey)S.apiKey=keys.apiKey;if(keys.veniceKey)S.veniceKey=keys.veniceKey;if(keys.falKey)S.falKey=keys.falKey;if(keys.loraUrl)S.loraUrl=keys.loraUrl;if(keys.elKey)S.elKey=keys.elKey;if(keys.elVoice)S.elVoice=keys.elVoice;if(keys.repKey)S.repKey=keys.repKey;if(keys.giphyKey)S.giphyKey=keys.giphyKey;if(!S.elVoice||S.elVoice.trim()==='wDLC27KqHKaIUVFUNm4X'){S.elVoice='L4ILeZ6hcjuPhXi29GJ6';try{keys.elVoice=S.elVoice;localStorage.setItem(KEYS_STORAGE,JSON.stringify(keys))}catch(x){}}if(keys.serverUrl)S.serverUrl=keys.serverUrl;if(keys.pushToken)S.pushToken=keys.pushToken}}catch(e){}}
+function saveKeys(){try{localStorage.setItem(KEYS_STORAGE,JSON.stringify({apiKey:S.apiKey,veniceKey:S.veniceKey,falKey:S.falKey,repKey:S.repKey,loraUrl:S.loraUrl,elKey:S.elKey,elVoice:S.elVoice,giphyKey:S.giphyKey,serverUrl:S.serverUrl,pushToken:S.pushToken}))}catch(e){}}
 function loadChar(){try{var c=localStorage.getItem(CHAR_STORAGE);if(c){var ch=JSON.parse(c);if(ch.charName)S.charName=ch.charName;if(ch.charPrompt)S.charPrompt=ch.charPrompt;if(ch.charAppear)S.charAppear=ch.charAppear;if(ch.charRef)S.charRef=ch.charRef;if(ch.chatBg)S.chatBg=ch.chatBg}}catch(e){}}
 function saveChar(){try{localStorage.setItem(CHAR_STORAGE,JSON.stringify({charName:S.charName,charPrompt:S.charPrompt,charAppear:S.charAppear,charRef:S.charRef,chatBg:S.chatBg}))}catch(e){}}
 
@@ -1157,10 +1144,10 @@ function uml(){updStatus()}
 
 document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.onclick=function(){document.querySelectorAll('#chatModelToggle button').forEach(function(x){x.classList.remove('active')});b.classList.add('active');S.model=b.dataset.model;uml();save()}});
 
-$('settingsBtn').onclick=function(){closeLevel();$('closeInfo').textContent=(S.facts?'She remembers '+S.facts.him.length+' things about you \u2022 ':'')+'Closeness: '+Math.round(S.close)+'/100 \u2022 '+closeLevel()+(S.life&&S.life.items?' \u2022 Her life today: '+S.life.items.join(' / '):'');$('mServer').value=S.serverUrl||'';$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mRepKey').value=S.repKey||'';$('mLoraUrl').value=S.loraUrl;$('mLoraBodyUrl').value=S.loraBodyUrl||'';$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mAppear').value=S.charAppear;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
+$('settingsBtn').onclick=function(){closeLevel();$('closeInfo').textContent=(S.facts?'She remembers '+S.facts.him.length+' things about you \u2022 ':'')+'Closeness: '+Math.round(S.close)+'/100 \u2022 '+closeLevel()+(S.life&&S.life.items?' \u2022 Her life today: '+S.life.items.join(' / '):'');$('mServer').value=S.serverUrl||'';$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mRepKey').value=S.repKey||'';$('mLoraUrl').value=S.loraUrl;$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mAppear').value=S.charAppear;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
 $('mCancel').onclick=function(){$('settingsModal').classList.remove('show')};
 $('settingsModal').onclick=function(e){if(e.target===$('settingsModal'))$('settingsModal').classList.remove('show')};
-$('mSave').onclick=function(){S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');S.apiKey=$('mApiKey').value.trim();S.veniceKey=$('mVeniceKey').value.trim();S.falKey=$('mFalKey').value.trim();S.repKey=$('mRepKey').value.trim();S.loraUrl=$('mLoraUrl').value.trim();S.loraBodyUrl=$('mLoraBodyUrl').value.trim();S.imgModel=$('mImgModel').value;S.elKey=$('mElKey').value.trim();S.elVoice=$('mElVoice').value.trim();S.charName=$('mName').value.trim();S.charPrompt=$('mPrompt').value.trim();S.charAppear=$('mAppear').value.trim();$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();save();$('settingsModal').classList.remove('show')};
+$('mSave').onclick=function(){S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');S.apiKey=$('mApiKey').value.trim();S.veniceKey=$('mVeniceKey').value.trim();S.falKey=$('mFalKey').value.trim();S.repKey=$('mRepKey').value.trim();S.loraUrl=$('mLoraUrl').value.trim();S.imgModel=$('mImgModel').value;S.elKey=$('mElKey').value.trim();S.elVoice=$('mElVoice').value.trim();S.charName=$('mName').value.trim();S.charPrompt=$('mPrompt').value.trim();S.charAppear=$('mAppear').value.trim();$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();save();$('settingsModal').classList.remove('show')};
 $('clearChat').onclick=function(){if(confirm('Clear chat? Memory will be kept.')){updateMemory().then(function(){S.history=[];S.msgCount=0;save();if(db)dbClear().catch(function(){});render();$('settingsModal').classList.remove('show')}).catch(function(){S.history=[];S.msgCount=0;save();if(db)dbClear().catch(function(){});render();$('settingsModal').classList.remove('show')})}};
 $('clearMemory').onclick=function(){if(confirm('Erase all memory? She will forget everything.')){S.memory='';delete S.bond;delete S.emo;delete S.emoLog;delete S.goalSteps;S.history=[];S.msgCount=0;save();if(db)dbClear().catch(function(){});render();$('settingsModal').classList.remove('show')}};
 
@@ -1604,7 +1591,7 @@ function mapNote(){var m=S.cityMap;if(!m||!m.list||!m.list.length){return S.plac
 function igUser(){return '@'+(S.charName||'her').toLowerCase().replace(/[^a-z]/g,'')+'.k'}
 function igImage(scene,selfie){
   return photoJobs.run('feed:'+selfie+':'+scene,'Feed photo',async job=>{
-var key='ig_'+Date.now();var du=null;if(selfie&&S.falKey&&S.loraUrl){try{var r=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:'raw photorealistic iPhone photo of ohwx woman, '+(S.loraBodyUrl?'ohwx body proportions, ':'')+'fully clothed, wearing '+currentOutfit()+', '+scene.slice(0,250)+', instagram post, natural light, non-sexual, ohwx woman face, not anime',loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});var d=await r.json();if(d.images&&d.images[0]&&!(d.has_nsfw_concepts&&d.has_nsfw_concepts[0])){var b=await (await job.fetch(d.images[0].url)).blob();du=await new Promise(function(res){var fr=new FileReader();fr.onload=function(e){res(e.target.result)};fr.readAsDataURL(b)})}}catch(e){}}if(!du&&S.veniceKey){try{var r2=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'flux-2-max',prompt:'aesthetic instagram photo, no people, '+scene.slice(0,300)+(S.weather?', '+S.weather.desc:'')+', natural light, iPhone photo'})});var d2=await r2.json();if(d2.images&&d2.images[0])du='data:image/jpeg;base64,'+d2.images[0]}catch(e){}}if(!du)return null;job.saving();if(!db)await openDB();await dbPut('images',key,du);job.done();return key;
+var key='ig_'+Date.now();var du=null;if(selfie&&S.falKey&&S.loraUrl){try{var r=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:'raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, fully clothed, wearing '+currentOutfit()+', '+scene.slice(0,250)+', instagram post, natural light, non-sexual, ohwx woman face, not anime',loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});var d=await r.json();if(d.images&&d.images[0]&&!(d.has_nsfw_concepts&&d.has_nsfw_concepts[0])){var b=await (await job.fetch(d.images[0].url)).blob();du=await new Promise(function(res){var fr=new FileReader();fr.onload=function(e){res(e.target.result)};fr.readAsDataURL(b)})}}catch(e){}}if(!du&&S.veniceKey){try{var r2=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'flux-2-max',prompt:'aesthetic instagram photo, no people, '+scene.slice(0,300)+(S.weather?', '+S.weather.desc:'')+', natural light, iPhone photo'})});var d2=await r2.json();if(d2.images&&d2.images[0])du='data:image/jpeg;base64,'+d2.images[0]}catch(e){}}if(!du)return null;job.saving();if(!db)await openDB();await dbPut('images',key,du);job.done();return key;
   });
 }
 async function igTick(force){if(!S.apiKey)return;S.ig=S.ig||{posts:[],stories:[]};var now=Date.now(),hr=new Date().getHours();if(!force&&(hr<9||hr>=23))return;if(!force&&S.ig.lastCheck&&now-S.ig.lastCheck<3600000)return;S.ig.lastCheck=now;S.ig.stories=(S.ig.stories||[]).filter(function(s){return now-s.t<864e5});var lastPost=S.ig.posts.length?S.ig.posts[0].t:0,lastStory=S.ig.stories.length?S.ig.stories[S.ig.stories.length-1].t:0;var kind=null;if(force==='post'||(!force&&now-lastPost>36*3600000&&Math.random()<0.5))kind='post';else if(force==='story'||(!force&&S.ig.stories.length<3&&now-lastStory>3*3600000&&Math.random()<0.35))kind='story';if(!kind){save();return}
@@ -1735,7 +1722,7 @@ function friendForwardNote(){if(!S.innerCircle||Math.random()>0.06)return '';var
 
 var BODY_DESC='petite adult build, slender arms and legs, narrow waist, full naturally low-set bust, rounded hips, warm golden tan with freckles on exposed arms, extremely large heavy natural breasts, oversized round chest, tiny waist, flat stomach, slim hips, small frame with disproportionately huge breasts';
 var BODY_SFW='Petite adult build, slender arms and legs, narrow waist, full naturally low-set bust, rounded hips, warm golden tan with freckles on exposed arms';
-function buildLoras(){var arr=[{path:S.loraUrl,scale:1.0}];if(S.loraBodyUrl)arr.push({path:S.loraBodyUrl,scale:0.85});return arr}
+function buildLoras(){return [{path:S.loraUrl,scale:1.0}]}
 function isScenePic(desc){return !/\b(selfie|me|my face|myself|mirror|wearing|outfit|pose|posing|face|smile|smiling|hair|makeup|in bed|lying|laying|sitting|standing|holding up|cheesing|pout)\b/i.test(desc)&&/\b(food|plate|container|bowl|cup|drink|coffee|boba|pizza|burger|fries|chicken|tacos?|sushi|dessert|view|sunset|sky|car|street|store|shelf|cat|dog|pet|room|desk|table|book|screen|tv|parking|campus|class|work)\b/i.test(desc)}
 // --- pull recent chat context into photo prompts (AI-powered) ---
 var _photoContextCache={text:'',at:0,index:-1};
@@ -1832,7 +1819,7 @@ if(!sceneActive&&regular?.enabled())return regular(desc,mi2,job);
 desc=desc+', '+t.outfit+', '+(t.place==='home'?'at home':'at '+t.place);
 var p=desc;if(S.charAppear){p=S.charAppear.slice(0,500)+', '+desc.slice(0,300)+', selfie, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting'}else{p='photo of person, '+desc.slice(0,500)+', selfie'}p=p.slice(0,1400);if(sceneActive&&S.veniceKey){var chatCtx=await recentPhotoContext(mi2);var sp=BODY_DESC+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+chatCtx+', setting matches: '+currentOutfit()+', amateur iPhone photo, faceless, cropped at the chin, head out of frame, no face visible, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting';if(S.madeFace!==false){var mf=MADE_FACE+', '+BODY_DESC+', '+desc.slice(0,300)+chatCtx+', setting matches: '+currentOutfit()+', amateur iPhone photo, face visible, natural head size, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting';return gpV(desc,mi2,mf.slice(0,1400),false,job)}return gpV(desc,mi2,sp.slice(0,1400),true,job)}
 
-if(S.falKey&&S.loraUrl){try{var chatState=await selfieDetails(mi2,desc);if(chatState)chatState=', '+chatState;var sceneInfo=photoScene(desc,mi2);var bodyTxt=', wearing '+(sceneInfo?sceneInfo.outfit:currentOutfit());var SELFIE_FRAMES=['arm\'s-length selfie, phone held out at arm\'s length, head, shoulders and upper body in frame','high-angle selfie, phone held slightly above her, looking up into the lens, head and shoulders in frame','casual selfie from a little further back, head to waist in frame','mirror selfie, phone in hand, waist up in frame'];var frame=/mirror/i.test(desc)?SELFIE_FRAMES[3]:SELFIE_FRAMES[Math.floor(Math.random()*3)];var pose=everydayPose(desc);var fp='raw photorealistic iPhone photo of ohwx woman, '+(S.loraBodyUrl?'ohwx body proportions, ':'')+BODY_SFW+', '+frame+', looking directly into the camera lens, eye contact with the viewer, face fully visible, '+pose+desc.slice(0,300)+chatState+bodyTxt+(sceneInfo?', '+sceneInfo.angle:'')+', casual, ohwx woman face, not a close-up, natural head size, natural camera distance, realistic skin texture, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting, not anime, not illustration';var body={prompt:fp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'};var r=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(body)});var d=await r.json();if(d.has_nsfw_concepts&&d.has_nsfw_concepts[0]){job.error='Provider declined image';return}if(d.images&&d.images[0]&&d.images[0].url){var ir=await job.fetch(d.images[0].url);var ib=await ir.blob();var du=await new Promise(function(resolve,reject){var fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=reject;fr.readAsDataURL(ib)});job.saving();photoRatings.tag(du,pose);await storeChatPhoto(job,du);job.done();}else if(!(d.has_nsfw_concepts&&d.has_nsfw_concepts[0])){photoFailed(job,errText(d.detail||d.error||d).slice(0,140))}}catch(e){job.check();photoFailed(job,e.message)}}else{return gpV(desc,mi2,p,false,job)}}
+if(S.falKey&&S.loraUrl){try{var chatState=await selfieDetails(mi2,desc);if(chatState)chatState=', '+chatState;var sceneInfo=photoScene(desc,mi2);var bodyTxt=', wearing '+(sceneInfo?sceneInfo.outfit:currentOutfit());var SELFIE_FRAMES=['arm\'s-length selfie, phone held out at arm\'s length, head, shoulders and upper body in frame','high-angle selfie, phone held slightly above her, looking up into the lens, head and shoulders in frame','casual selfie from a little further back, head to waist in frame','mirror selfie, phone in hand, waist up in frame'];var frame=/mirror/i.test(desc)?SELFIE_FRAMES[3]:SELFIE_FRAMES[Math.floor(Math.random()*3)];var pose=everydayPose(desc);var fp='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+frame+', looking directly into the camera lens, eye contact with the viewer, face fully visible, '+pose+desc.slice(0,300)+chatState+bodyTxt+(sceneInfo?', '+sceneInfo.angle:'')+', casual, ohwx woman face, not a close-up, natural head size, natural camera distance, realistic skin texture, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting, not anime, not illustration';var body={prompt:fp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'};var r=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(body)});var d=await r.json();if(d.has_nsfw_concepts&&d.has_nsfw_concepts[0]){job.error='Provider declined image';return}if(d.images&&d.images[0]&&d.images[0].url){var ir=await job.fetch(d.images[0].url);var ib=await ir.blob();var du=await new Promise(function(resolve,reject){var fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=reject;fr.readAsDataURL(ib)});job.saving();photoRatings.tag(du,pose);await storeChatPhoto(job,du);job.done();}else if(!(d.has_nsfw_concepts&&d.has_nsfw_concepts[0])){photoFailed(job,errText(d.detail||d.error||d).slice(0,140))}}catch(e){job.check();photoFailed(job,e.message)}}else{return gpV(desc,mi2,p,false,job)}}
 
 function cropTop(src,frac){return new Promise(function(res){var im=new Image();im.onload=function(){var c=document.createElement('canvas'),top=Math.round(im.height*frac);c.width=im.width;c.height=im.height-top;c.getContext('2d').drawImage(im,0,top,im.width,c.height,0,0,im.width,c.height);res(c.toDataURL('image/jpeg',0.9))};im.onerror=function(){res(src)};im.src=src})}
 var gpV; // Assigned by the provider setup below.
@@ -2492,7 +2479,7 @@ if(S._lastPoses.length>4)S._lastPoses.shift();
 
 // ── Primary path: LoRA text-to-image ──
 var mirrorHint=pickedPose?pickedPose.p:'selfie, looking at camera';
-var lp='raw photorealistic iPhone photo of ohwx woman, '+(S.loraBodyUrl?'ohwx body proportions, ':'')+BODY_SFW+', face visible, looking at camera, head in frame, '+mirrorHint+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', wearing '+sfwOutfit+', amateur iPhone photo, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
+var lp='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', face visible, looking at camera, head in frame, '+mirrorHint+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', wearing '+sfwOutfit+', amateur iPhone photo, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
 
 if(S.falKey){
 try{
@@ -2606,7 +2593,7 @@ var regular=standardOptions();
 function standardPrompt(desc,body,angle,scene){
   var shape=body?'Petite adult build, slender arms and legs, narrow waist, full naturally low-set bust, rounded hips, warm golden tan with freckles on exposed arms.':BODY_SFW;
   var outfit=scene?.outfit||currentOutfit();if(WARDROBE.lingerie.includes(outfit))outfit='casual shirt and jeans';
-  return ['Natural fully clothed iPhone photo of ohwx woman',(S.loraBodyUrl?'ohwx body proportions':''),shape,S.charAppear,
+  return ['Natural fully clothed iPhone photo of ohwx woman','ohwx body proportions',shape,S.charAppear,
     (scene?.angle||angle)+desc,'wearing '+outfit,'face visible, realistic fabric weave, natural skin texture, subtle phone sensor grain, true-to-life exposure, no beauty filter'].filter(Boolean).join(', ');
 }
 /* Venice image-edit helper: sends a reference image + prompt, returns a data URL.
@@ -2686,7 +2673,7 @@ async function facePortrait(model,job,refresh=false){
   if(cached){showPortrait(cached);return cached.src}
   showPortrait(null);
   const src=await falPhoto(FAL_GEN,{
-    prompt:'Natural photo of ohwx woman, one adult, front facing headshot, centered unobstructed face, neutral expression, soft even lighting, plain background, crew neck shirt',
+    prompt:'Natural photo of ohwx woman, ohwx body proportions, one adult, front facing headshot, centered unobstructed face, neutral expression, soft even lighting, plain background, crew neck shirt',
     loras:[{path:model,scale:1}],image_size:'square_hd',num_inference_steps:32,
     guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'
   },job);
@@ -2851,7 +2838,7 @@ job.saving();
 localStorage.setItem('merge_face',du);mergeDiag();
 st('LoRA face saved for merging. Tap Test selfie.');
 job.done();
-comparisonPlan=null;gid('standardCaption').textContent='Face portrait';gid('faceOnlyImg').removeAttribute('src');gid('bothImg').removeAttribute('src');var prev=gid('mergeTestImg');if(prev){prev.src=du;prev.style.display='block'}
+comparisonPlan=null;gid('standardCaption').textContent='Face portrait';gid('faceOnlyImg').removeAttribute('src');var prev=gid('mergeTestImg');if(prev){prev.src=du;prev.style.display='block'}
 
 }catch(e){st('Error: '+e.message)}
 });
@@ -2866,28 +2853,9 @@ const direct=gid('faceOnlyBtn');
 gid('fillBodyTest').onclick=()=>{gid('mTestPose').value=fullBodyPreset};
 if(test)test.onclick=()=>runComparison(false);
 direct.onclick=()=>runComparison(true);
-gid('bothBtn').onclick=()=>runComparison('both');
 gid('nsfwTestBtn').onclick=()=>runNsfwTest();
 
 }
-const bodyTestKey='selfie.testBodyUrl';
-function validTestBody(value){
-  return /^https:\/\/(?:[a-z0-9-]+\.)*fal\.media\/[A-Za-z0-9_./-]+\.safetensors$/i.test(value);
-}
-function loadBodyTest(){
-  const input=gid('testBodyPath');
-  const candidate=new URLSearchParams(location.hash.slice(1)).get('testBody');
-  if(candidate&&validTestBody(candidate)){
-    input.value=candidate;
-    try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
-  }else if(!input.value){
-    try{input.value=localStorage.getItem(bodyTestKey)||''}catch{}
-    if(!input.value&&validTestBody(S.loraBodyUrl))input.value=S.loraBodyUrl;
-  }
-  input.oninput=()=>gid('bothImg').removeAttribute('src');
-}
-loadBodyTest();
-window.addEventListener('hashchange',loadBodyTest);
 let comparisonPlan=null;
 function comparisonInputs(){
   const field=gid('mTestPose'),model=portraitModel();
@@ -2895,7 +2863,7 @@ function comparisonInputs(){
   if(!desc){var scenes=['smiling selfie at a coffee shop with a latte','selfie walking through a park','mirror selfie at home','selfie on the couch at home','selfie outside on campus','selfie in the kitchen','selfie in the car before driving'];desc=scenes[Math.floor(Math.random()*scenes.length)]}
   field.value=desc;
   if(comparisonPlan?.desc===desc&&comparisonPlan.model===model)return comparisonPlan;
-  for(const id of ['mergeTestImg','faceOnlyImg','bothImg']){
+  for(const id of ['mergeTestImg','faceOnlyImg']){
     const im=gid(id);im.style.display='none';im.removeAttribute('src');
   }
   const full=desc===fullBodyPreset;
@@ -2906,46 +2874,33 @@ function comparisonInputs(){
   return comparisonPlan={desc,model,angle,scene,clothes};
 }
 function runComparison(only){
-  const both=only==='both';
-  return photoJobs.run('merge',both?'Face + Body LoRA':only?'Face LoRA Only':'Test selfie',async job=>{
+  return photoJobs.run('merge',only?'Face LoRA Only':'Test selfie',async job=>{
     const test=gid('mFaceTest'),direct=gid('faceOnlyBtn'),status=gid('mergeStatus');
     const peer=only?test:direct;
     peer.disabled=true;
-    const combined=gid('bothBtn'),field=gid('testBodyPath');
-    const mode=gid('bodyTestMode'),token=gid('bodyTestTrigger');
-    const detail=both&&mode.value==='detail',weight=mode.value==='original' ? 0.7 : 0.9;
-    const trigger=token.value.trim();
-    combined.disabled=field.disabled=mode.disabled=token.disabled=true;
-    const path=field.value.trim();
     try{
       if(only&&(!S.falKey||!portraitModel())){st('Save your fal.ai key and face LoRA URL first.');return}
-      if(both&&!validTestBody(path)){st('Paste a fal.media .safetensors URL in the test field.');return}
-      if(both&&path===portraitModel()){st('Choose a different model for the body.');return}
       const plan=comparisonInputs();
       gid('standardCaption').textContent='Test selfie';
       if(!only)return await standardPhoto(plan.desc,undefined,job,{button:test,preview:gid('mergeTestImg'),status,plan});
       direct.disabled=true;
-      const preview=gid(both?'bothImg':'faceOnlyImg');
+      const preview=gid('faceOnlyImg');
       preview.style.display='none';preview.removeAttribute('src');
-      st(both?'Generating with both LoRAs…':'Generating with the face LoRA only…');
-      const prompt=['Natural phone photo of one fully clothed adult ohwx woman, entire face visible, realistic skin texture, '+(detail?'natural daylight':'natural lighting'),
+      st('Generating with trained model…');
+      const prompt=['Natural phone photo of one fully clothed adult ohwx woman, ohwx body proportions, entire face visible, realistic skin texture, natural lighting',
         plan.scene?.angle||plan.angle,plan.desc,'Wearing '+plan.clothes].filter(Boolean).join('. ');
       const loras=[{path:plan.model,scale:1}];
-      if(both)loras.push({path,scale:detail?weight:0.65});
-      const src=await falPhoto(FAL_GEN,{prompt:both&&trigger?prompt.replace('ohwx woman',()=> 'ohwx woman with '+trigger+' proportions'):prompt,loras,
-        image_size:'portrait_4_3',num_inference_steps:both?40:detail?40:32,guidance_scale:both?4.0:3.5,seed:FACE_SEED,
-        enable_safety_checker:true,output_format:both||detail?'png':'jpeg'},job);
+      const src=await falPhoto(FAL_GEN,{prompt:prompt,loras,
+        image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,
+        enable_safety_checker:true,output_format:'jpeg'},job);
       await formImage(src);job.check();
       if(plan.model!==portraitModel())throw Error('Face model changed. Try again.');
       job.saving();preview.src=src;preview.style.display='block';job.done();
-      if(both){
-        try{localStorage.setItem(bodyTestKey,path)}catch{st('Ready · Body URL could not be saved.');return}
-      }
-      st(both?'Ready · Face 1.0 + Body '+(detail?weight:0.65)+' · 40 steps · PNG · guidance 4.0':'Ready · Face LoRA only');
+      st('Ready · Trained model');
     }catch(e){
       const reason=job.reason||(/^(HTTP |Provider declined|Face model changed|No image returned)/.test(e.message)?e.message:'Could not generate or load the preview.');
       job.error=reason;st(reason);
-    }finally{test.disabled=false;direct.disabled=false;combined.disabled=field.disabled=mode.disabled=token.disabled=false}
+    }finally{test.disabled=false;direct.disabled=false}
   });
 
 }
@@ -2959,8 +2914,7 @@ function runNsfwTest(){
     try{
       if(!S.repKey||!S.loraUrl){st('Save your Replicate key and face LoRA URL first.');return}
       const plan=comparisonInputs();
-      const bodyTrigger=S.loraBodyUrl?', ohwx body proportions':'';
-      const prompt='raw photorealistic iPhone photo of ohwx woman'+bodyTrigger+', '+BODY_SFW+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+plan.desc+', wearing '+plan.clothes+', face visible, looking at camera, natural lighting, amateur photo';
+      const prompt='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+plan.desc+', wearing '+plan.clothes+', face visible, looking at camera, natural lighting, amateur photo';
       st('Generating NSFW with Replicate flux-nsfw...');
       var r=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'8625175575af3df665d665d2108a9e4e06cacf5c98295297502b52cc9c820b1c',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:28,guidance_scale:3.5,megapixels:'1'}})});
       if(!r.ok){var err=await r.text().catch(()=>'');throw Error('HTTP '+r.status+': '+err.slice(0,120))}
@@ -3018,7 +2972,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #scoreList button[aria-pressed=true]{background:#007aff;color:white}
 #ratingShelf p,#ratePhoto p{font-size:13px;line-height:1.45;color:#c7c7cc}
 #ratingShelf output,#ratePhoto output{display:block;font-size:14px;margin:10px 0}
-:is(#mergeTestImg,#faceOnlyImg,#bothImg,#regularPreview,#testImg,.msg.them img){-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+:is(#mergeTestImg,#faceOnlyImg,#nsfwTestImg,#regularPreview,#testImg,.msg.them img){-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 #ratePhoto .comparePair{display:flex;gap:10px;margin:8px 0}
 .comparePair figure{flex:1;min-width:0;margin:0;text-align:center;font-size:12px;color:#aaa}
 #ratePhoto .comparePair img{width:100%;height:clamp(130px,28dvh,275px);object-fit:contain;background:#101012;border-radius:12px}
@@ -3054,7 +3008,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script>
 const photoRatings=(()=>{
  const id=x=>document.getElementById(x),shelf=id('ratingShelf'),sheet=id('ratePhoto'),grid=id('ratingGrid');
- const ratings=['Bad','Okay','Good','Amazing'],weights=[-2,0,1,3],selector='#mergeTestImg,#faceOnlyImg,#bothImg,#regularPreview,#testImg,.msg.them img';
+ const ratings=['Bad','Okay','Good','Amazing'],weights=[-2,0,1,3],selector='#mergeTestImg,#faceOnlyImg,#nsfwTestImg,#regularPreview,#testImg,.msg.them img';
  const info=new Map(),scores=new Map();
  let current,opening,version=0,busy=false;
  function database(){
@@ -3269,7 +3223,7 @@ const photoRatings=(()=>{
  }
  function show(img){
    cancel();suppress=Date.now()+800;
-   start(img.src,({mergeTestImg:'Merge test',faceOnlyImg:'Face LoRA Only',bothImg:'Face + Body LoRA',regularPreview:'Standard photo',testImg:'Portrait test'})[img.id]||'Chat image')
+   start(img.src,({mergeTestImg:'Merge test',faceOnlyImg:'Face LoRA Only',nsfwTestImg:'NSFW Test',regularPreview:'Standard photo',testImg:'Portrait test'})[img.id]||'Chat image')
  }
  document.addEventListener('pointerdown',e=>{
    cancel();const img=target(e);if(!img||!e.isPrimary||e.button!==0)return;
