@@ -2909,8 +2909,18 @@ function igSpicyPhoto(){
       'wearing only an oversized button-up shirt fully unbuttoned, nothing underneath, morning light',
       'in the shower, water running down body, glass door slightly steamed, looking at camera',
       'bent over bathroom counter in just underwear, no top, doing makeup, mirror reflection shows everything'];
-    var scene=scenes[Math.floor(Math.random()*scenes.length)];
-    var prompt='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+scene+', intimate selfie, natural lighting, amateur phone photo, soft warm tones';
+    // Track used scenes so she never repeats until all are used
+    S.ig=S.ig||{};S.ig.usedSpicy=S.ig.usedSpicy||[];
+    var available=scenes.filter(function(s){return S.ig.usedSpicy.indexOf(s)<0});
+    if(!available.length){S.ig.usedSpicy=[];available=scenes} // reset when all used
+    var scene=available[Math.floor(Math.random()*available.length)];
+    S.ig.usedSpicy.push(scene);save();
+    // Add random variation so even the same scene type looks different
+    var angles=['from slightly above','at eye level','from below looking up','angled to the side','straight on'];
+    var moods=['shy and blushing','confident and bold','playful and teasing','sleepy and cozy','caught off guard, candid'];
+    var angle=angles[Math.floor(Math.random()*angles.length)];
+    var mood=moods[Math.floor(Math.random()*moods.length)];
+    var prompt='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+scene+', '+angle+', '+mood+', intimate selfie, natural lighting, amateur phone photo, soft warm tones';
     var du=await repGenerate(prompt,job);
     if(!du)return null;
     job.saving();if(!db)await openDB();await dbPut('images',key,du);job.done();return key;
