@@ -4350,10 +4350,12 @@ return result;
 
 /* Shared Replicate generation: uses juergengunz/flux-nsfw with the trained LoRA.
    Returns a data URL or null. */
-async function repGenerate(prompt,job){
+async function repGenerate(prompt,job,opt){
+// opt is only passed by the everyday selfie route. Every other caller gets the same settings as before.
+var inp={prompt:prompt,hf_lora:S.loraUrl,lora_scale:opt&&opt.scale||1.2,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:28,guidance_scale:3.5,megapixels:'1'};if(!(opt&&opt.noSeed))inp.seed=FACE_SEED;
 if(!S.repKey||!S.loraUrl)return null;
 try{
-var r=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'8625175575af3df665d665d2108a9e4e06cacf5c98295297502b52cc9c820b1c',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.2,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:28,guidance_scale:3.5,seed:FACE_SEED,megapixels:'1'}})});
+var r=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'8625175575af3df665d665d2108a9e4e06cacf5c98295297502b52cc9c820b1c',input:inp})});
 if(!r.ok){var err=await r.text().catch(function(){return''});return null}
 var d=await r.json();
 if(d.output){
@@ -4720,10 +4722,9 @@ var regular=standardOptions();
 
 function standardPrompt(desc,body,angle,scene){
   var outfit=scene?.outfit||currentOutfit();if(WARDROBE.lingerie.includes(outfit))outfit='casual shirt and jeans';
-  return ['raw photorealistic iPhone photo of ohwx woman, ohwx body proportions',BODY_SFW,
-    (S.charAppear?S.charAppear.slice(0,200):''),
-    (scene?.angle||angle),desc,'wearing '+outfit,
-    'face visible, looking at camera, natural lighting, amateur photo'].filter(Boolean).join(', ');
+  // Wording restored from the morning of Dec 22, when everyday selfies kept her face sharp.
+  return ['Natural fully clothed iPhone photo of ohwx woman','ohwx body proportions',BODY_SFW,S.charAppear,
+    (scene?.angle||angle||'')+desc,'wearing '+outfit,'face visible, realistic fabric weave, natural skin texture, subtle phone sensor grain, true-to-life exposure, no beauty filter'].filter(Boolean).join(', ');
 }
 /* Venice image-edit helper: sends a reference image + prompt, returns a data URL.
    Used for clothed-only edits. */
@@ -4874,7 +4875,7 @@ async function standardPhoto(desc,index,job,ui){
         WARDROBE.lingerie.includes(outfit)?'casual shirt and jeans':outfit;
       phase='Generation';show('Generating via Replicate');
       const prompt=standardPrompt(fullDesc,false,angle,scene);
-      du=await repGenerate(prompt,job);
+      du=await repGenerate(prompt,job,{scale:1.0,noSeed:true});
       if(!du)throw Error('No image returned.');
       provider='Replicate flux-nsfw';face='Trained LoRA';shape='LoRA proportions';merge='No face swap';
     }
@@ -4919,7 +4920,7 @@ gid('regularTest').onclick=function(){
 };
 window.standardChatPhoto=standardPhoto;
 // Lets her Instagram use the same selfie prompt builder and generator as chat. Nothing in this block changes.
-window.igSelfiePhoto=function(desc,angle,job,scene){return repGenerate(standardPrompt(desc,false,angle,scene||null),job)};
+window.igSelfiePhoto=function(desc,angle,job,scene){return repGenerate(standardPrompt(desc,false,angle,scene||null),job,{scale:1.0,noSeed:true})};
 window.standardChatPhoto.enabled=()=>!!portraitModel()||regular.regularChat?.checked;
 
 
