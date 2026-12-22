@@ -2972,23 +2972,26 @@ if(!kontextUrl)throw Error('No Kontext image returned');
 var baseImage;
 if(!kontextUrl.startsWith('data:image/')){baseImage=await toData(await(await job.fetch(kontextUrl)).blob())}else{baseImage=kontextUrl}
 var testBase=new Image();testBase.src=baseImage;await testBase.decode();
-// Step 2: Face swap using fal.ai Easel (better quality than Replicate inswapper)
+// Step 2: Face swap using fal.ai Easel
 var savedFace=localStorage.getItem('merge_face');
+var faceSwapped=false;
 if(savedFace&&S.falKey){
-message('Step 2/3: Swapping face via fal.ai...');
+message('Step 2/3: Swapping face via fal.ai Easel...');
 try{
-var swapRes=await job.fetch('https://fal.run/easel-ai/advanced-face-swap',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({face_image_0:savedFace,gender_0:'female',target_image:baseImage,workflow_type:'target_hair',upscale:false})});
-if(!swapRes.ok)throw Error('Face swap HTTP '+swapRes.status);
+var swapBody={face_image_0:savedFace,gender_0:'female',target_image:baseImage,workflow_type:'target_hair',upscale:false};
+var swapRes=await job.fetch('https://fal.run/easel-ai/advanced-face-swap',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(swapBody)});
+if(!swapRes.ok){var swapErrTxt=await swapRes.text().catch(function(){return''});throw Error('HTTP '+swapRes.status+': '+swapErrTxt.slice(0,200))}
 var swapData=await swapRes.json();
-var swapUrl=swapData.image&&(swapData.image.url||swapData.image);
-if(!swapUrl)throw Error('No face swap image returned');
-if(typeof swapUrl==='string'&&!swapUrl.startsWith('data:')){baseImage=await toData(await(await job.fetch(swapUrl)).blob())}else{baseImage=typeof swapUrl==='string'?swapUrl:await toData(await(await job.fetch(swapUrl.url||swapUrl)).blob())}
+var swapUrl=swapData.image&&(typeof swapData.image==='string'?swapData.image:swapData.image.url);
+if(!swapUrl)throw Error('No image in response: '+JSON.stringify(swapData).slice(0,200));
+if(!swapUrl.startsWith('data:')){baseImage=await toData(await(await job.fetch(swapUrl)).blob())}else{baseImage=swapUrl}
 var swapTest=new Image();swapTest.src=baseImage;await swapTest.decode();
-message('Face swapped.')
-}catch(swapErr){message('Face swap failed: '+swapErr.message+' — continuing with Form07 face.')}
-}else if(!savedFace){message('No saved face — skipping face swap.')}
-// Step 3: Venice uncensored edit on the face-swapped image
-message('Step 3/3: Applying scene via Venice editor ('+pickedPose.id+')...');
+faceSwapped=true;
+message('Face swapped via Easel.')
+}catch(swapErr){message('Easel face swap error: '+swapErr.message+'. Using Form07 face.')}
+}else if(!savedFace){message('No saved face — skipping swap.')}
+// Step 3: Venice uncensored edit
+message((faceSwapped?'Step 3/3':'Step 2/2')+': Applying scene via Venice editor ('+pickedPose.id+')...');
 var base64Data=baseImage.split(',')[1];
 var editPrompt=[pickedPose.p,S.charAppear?S.charAppear.slice(0,300):'',desc.slice(0,300),'amateur iPhone photo, natural lighting, intimate framing'].filter(Boolean).join(', ');
 var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen-edit-uncensored',prompt:editPrompt,image:base64Data,safe_mode:false})});
