@@ -3249,17 +3249,17 @@ function runComparison(only){
       const prompt=['Natural phone photo of one fully clothed adult ohwx woman, entire face visible, realistic skin texture, '+(detail?'natural daylight':'natural lighting'),
         plan.scene?.angle||plan.angle,plan.desc,'Wearing '+plan.clothes].filter(Boolean).join('. ');
       const loras=[{path:plan.model,scale:1}];
-      if(both)loras.push({path,scale:weight});
+      if(both)loras.push({path,scale:detail?weight:0.65});
       const src=await falPhoto(FAL_GEN,{prompt:both&&trigger?prompt.replace('ohwx woman',()=> 'ohwx woman with '+trigger+' proportions'):prompt,loras,
-        image_size:'portrait_4_3',num_inference_steps:detail?40:32,guidance_scale:3.5,seed:FACE_SEED,
-        enable_safety_checker:true,output_format:detail?'png':'jpeg'},job);
+        image_size:'portrait_4_3',num_inference_steps:both?40:detail?40:32,guidance_scale:both?4.0:3.5,seed:FACE_SEED,
+        enable_safety_checker:true,output_format:both||detail?'png':'jpeg'},job);
       await formImage(src);job.check();
       if(plan.model!==portraitModel())throw Error('Face model changed. Try again.');
       job.saving();preview.src=src;preview.style.display='block';job.done();
       if(both){
         try{localStorage.setItem(bodyTestKey,path)}catch{st('Ready · Body URL could not be saved.');return}
       }
-      st(both?'Ready · Face 1.0 + Body '+weight+(detail?' · 40 steps · PNG':' · 32 steps · JPEG'):'Ready · Face LoRA only');
+      st(both?'Ready · Face 1.0 + Body '+(detail?weight:0.65)+' · 40 steps · PNG · guidance 4.0':'Ready · Face LoRA only');
     }catch(e){
       const reason=job.reason||(/^(HTTP |Provider declined|Face model changed|No image returned)/.test(e.message)?e.message:'Could not generate or load the preview.');
       job.error=reason;st(reason);
