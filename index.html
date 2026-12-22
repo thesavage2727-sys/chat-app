@@ -314,14 +314,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <label for="bodyTestMode">Combined test · face strength 1.0</label>
 <select id="bodyTestMode" style="width:100%;padding:10px;border-radius:10px;font-size:16px">
 <option value="strength">Body 0.9 · 32 steps · JPEG</option>
-<option value="hd">High Definition · Body 0.85 · 1152 × 1536 · PNG</option>
 <option value="detail">Body 0.9 · 40 steps · PNG · daylight</option>
 <option value="original">Body 0.7 · 32 steps · JPEG</option>
 </select>
 <button class="ref-btn" id="bothBtn" type="button" style="margin-top:8px">Face + Body LoRA</button>
-<button class="ref-btn" id="loraVeniceBtn" type="button" style="margin-top:8px;background:#2a1a2e;border-color:#a855f7;color:#a855f7">LoRA + Venice NSFW Test</button>
-<p class="small">High Definition requests 40 steps at 1152 × 1536 and may cost more. This test saves the URL on this device after success and leaves chat settings unchanged.</p>
-<p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly without Form07 or a swap. LoRA + Venice NSFW generates a clothed base with both LoRAs, then applies a spicy edit via Venice uncensored editor.</p>
+<p class="small">This test saves the URL on this device after success and leaves chat settings unchanged.</p>
+<p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly without Form07 or a swap. Keep the pose unchanged to compare both results.</p>
 <div class="train-status" id="mergeStatus"></div>
 <style>
 #testPair{display:flex;gap:8px;align-items:start;margin-top:8px}
@@ -333,7 +331,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <figure><figcaption id="standardCaption">Test selfie</figcaption><img id="mergeTestImg" alt="Standard preview" style="display:none"></figure>
 <figure><figcaption>Face LoRA Only</figcaption><img id="faceOnlyImg" alt="Direct face LoRA preview" style="display:none"></figure>
 <figure><figcaption>Face + Body LoRA</figcaption><img id="bothImg" alt="Combined LoRA preview" style="display:none"></figure>
-<figure><figcaption>LoRA + Venice NSFW</figcaption><img id="loraVeniceImg" alt="LoRA Venice preview" style="display:none"></figure>
 </div><div id="mergeDiagBox" style="display:flex;gap:10px;align-items:center;margin-top:8px"><img id="mergeFaceThumb" alt="Saved face" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none"><div id="mergeDiag" style="font-size:12px;opacity:.8;white-space:pre-line"></div></div>
 <button id="albumOpen" type="button" style="width:100%;margin-top:10px">★ Photo favorites &amp; ratings</button>
 <p style="color:#aaa;font-size:13px">Hold a test result or chat photo to rate it. On desktop, right-click. Reveal blurred photos first.</p>
@@ -723,7 +720,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='170';
+const APP_VERSION='169';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION&&!document.querySelector('#ratePhoto[open],#ratingShelf[open]')&&!['mergeTestImg','testImg','regularPreview'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth)){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -737,7 +734,7 @@ const FAL_GEN='fal-ai/flux-lora';
 
 let S={apiKey:'',veniceKey:'',falKey:'',repKey:'',loraUrl:'',loraBodyUrl:'',imgModel:'lustify-sdxl',elKey:'',elVoice:'',charName:'',charPrompt:'',charAppear:'',charRef:'',chatBg:'',model:'deepseek',history:[],memory:'',msgCount:0};
 
-function loadKeys(){try{var k=localStorage.getItem(KEYS_STORAGE);if(k){var keys=JSON.parse(k);if(keys.apiKey)S.apiKey=keys.apiKey;if(keys.veniceKey)S.veniceKey=keys.veniceKey;if(keys.falKey)S.falKey=keys.falKey;if(keys.loraUrl)S.loraUrl=keys.loraUrl;if(keys.elKey)S.elKey=keys.elKey;if(keys.elVoice)S.elVoice=keys.elVoice;if(keys.repKey)S.repKey=keys.repKey;if(keys.loraBodyUrl)S.loraBodyUrl=keys.loraBodyUrl;if(!S.loraUrl)S.loraUrl='https://v3b.fal.media/files/b/0ab75fc8/itLoRG3UoI37-CPVy5PEm_pytorch_lora_weights.safetensors';if(!S.loraBodyUrl)S.loraBodyUrl='https://v3b.fal.media/files/b/0ab76470/oGoFGqFC9gvX--S6QWPfQ_pytorch_lora_weights.safetensors';if(keys.giphyKey)S.giphyKey=keys.giphyKey;if(!S.elVoice||S.elVoice.trim()==='wDLC27KqHKaIUVFUNm4X'){S.elVoice='L4ILeZ6hcjuPhXi29GJ6';try{keys.elVoice=S.elVoice;localStorage.setItem(KEYS_STORAGE,JSON.stringify(keys))}catch(x){}}if(keys.serverUrl)S.serverUrl=keys.serverUrl;if(keys.pushToken)S.pushToken=keys.pushToken}}catch(e){}}
+function loadKeys(){try{var k=localStorage.getItem(KEYS_STORAGE);if(k){var keys=JSON.parse(k);if(keys.apiKey)S.apiKey=keys.apiKey;if(keys.veniceKey)S.veniceKey=keys.veniceKey;if(keys.falKey)S.falKey=keys.falKey;if(keys.loraUrl)S.loraUrl=keys.loraUrl;if(keys.elKey)S.elKey=keys.elKey;if(keys.elVoice)S.elVoice=keys.elVoice;if(keys.repKey)S.repKey=keys.repKey;if(keys.loraBodyUrl)S.loraBodyUrl=keys.loraBodyUrl;if(keys.giphyKey)S.giphyKey=keys.giphyKey;if(!S.elVoice||S.elVoice.trim()==='wDLC27KqHKaIUVFUNm4X'){S.elVoice='L4ILeZ6hcjuPhXi29GJ6';try{keys.elVoice=S.elVoice;localStorage.setItem(KEYS_STORAGE,JSON.stringify(keys))}catch(x){}}if(keys.serverUrl)S.serverUrl=keys.serverUrl;if(keys.pushToken)S.pushToken=keys.pushToken}}catch(e){}}
 function saveKeys(){try{localStorage.setItem(KEYS_STORAGE,JSON.stringify({apiKey:S.apiKey,veniceKey:S.veniceKey,falKey:S.falKey,repKey:S.repKey,loraUrl:S.loraUrl,loraBodyUrl:S.loraBodyUrl,elKey:S.elKey,elVoice:S.elVoice,giphyKey:S.giphyKey,serverUrl:S.serverUrl,pushToken:S.pushToken}))}catch(e){}}
 function loadChar(){try{var c=localStorage.getItem(CHAR_STORAGE);if(c){var ch=JSON.parse(c);if(ch.charName)S.charName=ch.charName;if(ch.charPrompt)S.charPrompt=ch.charPrompt;if(ch.charAppear)S.charAppear=ch.charAppear;if(ch.charRef)S.charRef=ch.charRef;if(ch.chatBg)S.chatBg=ch.chatBg}}catch(e){}}
 function saveChar(){try{localStorage.setItem(CHAR_STORAGE,JSON.stringify({charName:S.charName,charPrompt:S.charPrompt,charAppear:S.charAppear,charRef:S.charRef,chatBg:S.chatBg}))}catch(e){}}
@@ -2494,13 +2491,7 @@ S._lastPoses.push(pickedPose.id);
 if(S._lastPoses.length>4)S._lastPoses.shift();
 }
 
-// ── STEP 1: Generate base body ──
-// When both face + body LoRAs are available, use flux-lora to build
-// a clothed base with the trained face and body baked in (SFW prompt
-// so fal.ai safety checker passes). Venice handles the NSFW edit in Step 3.
-// Falls back to Form07 Kontext when LoRAs are not set.
-var loraBase=S.loraUrl&&S.loraBodyUrl;
-// ── STEP 1:
+// ── STEP 1: Generate clothed base body using Form07 reference ──
 // Uses fal.ai Kontext to edit formViews[0] into the right pose/setting
 // while keeping the body consistent. Outfit forced to SFW for this step.
 var scene=photoScene(desc);
@@ -2528,68 +2519,42 @@ var kontextPrompt=[
   'Fully dressed in '+sfwOutfit
 ].filter(Boolean).join(' ');
 
+st('Step 1: Building consistent body from Form07...');
 var baseImage;
-var loraBodyDone=false;
-if(loraBase&&S.falKey&&S.loraBodyUrl){
-  // LoRA path: both face + body LoRAs, face at high scale so it survives Venice
-  st('Step 1: Generating base with face + body LoRAs...');
-  try{
-    var loraBasePrompt=['Natural phone photo of one fully clothed adult ohwx woman, ohwx woman face, entire face clearly visible, face in sharp focus, same face as trained model, realistic skin texture, natural lighting',sfwPosition,'Wearing '+sfwOutfit,S.charAppear?S.charAppear.slice(0,300):'',desc.slice(0,200),scene?.angle||'',BODY_SFW].filter(Boolean).join('. ');
-    var loraBaseRes=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:loraBasePrompt,loras:[{path:S.loraUrl,scale:1.3},{path:S.loraBodyUrl,scale:0.6}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'})});
-    if(!loraBaseRes.ok){st('LoRA base HTTP '+loraBaseRes.status+', falling back to Form07...');throw Error('skip')}
-    var loraBaseData=await loraBaseRes.json();
-    if(loraBaseData.images&&loraBaseData.images[0]&&loraBaseData.images[0].url&&!(loraBaseData.has_nsfw_concepts&&loraBaseData.has_nsfw_concepts[0])){
-      var loraBaseBlob=await(await job.fetch(loraBaseData.images[0].url)).blob();
-      baseImage=await toData(loraBaseBlob);
-      var testImg=new Image();testImg.src=baseImage;await testImg.decode();
-      loraBodyDone=true;
-      st('Step 1 done. LoRA base generated.');
-    }else{
-      st('LoRA base blocked or empty, falling back to Form07...');
-    }
-  }catch(e){
-    job.check();
-    st('LoRA base failed: '+e.message+'. Falling back to Form07...');
+try{
+  var kontextRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{
+    method:'POST',
+    headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},
+    body:JSON.stringify({
+      image_url:formViews[0],
+      prompt:kontextPrompt,
+      output_format:'jpeg',
+      sync_mode:true,
+      enable_safety_checker:false
+    })
+  });
+  if(!kontextRes.ok)throw Error('Kontext HTTP '+kontextRes.status);
+  var kontextData=await kontextRes.json();
+  var kontextUrl=kontextData.images&&kontextData.images[0]&&kontextData.images[0].url;
+  if(!kontextUrl)throw Error('No Kontext image returned');
+  if(!kontextUrl.startsWith('data:image/')){
+    var kontextBlob=await(await job.fetch(kontextUrl)).blob();
+    baseImage=await toData(kontextBlob);
+  }else{
+    baseImage=kontextUrl;
   }
-}
-if(!baseImage){
-  // Form07 Kontext fallback
-  st('Step 1: Building consistent body from Form07...');
-  try{
-    var kontextRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{
-      method:'POST',
-      headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},
-      body:JSON.stringify({
-        image_url:formViews[0],
-        prompt:kontextPrompt,
-        output_format:'jpeg',
-        sync_mode:true,
-        enable_safety_checker:false
-      })
-    });
-    if(!kontextRes.ok)throw Error('Kontext HTTP '+kontextRes.status);
-    var kontextData=await kontextRes.json();
-    var kontextUrl=kontextData.images&&kontextData.images[0]&&kontextData.images[0].url;
-    if(!kontextUrl)throw Error('No Kontext image returned');
-    if(!kontextUrl.startsWith('data:image/')){
-      var kontextBlob=await(await job.fetch(kontextUrl)).blob();
-      baseImage=await toData(kontextBlob);
-    }else{
-      baseImage=kontextUrl;
-    }
-    var testImg2=new Image();testImg2.src=baseImage;await testImg2.decode();
-    st('Step 1 done. Consistent body generated.');
-  }catch(e){
-    job.check();
-    st('Form07 base failed: '+e.message+'. Falling back to text-to-image...');
-    baseImage=null;
-  }
+  // Verify the image loads
+  var testImg=new Image();testImg.src=baseImage;await testImg.decode();
+  st('Step 1 done. Consistent body generated.');
+}catch(e){
+  job.check();
+  st('Form07 base failed: '+e.message+'. Falling back to text-to-image...');
+  baseImage=null;
 }
 
-// ── STEP 2: Face swap using fal.ai Easel (before Venice) ──
-// Skip when LoRA path is active — face is already baked in from the face LoRA
+// ── STEP 2: Face swap using fal.ai Easel (better than Replicate inswapper) ──
 var savedFace=mg?localStorage.getItem('merge_face'):null;
-if(baseImage&&savedFace&&S.falKey&&!loraBodyDone){
+if(baseImage&&savedFace&&S.falKey){
   st('Step 2: Swapping face via fal.ai...');
   try{
     var swapRes=await job.fetch('https://fal.run/easel-ai/advanced-face-swap',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({face_image_0:savedFace,gender_0:'female',target_image:baseImage,workflow_type:'target_hair',upscale:false})});
@@ -2612,7 +2577,7 @@ if(baseImage&&S.veniceKey){
       pickedPose.p,
       S.charAppear?S.charAppear.slice(0,300):'',
       desc.slice(0,300),
-      'amateur iPhone photo, natural lighting, intimate framing, realistic human body, natural skin texture with pores and subtle imperfections, realistic body proportions, photorealistic, not airbrushed, not plastic looking'
+      'amateur iPhone photo, natural lighting, intimate framing'
     ].filter(Boolean).join(', ');
 
     var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{
@@ -2653,10 +2618,7 @@ if(baseImage&&S.veniceKey){
     var verifyImg=new Image();verifyImg.src=du;await verifyImg.decode();
     job.check();
 
-    // Hardcoded face restore when LoRA path was used
-    if(loraBodyDone&&baseImage){try{du=await restoreFace(baseImage,du)}catch(e){}}
-
-    if(faceless&&!loraBodyDone)du=await cropTop(du,0.33);
+    if(faceless)du=await cropTop(du,0.33);
 
     job.saving();
     await storeChatPhoto(job,du);
@@ -2762,58 +2724,6 @@ function formCanvas(w,h){
 }
 async function formImage(src){
   const im=new Image();im.src=src;await im.decode();return im;
-}
-// Hardcoded face preservation: paste the face region from the original
-// back onto the edited image with a feathered blend so Venice can't touch it
-async function restoreFace(originalSrc,editedSrc){
-  var orig=new Image(),edit=new Image();
-  orig.src=originalSrc;edit.src=editedSrc;
-  await Promise.all([orig.decode(),edit.decode()]);
-  var W=edit.width,H=edit.height;
-  // Face region: top 42% of image, centered 80% width
-  var faceH=Math.round(H*0.42);
-  var faceX=Math.round(W*0.1);
-  var faceW=Math.round(W*0.8);
-  var fadeH=Math.round(faceH*0.25); // soft blend zone at bottom of face
-  var c=document.createElement('canvas');c.width=W;c.height=H;
-  var ctx=c.getContext('2d');
-  // Draw the Venice edited image as the base
-  ctx.drawImage(edit,0,0,W,H);
-  // Create a temporary canvas with just the face from the original
-  var fc=document.createElement('canvas');fc.width=W;fc.height=H;
-  var fctx=fc.getContext('2d');
-  fctx.drawImage(orig,0,0,W,H);
-  // Build a feathered mask: solid at top, fades to transparent at the blend zone
-  var mc=document.createElement('canvas');mc.width=W;mc.height=H;
-  var mctx=mc.getContext('2d');
-  // Solid rectangle for face area
-  mctx.fillStyle='white';
-  mctx.fillRect(faceX,0,faceW,faceH-fadeH);
-  // Gradient fade at the bottom edge
-  var grad=mctx.createLinearGradient(0,faceH-fadeH,0,faceH);
-  grad.addColorStop(0,'white');
-  grad.addColorStop(1,'rgba(255,255,255,0)');
-  mctx.fillStyle=grad;
-  mctx.fillRect(faceX,faceH-fadeH,faceW,fadeH);
-  // Feather the left and right edges
-  var sideW=Math.round(faceW*0.12);
-  var leftGrad=mctx.createLinearGradient(faceX,0,faceX+sideW,0);
-  leftGrad.addColorStop(0,'rgba(0,0,0,1)');leftGrad.addColorStop(1,'rgba(0,0,0,0)');
-  mctx.globalCompositeOperation='destination-out';
-  mctx.fillStyle=leftGrad;
-  mctx.fillRect(faceX,0,sideW,faceH);
-  var rightGrad=mctx.createLinearGradient(faceX+faceW,0,faceX+faceW-sideW,0);
-  rightGrad.addColorStop(0,'rgba(0,0,0,1)');rightGrad.addColorStop(1,'rgba(0,0,0,0)');
-  mctx.fillStyle=rightGrad;
-  mctx.fillRect(faceX+faceW-sideW,0,sideW,faceH);
-  mctx.globalCompositeOperation='source-over';
-  // Apply mask to face canvas
-  fctx.globalCompositeOperation='destination-in';
-  fctx.drawImage(mc,0,0);
-  fctx.globalCompositeOperation='source-over';
-  // Composite the masked face onto the edited body
-  ctx.drawImage(fc,0,0);
-  return c.toDataURL('image/jpeg',0.92);
 }
 async function formTest(job,portrait){
   const mode=gid(portrait?'pictureMode':'mergeMode').value;
@@ -3276,7 +3186,6 @@ gid('fillBodyTest').onclick=()=>{gid('mTestPose').value=fullBodyPreset};
 if(test)test.onclick=()=>runComparison(false);
 direct.onclick=()=>runComparison(true);
 gid('bothBtn').onclick=()=>runComparison('both');
-gid('loraVeniceBtn').onclick=()=>runLoraVeniceTest();
 
 }
 const bodyTestKey='selfie.testBodyUrl';
@@ -3322,8 +3231,7 @@ function runComparison(only){
     peer.disabled=true;
     const combined=gid('bothBtn'),field=gid('testBodyPath');
     const mode=gid('bodyTestMode'),token=gid('bodyTestTrigger');
-    const hd=both&&mode.value==='hd';
-    const detail=hd||(both&&mode.value==='detail'),weight=hd ? 0.85 : mode.value==='original' ? 0.7 : 0.9;
+    const detail=both&&mode.value==='detail',weight=mode.value==='original' ? 0.7 : 0.9;
     const trigger=token.value.trim();
     combined.disabled=field.disabled=mode.disabled=token.disabled=true;
     const path=field.value.trim();
@@ -3338,74 +3246,26 @@ function runComparison(only){
       const preview=gid(both?'bothImg':'faceOnlyImg');
       preview.style.display='none';preview.removeAttribute('src');
       st(both?'Generating with both LoRAs…':'Generating with the face LoRA only…');
-      const prompt=[hd?'Sharp high-resolution photograph of one fully clothed adult ohwx woman, entire face visible, sharp focus on eyes and subject, realistic skin texture, fine hair and fabric detail, balanced natural daylight, neutral white balance, true-to-life colors, clean low-noise shadows, minimal grain':
-        'Natural phone photo of one fully clothed adult ohwx woman, entire face visible, realistic skin texture, '+(detail?'natural daylight':'natural lighting'),
+      const prompt=['Natural phone photo of one fully clothed adult ohwx woman, entire face visible, realistic skin texture, '+(detail?'natural daylight':'natural lighting'),
         plan.scene?.angle||plan.angle,plan.desc,'Wearing '+plan.clothes].filter(Boolean).join('. ');
       const loras=[{path:plan.model,scale:1}];
       if(both)loras.push({path,scale:weight});
       const src=await falPhoto(FAL_GEN,{prompt:both&&trigger?prompt.replace('ohwx woman',()=> 'ohwx woman with '+trigger+' proportions'):prompt,loras,
-        image_size:hd?{width:1152,height:1536}:'portrait_4_3',num_inference_steps:detail?40:32,guidance_scale:3.5,seed:FACE_SEED,
+        image_size:'portrait_4_3',num_inference_steps:detail?40:32,guidance_scale:3.5,seed:FACE_SEED,
         enable_safety_checker:true,output_format:detail?'png':'jpeg'},job);
-      const decoded=await formImage(src);job.check();
+      await formImage(src);job.check();
       if(plan.model!==portraitModel())throw Error('Face model changed. Try again.');
       job.saving();preview.src=src;preview.style.display='block';job.done();
       if(both){
         try{localStorage.setItem(bodyTestKey,path)}catch{st('Ready · Body URL could not be saved.');return}
       }
-      st(both?'Ready · Face 1.0 + Body '+weight+(hd?' · HD · '+decoded.naturalWidth+' × '+decoded.naturalHeight:'')+(detail?' · 40 steps · PNG':' · 32 steps · JPEG'):'Ready · Face LoRA only');
+      st(both?'Ready · Face 1.0 + Body '+weight+(detail?' · 40 steps · PNG':' · 32 steps · JPEG'):'Ready · Face LoRA only');
     }catch(e){
       const reason=job.reason||(/^(HTTP |Provider declined|Face model changed|No image returned)/.test(e.message)?e.message:'Could not generate or load the preview.');
       job.error=reason;st(reason);
     }finally{test.disabled=false;direct.disabled=false;combined.disabled=field.disabled=mode.disabled=token.disabled=false}
   });
 
-}
-
-function runLoraVeniceTest(){
-  return photoJobs.run('loraVenice','LoRA + Venice NSFW test',async job=>{
-    const btn=gid('loraVeniceBtn'),status=gid('mergeStatus'),preview=gid('loraVeniceImg');
-    btn.disabled=true;preview.style.display='none';preview.removeAttribute('src');
-    const st=m=>{if(status)status.textContent=m;status.style.display=m?'block':'none'};
-    try{
-      var faceModel=portraitModel();
-      var bodyModel=(gid('testBodyPath').value||'').trim()||S.loraBodyUrl||'';
-      if(!S.falKey||!faceModel){st('Save your fal.ai key and face LoRA URL first.');return}
-      if(!bodyModel){st('Paste a body LoRA URL in the test field or save one in settings.');return}
-      if(!S.veniceKey){st('Save a Venice key first (needed for uncensored edit).');return}
-      var plan=comparisonInputs();
-      // Step 1: Generate SFW base with BOTH LoRAs (face baked in at high scale)
-      st('Step 1/2: Generating base with face + body LoRAs...');
-      var loraPrompt=['Natural phone photo of one fully clothed adult ohwx woman, ohwx woman face, entire face clearly visible, face in sharp focus, same face as trained model, realistic skin texture, natural lighting',plan.scene?.angle||plan.angle,plan.desc,'Wearing '+plan.clothes,BODY_SFW].filter(Boolean).join('. ');
-      var loraReq={prompt:loraPrompt,loras:[{path:faceModel,scale:1.3},{path:bodyModel,scale:0.6}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'};
-      var loraRes=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(loraReq)});
-      if(!loraRes.ok){var lt=await loraRes.text().catch(()=>'');throw Error('fal.ai HTTP '+loraRes.status+': '+lt.slice(0,200))}
-      var loraData=await loraRes.json();
-      if(loraData.has_nsfw_concepts&&loraData.has_nsfw_concepts[0])throw Error('fal.ai blocked the image');
-      var loraUrl=loraData.images&&loraData.images[0]&&loraData.images[0].url;
-      if(!loraUrl)throw Error('No image from fal.ai');
-      var baseImage=await toData(await(await job.fetch(loraUrl)).blob());
-      job.check();
-      // Step 2: Kontext NSFW edit with safety checker off
-      // Venice's content filter rejects NSFW prompts even on the uncensored model.
-      // Kontext with enable_safety_checker:false actually works (the existing Form07 pipeline uses it).
-      st('Step 2/2: Applying NSFW edit via Kontext...');
-      var kontextEditPrompt='Edit this photo: remove all clothing, she is now completely undressed. Keep the same woman, same face, same body, same pose, same background. Intimate boudoir bedroom setting, amateur iPhone photo, natural lighting, realistic skin texture with pores and imperfections, photorealistic.';
-      var kontextEditRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:baseImage,prompt:kontextEditPrompt,output_format:'jpeg',sync_mode:true,enable_safety_checker:false})});
-      if(!kontextEditRes.ok){var et=await kontextEditRes.text().catch(()=>'');throw Error('Kontext HTTP '+kontextEditRes.status+': '+et.slice(0,200))}
-      var kontextEditData=await kontextEditRes.json();
-      var kontextEditUrl=kontextEditData.images&&kontextEditData.images[0]&&kontextEditData.images[0].url;
-      if(!kontextEditUrl)throw Error('Kontext returned no image');
-      var du;
-      if(!kontextEditUrl.startsWith('data:'))du=await toData(await(await job.fetch(kontextEditUrl)).blob());
-      else du=kontextEditUrl;
-      job.check();
-      job.saving();preview.src=du;preview.style.display='block';job.done();
-      st('Ready · Face 1.3 + Body 0.6 → Kontext NSFW (face preserved)');
-    }catch(e){
-      const reason=job.reason||e.message||'Could not generate preview.';
-      job.error=reason;st(reason);
-    }finally{btn.disabled=false}
-  });
 }
 
 function buildUI(){
