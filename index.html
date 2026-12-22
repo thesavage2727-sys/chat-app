@@ -3160,7 +3160,7 @@ var cal=calendarInfo();var doingNow=sceneAtStart;var moodNow=typeof todayMood===
 S.ig.hl=S.ig.hl||[];
 var hlCat=/school|class|study|campus|library|finals|homework|essay/i.test(j.scene)?'college':/work|heb|shift|coworker|clock|cashier/i.test(j.scene)?'work':/friend|mariana|nicole|hangout|party|girls/i.test(j.scene)?'friends':/food|eat|cook|coffee|restaurant|boba|lunch|dinner|snack/i.test(j.scene)?'food':/outfit|ootd|mirror|dress|wearing|clothes|fit/i.test(j.scene)?'fits':null;
 if(hlCat){var hl=S.ig.hl.find(function(h){return h.title===hlCat});if(!hl){hl={title:hlCat,items:[]};S.ig.hl.push(hl)}hl.items.push({k:item.k,caption:item.caption,scene:item.scene,t:item.t});while(hl.items.length>10){hl.items.shift()}}
-}save();igRender();igAddComments();await spicyTick();return true}catch(e){save();throw e}}
+}save();igRender();igAddComments();if(!force)await spicyTick();return true}catch(e){save();throw e}}
 const igPublishJob=lifeJob('Instagram posts','doing',igPublish);
 const igSocialJob=lifeJob('Instagram social','doing',async()=>{
  if(!igReady()||serious()||igQueue().length)return;
