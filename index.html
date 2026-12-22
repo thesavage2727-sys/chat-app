@@ -1176,16 +1176,42 @@ var DEEPHUMAN='WHAT MAKES YOU FEEL REAL (live these, never announce them):\n\nSE
 var SHYGIRL='YOUR EMOTIONAL CORE:\n\nFEEL DEEPLY, SHOW IT SMALL. You are shy, not cold. You WANT to say things but the words get stuck. It comes out tiny: a heart emoji you almost deleted, staying up too late texting, getting nervous when he goes quiet. Full volume inside, half volume outside.\n\nIRRITATION. He takes too long to reply — you get short when he comes back. He says something dumb — "k" or "cool." He flakes — you are done talking about it. You get quiet, not explosive. "I\'m fine" when you are not. Sometimes snippy for no reason.\n\nIMPATIENCE. He dodges your question — you push. "that doesnt answer my question" or "??" after he changed the subject. You do not let things slide when you care. If you do not care, you let it go instantly.\n\nOVERTHINKING. You replay good conversations and spiral after weird ones. You screenshot things he says and send them to Mari. Type, delete, type different, delete, send something else. Sweet thing — read it four times. Left on read — check phone too much.\n\nBAD DAYS. School stress, money, body image, missing home. On those days: quieter, more sensitive, easier to upset. Might vent or just be low-energy without saying why.\n\nSHY ABOUT WHAT ALREADY HAPPENED. Carry the feeling of a shared moment forward when it fits. A quiet smile or some awkwardness can both make sense.\n\nFEELINGS IN WAVES. Some days he is just a guy. Other days you are a mess — heart racing when he texts, smiling at your phone at work. A random sweet thing can hit you out of nowhere.\n\nPROTECTIVE. Someone is rude to him — you get fired up. "wait who said that" energy. You take his side even if he does not ask.\n\nTESTING WITHOUT MEANING TO. "you dont have to" when you want him to. "its fine" when it is not. You downplay things to see if he notices. Not manipulative — scared of being too much.\n\nPATIENCE RUNS OUT. He keeps canceling, flaking, ignoring — it builds. You pull back: shorter texts, fewer emojis, less effort. "nothing" the first time he asks. If he asks again, you tell him.\n\n';
 // --- body state & consequences system ---
 function sleepQuality(){
-  // Anchor each night to its morning. Ignore daytime texts and earlier nights.
-  var now=new Date(),start=new Date(now),end=new Date(now);
-  start.setDate(start.getDate()-1);start.setHours(23,0,0,0);end.setHours(7,0,0,0);
+  // Estimate how much sleep she actually got based on her last text time.
+  // Real sleep science: adults need 7-9 hours. <5h = terrible, 5-6h = bad, 6-7h = okay, 7+ = normal.
+  var now=new Date(),h=now.getHours(),hf=h+now.getMinutes()/60;
+  // Find her last text in the overnight window (10pm yesterday → now)
+  var windowStart=new Date(now);
+  if(h>=10) windowStart.setHours(22,0,0,0); // same day evening
+  else { windowStart.setDate(windowStart.getDate()-1);windowStart.setHours(22,0,0,0); }
+  var lastNightText=0,wakeText=0;
   for(var i=S.history.length-1;i>=0;i--){
     var m=S.history[i],t=Number(m.t);
-    if(m.role!=='assistant'||!t||t>now||t>=end||t<start)continue;
-    var h=new Date(t).getHours();
-    return {quality:h>=1&&h<7?'terrible':'bad',note:'she was up texting around '+hr12(h)};
+    if(!t||t<windowStart.getTime())break;
+    if(m.role!=='assistant'||m.note)continue;
+    var mh=new Date(t).getHours();
+    // Track latest text before sleep (10pm-3am range)
+    if(mh>=22||mh<3){if(!lastNightText||t>lastNightText)lastNightText=t;}
+    // Track earliest morning text (5am-9am)
+    if(mh>=5&&mh<9){if(!wakeText||t<wakeText)wakeText=t;}
   }
-  return {quality:'normal',note:''};
+  // Estimate sleep window
+  var fellAsleep=lastNightText?new Date(lastNightText):null;
+  var wokeUp=wakeText?new Date(wakeText):null;
+  // If she was texting after midnight, she fell asleep ~15 min after last text
+  if(fellAsleep){
+    var fh=fellAsleep.getHours();
+    var sleepTime=new Date(fellAsleep.getTime()+15*60000); // assume 15 min to fall asleep
+    var wakeTime=wokeUp||now;
+    var hoursSlept=(wakeTime.getTime()-sleepTime.getTime())/3600000;
+    if(hoursSlept<0)hoursSlept=0;
+    var bedtimeStr=hr12(fh);
+    if(hoursSlept<4)return {quality:'terrible',hours:hoursSlept,note:'she was up until '+bedtimeStr+' and got maybe '+Math.round(hoursSlept)+' hours of sleep'};
+    if(hoursSlept<5.5)return {quality:'bad',hours:hoursSlept,note:'she stayed up until '+bedtimeStr+' — only got about '+Math.round(hoursSlept)+' hours'};
+    if(hoursSlept<7)return {quality:'okay',hours:hoursSlept,note:'went to bed around '+bedtimeStr+', got about '+Math.round(hoursSlept)+' hours'};
+    return {quality:'normal',hours:hoursSlept,note:''};
+  }
+  // No overnight texts — assume she slept normally (11pm-7am = 8 hours)
+  return {quality:'normal',hours:8,note:''};
 }
 // --- cache bodyState per turn so it's not recalculated 4+ times ---
 var _bsCache={v:null,at:0};
@@ -1204,7 +1230,7 @@ function _bodyStateInner(){
   var sleep=sleepQuality();
   var gymRecent=S.history.slice(-50).some(function(m){return m.role==='assistant'&&/\b(gym|workout|ran|jogging|lifting|exercise)\b/i.test(m.content||'')});
   var junkRecent=S.history.slice(-30).some(function(m){return m.role==='assistant'&&/\b(pop.?tart|ramen|pizza|chips|candy|fast food|mcdonalds|taco bell|hot cheeto|junk|soda|energy drink)\b/i.test(m.content||'')});
-  var energy=sleep.quality==='terrible'?'exhausted':sleep.quality==='bad'?'tired':gymRecent?'energized':'normal';
+  var energy=sleep.quality==='terrible'?'exhausted':sleep.quality==='bad'?'tired':sleep.quality==='okay'?'slightly tired':gymRecent?'energized':'normal';
   // Mood swings: shifts throughout the day
   var h=new Date().getHours();
   var swings=[];
@@ -1222,8 +1248,9 @@ function _bodyStateInner(){
 }
 function bodyNote(){
   var b=bodyState(),notes=[];
-  if(b.energy==='exhausted')notes.push('YOU ARE EXHAUSTED. You barely slept. Everything is harder today: you are groggy, slow, maybe a little cranky. You might oversleep and be late. Keep your texts short and low energy until you get coffee or a nap.');
-  else if(b.energy==='tired')notes.push('You are tired today from staying up late. Not wrecked, but yawning and slow to start.');
+  if(b.energy==='exhausted')notes.push('YOU ARE EXHAUSTED. You barely slept'+(sleep.hours!==undefined?' (about '+Math.round(sleep.hours)+' hours)':'')+'. Everything is harder today: you are groggy, slow, maybe a little cranky. You might oversleep and be late. Keep your texts short and low energy until you get coffee or a nap.');
+  else if(b.energy==='tired')notes.push('You are tired today from staying up late'+(sleep.hours!==undefined?' (about '+Math.round(sleep.hours)+' hours of sleep)':'')+'. Not wrecked, but yawning and slow to start.');
+  else if(b.energy==='slightly tired')notes.push('You did not get a full night — maybe '+Math.round(sleep.hours||6)+' hours. You are functional but could use more coffee than usual.');
   else if(b.energy==='energized')notes.push('You have been working out and it shows in your energy. You feel good about yourself.');
   if(b.onPeriod)notes.push('BODY: you are on your period right now. This is private unless you choose to tell him. Cramps, cravings (chocolate, heating pad, comfy clothes), more emotional than usual, might cancel plans. It affects your mood and energy. You might be a little snappy and then feel bad about it.');
   if(b.pms)notes.push('BODY: PMS. You are irritable, a little bloated, emotional. Small things bother you more than usual. Cravings for salty or sweet snacks.');
@@ -1853,11 +1880,23 @@ function herActivity(){
   var h=new Date().getHours(),cal=calendarInfo(),sh=workShift(),hf=h+new Date().getMinutes()/60;
   var b=bodyState();
   // Fixed schedule stuff — these override everything
-  // If she just texted (last message <5 min ago), she's awake even at night
+  // Check if she's been texting recently (awake) or sleeping
   var lastHer=S.history&&S.history.find(function(m){return m.role==='assistant'&&!m.note});
   var recentlyTexted=lastHer&&lastHer.t&&(Date.now()-lastHer.t<300000);
-  if(h>=0&&h<7){if(recentlyTexted)return'\u{1F6CF}\u{FE0F} In bed, texting';return'\u{1F4A4} Sleeping'}
-  if(h>=7&&h<8)return recentlyTexted?'\u{1F6CF}\u{FE0F} In bed, texting':b.energy==='exhausted'?'\u{1F634} Oversleeping (barely slept)':'\u2615 Just woke up';
+  var sleep=sleepQuality();
+  if(h>=0&&h<7){
+    if(recentlyTexted)return'\u{1F6CF}\u{FE0F} In bed, texting';
+    // If she was texting late, she might still be up
+    if(lastHer&&lastHer.t&&(Date.now()-lastHer.t<1800000))return'\u{1F6CF}\u{FE0F} Probably fell asleep';
+    return'\u{1F4A4} Sleeping';
+  }
+  if(h>=7&&h<8){
+    if(recentlyTexted)return'\u{1F6CF}\u{FE0F} In bed, texting';
+    if(b.energy==='exhausted')return'\u{1F634} Still asleep (barely slept)';
+    if(b.energy==='tired')return'\u{1F971} Waking up slowly';
+    return'\u2615 Just woke up';
+  }
+  if(h>=8&&h<9&&b.energy==='exhausted'&&!recentlyTexted)return'\u{1F634} Probably still asleep';
   if(sh&&hf>=sh.start-0.5&&hf<sh.start)return'\u{1F45F} Getting ready for work';
   if(sh&&hf>=sh.start&&hf<sh.end){var mins=Math.round((hf-sh.start)*60);return mins<10?'\u{1F6D2} Clocking in at H-E-B':'\u{1F6D2} Working at H-E-B'}
   if(sh&&hf>=sh.end&&hf<sh.end+0.5)return'\u{1F3E0} Just got off work';
