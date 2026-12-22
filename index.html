@@ -2612,7 +2612,7 @@ if(baseImage&&S.veniceKey){
       pickedPose.p,
       S.charAppear?S.charAppear.slice(0,300):'',
       desc.slice(0,300),
-      'amateur iPhone photo, natural lighting, intimate framing','IMPORTANT: do NOT change the face at all. The face must remain exactly as it is — same eyes, nose, lips, jawline, skin tone, expression. Only edit the body, clothing, and pose. Leave the face completely untouched.'
+      'amateur iPhone photo, natural lighting, intimate framing, realistic human body, natural skin texture with pores and subtle imperfections, realistic body proportions, photorealistic, not airbrushed, not plastic looking'
     ].filter(Boolean).join(', ');
 
     var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{
@@ -2652,6 +2652,9 @@ if(baseImage&&S.veniceKey){
     // Verify result
     var verifyImg=new Image();verifyImg.src=du;await verifyImg.decode();
     job.check();
+
+    // Hardcoded face restore when LoRA path was used
+    if(loraBodyDone&&baseImage){try{du=await restoreFace(baseImage,du)}catch(e){}}
 
     if(faceless&&!loraBodyDone)du=await cropTop(du,0.33);
 
@@ -2759,6 +2762,58 @@ function formCanvas(w,h){
 }
 async function formImage(src){
   const im=new Image();im.src=src;await im.decode();return im;
+}
+// Hardcoded face preservation: paste the face region from the original
+// back onto the edited image with a feathered blend so Venice can't touch it
+async function restoreFace(originalSrc,editedSrc){
+  var orig=new Image(),edit=new Image();
+  orig.src=originalSrc;edit.src=editedSrc;
+  await Promise.all([orig.decode(),edit.decode()]);
+  var W=edit.width,H=edit.height;
+  // Face region: top 42% of image, centered 80% width
+  var faceH=Math.round(H*0.42);
+  var faceX=Math.round(W*0.1);
+  var faceW=Math.round(W*0.8);
+  var fadeH=Math.round(faceH*0.25); // soft blend zone at bottom of face
+  var c=document.createElement('canvas');c.width=W;c.height=H;
+  var ctx=c.getContext('2d');
+  // Draw the Venice edited image as the base
+  ctx.drawImage(edit,0,0,W,H);
+  // Create a temporary canvas with just the face from the original
+  var fc=document.createElement('canvas');fc.width=W;fc.height=H;
+  var fctx=fc.getContext('2d');
+  fctx.drawImage(orig,0,0,W,H);
+  // Build a feathered mask: solid at top, fades to transparent at the blend zone
+  var mc=document.createElement('canvas');mc.width=W;mc.height=H;
+  var mctx=mc.getContext('2d');
+  // Solid rectangle for face area
+  mctx.fillStyle='white';
+  mctx.fillRect(faceX,0,faceW,faceH-fadeH);
+  // Gradient fade at the bottom edge
+  var grad=mctx.createLinearGradient(0,faceH-fadeH,0,faceH);
+  grad.addColorStop(0,'white');
+  grad.addColorStop(1,'rgba(255,255,255,0)');
+  mctx.fillStyle=grad;
+  mctx.fillRect(faceX,faceH-fadeH,faceW,fadeH);
+  // Feather the left and right edges
+  var sideW=Math.round(faceW*0.12);
+  var leftGrad=mctx.createLinearGradient(faceX,0,faceX+sideW,0);
+  leftGrad.addColorStop(0,'rgba(0,0,0,1)');leftGrad.addColorStop(1,'rgba(0,0,0,0)');
+  mctx.globalCompositeOperation='destination-out';
+  mctx.fillStyle=leftGrad;
+  mctx.fillRect(faceX,0,sideW,faceH);
+  var rightGrad=mctx.createLinearGradient(faceX+faceW,0,faceX+faceW-sideW,0);
+  rightGrad.addColorStop(0,'rgba(0,0,0,1)');rightGrad.addColorStop(1,'rgba(0,0,0,0)');
+  mctx.fillStyle=rightGrad;
+  mctx.fillRect(faceX+faceW-sideW,0,sideW,faceH);
+  mctx.globalCompositeOperation='source-over';
+  // Apply mask to face canvas
+  fctx.globalCompositeOperation='destination-in';
+  fctx.drawImage(mc,0,0);
+  fctx.globalCompositeOperation='source-over';
+  // Composite the masked face onto the edited body
+  ctx.drawImage(fc,0,0);
+  return c.toDataURL('image/jpeg',0.92);
 }
 async function formTest(job,portrait){
   const mode=gid(portrait?'pictureMode':'mergeMode').value;
@@ -3335,7 +3390,7 @@ function runLoraVeniceTest(){
       var base64Data=baseImage.split(',')[1];
       var spicyPoses=POSES_SPICY.filter(function(p){return p.t<=2});
       var pose=spicyPoses[Math.floor(Math.random()*spicyPoses.length)];
-      var editPrompt=[pose.p,S.charAppear?S.charAppear.slice(0,300):'',plan.desc,'amateur iPhone photo, natural lighting, intimate framing','IMPORTANT: do NOT change the face at all. The face must remain exactly as it is — same eyes, nose, lips, jawline, skin tone, expression. Only edit the body, clothing, and pose. Leave the face completely untouched.'].filter(Boolean).join(', ');
+      var editPrompt=[pose.p,S.charAppear?S.charAppear.slice(0,300):'',plan.desc,'amateur iPhone photo, natural lighting, intimate framing, realistic human body, natural skin texture with pores and subtle imperfections, realistic body proportions, photorealistic, not airbrushed, not plastic looking'].filter(Boolean).join(', ');
       var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen-edit-uncensored',prompt:editPrompt,image:base64Data,safe_mode:false})});
       if(!editRes.ok){var et=await editRes.text().catch(()=>'');throw Error('Venice HTTP '+editRes.status+': '+et.slice(0,200))}
       var du;
@@ -3343,8 +3398,11 @@ function runLoraVeniceTest(){
       if(editCT.includes('image')){du=await toData(await editRes.blob())}
       else{var editData=await editRes.json();if(editData.images&&editData.images[0])du='data:image/png;base64,'+editData.images[0];else if(editData.image)du=editData.image.startsWith('data:')?editData.image:'data:image/png;base64,'+editData.image;else throw Error('No image in Venice response')}
       job.check();
+      // Hardcoded face restore: paste the original face back onto Venice result
+      st('Restoring original face...');
+      du=await restoreFace(baseImage,du);
       job.saving();preview.src=du;preview.style.display='block';job.done();
-      st('Ready · Face 1.3 + Body 0.6 → Venice NSFW (face preserved) · pose: '+pose.id);
+      st('Ready · Face 1.3 + Body 0.6 → Venice NSFW → face restored · pose: '+pose.id);
     }catch(e){
       const reason=job.reason||e.message||'Could not generate preview.';
       job.error=reason;st(reason);
