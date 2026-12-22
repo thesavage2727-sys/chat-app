@@ -2443,13 +2443,23 @@ var sfwOutfit=currentOutfit();
 // If the current outfit is lingerie, force casual for the Kontext base
 if(WARDROBE.lingerie&&WARDROBE.lingerie.includes(sfwOutfit))sfwOutfit='casual shirt and jeans';
 
+var sfwPosition=/sit|chair|edge|straddle|lap|squat/i.test(pickedPose.p)?'sitting on a chair':
+  /lying|lay|bed|floor|on.*(back|stomach)|face.*down|sprawl/i.test(pickedPose.p)?'lying on a bed':
+  /kneel|all.?fours|hands.*knees|crawl/i.test(pickedPose.p)?'kneeling on the floor':
+  /lean|wall|doorway|door/i.test(pickedPose.p)?'leaning against a doorway':
+  /shower|bath|tub/i.test(pickedPose.p)?'standing in a bathroom':
+  /mirror/i.test(pickedPose.p)?'standing in front of a mirror taking a selfie':
+  /pool|water|swim/i.test(pickedPose.p)?'standing by a pool':
+  /kitchen|counter/i.test(pickedPose.p)?'standing in a kitchen':
+  /couch|sofa/i.test(pickedPose.p)?'sitting on a couch':
+  'standing naturally';
 var kontextPrompt=[
   'Edit the reference photo of the same adult woman.',
   'Preserve her proportions, tan skin and freckles.',
   'Keep her fully clothed, face visible.',
   'Natural phone photograph.',
   scene?.angle||'',
-  pickedPose.p.replace(/\bnude\b|\bnaked\b|\bbare\b|\btopless\b|\bexposed\b|\bnipple\b|\bbreast\b|\bass\b|\bthong\b/gi,'standing naturally'),
+  sfwPosition+'.',
   'Fully dressed in '+sfwOutfit
 ].filter(Boolean).join(' ');
 
@@ -2463,12 +2473,12 @@ try{
       image_url:formViews[0],
       prompt:kontextPrompt,
       output_format:'jpeg',
-      sync_mode:true
+      sync_mode:true,
+      enable_safety_checker:false
     })
   });
   if(!kontextRes.ok)throw Error('Kontext HTTP '+kontextRes.status);
   var kontextData=await kontextRes.json();
-  if(kontextData.has_nsfw_concepts&&kontextData.has_nsfw_concepts[0])throw Error('Kontext safety block');
   var kontextUrl=kontextData.images&&kontextData.images[0]&&kontextData.images[0].url;
   if(!kontextUrl)throw Error('No Kontext image returned');
   if(!kontextUrl.startsWith('data:image/')){
@@ -2904,12 +2914,21 @@ for(var ki=0;ki<allowed.length;ki++){if(new RegExp(allowed[ki].id.replace(/_x$/,
 var scene=photoScene(desc);
 var sfwOutfit=currentOutfit();
 if(WARDROBE.lingerie&&WARDROBE.lingerie.includes(sfwOutfit))sfwOutfit='casual shirt and jeans';
-var kontextPrompt=['Edit the reference photo of the same adult woman.','Preserve her proportions, tan skin and freckles.','Keep her fully clothed, face visible.','Natural phone photograph.',scene?.angle||'',pickedPose.p.replace(/\bnude\b|\bnaked\b|\bbare\b|\btopless\b|\bexposed\b|\bnipple\b|\bbreast\b|\bass\b|\bthong\b/gi,'standing naturally'),'Fully dressed in '+sfwOutfit].filter(Boolean).join(' ');
+var sfwPosition=/sit|chair|edge|straddle|lap|squat/i.test(pickedPose.p)?'sitting on a chair':
+/lying|lay|bed|floor|on.*(back|stomach)|face.*down|sprawl/i.test(pickedPose.p)?'lying on a bed':
+/kneel|all.?fours|hands.*knees|crawl/i.test(pickedPose.p)?'kneeling on the floor':
+/lean|wall|doorway|door/i.test(pickedPose.p)?'leaning against a doorway':
+/shower|bath|tub/i.test(pickedPose.p)?'standing in a bathroom':
+/mirror/i.test(pickedPose.p)?'standing in front of a mirror taking a selfie':
+/pool|water|swim/i.test(pickedPose.p)?'standing by a pool':
+/kitchen|counter/i.test(pickedPose.p)?'standing in a kitchen':
+/couch|sofa/i.test(pickedPose.p)?'sitting on a couch':
+'standing naturally';
+var kontextPrompt=['Edit the reference photo of the same adult woman.','Preserve her proportions, tan skin and freckles.','Keep her fully clothed, face visible.','Natural phone photograph.',scene?.angle||'',sfwPosition+'.','Fully dressed in '+sfwOutfit].filter(Boolean).join(' ');
 message('Step 1/3: Building consistent body from Form07...');
-var kontextRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:formViews[0],prompt:kontextPrompt,output_format:'jpeg',sync_mode:true})});
+var kontextRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:formViews[0],prompt:kontextPrompt,output_format:'jpeg',sync_mode:true,enable_safety_checker:false})});
 if(!kontextRes.ok)throw Error('Kontext HTTP '+kontextRes.status);
 var kontextData=await kontextRes.json();
-if(kontextData.has_nsfw_concepts&&kontextData.has_nsfw_concepts[0])throw Error('Kontext safety block');
 var kontextUrl=kontextData.images&&kontextData.images[0]&&kontextData.images[0].url;
 if(!kontextUrl)throw Error('No Kontext image returned');
 var baseImage;
