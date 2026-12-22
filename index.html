@@ -210,12 +210,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <div id="vidViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:200;align-items:center;justify-content:center"><div id="lpWrap" style="position:absolute;inset:0;display:none"></div><video id="vidFull" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:contain"></video></div>
 <div id="imgViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:210;overflow:hidden;touch-action:none"><img id="ivImg" style="position:absolute;left:50%;top:50%;max-width:100%;max-height:100%;transform:translate(-50%,-50%);transform-origin:center"><button id="ivClose" style="position:absolute;top:14px;right:14px;background:rgba(0,0,0,.5);color:#fff;border:none;font-size:26px;width:44px;height:44px;border-radius:50%;z-index:2">&times;</button></div>
 <div id="igView" style="display:none;position:fixed;inset:0;background:#000;z-index:150;overflow-y:auto;-webkit-overflow-scrolling:touch">
-<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #222;position:sticky;top:0;background:#000;z-index:2"><button id="igBack" style="background:none;border:none;color:#fff;font-size:22px">&#8592;</button><b id="igUser" style="font-size:16px"></b></div>
+<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #222;position:sticky;top:0;background:#000;z-index:2"><button id="igBack" style="background:none;border:none;color:#fff;font-size:22px">&#8592;</button><b id="igUser" style="font-size:16px;flex:1"></b><button id="igAdd" type="button" style="background:#0a84ff;border:0;color:#fff;border-radius:16px;font-size:14px;font-weight:600;padding:8px 14px">Add photo</button><input type="file" id="igFile" accept="image/*" style="display:none"></div>
 <div style="display:flex;align-items:center;gap:18px;padding:16px 16px 6px"><div id="igAva" style="width:82px;height:82px;border-radius:50%;overflow:hidden;flex-shrink:0;padding:3px;background:#333"></div><div style="display:flex;gap:22px;text-align:center;font-size:13px"><div><b id="igPostsN">0</b><br>posts</div><div><b>412</b><br>followers</div><div><b>389</b><br>following</div></div></div>
 <div style="padding:4px 16px 12px;font-size:13px;line-height:1.4" id="igBio"></div>
+<div id="igHl" style="display:flex;gap:14px;overflow-x:auto;padding:2px 16px 14px;-webkit-overflow-scrolling:touch"></div><p id="igLoad" style="display:none;color:#8e8e93;font-size:12px;padding:0 16px 10px"></p>
 <div id="igGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:2px"></div>
 <p id="igEmpty" style="text-align:center;color:#666;font-size:13px;padding:30px">No posts yet. She posts every day or two.</p>
 </div>
+<div class="modal-overlay" id="igAddModal" style="z-index:230"><div class="modal"><b style="font-size:18px">Add to her Instagram</b><img id="igAddImg" alt="" style="display:block;max-width:100%;max-height:34dvh;border-radius:12px;margin:12px auto"><label for="igAddTo">Where</label><select id="igAddTo" style="width:100%;font-size:16px;padding:10px;background:#111;color:#fff;border:1px solid #333;border-radius:10px"></select><label for="igAddCap" style="margin-top:10px">Caption</label><input id="igAddCap" maxlength="110" placeholder="What would she write?" style="width:100%;font-size:16px;padding:11px;background:#111;color:#fff;border:1px solid #333;border-radius:10px"><button class="ref-btn" id="igAddGo" type="button" style="margin-top:12px;background:#0a84ff;border-color:#0a84ff;color:#fff;font-weight:700">Add</button><button class="ref-btn" id="igAddX" type="button" style="margin-top:8px">Cancel</button></div></div>
 <div id="igStory" style="display:none;position:fixed;inset:0;background:#000;z-index:220"><div style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);left:10px;right:10px;z-index:3"><div id="igBars" style="display:flex;gap:4px"></div><div style="display:flex;align-items:center;gap:8px;margin-top:10px;text-shadow:0 1px 4px #000"><b id="igStoryUser" style="font-size:14px"></b><span id="igStoryWhen" style="font-size:13px;color:#ddd;flex:1"></span><button id="igStoryDel" type="button" style="background:none;border:0;color:#fff;font-size:14px;padding:10px">Remove</button><button id="igStoryX" type="button" aria-label="Close story" style="background:none;border:0;color:#fff;font-size:28px;line-height:1;padding:6px 10px">&times;</button></div></div><img id="igStoryImg" alt="" style="width:100%;height:100%;object-fit:contain"><div id="igStoryCap" style="position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 50px);left:0;right:0;text-align:center;font-size:17px;font-weight:600;text-shadow:0 1px 4px #000;padding:0 20px;overflow-wrap:anywhere"></div></div>
 <div id="igPost" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.95);z-index:220;overflow-y:auto"><div style="padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px;display:flex;justify-content:space-between;align-items:center"><b id="igPostUser" style="flex:1"></b><button id="igPostDel" type="button" style="background:none;border:none;color:#fff;font-size:14px;padding:10px">Remove</button><button id="igPostX" style="background:none;border:none;color:#fff;font-size:26px">&times;</button></div><img id="igPostImg" style="width:100%"><div style="padding:10px 14px;font-size:14px;line-height:1.4"><div style="font-size:22px;margin-bottom:6px">&#9825; &#128172; &#10148;</div><b id="igLikes"></b><div id="igCap" style="margin-top:4px"></div><div id="igWhen" style="color:#777;font-size:12px;margin-top:6px"></div></div></div>
 <div id="callView" style="display:none;position:fixed;inset:0;z-index:200;background:linear-gradient(#2a2a2e,#0d0d0f);color:#fff;flex-direction:column;align-items:center;justify-content:space-between;padding:70px 20px 60px;text-align:center">
@@ -715,7 +717,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='176';
+const APP_VERSION='177';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION&&!document.querySelector('#ratePhoto[open],#ratingShelf[open]')&&!['mergeTestImg','testImg','regularPreview'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth)){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -2754,19 +2756,163 @@ function mapNote(){var m=S.cityMap;if(!m||!m.list||!m.list.length){return S.plac
   return x.name+' ('+x.type+', '+x.street+(x.area?', '+x.area:'')+driveNote+')'}).join('; ')+'\n';s+='\n\n';return s}
 // --- instagram
 function igUser(){return '@'+(S.charName||'her').toLowerCase().replace(/[^a-z]/g,'')+'.k'}
-function igImage(scene,selfie){
-  return photoJobs.run('feed:'+selfie+':'+scene,'Feed photo',async job=>{
-var key='ig_'+Date.now();var du=null;if(selfie&&S.repKey&&S.loraUrl){try{du=await window.clothedSelfie(window.selfiePrompt('fully clothed, alone, '+scene.slice(0,220),false,'arm\'s-length selfie, head and shoulders in frame',null).replace(/her H-E-B work polo with her name tag/,'a plain work polo with no logo or lettering'),job)}catch(e){}}/* a failed selfie posts nothing, never a people-free picture of the same scene */if(!du&&!selfie&&S.veniceKey){try{var r2=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'flux-2-max',prompt:'aesthetic instagram photo, no people, '+scene.slice(0,300)+(S.weather?', '+S.weather.desc:'')+', natural light, iPhone photo'})});var d2=await r2.json();if(d2.images&&d2.images[0])du='data:image/jpeg;base64,'+d2.images[0]}catch(e){}}if(!du)return null;try{const t=new Image();t.src=du;await t.decode();if(t.width<200)return null}catch(e){return null}job.saving();if(!db)await openDB();await dbPut('images',key,du);job.done();return key;
+// The feed never generates pictures of her. It makes photos of things and places, and real photos of her are added by hand.
+// A second AI looks at the picture before it goes up. true = good, false = bad, null = could not check.
+async function igLooksReal(du){
+  try{
+    const im=await formImageIG(du),k=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    const ask='This should pass as a real phone photo on Instagram. Fail it if ANY of these is true: a person or body part is visible; objects are melted, impossible or deformed; garbled lettering; it obviously looks AI made.';
+    const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:AbortSignal.timeout(40000),method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify({model:VISION_MODELS[0],max_tokens:80,temperature:0,messages:[{role:'user',content:[{type:'text',text:ask+' Look closely. Reply with JSON only: {"pass":true or false,"why":"a few words"}'},{type:'image_url',image_url:{url:c.toDataURL('image/jpeg',.85),detail:'high'}}]}]})});
+    const j=grabJSON((await r.json()).choices?.[0]?.message?.content);
+    if(typeof j?.pass!=='boolean')return null;
+    if(!j.pass)console.info('feed photo rejected',j.why);
+    return j.pass;
+  }catch(e){return null}
+}
+async function formImageIG(src){const im=new Image();im.src=src;await im.decode();if(im.width<200)throw Error('too small');return im}
+function igImage(scene,opts={}){
+  return photoJobs.run('feed:'+scene,'Feed photo',async job=>{
+    const key='ig_'+Date.now();let good=null;
+    for(let n=0;n<3&&!good&&S.veniceKey;n++){
+      let du=null;
+      try{
+        const r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'flux-2-max',prompt:'candid iPhone photo, no people, no hands, no lettering, '+scene.slice(0,260)+(opts.old||!S.weather?'':', '+S.weather.desc)+', natural light, slightly imperfect framing, real everyday place, unedited'})}),d=await r.json();
+        if(d.images?.[0])du='data:image/jpeg;base64,'+d.images[0];
+      }catch(e){job.check()}
+      if(!du)continue;
+      job.check();
+      try{await formImageIG(du)}catch(e){continue}
+      if(await igLooksReal(du)!==false)good=du;
+    }
+    if(!good)return null;// nothing gets posted unless it looks right
+    job.saving();if(!db)await openDB();await dbPut('images',key,good);job.done();return key;
   });
 }
-async function igTick(force){if(!S.apiKey)return;S.ig=S.ig||{posts:[],stories:[]};var now=Date.now(),hr=new Date().getHours();if(!force&&(hr<9||hr>=23))return;if(!force&&S.ig.lastCheck&&now-S.ig.lastCheck<3600000)return;S.ig.lastCheck=now;S.ig.stories=(S.ig.stories||[]).filter(function(s){return now-s.t<864e5});var lastPost=S.ig.posts.length?S.ig.posts[0].t:0,lastStory=S.ig.stories.length?S.ig.stories[S.ig.stories.length-1].t:0;var kind=null;if(force==='post'||(!force&&now-lastPost>36*3600000&&Math.random()<0.5))kind='post';else if(force==='story'||(!force&&S.ig.stories.length<3&&now-lastStory>3*3600000&&Math.random()<0.35))kind='story';if(!kind){save();return}
-var cal=calendarInfo();try{var o=await orChat([{role:'system',content:'Decide what '+S.charName+' (21, English major, from Ballinger TX, cute comfy style) posts to her Instagram '+(kind==='post'?'feed':'story')+' right now. It is '+getTimeStr()+', '+cal.term+(cal.home?', visiting family in Ballinger for the holiday':'')+'. She is wearing '+currentOutfit()+'. '+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'. ':'')+(S.life&&S.life.items?'Her life lately: '+S.life.items.join('; ')+'. ':'')+'Keep it wholesome and normal, nothing revealing. Pick one simple, clear photo: either a selfie of only her, or a thing or place with no people in it. No screens, signs or readable text. Reply with JSON only: {"scene":"what the photo shows, under 25 words","selfie":true or false,"caption":"short lowercase caption, maybe an emoji"}'},{role:'user',content:'go'}],false,200);var j=grabJSON(o.text);if(!j||!j.scene){save();return}var k=await igImage(String(j.scene),!!j.selfie);if(!k){save();return}var item={k:k,caption:String(j.caption||'').slice(0,150),t:Date.now(),likes:40+Math.floor(Math.random()*160)};if(kind==='post')S.ig.posts.unshift(item);else S.ig.stories.push(item);save();igRender()}catch(e){save()}}
+// Real photos he picks from his phone. Saved on this phone only.
+let igPick='';
+$('igAdd').onclick=()=>$('igFile').click();
+$('igFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const url=URL.createObjectURL(f);
+  try{
+    const im=await formImageIG(url),k=Math.min(1,1350/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    igPick=c.toDataURL('image/jpeg',.9);$('igAddImg').src=igPick;$('igAddCap').value='';
+    const to=$('igAddTo');to.innerHTML='';[['story','Her story (24 hours)'],['post','A post'],...[...new Set([...(S.ig.hl||[]).map(h=>h.title),...IG_PAST.map(x=>x[1]).filter(Boolean)])].map(t=>['hl:'+t,'Highlight: '+t])].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;to.appendChild(o)});
+    $('igAddModal').classList.add('show');
+  }catch(x){toast('That photo could not be opened')}finally{URL.revokeObjectURL(url)}
+};
+$('igAddX').onclick=()=>{igPick='';$('igAddModal').classList.remove('show')};
+$('igAddGo').onclick=async()=>{
+  if(!igPick)return;
+  const du=igPick,to=$('igAddTo').value,item={ok:1,k:'ig_'+Date.now(),caption:$('igAddCap').value.trim(),t:Date.now()};igPick='';
+  try{
+    if(!db)await openDB();await dbPut('images',item.k,du);S.ig=S.ig||{posts:[],stories:[]};
+    if(to==='post'){item.likes=40+hc(item.k)%160;S.ig.posts.unshift(item)}
+    else if(to==='story')S.ig.stories.push(item);
+    else{const title=to.slice(3);S.ig.hl=S.ig.hl||[];let h=S.ig.hl.find(x=>x.title===title);if(!h)S.ig.hl.push(h={title,items:[]});h.items.push(item)}
+    save();igRender();toast('Added');
+  }catch(x){toast('Could not save that photo')}
+  $('igAddModal').classList.remove('show');
+};
+// --- her profile did not start today: story highlights and a few older posts, made once, a picture at a time
+const IG_PAST=[
+ ['hl','asu \u{1F43E}',33,'brick campus building and big trees in late afternoon sun','one more class then nap'],
+ ['hl','asu \u{1F43E}',47,'open notebook, highlighter and iced coffee on a library table','library era'],
+ ['hl','home \u{1F335}',61,'wide West Texas sunset over a two lane road and mesquite trees','ballinger skies >>>'],
+ ['hl','home \u{1F335}',62,'old wooden front porch with two chairs in golden hour light','home for the weekend'],
+ ['hl','nights \u2728',19,'bowl of popcorn and a blanket on a couch, tv glow in a dark living room','movie night w myself'],
+ ['hl','nights \u2728',58,'string lights and a lit candle on a small apartment windowsill at night','plans? these'],
+ ['hl','work \u{1F6D2}',12,'view of a pink evening sky through the windshield of a parked car','survived \u{1F62D}'],
+ ['hl','work \u{1F6D2}',40,'grocery store parking lot at dusk, pink sky, wet pavement','clocked out to this'],
+ ['post','',9,'morning light through a window onto an unmade bed with a book on it','slow morning'],
+ ['post','',24,'iced latte on a small wooden cafe table by a window','she needed this'],
+ ['post','',52,'river walk in fall with yellow trees and soft evening light','fall looks good on san angelo']];
+async function igPlan(){
+  S.ig=S.ig||{posts:[],stories:[]};
+  if(S.ig.seeded||S.ig.planning||!S.apiKey||!S.veniceKey)return;
+  S.ig.planning=true;
+  const slots=IG_PAST.map(([kind,title,days,scene,caption],n)=>{
+    let d=new Date();d.setDate(d.getDate()-days);d.setHours(title.startsWith('nights')?21:title.startsWith('work')?18:11+n%6,(n*17)%60,0,0);
+    for(let k=0;k<200&&(title.startsWith('asu')&&!calendarInfo(d).inClassTerm||title.startsWith('work')&&!workShift(d));k++)d.setDate(d.getDate()-1);
+    return {kind,title,scene,caption,t:+d,tries:0};
+  });
+  try{
+    const o=await orChat([{role:'system',content:'Rewrite these older Instagram captions for '+S.charName+' (21, English major at Angelo State, H-E-B cashier, from Ballinger TX) so they sound like hers. Lowercase, short, real, not corny, at most one emoji, no hashtags. Personality: '+(S.charPrompt||'').slice(0,500)+'\n'+slots.map((x,i)=>(i+1)+'. '+new Date(x.t).toLocaleDateString('en-US',{month:'long',day:'numeric'})+' — '+x.scene+' — "'+x.caption+'"').join('\n')+'\nReply with JSON only: an array of '+slots.length+' strings, same order.'},{role:'user',content:'go'}],false,400),j=grabJSON(o.text);
+    if(Array.isArray(j)&&j.length===slots.length)slots.forEach((x,i)=>{if(typeof j[i]==='string'&&j[i].trim())x.caption=j[i].trim().slice(0,110)});
+  }catch(e){}
+  S.ig.queue=slots;S.ig.hl=S.ig.hl||[];S.ig.seeded=1;delete S.ig.planning;save();
+}
+let igBusy=false;
+async function igBuild(){
+  if(igBusy||!S.ig||document.hidden)return;
+  igBusy=true;
+  try{
+    await igPlan();let misses=0;
+    while(S.ig.queue?.length&&!document.hidden&&!(S.ig.pauseUntil>Date.now())){
+      if(sending){await sleep(4000);continue}
+      const it=S.ig.queue[0],k=await igImage(it.scene,{old:true}).catch(()=>null);
+      if(!S.ig.queue||S.ig.queue[0]!==it)break;
+      S.ig.queue.shift();
+      if(k){
+        misses=0;const item={k,caption:it.caption,t:it.t};
+        if(it.kind==='post'){item.likes=40+hc(it.scene)%160;S.ig.posts.push(item);S.ig.posts.sort((a,b)=>b.t-a.t)}
+        else{let h=S.ig.hl.find(x=>x.title===it.title);if(!h)S.ig.hl.push(h={title:it.title,items:[]});h.items.push(item);h.items.sort((a,b)=>a.t-b.t)}
+      }else{
+        if(++it.tries<2)S.ig.queue.push(it);
+        if(++misses>=3)S.ig.pauseUntil=Date.now()+6*3600000;// out of credit or service down: stop spending, try later
+      }
+      save();if($('igView').style.display!=='none')igRender();
+      await sleep(2500);
+    }
+  }finally{igBusy=false}
+}
+setTimeout(igBuild,60000);setInterval(igBuild,10*60000);
+async function igTick(force){if(!S.apiKey)return;S.ig=S.ig||{posts:[],stories:[]};var now=Date.now(),hr=new Date().getHours();if(!force&&(hr<9||hr>=23))return;if(!force&&S.ig.lastCheck&&now-S.ig.lastCheck<3600000)return;S.ig.lastCheck=now;S.ig.stories=(S.ig.stories||[]).filter(function(s){return s.ok&&now-s.t<864e5});var lastPost=S.ig.posts.length?S.ig.posts[0].t:0,lastStory=S.ig.stories.length?S.ig.stories[S.ig.stories.length-1].t:0;var kind=null;if(force==='post'||(!force&&now-lastPost>36*3600000&&Math.random()<0.5))kind='post';else if(force==='story'||(!force&&S.ig.stories.length<3&&now-lastStory>3*3600000&&Math.random()<0.35))kind='story';if(!kind){save();return}
+var cal=calendarInfo();try{var o=await orChat([{role:'system',content:'Decide what '+S.charName+' (21, English major, from Ballinger TX, cute comfy style) posts to her Instagram '+(kind==='post'?'feed':'story')+' right now. It is '+getTimeStr()+', '+cal.term+(cal.home?', visiting family in Ballinger for the holiday':'')+'. She is wearing '+currentOutfit()+'. '+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'. ':'')+(S.life&&S.life.items?'Her life lately: '+S.life.items.join('; ')+'. ':'')+'Keep it wholesome and normal, nothing revealing. Pick one simple, clear photo of a thing or place she would really see, with no people, hands or body parts in it. No screens, signs or readable text. It must fit where she really is: '+scheduleAt().what+' ('+scheduleAt().place+'). Reply with JSON only: {"scene":"what the photo shows, under 25 words","caption":"short lowercase caption, maybe an emoji"}'},{role:'user',content:'go'}],false,200);var j=grabJSON(o.text);if(!j||!j.scene){save();return}var k=await igImage(String(j.scene));if(!k){save();return}var item={ok:1,k:k,caption:String(j.caption||'').slice(0,150),t:Date.now(),likes:40+Math.floor(Math.random()*160)};if(kind==='post')S.ig.posts.unshift(item);else S.ig.stories.push(item);save();igRender()}catch(e){save()}}
 function igRing(){var on=S.ig&&S.ig.stories&&S.ig.stories.some(function(s){return Date.now()-s.t<864e5});$('igAva').style.background=on?'linear-gradient(45deg,#fcb045,#fd1d1d,#833ab4)':'#333';return on}
-async function igRender(){if(!S.ig)S.ig={posts:[],stories:[]};$('igUser').textContent=igUser();$('igPostUser').textContent=igUser();$('igAva').innerHTML='<div style="width:100%;height:100%;border-radius:50%;overflow:hidden;border:3px solid #000">'+av()+'</div>';igRing();$('igBio').innerHTML='<b>'+(S.charName||'')+'</b><br>english major \u{1F4DA} | asu \u{1F43E}<br>ballinger \u2192 san angelo \u{1F335}';$('igPostsN').textContent=S.ig.posts.length;$('igEmpty').style.display=S.ig.posts.length?'none':'block';var g=$('igGrid');g.innerHTML='';for(var i=0;i<S.ig.posts.length;i++){(function(p){var cell=document.createElement('div');cell.style.cssText='aspect-ratio:1;background:#111;overflow:hidden';g.appendChild(cell);if(db)dbGet('images',p.k).then(function(v){if(v){var im=document.createElement('img');im.src=v;im.style.cssText='width:100%;height:100%;object-fit:cover';cell.appendChild(im);cell.onclick=function(){$('igPostDel').onclick=function(){if(!confirm('Remove this post?'))return;S.ig.posts=S.ig.posts.filter(function(x){return x!==p});save();$('igPost').style.display='none';igRender()};$('igPostImg').src=v;$('igCap').innerHTML='<b>'+igUser().slice(1)+'</b> ';$('igCap').appendChild(document.createTextNode(p.caption));$('igLikes').textContent=p.likes+' likes';$('igWhen').textContent=ago(Date.now()-p.t)+' ago';$('igPost').style.display='block'}}})})(S.ig.posts[i])}}
-$('igBtn').onclick=function(){if(!db){openDB().then(igRender)}else igRender();$('igView').style.display='block'};
+function igCircles(){
+  const box=$('igHl');box.innerHTML='';
+  for(const h of S.ig.hl||[]){
+    if(!h.items.length)continue;
+    const b=document.createElement('button');b.type='button';b.style.cssText='background:none;border:0;color:#fff;padding:0;flex:none;width:68px;font-size:12px;text-align:center';
+    const ring=document.createElement('span');ring.style.cssText='display:block;width:64px;height:64px;margin:0 auto 5px;border-radius:50%;border:1px solid #555;padding:3px;box-sizing:border-box';
+    const im=document.createElement('img');im.alt='';im.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 25%;background:#222';ring.appendChild(im);b.appendChild(ring);b.appendChild(document.createTextNode(h.title));
+    if(db)dbGet('images',h.items.at(-1).k).then(v=>{if(v)im.src=v}).catch(()=>{});
+    b.onclick=()=>playStories(h.items,h.title,gone=>{h.items=h.items.filter(x=>!gone.includes(x));S.ig.hl=S.ig.hl.filter(x=>x.items.length)});
+    box.appendChild(b);
+  }
+  box.style.display=box.children.length?'flex':'none';
+  const n=(S.ig.queue||[]).length;$('igLoad').style.display=n?'block':'none';$('igLoad').textContent=n?(S.ig.pauseUntil>Date.now()?'Her older photos are paused. The photo service is not answering, so it will try again later.':'Adding her older stories and posts, '+n+' left. Keep the app open.'):'';
+}
+async function igRender(){if(!S.ig)S.ig={posts:[],stories:[]};igCircles();$('igUser').textContent=igUser();$('igPostUser').textContent=igUser();$('igAva').innerHTML='<div style="width:100%;height:100%;border-radius:50%;overflow:hidden;border:3px solid #000">'+av()+'</div>';igRing();$('igBio').innerHTML='<b>'+(S.charName||'')+'</b><br>english major \u{1F4DA} | asu \u{1F43E}<br>ballinger \u2192 san angelo \u{1F335}';$('igPostsN').textContent=S.ig.posts.length;$('igEmpty').style.display=S.ig.posts.length?'none':'block';var g=$('igGrid');g.innerHTML='';for(var i=0;i<S.ig.posts.length;i++){(function(p){var cell=document.createElement('div');cell.style.cssText='aspect-ratio:1;background:#111;overflow:hidden';g.appendChild(cell);if(db)dbGet('images',p.k).then(function(v){if(v){var im=document.createElement('img');im.src=v;im.style.cssText='width:100%;height:100%;object-fit:cover';cell.appendChild(im);cell.onclick=function(){$('igPostDel').onclick=function(){if(!confirm('Remove this post?'))return;S.ig.posts=S.ig.posts.filter(function(x){return x!==p});save();$('igPost').style.display='none';igRender()};$('igPostImg').src=v;$('igCap').innerHTML='<b>'+igUser().slice(1)+'</b> ';$('igCap').appendChild(document.createTextNode(p.caption));$('igLikes').textContent=p.likes+' likes';$('igWhen').textContent=ago(Date.now()-p.t)+' ago';$('igPost').style.display='block'}}})})(S.ig.posts[i])}}
+$('igBtn').onclick=function(){setTimeout(igBuild,800);if(!db){openDB().then(igRender)}else igRender();$('igView').style.display='block'};
 $('igBack').onclick=function(){$('igView').style.display='none'};
 $('igPostX').onclick=function(){$('igPost').style.display='none'};
-var storyTimer=null;$('igAva').onclick=async function(){var st=(S.ig&&S.ig.stories||[]).filter(function(s){return Date.now()-s.t<864e5});if(!st.length)return;if(!db)try{await openDB()}catch(e){}const shots=[];for(const x of st){const v=await dbGet('images',x.k).catch(()=>null);if(v)shots.push([x,v])}if(shots.length<st.length){S.ig.stories=S.ig.stories.filter(x=>shots.some(y=>y[0]===x)||!st.includes(x));save();igRing()}if(!shots.length){toast('That story is gone');return}st=shots.map(x=>x[0]);var i=0;var view=$('igStory');view.style.display='block';var bars=$('igBars');bars.innerHTML=st.map(function(){return'<div style="flex:1;height:3px;background:rgba(255,255,255,.35);border-radius:2px"><div style="height:100%;width:0;background:#fff"></div></div>'}).join('');async function show(){if(i>=st.length){view.style.display='none';return}$('igStoryImg').src=shots[i][1];$('igStoryUser').textContent=igUser().slice(1);$('igStoryWhen').textContent=ago(Date.now()-st[i].t)+' ago';$('igStoryCap').textContent=st[i].caption;[].forEach.call(bars.children,function(b,j){b.firstChild.style.transition='none';b.firstChild.style.width=j<i?'100%':'0'});var cur=bars.children[i].firstChild;setTimeout(function(){cur.style.transition='width 5s linear';cur.style.width='100%'},30);clearTimeout(storyTimer);storyTimer=setTimeout(function(){i++;show()},5000)}view.onclick=function(){clearTimeout(storyTimer);i++;show()};$('igStoryX').onclick=function(e){e.stopPropagation();clearTimeout(storyTimer);view.style.display='none'};$('igStoryDel').onclick=function(e){e.stopPropagation();clearTimeout(storyTimer);const gone=st[i];S.ig.stories=S.ig.stories.filter(x=>x!==gone);save();igRing();view.style.display='none';toast('Story removed')};show()};
+var storyTimer=null;
+// Plays today's stories or a highlight. Tap the right side for next, the left side to go back.
+async function playStories(list,label,drop){
+  if(!db)try{await openDB()}catch(e){}
+  const shots=[];for(const x of list){const v=await dbGet('images',x.k).catch(()=>null);if(v)shots.push([x,v])}
+  if(shots.length<list.length){drop(list.filter(x=>!shots.some(y=>y[0]===x)));save();igRender()}
+  if(!shots.length){toast('That story is gone');return}
+  let i=0;const view=$('igStory'),bars=$('igBars');view.style.display='block';
+  bars.innerHTML=shots.map(()=>'<div style="flex:1;height:3px;background:rgba(255,255,255,.35);border-radius:2px"><div style="height:100%;width:0;background:#fff"></div></div>').join('');
+  const close=()=>{clearTimeout(storyTimer);view.style.display='none'};
+  const go=n=>{
+    clearTimeout(storyTimer);i=Math.max(0,n);if(i>=shots.length)return close();
+    const [it,src]=shots[i],old=Date.now()-it.t>7*864e5;
+    $('igStoryImg').src=src;$('igStoryCap').textContent=it.caption;$('igStoryUser').textContent=label||igUser().slice(1);
+    $('igStoryWhen').textContent=old?new Date(it.t).toLocaleDateString('en-US',{month:'long',day:'numeric'}):ago(Date.now()-it.t)+' ago';
+    [...bars.children].forEach((b,n)=>{b.firstChild.style.transition='none';b.firstChild.style.width=n<i?'100%':'0'});
+    const cur=bars.children[i].firstChild;setTimeout(()=>{cur.style.transition='width 5s linear';cur.style.width='100%'},30);
+    storyTimer=setTimeout(()=>go(i+1),5000);
+  };
+  view.onclick=e=>go(e.clientX<innerWidth*.3?i-1:i+1);
+  $('igStoryX').onclick=e=>{e.stopPropagation();close()};
+  $('igStoryDel').onclick=e=>{e.stopPropagation();drop([shots[i][0]]);save();close();igRender();toast('Story removed')};
+  go(0);
+}
+$('igAva').onclick=()=>{const st=(S.ig?.stories||[]).filter(x=>Date.now()-x.t<864e5);if(st.length)playStories(st,'',gone=>{S.ig.stories=S.ig.stories.filter(x=>!gone.includes(x))})};
 
 function todayKey(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function uniqMerge(a,b,max){var out=(a||[]).slice();(b||[]).forEach(function(x){x=String(x).trim();if(!x)return;var lx=x.toLowerCase();for(var i=0;i<out.length;i++){var lo=out[i].toLowerCase();if(lo===lx||lo.indexOf(lx)>=0||lx.indexOf(lo)>=0){if(x.length>out[i].length)out[i]=x;return}}out.push(x)});return out.slice(-max)}
@@ -2806,7 +2952,7 @@ if(ctxLevel(_ctx,'worldEvents')!=='skip'){
   }
   if(events.some(e=>e.choice&&!e.resolved))s+='When you actually decide, append [DECIDED: eventID|option number|specific next step] for that event only.\n';
 }
-s+=cashNote();s+=recallNote();s+=reconcileContext();s+='=== RIGHT NOW ===\n[Current time: '+getTimeStr()+'. Be aware of the time of day naturally.]\n';if(heat()&&!emoNeg())s+='The chat is moving quickly. Short replies are fine. Pace alone says nothing about interest.\n';s+=workNote(true);s+=innerCircleNote();s+=locNote();s+=weatherLine();if(ctxLevel(_ctx,'body')!=='skip')s+=bodyNote();s+=consequenceNote();s+='WHAT YOU ARE WEARING RIGHT NOW: '+currentOutfit()+'.\n';if(isSpicyContext())s+='Your outfit options for bed or spicy moments: '+WARDROBE.lingerie.slice(0,4).join('; ')+'.\n';s+='\n';if(S.lastPhotoT)s+='You last sent him a picture '+ago(Date.now()-S.lastPhotoT)+' ago.\n\n';s+='HOW CLOSE YOU TWO ARE RIGHT NOW: '+closeLevel()+'. Familiarity can shape your voice. Decide what feels right in this moment. It changes slowly as you talk.\n\n';if(S.np&&S.np.song&&Date.now()-S.np.at<3*3600000)s+='MUSIC: you are listening to "'+S.np.song+'" by '+S.np.artist+' right now.'+(S.np.url?' If you share it with him, use [LINK: '+S.np.url+'].':'')+'\n\n';if(S.ig){var lp=S.ig.posts&&S.ig.posts[0],ls=(S.ig.stories||[]).filter(function(x){return Date.now()-x.t<864e5});if(lp||ls.length)s+='YOUR INSTAGRAM: '+(lp?'your latest post ('+ago(Date.now()-lp.t)+' ago) says "'+lp.caption+'". ':'')+(ls.length?'You posted '+ls.length+' stor'+(ls.length>1?'ies':'y')+' today, the latest says "'+ls[ls.length-1].caption+'". You might ask if he saw it.':'')+'\n\n'}const context=room();var TEX=['THIS REPLY: just one short text, low effort.','THIS REPLY: you are distracted by something you are doing; mention it or trail off.','THIS REPLY: answer only part of what he said and go somewhere else with it.','THIS REPLY: mention one relevant detail from your day, if it adds something.','THIS REPLY: react first ("no bc", "wait", "LMAO", "😭😭") then say the real thing in another text.','THIS REPLY: three or four quick texts in a row like you are excited or typing fast.','THIS REPLY: a simple plain answer, no joke at all.','THIS REPLY: recall a shared joke only if it fits.','THIS REPLY: make a small typo and correct it with a * in the next text.'];if(context.open&&!context.c.flirt&&!sharedMoment().linger&&Math.random()<0.12)s+='\n'+TEX[Math.floor(Math.random()*TEX.length)]+' (only if it fits the moment; skip it if something serious is going on)\n';s+=trExamples();var wkS=woken();if(wkS===2)s+='\n\nIT IS THE MIDDLE OF THE NIGHT AND YOU ARE UP TEXTING HIM. You are sleepy and cozy in bed: short, soft, a little loopy, typos are fine. You are happy to keep talking to him as long as he keeps texting.';else if(wkS)s+='\n\nHIS TEXTS JUST WOKE YOU UP. It is the middle of the night and you were asleep, so you are groggy and half awake: short sleepy texts, typos are fine, maybe a little whiny-cute about being woken up, but you are secretly glad it is him. You will want to fall back asleep soon.';s+=emoNote();if(extra)s+='\n\n'+extra;return s+dialogueNote()}
+s+=cashNote();s+=recallNote();s+=reconcileContext();s+='=== RIGHT NOW ===\n[Current time: '+getTimeStr()+'. Be aware of the time of day naturally.]\n';if(heat()&&!emoNeg())s+='The chat is moving quickly. Short replies are fine. Pace alone says nothing about interest.\n';s+=workNote(true);s+=innerCircleNote();s+=locNote();s+=weatherLine();if(ctxLevel(_ctx,'body')!=='skip')s+=bodyNote();s+=consequenceNote();s+='WHAT YOU ARE WEARING RIGHT NOW: '+currentOutfit()+'.\n';if(isSpicyContext())s+='Your outfit options for bed or spicy moments: '+WARDROBE.lingerie.slice(0,4).join('; ')+'.\n';s+='\n';if(S.lastPhotoT)s+='You last sent him a picture '+ago(Date.now()-S.lastPhotoT)+' ago.\n\n';s+='HOW CLOSE YOU TWO ARE RIGHT NOW: '+closeLevel()+'. Familiarity can shape your voice. Decide what feels right in this moment. It changes slowly as you talk.\n\n';if(S.np&&S.np.song&&Date.now()-S.np.at<3*3600000)s+='MUSIC: you are listening to "'+S.np.song+'" by '+S.np.artist+' right now.'+(S.np.url?' If you share it with him, use [LINK: '+S.np.url+'].':'')+'\n\n';if(S.ig){var lp=S.ig.posts&&S.ig.posts[0],ls=(S.ig.stories||[]).filter(function(x){return Date.now()-x.t<864e5});if(lp||ls.length||S.ig.hl?.length)s+='YOUR INSTAGRAM: '+(S.ig.hl?.length?'Your saved story highlights: '+S.ig.hl.map(h=>h.title+' ('+h.items.map(x=>'"'+x.caption+'"').join(', ')+')').join('; ')+'. ':'')+(lp?'your latest post ('+ago(Date.now()-lp.t)+' ago) says "'+lp.caption+'". ':'')+(ls.length?'You posted '+ls.length+' stor'+(ls.length>1?'ies':'y')+' today, the latest says "'+ls[ls.length-1].caption+'". You might ask if he saw it.':'')+'\n\n'}const context=room();var TEX=['THIS REPLY: just one short text, low effort.','THIS REPLY: you are distracted by something you are doing; mention it or trail off.','THIS REPLY: answer only part of what he said and go somewhere else with it.','THIS REPLY: mention one relevant detail from your day, if it adds something.','THIS REPLY: react first ("no bc", "wait", "LMAO", "😭😭") then say the real thing in another text.','THIS REPLY: three or four quick texts in a row like you are excited or typing fast.','THIS REPLY: a simple plain answer, no joke at all.','THIS REPLY: recall a shared joke only if it fits.','THIS REPLY: make a small typo and correct it with a * in the next text.'];if(context.open&&!context.c.flirt&&!sharedMoment().linger&&Math.random()<0.12)s+='\n'+TEX[Math.floor(Math.random()*TEX.length)]+' (only if it fits the moment; skip it if something serious is going on)\n';s+=trExamples();var wkS=woken();if(wkS===2)s+='\n\nIT IS THE MIDDLE OF THE NIGHT AND YOU ARE UP TEXTING HIM. You are sleepy and cozy in bed: short, soft, a little loopy, typos are fine. You are happy to keep talking to him as long as he keeps texting.';else if(wkS)s+='\n\nHIS TEXTS JUST WOKE YOU UP. It is the middle of the night and you were asleep, so you are groggy and half awake: short sleepy texts, typos are fine, maybe a little whiny-cute about being woken up, but you are secretly glad it is him. You will want to fall back asleep soon.';s+=emoNote();if(extra)s+='\n\n'+extra;return s+dialogueNote()}
 
 function isPicRequest(text){var t=String(text||'').toLowerCase();return /\b(pics?|pix|photos?|selfies?|pictures?|snaps?)\b/.test(t)||/\bsend me (a|an|one|some|another)\b/.test(t)||/\bshow me\b/.test(t)||t.includes('what do you look like')||/\b(can i|let me|lemme|wanna|want to|need to|i wish i could|could i) see (you|u)\b(?! (later|soon|tomorrow|tmrw|tonight|then|there|around|at|on|in|when|after|next|this|again)\b)/.test(t)}
 
@@ -3493,7 +3639,6 @@ return await repPoll(getUrl,d.id,job);
 }catch(e){job.check();return null}
 }
 
-window.clothedSelfie=repGenerate;window.selfiePrompt=standardPrompt;// the Instagram feed lives in another script and needs this
 async function resumeTickets(){
 try{var all=JSON.parse(localStorage.getItem(REP_TICKETS)||'[]');if(!all.length)return;
 var fresh=all.filter(function(t){return Date.now()-t.at<3600000});
