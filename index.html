@@ -3041,9 +3041,14 @@ function igImage(scene,opts={}){
       const model=S.loraUrl;
       if(!S.repKey||!model?.trim())return null;
       const selfie=opts.selfie;
-      good=await repGenerate('raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', wearing '+currentOutfit()+', '+scene.slice(0,250)+', instagram post, natural light, ohwx woman face, '+(selfie?'looking at camera, ':'')+'not anime',job);
+      // Same steps as a selfie she sends in chat: the same prompt builder (her look, a pose, what she is doing,
+      // her current outfit), the same photo model, then a check that the picture opens.
+      const what=scene.slice(0,250),angle=selfie===false?'candid photo taken by a friend, not a selfie, head to knees in frame':everydayPose(what);
+      const prompt=typeof standardPrompt==='function'?standardPrompt(what,false,angle,null):'raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+angle+what+', wearing '+currentOutfit()+', face visible, looking at camera, natural lighting, amateur photo';
+      good=await repGenerate(prompt,job);
       job.check();
       if(!good||model!==S.loraUrl)return null;
+      await formImageIG(good);
     }
     job.check();
     const key='ig_'+Date.now();
