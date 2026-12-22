@@ -3010,7 +3010,8 @@ function igImage(scene,opts={}){
       await formImageIG(good);
       if(await igLooksReal(good)===false)return null;
     }else{
-      if(opts.subject&&opts.subject!=='character')return null;
+      // a selfie always has her in it, so it goes to her own photo model even if the subject was mislabelled
+      if(opts.subject&&opts.subject!=='character'&&opts.selfie!==true)return null;
       const model=S.loraUrl;
       if(!S.repKey||!model?.trim())return null;
       const selfie=opts.selfie;
