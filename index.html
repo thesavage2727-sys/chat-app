@@ -2491,36 +2491,13 @@ S._lastPoses.push(pickedPose.id);
 if(S._lastPoses.length>4)S._lastPoses.shift();
 }
 
-// ── DIRECT LORA PATH: Use face + body LoRAs directly for NSFW ──
-// When both LoRAs are available, generate directly with safety checker off
-// This produces better results than the multi-step Form07 pipeline
-if(S.loraUrl&&S.loraBodyUrl&&S.falKey){
-  st('Generating with face + body LoRAs...');
-  try{
-    var chatCtxLora=await recentPhotoContext(mi2);
-    var sceneLora=photoScene(desc);
-    var loraPrompt='raw photorealistic iPhone photo of ohwx woman, '+BODY_DESC+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+pickedPose.p+', '+desc.slice(0,300)+chatCtxLora+(sceneLora?', '+sceneLora.angle:'')+', amateur iPhone photo, face visible, natural head size, realistic skin texture, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting, not anime, not illustration';
-    var loraBody={prompt:loraPrompt,loras:[{path:S.loraUrl,scale:1.0},{path:S.loraBodyUrl,scale:0.85}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:false,output_format:'jpeg'};
-    var loraRes=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(loraBody)});
-    var loraData=await loraRes.json();
-    if(loraData.images&&loraData.images[0]&&loraData.images[0].url){
-      var loraBlob=await(await job.fetch(loraData.images[0].url)).blob();
-      var loraDu=await toData(loraBlob);
-      job.check();
-      if(faceless)loraDu=await cropTop(loraDu,0.33);
-      job.saving();
-      await storeChatPhoto(job,loraDu);
-      job.done();st('');
-      return;
-    }
-    st('Direct LoRA failed, falling back to Form07 pipeline...');
-  }catch(e){
-    job.check();
-    st('Direct LoRA error: '+e.message+'. Falling back to Form07 pipeline...');
-  }
-}
-
-// ── STEP 1: Generate clothed base body using Form07 reference ──
+// ── STEP 1: Generate base body ──
+// When both face + body LoRAs are available, use flux-lora to build
+// a clothed base with the trained face and body baked in (SFW prompt
+// so fal.ai safety checker passes). Venice handles the NSFW edit in Step 3.
+// Falls back to Form07 Kontext when LoRAs are not set.
+var loraBase=S.loraUrl&&S.loraBodyUrl;
+// ── STEP 1:
 // Uses fal.ai Kontext to edit formViews[0] into the right pose/setting
 // while keeping the body consistent. Outfit forced to SFW for this step.
 var scene=photoScene(desc);
@@ -2548,42 +2525,65 @@ var kontextPrompt=[
   'Fully dressed in '+sfwOutfit
 ].filter(Boolean).join(' ');
 
-st('Step 1: Building consistent body from Form07...');
 var baseImage;
-try{
-  var kontextRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{
-    method:'POST',
-    headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},
-    body:JSON.stringify({
-      image_url:formViews[0],
-      prompt:kontextPrompt,
-      output_format:'jpeg',
-      sync_mode:true,
-      enable_safety_checker:false
-    })
-  });
-  if(!kontextRes.ok)throw Error('Kontext HTTP '+kontextRes.status);
-  var kontextData=await kontextRes.json();
-  var kontextUrl=kontextData.images&&kontextData.images[0]&&kontextData.images[0].url;
-  if(!kontextUrl)throw Error('No Kontext image returned');
-  if(!kontextUrl.startsWith('data:image/')){
-    var kontextBlob=await(await job.fetch(kontextUrl)).blob();
-    baseImage=await toData(kontextBlob);
-  }else{
-    baseImage=kontextUrl;
+if(loraBase&&S.falKey){
+  // LoRA path: generate a SFW clothed base using both face + body LoRAs
+  st('Step 1: Building base with face + body LoRAs...');
+  try{
+    var loraBasePrompt='raw photorealistic iPhone photo of ohwx woman, '+BODY_SFW+', face visible, looking at camera, '+sfwPosition+', wearing '+sfwOutfit+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,200)+', '+(scene?.angle||'')+', amateur iPhone photo, natural head size, realistic skin texture, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting, not anime';
+    var loraBaseRes=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:loraBasePrompt,loras:[{path:S.loraUrl,scale:1.0},{path:S.loraBodyUrl,scale:0.85}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'})});
+    var loraBaseData=await loraBaseRes.json();
+    if(loraBaseData.images&&loraBaseData.images[0]&&loraBaseData.images[0].url&&!(loraBaseData.has_nsfw_concepts&&loraBaseData.has_nsfw_concepts[0])){
+      var loraBaseBlob=await(await job.fetch(loraBaseData.images[0].url)).blob();
+      baseImage=await toData(loraBaseBlob);
+      var testImg=new Image();testImg.src=baseImage;await testImg.decode();
+      st('Step 1 done. LoRA base generated.');
+    }else{
+      st('LoRA base blocked or empty, falling back to Form07...');
+    }
+  }catch(e){
+    job.check();
+    st('LoRA base failed: '+e.message+'. Falling back to Form07...');
   }
-  // Verify the image loads
-  var testImg=new Image();testImg.src=baseImage;await testImg.decode();
-  st('Step 1 done. Consistent body generated.');
-}catch(e){
-  job.check();
-  st('Form07 base failed: '+e.message+'. Falling back to text-to-image...');
-  baseImage=null;
+}
+if(!baseImage){
+  // Form07 Kontext fallback
+  st('Step 1: Building consistent body from Form07...');
+  try{
+    var kontextRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{
+      method:'POST',
+      headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},
+      body:JSON.stringify({
+        image_url:formViews[0],
+        prompt:kontextPrompt,
+        output_format:'jpeg',
+        sync_mode:true,
+        enable_safety_checker:false
+      })
+    });
+    if(!kontextRes.ok)throw Error('Kontext HTTP '+kontextRes.status);
+    var kontextData=await kontextRes.json();
+    var kontextUrl=kontextData.images&&kontextData.images[0]&&kontextData.images[0].url;
+    if(!kontextUrl)throw Error('No Kontext image returned');
+    if(!kontextUrl.startsWith('data:image/')){
+      var kontextBlob=await(await job.fetch(kontextUrl)).blob();
+      baseImage=await toData(kontextBlob);
+    }else{
+      baseImage=kontextUrl;
+    }
+    var testImg2=new Image();testImg2.src=baseImage;await testImg2.decode();
+    st('Step 1 done. Consistent body generated.');
+  }catch(e){
+    job.check();
+    st('Form07 base failed: '+e.message+'. Falling back to text-to-image...');
+    baseImage=null;
+  }
 }
 
 // ── STEP 2: Face swap using fal.ai Easel (better than Replicate inswapper) ──
+// Skip face swap when LoRA base was used — face is already baked in from the face LoRA
 var savedFace=mg?localStorage.getItem('merge_face'):null;
-if(baseImage&&savedFace&&S.falKey){
+if(baseImage&&savedFace&&S.falKey&&!loraBase){
   st('Step 2: Swapping face via fal.ai...');
   try{
     var swapRes=await job.fetch('https://fal.run/easel-ai/advanced-face-swap',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({face_image_0:savedFace,gender_0:'female',target_image:baseImage,workflow_type:'target_hair',upscale:false})});
