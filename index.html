@@ -1890,14 +1890,37 @@ function herActivity(){
     if(lastHer&&lastHer.t&&(Date.now()-lastHer.t<1800000))return'\u{1F6CF}\u{FE0F} Probably fell asleep';
     return'\u{1F4A4} Sleeping';
   }
-  if(h>=7&&h<8){
-    if(recentlyTexted)return'\u{1F6CF}\u{FE0F} In bed, texting';
+  // Real morning routine: ~35 min to get ready + ~10 min drive to H-E-B (a few miles in San Angelo, light traffic)
+  // So she needs to be up ~50 min before her shift starts
+  var PREP_MIN=35,COMMUTE_MIN=10,BUFFER_MIN=5;
+  var readyLeadHours=(PREP_MIN+COMMUTE_MIN+BUFFER_MIN)/60; // ~0.83 hours before shift
+  var drivingStart=sh?sh.start-(COMMUTE_MIN+BUFFER_MIN)/60:0; // leaves ~15 min before shift
+  var alarmTime=sh?sh.start-readyLeadHours:0; // needs to wake up ~50 min before
+
+  if(h>=7&&h<9){
+    if(recentlyTexted){
+      // She's awake and texting — but should she be getting ready?
+      if(sh&&hf>=alarmTime-0.17)return'\u{1F6CF}\u{FE0F} In bed, texting (should be getting ready)';
+      return'\u{1F6CF}\u{FE0F} In bed, texting';
+    }
+    if(sh&&hf>=alarmTime){
+      // She should be up for work
+      if(b.energy==='exhausted')return'\u{1F634} Still asleep (barely slept \u00b7 work at '+hr12(sh.start)+')';
+      if(hf>=drivingStart)return'\u{1F697} Driving to work';
+      if(hf>=alarmTime+0.25)return'\u{1F45F} Getting ready for work';
+      return'\u2615 Just woke up for work';
+    }
+    // No work or still before alarm
     if(b.energy==='exhausted')return'\u{1F634} Still asleep (barely slept)';
     if(b.energy==='tired')return'\u{1F971} Waking up slowly';
     return'\u2615 Just woke up';
   }
-  if(h>=8&&h<9&&b.energy==='exhausted'&&!recentlyTexted)return'\u{1F634} Probably still asleep';
-  if(sh&&hf>=sh.start-0.5&&hf<sh.start)return'\u{1F45F} Getting ready for work';
+  // Work prep and commute for shifts starting after 9am
+  if(sh&&hf>=alarmTime&&hf<sh.start){
+    if(recentlyTexted&&hf<alarmTime+0.17)return'\u{1F6CF}\u{FE0F} In bed, texting';
+    if(hf>=drivingStart)return'\u{1F697} Driving to work';
+    return'\u{1F45F} Getting ready for work';
+  }
   if(sh&&hf>=sh.start&&hf<sh.end){var mins=Math.round((hf-sh.start)*60);return mins<10?'\u{1F6D2} Clocking in at H-E-B':'\u{1F6D2} Working at H-E-B'}
   if(sh&&hf>=sh.end&&hf<sh.end+0.5)return'\u{1F3E0} Just got off work';
   if(cal.inClassTerm&&h>=9&&h<15&&new Date().getDay()>=1&&new Date().getDay()<=5){
