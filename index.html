@@ -309,8 +309,16 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <button class="ref-btn" id="faceOnlyBtn" type="button" style="margin-top:8px">Face LoRA Only</button>
 <label for="testBodyPath">Body LoRA URL · test only</label>
 <input type="url" id="testBodyPath" autocomplete="off" spellcheck="false" placeholder="Paste your fal.ai .safetensors link">
+<label for="bodyTestTrigger">Body trigger · match your training settings</label>
+<input id="bodyTestTrigger" type="text" maxlength="64" value="form07body" autocapitalize="none" spellcheck="false">
+<label for="bodyTestMode">Combined test · face strength 1.0</label>
+<select id="bodyTestMode" style="width:100%;padding:10px;border-radius:10px;font-size:16px">
+<option value="strength">Body 0.9 · 32 steps · JPEG</option>
+<option value="detail">Body 0.9 · 40 steps · PNG · daylight</option>
+<option value="original">Body 0.7 · 32 steps · JPEG</option>
+</select>
 <button class="ref-btn" id="bothBtn" type="button" style="margin-top:8px">Face + Body LoRA</button>
-<p class="small">Face 1.0 · Body 0.7 · form07body. This test saves the URL on this device after success and leaves chat settings unchanged.</p>
+<p class="small">This test saves the URL on this device after success and leaves chat settings unchanged.</p>
 <p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly without Form07 or a swap. Keep the pose unchanged to compare both results.</p>
 <div class="train-status" id="mergeStatus"></div>
 <style>
@@ -712,7 +720,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='168';
+const APP_VERSION='169';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION&&!document.querySelector('#ratePhoto[open],#ratingShelf[open]')&&!['mergeTestImg','testImg','regularPreview'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth)){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -3222,7 +3230,10 @@ function runComparison(only){
     const peer=only?test:direct;
     peer.disabled=true;
     const combined=gid('bothBtn'),field=gid('testBodyPath');
-    combined.disabled=field.disabled=true;
+    const mode=gid('bodyTestMode'),token=gid('bodyTestTrigger');
+    const detail=both&&mode.value==='detail',weight=mode.value==='original' ? 0.7 : 0.9;
+    const trigger=token.value.trim();
+    combined.disabled=field.disabled=mode.disabled=token.disabled=true;
     const path=field.value.trim();
     try{
       if(only&&(!S.falKey||!portraitModel())){st('Save your fal.ai key and face LoRA URL first.');return}
@@ -3235,24 +3246,24 @@ function runComparison(only){
       const preview=gid(both?'bothImg':'faceOnlyImg');
       preview.style.display='none';preview.removeAttribute('src');
       st(both?'Generating with both LoRAs…':'Generating with the face LoRA only…');
-      const prompt=['Natural phone photo of one fully clothed adult ohwx woman, entire face visible, realistic skin texture, natural lighting',
+      const prompt=['Natural phone photo of one fully clothed adult ohwx woman, entire face visible, realistic skin texture, '+(detail?'natural daylight':'natural lighting'),
         plan.scene?.angle||plan.angle,plan.desc,'Wearing '+plan.clothes].filter(Boolean).join('. ');
       const loras=[{path:plan.model,scale:1}];
-      if(both)loras.push({path,scale:.7});
-      const src=await falPhoto(FAL_GEN,{prompt:both?prompt.replace('ohwx woman','ohwx woman with form07body proportions'):prompt,loras,
-        image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,
-        enable_safety_checker:true,output_format:'jpeg'},job);
+      if(both)loras.push({path,scale:weight});
+      const src=await falPhoto(FAL_GEN,{prompt:both&&trigger?prompt.replace('ohwx woman',()=> 'ohwx woman with '+trigger+' proportions'):prompt,loras,
+        image_size:'portrait_4_3',num_inference_steps:detail?40:32,guidance_scale:3.5,seed:FACE_SEED,
+        enable_safety_checker:true,output_format:detail?'png':'jpeg'},job);
       await formImage(src);job.check();
       if(plan.model!==portraitModel())throw Error('Face model changed. Try again.');
       job.saving();preview.src=src;preview.style.display='block';job.done();
       if(both){
         try{localStorage.setItem(bodyTestKey,path)}catch{st('Ready · Body URL could not be saved.');return}
       }
-      st(both?'Ready · Face 1.0 + Body 0.7':'Ready · Face LoRA only');
+      st(both?'Ready · Face 1.0 + Body '+weight+(detail?' · 40 steps · PNG':' · 32 steps · JPEG'):'Ready · Face LoRA only');
     }catch(e){
       const reason=job.reason||(/^(HTTP |Provider declined|Face model changed|No image returned)/.test(e.message)?e.message:'Could not generate or load the preview.');
       job.error=reason;st(reason);
-    }finally{test.disabled=false;direct.disabled=false;combined.disabled=field.disabled=false}
+    }finally{test.disabled=false;direct.disabled=false;combined.disabled=field.disabled=mode.disabled=token.disabled=false}
   });
 
 }
