@@ -2773,6 +2773,16 @@ async function formImageIG(src){const im=new Image();im.src=src;await im.decode(
 function igImage(scene,opts={}){
   return photoJobs.run('feed:'+scene,'Feed photo',async job=>{
     const key='ig_'+Date.now();let good=null;
+    // Try LoRA selfie first if she should be in the shot
+    var selfie=opts.selfie;
+    var herInShot=selfie||/selfie|mirror|outfit|ootd|me|posing|standing|sitting|walking|her|girl/i.test(scene);
+    if(herInShot&&S.repKey&&S.loraUrl){
+      try{
+        var du=await repGenerate('raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', wearing '+currentOutfit()+', '+scene.slice(0,250)+', instagram post, natural light, ohwx woman face, '+(selfie?'looking at camera, ':'')+'not anime',job);
+        if(du)good=du;
+      }catch(e){job.check()}
+    }
+    // Venice fallback for scenery/food/no-person shots
     for(let n=0;n<3&&!good&&S.veniceKey;n++){
       let du=null;
       try{
@@ -2784,7 +2794,7 @@ function igImage(scene,opts={}){
       try{await formImageIG(du)}catch(e){continue}
       if(await igLooksReal(du)!==false)good=du;
     }
-    if(!good)return null;// nothing gets posted unless it looks right
+    if(!good)return null;
     job.saving();if(!db)await openDB();await dbPut('images',key,good);job.done();return key;
   });
 }
@@ -2868,14 +2878,50 @@ async function igBuild(){
 }
 setTimeout(igBuild,60000);setInterval(igBuild,10*60000);
 async function igTick(force){if(!S.apiKey)return;S.ig=S.ig||{posts:[],stories:[]};var now=Date.now(),hr=new Date().getHours();if(!force&&(hr<9||hr>=23))return;if(!force&&S.ig.lastCheck&&now-S.ig.lastCheck<3600000)return;S.ig.lastCheck=now;S.ig.stories=(S.ig.stories||[]).filter(function(s){return s.ok&&now-s.t<864e5});var lastPost=S.ig.posts.length?S.ig.posts[0].t:0,lastStory=S.ig.stories.length?S.ig.stories[S.ig.stories.length-1].t:0;var kind=null;if(force==='post'||(!force&&now-lastPost>36*3600000&&Math.random()<0.5))kind='post';else if(force==='story'||(!force&&S.ig.stories.length<3&&now-lastStory>3*3600000&&Math.random()<0.35))kind='story';if(!kind){save();return}
-var cal=calendarInfo();try{var o=await orChat([{role:'system',content:'Decide what '+S.charName+' (21, English major, from Ballinger TX, cute comfy style) posts to her Instagram '+(kind==='post'?'feed':'story')+' right now. It is '+getTimeStr()+', '+cal.term+(cal.home?', visiting family in Ballinger for the holiday':'')+'. She is wearing '+currentOutfit()+'. '+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'. ':'')+(S.life&&S.life.items?'Her life lately: '+S.life.items.join('; ')+'. ':'')+'Keep it wholesome and normal, nothing revealing. Pick one simple, clear photo of a thing or place she would really see, with no people, hands or body parts in it. No screens, signs or readable text. It must fit where she really is: '+scheduleAt().what+' ('+scheduleAt().place+'). Reply with JSON only: {"scene":"what the photo shows, under 25 words","caption":"short lowercase caption, maybe an emoji"}'},{role:'user',content:'go'}],false,200);var j=grabJSON(o.text);if(!j||!j.scene){save();return}var k=await igImage(String(j.scene));if(!k){save();return}var item={ok:1,k:k,caption:String(j.caption||'').slice(0,150),t:Date.now(),likes:40+Math.floor(Math.random()*160)};if(kind==='post')S.ig.posts.unshift(item);else S.ig.stories.push(item);save();igRender()}catch(e){save()}}
+var cal=calendarInfo();var doingNow=S.doing&&S.doing.what?S.doing.what:(typeof scheduleAt==='function'?scheduleAt().what:'at home');var moodNow=typeof todayMood==='function'?todayMood():'normal';try{var o=await orChat([{role:'system',content:'Decide what '+S.charName+' (21, English major, from Ballinger TX, cute comfy style) posts to her Instagram '+(kind==='post'?'feed':'story')+' right now. It is '+getTimeStr()+', '+cal.term+(cal.home?', visiting family in Ballinger for the holiday':'')+'. She is wearing '+currentOutfit()+'. Mood: '+moodNow+'. Currently: '+doingNow+'. '+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'. ':'')+(S.life&&S.life.items?'Her life lately: '+S.life.items.join('; ')+'. ':'')+'IMPORTANT: Most of her posts are selfies or photos that include her — she looks great and likes showing off her outfits and life. For stories especially, selfies are most common (80%+). Only occasionally does she post scenery-only or food-only (maybe 20%). Her posts should match what she is ACTUALLY doing right now. Keep it wholesome and normal, nothing revealing. Reply with JSON only: {"scene":"what the photo shows — include her in it","selfie":true or false,"caption":"short lowercase caption, maybe an emoji"}'},{role:'user',content:'go'}],false,200);var j=grabJSON(o.text);if(!j||!j.scene){save();return}var k=await igImage(String(j.scene),{selfie:!!j.selfie});if(!k){save();return}var item={ok:1,k:k,caption:String(j.caption||'').slice(0,150),t:Date.now(),likes:40+Math.floor(Math.random()*160)};if(kind==='post')S.ig.posts.unshift(item);else{S.ig.stories.push(item);
+// Auto-categorize into highlights
+S.ig.hl=S.ig.hl||[];
+var hlCat=/school|class|study|campus|library|finals|homework|essay/i.test(j.scene)?'college':/work|heb|shift|coworker|clock|cashier/i.test(j.scene)?'work':/friend|mariana|nicole|hangout|party|girls/i.test(j.scene)?'friends':/food|eat|cook|coffee|restaurant|boba|lunch|dinner|snack/i.test(j.scene)?'food':/outfit|ootd|mirror|dress|wearing|clothes|fit/i.test(j.scene)?'fits':null;
+if(hlCat){var hl=S.ig.hl.find(function(h){return h.title===hlCat});if(!hl){hl={title:hlCat,items:[]};S.ig.hl.push(hl)}hl.items.push({k:item.k,caption:item.caption,t:item.t});if(hl.items.length>10)hl.items.shift()}
+}save();igRender();spicyTick()}catch(e){save()}}
+// Private spicy highlight — intimate photos just for close friends
+function igSpicyPhoto(){
+  return photoJobs.run('spicy-ig','Private story photo',async job=>{
+    var key='ig_spicy_'+Date.now();
+    var scenes=['mirror selfie in matching lace lingerie set, bedroom, warm lighting, shy smile',
+      'looking down at camera showing cleavage in a low-cut top, cozy bedroom, biting lip',
+      'wearing an oversized button-up shirt barely buttoned, morning light, bed in background',
+      'in a silk robe falling off one shoulder, bathroom mirror selfie, steamy',
+      'lying in bed in a bralette and tiny shorts, messy hair, lazy morning',
+      'trying on a new bikini, full body mirror selfie, bedroom',
+      'wearing just a cropped tank and underwear, kitchen counter, coffee in hand, candid',
+      'back view looking over shoulder, thong visible, crop top, bedroom mirror'];
+    var scene=scenes[Math.floor(Math.random()*scenes.length)];
+    var prompt='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+scene+', intimate selfie, natural lighting, amateur phone photo, soft warm tones';
+    var du=await repGenerate(prompt,job);
+    if(!du)return null;
+    job.saving();if(!db)await openDB();await dbPut('images',key,du);job.done();return key;
+  });
+}
+async function spicyTick(){
+  if(!S.repKey||!S.loraUrl)return;
+  S.ig=S.ig||{posts:[],stories:[]};S.ig.hl=S.ig.hl||[];
+  var hl=S.ig.hl.find(function(h){return h.title==='🔗🌶️'});
+  if(!hl){hl={title:'🔗🌶️',items:[]};S.ig.hl.push(hl)}
+  if(hl.items&&hl.items.length>=8)return;
+  if(hl.lastGen&&Date.now()-hl.lastGen<24*3600000)return;
+  if(Math.random()>0.3)return;
+  var key=await igSpicyPhoto();
+  if(key){hl.items=hl.items||[];hl.items.push({k:key,caption:'',t:Date.now()});hl.lastGen=Date.now();save();igRender()}
+}
 function igRing(){var on=S.ig&&S.ig.stories&&S.ig.stories.some(function(s){return Date.now()-s.t<864e5});$('igAva').style.background=on?'linear-gradient(45deg,#fcb045,#fd1d1d,#833ab4)':'#333';return on}
 function igCircles(){
   const box=$('igHl');box.innerHTML='';
   for(const h of S.ig.hl||[]){
     if(!h.items.length)continue;
     const b=document.createElement('button');b.type='button';b.style.cssText='background:none;border:0;color:#fff;padding:0;flex:none;width:68px;font-size:12px;text-align:center';
-    const ring=document.createElement('span');ring.style.cssText='display:block;width:64px;height:64px;margin:0 auto 5px;border-radius:50%;border:1px solid #555;padding:3px;box-sizing:border-box';
+    const isSpicy=h.title==='\u{1F517}\u{1F336}\u{FE0F}';
+    const ring=document.createElement('span');ring.style.cssText='display:block;width:64px;height:64px;margin:0 auto 5px;border-radius:50%;border:'+(isSpicy?'2px solid #e74c3c':'1px solid #555')+';padding:3px;box-sizing:border-box';
     const im=document.createElement('img');im.alt='';im.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 25%;background:#222';ring.appendChild(im);b.appendChild(ring);b.appendChild(document.createTextNode(h.title));
     if(db)dbGet('images',h.items.at(-1).k).then(v=>{if(v)im.src=v}).catch(()=>{});
     b.onclick=()=>playStories(h.items,h.title,gone=>{h.items=h.items.filter(x=>!gone.includes(x));S.ig.hl=S.ig.hl.filter(x=>x.items.length)});
