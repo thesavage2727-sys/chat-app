@@ -2657,17 +2657,24 @@ if(baseImage&&S.veniceKey){
     // ── STEP 3b: If LoRA body path, swap the trained face onto the NSFW result ──
     if(loraBodyDone&&loraFaceRef&&S.falKey){
       st('Swapping trained face onto body...');
-      try{
-        var postSwapRes=await job.fetch('https://fal.run/easel-ai/advanced-face-swap',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({face_image_0:loraFaceRef,gender_0:'female',target_image:du,workflow_type:'target_hair',upscale:false})});
-        if(postSwapRes.ok){
+      var postSwapModels=[
+        {url:'https://fal.run/half-moon-ai/ai-face-swap/faceswapimage',body:{source_face_url:loraFaceRef,target_face_url:du}},
+        {url:'https://fal.run/easel-ai/advanced-face-swap',body:{face_image_0:loraFaceRef,gender_0:'female',target_image:du,workflow_type:'target_hair',upscale:false}}
+      ];
+      for(var psi=0;psi<postSwapModels.length;psi++){
+        try{
+          var psm=postSwapModels[psi];
+          var postSwapRes=await job.fetch(psm.url,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(psm.body)});
+          if(!postSwapRes.ok)continue;
           var postSwapData=await postSwapRes.json();
           var postSwapUrl=postSwapData.image&&(typeof postSwapData.image==='string'?postSwapData.image:postSwapData.image.url);
           if(postSwapUrl){
             if(typeof postSwapUrl==='string'&&!postSwapUrl.startsWith('data:'))du=await toData(await(await job.fetch(postSwapUrl)).blob());
-            else du=typeof postSwapUrl==='string'?postSwapUrl:await toData(await(await job.fetch(postSwapUrl.url||postSwapUrl)).blob());
+            else du=postSwapUrl;
+            break;
           }
-        }
-      }catch(e){job.check();st('Face swap after Venice failed: '+e.message)}
+        }catch(e){continue}
+      }
     }
 
     if(faceless&&!loraBodyDone)du=await cropTop(du,0.33);
@@ -3362,17 +3369,30 @@ function runLoraVeniceTest(){
       else{var editData=await editRes.json();if(editData.images&&editData.images[0])nsfwImage='data:image/png;base64,'+editData.images[0];else if(editData.image)nsfwImage=editData.image.startsWith('data:')?editData.image:'data:image/png;base64,'+editData.image;else throw Error('No image in Venice response')}
       job.check();
       // Step 3: Swap the trained face onto the NSFW body
+      // Try multiple face swap models in case one rejects NSFW content
       st('Step 3/3: Swapping trained face onto body...');
-      var swapRes=await job.fetch('https://fal.run/easel-ai/advanced-face-swap',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({face_image_0:savedFace,gender_0:'female',target_image:nsfwImage,workflow_type:'target_hair',upscale:false})});
-      if(!swapRes.ok){var st2=await swapRes.text().catch(()=>'');throw Error('Face swap HTTP '+swapRes.status+': '+st2.slice(0,200))}
-      var swapData=await swapRes.json();
-      var swapUrl=swapData.image&&(typeof swapData.image==='string'?swapData.image:swapData.image.url);
-      var du;
-      if(swapUrl){
-        if(typeof swapUrl==='string'&&!swapUrl.startsWith('data:'))du=await toData(await(await job.fetch(swapUrl)).blob());
-        else du=typeof swapUrl==='string'?swapUrl:await toData(await(await job.fetch(swapUrl.url||swapUrl)).blob());
-      }else{
-        st('Face swap returned no image, showing Venice result without face.');
+      var du=null;
+      var swapModels=[
+        {url:'https://fal.run/half-moon-ai/ai-face-swap/faceswapimage',body:{source_face_url:savedFace,target_face_url:nsfwImage},key:'image'},
+        {url:'https://fal.run/easel-ai/advanced-face-swap',body:{face_image_0:savedFace,gender_0:'female',target_image:nsfwImage,workflow_type:'target_hair',upscale:false},key:'image'}
+      ];
+      for(var si=0;si<swapModels.length;si++){
+        try{
+          var sm=swapModels[si];
+          var swapRes=await job.fetch(sm.url,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(sm.body)});
+          if(!swapRes.ok){st('Swap model '+(si+1)+' HTTP '+swapRes.status+', trying next...');continue}
+          var swapData=await swapRes.json();
+          var swapUrl=swapData[sm.key]&&(typeof swapData[sm.key]==='string'?swapData[sm.key]:swapData[sm.key].url);
+          if(!swapUrl&&swapData.image)swapUrl=typeof swapData.image==='string'?swapData.image:swapData.image.url;
+          if(swapUrl){
+            if(typeof swapUrl==='string'&&!swapUrl.startsWith('data:'))du=await toData(await(await job.fetch(swapUrl)).blob());
+            else du=swapUrl;
+            break;
+          }
+        }catch(e){st('Swap model '+(si+1)+' failed: '+e.message);continue}
+      }
+      if(!du){
+        st('All face swaps failed, showing Venice result without face.');
         du=nsfwImage;
       }
       job.check();
