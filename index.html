@@ -318,8 +318,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <option value="original">Body 0.7 · 32 steps · JPEG</option>
 </select>
 <button class="ref-btn" id="bothBtn" type="button" style="margin-top:8px">Face + Body LoRA</button>
+<button class="ref-btn" id="loraVeniceBtn" type="button" style="margin-top:8px;background:#2a1a2e;border-color:#a855f7;color:#a855f7">LoRA + Venice NSFW Test</button>
 <p class="small">This test saves the URL on this device after success and leaves chat settings unchanged.</p>
-<p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly without Form07 or a swap. Keep the pose unchanged to compare both results.</p>
+<p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly without Form07 or a swap. LoRA + Venice NSFW generates a clothed base with both LoRAs, then applies a spicy edit via Venice uncensored editor.</p>
 <div class="train-status" id="mergeStatus"></div>
 <style>
 #testPair{display:flex;gap:8px;align-items:start;margin-top:8px}
@@ -331,6 +332,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <figure><figcaption id="standardCaption">Test selfie</figcaption><img id="mergeTestImg" alt="Standard preview" style="display:none"></figure>
 <figure><figcaption>Face LoRA Only</figcaption><img id="faceOnlyImg" alt="Direct face LoRA preview" style="display:none"></figure>
 <figure><figcaption>Face + Body LoRA</figcaption><img id="bothImg" alt="Combined LoRA preview" style="display:none"></figure>
+<figure><figcaption>LoRA + Venice NSFW</figcaption><img id="loraVeniceImg" alt="LoRA Venice preview" style="display:none"></figure>
 </div><div id="mergeDiagBox" style="display:flex;gap:10px;align-items:center;margin-top:8px"><img id="mergeFaceThumb" alt="Saved face" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none"><div id="mergeDiag" style="font-size:12px;opacity:.8;white-space:pre-line"></div></div>
 <button id="albumOpen" type="button" style="width:100%;margin-top:10px">★ Photo favorites &amp; ratings</button>
 <p style="color:#aaa;font-size:13px">Hold a test result or chat photo to rate it. On desktop, right-click. Reveal blurred photos first.</p>
@@ -3215,6 +3217,7 @@ gid('fillBodyTest').onclick=()=>{gid('mTestPose').value=fullBodyPreset};
 if(test)test.onclick=()=>runComparison(false);
 direct.onclick=()=>runComparison(true);
 gid('bothBtn').onclick=()=>runComparison('both');
+gid('loraVeniceBtn').onclick=()=>runLoraVeniceTest();
 
 }
 const bodyTestKey='selfie.testBodyUrl';
@@ -3295,6 +3298,44 @@ function runComparison(only){
     }finally{test.disabled=false;direct.disabled=false;combined.disabled=field.disabled=mode.disabled=token.disabled=false}
   });
 
+}
+
+function runLoraVeniceTest(){
+  return photoJobs.run('loraVenice','LoRA + Venice NSFW test',async job=>{
+    const btn=gid('loraVeniceBtn'),status=gid('mergeStatus'),preview=gid('loraVeniceImg');
+    btn.disabled=true;preview.style.display='none';preview.removeAttribute('src');
+    const st=m=>{if(status)status.textContent=m;status.style.display=m?'block':'none'};
+    try{
+      if(!S.falKey||!S.loraUrl){st('Save your fal.ai key and face LoRA URL first.');return}
+      if(!S.loraBodyUrl){st('Save a body LoRA URL in settings first.');return}
+      if(!S.veniceKey){st('Save a Venice key first (needed for uncensored edit).');return}
+      const plan=comparisonInputs();
+      // Step 1: Generate SFW clothed base with both LoRAs
+      st('Step 1/2: Generating clothed base with face + body LoRAs...');
+      var sfwOutfit=plan.clothes;
+      var loraPrompt='raw photorealistic iPhone photo of ohwx woman, '+BODY_SFW+', face visible, looking at camera, '+plan.desc+', wearing '+sfwOutfit+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+', amateur iPhone photo, natural head size, realistic skin texture, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting, not anime';
+      var baseImage=await falPhoto(FAL_GEN,{prompt:loraPrompt,loras:[{path:S.loraUrl,scale:1.0},{path:S.loraBodyUrl,scale:0.85}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'},job);
+      job.check();
+      // Step 2: Venice uncensored edit to make it spicy
+      st('Step 2/2: Applying NSFW edit via Venice...');
+      var base64Data=baseImage.split(',')[1];
+      var spicyPoses=POSES_SPICY.filter(function(p){return p.t<=2});
+      var pose=spicyPoses[Math.floor(Math.random()*spicyPoses.length)];
+      var editPrompt=[pose.p,S.charAppear?S.charAppear.slice(0,300):'',plan.desc,'amateur iPhone photo, natural lighting, intimate framing'].filter(Boolean).join(', ');
+      var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen-edit-uncensored',prompt:editPrompt,image:base64Data,safe_mode:false})});
+      if(!editRes.ok){var errTxt=await editRes.text().catch(()=>'');throw Error('Venice edit HTTP '+editRes.status+': '+errTxt.slice(0,120))}
+      var du;
+      var editCT=editRes.headers.get('content-type')||'';
+      if(editCT.includes('image')){du=await toData(await editRes.blob())}
+      else{var editData=await editRes.json();if(editData.images&&editData.images[0])du='data:image/png;base64,'+editData.images[0];else if(editData.image)du=editData.image.startsWith('data:')?editData.image:'data:image/png;base64,'+editData.image;else throw Error('No image in Venice response')}
+      job.check();
+      job.saving();preview.src=du;preview.style.display='block';job.done();
+      st('Ready · LoRA base + Venice NSFW edit · pose: '+pose.id);
+    }catch(e){
+      const reason=job.reason||e.message||'Could not generate preview.';
+      job.error=reason;st(reason);
+    }finally{btn.disabled=false}
+  });
 }
 
 function buildUI(){
