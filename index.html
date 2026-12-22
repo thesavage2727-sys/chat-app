@@ -3057,8 +3057,8 @@ function igImage(scene,opts={}){
       // Same steps as a selfie she sends in chat: the same prompt builder (her look, a pose, what she is doing,
       // her current outfit), the same photo model, then a check that the picture opens.
       const what=scene.slice(0,250),angle=selfie===false?'candid photo taken by a friend, not a selfie, head to knees in frame':everydayPose(what);
-      const prompt=typeof standardPrompt==='function'?standardPrompt(what,false,angle,null):'raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+angle+what+', wearing '+currentOutfit()+', face visible, looking at camera, natural lighting, amateur photo';
-      good=await repGenerate(prompt,job);
+      if(typeof window.igSelfiePhoto!=='function')throw Error('Selfie generator not loaded');
+      good=await window.igSelfiePhoto(what,angle,job);
       job.check();
       if(!good||model!==S.loraUrl)return null;
       await formImageIG(good);
@@ -3110,7 +3110,7 @@ const IG_PAST=[
 async function igPlan(){
   S.ig=S.ig||{posts:[],stories:[]};
   // One time only: if her starter highlights and posts were deleted and the profile is nearly empty, build them again.
-  if(S.ig.seeded&&S.ig.reseed!==1&&(S.ig.posts||[]).length<3&&!(S.ig.hl||[]).some(h=>h.items&&h.items.length)&&!(S.ig.queue||[]).length){delete S.ig.seeded;delete S.ig.pauseUntil;S.ig.reseed=1}
+  if(S.ig.seeded&&S.ig.reseed!==2&&(S.ig.posts||[]).length<3&&!IG_PAST.some(x=>x[1]&&(S.ig.hl||[]).some(h=>h.title===x[1]&&h.items&&h.items.length))){delete S.ig.seeded;delete S.ig.pauseUntil;S.ig.queue=[];S.ig.reseed=2}
   if(S.ig.seeded||S.ig.planning||!S.apiKey||(!S.veniceKey&&!S.repKey))return;
   S.ig.planning=true;
   const slots=IG_PAST.map(([kind,title,days,scene,caption,selfie],n)=>{
@@ -4899,6 +4899,8 @@ gid('regularTest').onclick=function(){
   return photoJobs.run('standard','Standard test',job=>standardPhoto(gid('mTestPose').value.trim()||'Standing, looking at the camera',undefined,job));
 };
 window.standardChatPhoto=standardPhoto;
+// Lets her Instagram use the same selfie prompt builder and generator as chat. Nothing in this block changes.
+window.igSelfiePhoto=function(desc,angle,job){return repGenerate(standardPrompt(desc,false,angle,null),job)};
 window.standardChatPhoto.enabled=()=>!!portraitModel()||regular.regularChat?.checked;
 
 
