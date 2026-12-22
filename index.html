@@ -2931,8 +2931,9 @@ async function spicyTick(){
   S.ig=S.ig||{posts:[],stories:[]};S.ig.hl=S.ig.hl||[];
   var hl=S.ig.hl.find(function(h){return h.title==='🔗🌶️'});
   if(!hl){hl={title:'🔗🌶️',items:[]};S.ig.hl.push(hl)}
-  if(hl.lastGen&&Date.now()-hl.lastGen<24*3600000)return;
-  if(Math.random()>0.3)return;
+  // She posts randomly — could be 0-3 times a day, minimum 4 hours apart
+  if(hl.lastGen&&Date.now()-hl.lastGen<4*3600000)return;
+  if(Math.random()>0.25)return;
   var key=await igSpicyPhoto();
   if(key){
     hl.items=hl.items||[];
