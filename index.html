@@ -210,7 +210,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <div id="vidViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:200;align-items:center;justify-content:center"><div id="lpWrap" style="position:absolute;inset:0;display:none"></div><video id="vidFull" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:contain"></video></div>
 <div id="imgViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:210;overflow:hidden;touch-action:none"><img id="ivImg" style="position:absolute;left:50%;top:50%;max-width:100%;max-height:100%;transform:translate(-50%,-50%);transform-origin:center"><button id="ivClose" style="position:absolute;top:14px;right:14px;background:rgba(0,0,0,.5);color:#fff;border:none;font-size:26px;width:44px;height:44px;border-radius:50%;z-index:2">&times;</button></div>
 <div id="igView" style="display:none;position:fixed;inset:0;background:#000;z-index:150;overflow-y:auto;-webkit-overflow-scrolling:touch">
-<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #222;position:sticky;top:0;background:#000;z-index:2"><button id="igBack" style="background:none;border:none;color:#fff;font-size:22px">&#8592;</button><b id="igUser" style="font-size:16px;flex:1"></b><button id="igAdd" type="button" style="background:#0a84ff;border:0;color:#fff;border-radius:16px;font-size:14px;font-weight:600;padding:8px 14px">Add photo</button><input type="file" id="igFile" accept="image/*" style="display:none"></div>
+<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #222;position:sticky;top:0;background:#000;z-index:2"><button id="igBack" style="background:none;border:none;color:#fff;font-size:22px">&#8592;</button><b id="igUser" style="font-size:16px;flex:1"></b><button id="igDMBtn" type="button" style="background:none;border:0;color:#fff;font-size:22px;padding:4px 8px;position:relative">&#9993;<span id="igDMBadge" style="display:none;position:absolute;top:0;right:4px;background:#e74c3c;color:#fff;font-size:9px;border-radius:50%;width:14px;height:14px;line-height:14px;text-align:center"></span></button><button id="igAdd" type="button" style="background:#0a84ff;border:0;color:#fff;border-radius:16px;font-size:14px;font-weight:600;padding:8px 14px">Add photo</button><input type="file" id="igFile" accept="image/*" style="display:none"></div>
 <div style="display:flex;align-items:center;gap:18px;padding:16px 16px 6px"><div id="igAva" style="width:82px;height:82px;border-radius:50%;overflow:hidden;flex-shrink:0;padding:3px;background:#333"></div><div style="display:flex;gap:22px;text-align:center;font-size:13px"><div><b id="igPostsN">0</b><br>posts</div><div><b>412</b><br>followers</div><div><b>389</b><br>following</div></div></div>
 <div style="padding:4px 16px 12px;font-size:13px;line-height:1.4" id="igBio"></div>
 <div id="igHl" style="display:flex;gap:14px;overflow-x:auto;padding:2px 16px 14px;-webkit-overflow-scrolling:touch"></div><p id="igLoad" style="display:none;color:#8e8e93;font-size:12px;padding:0 16px 10px"></p>
@@ -218,8 +218,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <p id="igEmpty" style="text-align:center;color:#666;font-size:13px;padding:30px">No posts yet. She posts every day or two.</p>
 </div>
 <div class="modal-overlay" id="igAddModal" style="z-index:230"><div class="modal"><b style="font-size:18px">Add to her Instagram</b><img id="igAddImg" alt="" style="display:block;max-width:100%;max-height:34dvh;border-radius:12px;margin:12px auto"><label for="igAddTo">Where</label><select id="igAddTo" style="width:100%;font-size:16px;padding:10px;background:#111;color:#fff;border:1px solid #333;border-radius:10px"></select><label for="igAddCap" style="margin-top:10px">Caption</label><input id="igAddCap" maxlength="110" placeholder="What would she write?" style="width:100%;font-size:16px;padding:11px;background:#111;color:#fff;border:1px solid #333;border-radius:10px"><button class="ref-btn" id="igAddGo" type="button" style="margin-top:12px;background:#0a84ff;border-color:#0a84ff;color:#fff;font-weight:700">Add</button><button class="ref-btn" id="igAddX" type="button" style="margin-top:8px">Cancel</button></div></div>
-<div id="igStory" style="display:none;position:fixed;inset:0;background:#000;z-index:220"><div style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);left:10px;right:10px;z-index:3"><div id="igBars" style="display:flex;gap:4px"></div><div style="display:flex;align-items:center;gap:8px;margin-top:10px;text-shadow:0 1px 4px #000"><b id="igStoryUser" style="font-size:14px"></b><span id="igStoryWhen" style="font-size:13px;color:#ddd;flex:1"></span><button id="igStoryDel" type="button" style="background:none;border:0;color:#fff;font-size:14px;padding:10px">Remove</button><button id="igStoryX" type="button" aria-label="Close story" style="background:none;border:0;color:#fff;font-size:28px;line-height:1;padding:6px 10px">&times;</button></div></div><img id="igStoryImg" alt="" style="width:100%;height:100%;object-fit:contain"><div id="igStoryCap" style="position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 50px);left:0;right:0;text-align:center;font-size:17px;font-weight:600;text-shadow:0 1px 4px #000;padding:0 20px;overflow-wrap:anywhere"></div></div>
-<div id="igPost" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.95);z-index:220;overflow-y:auto"><div style="padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px;display:flex;justify-content:space-between;align-items:center"><b id="igPostUser" style="flex:1"></b><button id="igPostDel" type="button" style="background:none;border:none;color:#fff;font-size:14px;padding:10px">Remove</button><button id="igPostX" style="background:none;border:none;color:#fff;font-size:26px">&times;</button></div><img id="igPostImg" style="width:100%"><div style="padding:10px 14px;font-size:14px;line-height:1.4"><div style="font-size:22px;margin-bottom:6px">&#9825; &#128172; &#10148;</div><b id="igLikes"></b><div id="igCap" style="margin-top:4px"></div><div id="igWhen" style="color:#777;font-size:12px;margin-top:6px"></div></div></div>
+<div id="igStory" style="display:none;position:fixed;inset:0;background:#000;z-index:220"><div style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);left:10px;right:10px;z-index:3"><div id="igBars" style="display:flex;gap:4px"></div><div style="display:flex;align-items:center;gap:8px;margin-top:10px;text-shadow:0 1px 4px #000"><b id="igStoryUser" style="font-size:14px"></b><span id="igStoryWhen" style="font-size:13px;color:#ddd;flex:1"></span><button id="igStoryDel" type="button" style="background:none;border:0;color:#fff;font-size:14px;padding:10px">Remove</button><button id="igStoryX" type="button" aria-label="Close story" style="background:none;border:0;color:#fff;font-size:28px;line-height:1;padding:6px 10px">&times;</button></div></div><img id="igStoryImg" alt="" style="width:100%;height:100%;object-fit:contain"><div id="igStoryCap" style="position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 50px);left:0;right:0;text-align:center;font-size:17px;font-weight:600;text-shadow:0 1px 4px #000;padding:0 20px;overflow-wrap:anywhere"></div><div style="position:absolute;bottom:env(safe-area-inset-bottom,8px);left:10px;right:10px;z-index:4"><div style="display:flex;gap:8px"><input id="igStoryReply" type="text" placeholder="Reply to story..." style="flex:1;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:20px;padding:8px 14px;color:#fff;font-size:14px;backdrop-filter:blur(8px)"><button id="igStoryReplyBtn" type="button" style="background:none;border:0;color:#0a84ff;font-weight:600;font-size:14px">Send</button></div></div></div>
+<div id="igPost" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.95);z-index:220;overflow-y:auto"><div style="padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px;display:flex;justify-content:space-between;align-items:center"><b id="igPostUser" style="flex:1"></b><button id="igPostDel" type="button" style="background:none;border:none;color:#fff;font-size:14px;padding:10px">Remove</button><button id="igPostX" style="background:none;border:none;color:#fff;font-size:26px">&times;</button></div><img id="igPostImg" style="width:100%"><div style="padding:10px 14px;font-size:14px;line-height:1.4"><div style="font-size:22px;margin-bottom:6px">&#9825; &#128172; &#10148;</div><b id="igLikes"></b><div id="igCap" style="margin-top:4px"></div><div id="igWhen" style="color:#777;font-size:12px;margin-top:6px"></div><div id="igComments" style="margin-top:12px;border-top:1px solid #333;padding-top:10px"></div><div style="display:flex;gap:8px;margin-top:10px;padding-bottom:env(safe-area-inset-bottom,10px)"><input id="igCommentIn" type="text" placeholder="Add a comment..." style="flex:1;background:#222;border:1px solid #444;border-radius:20px;padding:8px 14px;color:#fff;font-size:14px"><button id="igCommentBtn" type="button" style="background:none;border:0;color:#0a84ff;font-weight:600;font-size:14px">Post</button></div></div></div>
+<div id="igDMs" style="display:none;position:fixed;inset:0;background:#000;z-index:220;overflow-y:auto">
+<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #222;position:sticky;top:0;background:#000;z-index:2"><button id="igDMBack" type="button" style="background:none;border:none;color:#fff;font-size:22px">&#8592;</button><b style="font-size:16px;flex:1">Messages</b></div>
+<div id="igDMList" style="padding:10px 14px;display:flex;flex-direction:column;gap:8px;min-height:60vh"></div>
+<div style="display:flex;gap:8px;padding:10px 14px;border-top:1px solid #222;position:sticky;bottom:0;background:#000"><input id="igDMIn" type="text" placeholder="Message..." style="flex:1;background:#222;border:1px solid #444;border-radius:20px;padding:8px 14px;color:#fff;font-size:14px"><button id="igDMSend" type="button" style="background:none;border:0;color:#0a84ff;font-weight:600;font-size:14px">Send</button></div>
+</div>
 <div id="callView" style="display:none;position:fixed;inset:0;z-index:200;background:linear-gradient(#2a2a2e,#0d0d0f);color:#fff;flex-direction:column;align-items:center;justify-content:space-between;padding:70px 20px 60px;text-align:center">
 <div><div id="callAv" style="width:150px;height:150px;border-radius:50%;overflow:hidden;margin:0 auto 18px;background:#333;box-shadow:0 0 0 0 rgba(255,255,255,.35);transition:box-shadow .2s"></div><div id="callName" style="font-size:30px;font-weight:600"></div><div id="callStatus" style="color:#aaa;margin-top:8px;font-size:17px">calling...</div><div id="callTimer" style="color:#ccc;margin-top:6px;font-size:18px;font-variant-numeric:tabular-nums"></div></div>
 <div id="callLine" style="color:#ccc;font-size:15px;min-height:44px;max-width:320px;font-style:italic"></div>
@@ -2628,7 +2633,7 @@ function emotionalContext(){
 function emoNote(){
   return emotionalContext()+'Read the latest text in context. Give a short answer room to be just a short answer. If you misread something, own it. Let positive moments linger too. At the very end of EVERY reply add one hidden line: [FEEL: one or two words | intensity 0-10 | brief specific reason]. Use the actual current intensity. Do not repeat an old feeling by default.\n'
 }
-var LIFENOTE='YOUR LIFE: you live by yourself in a small apartment in San Angelo (your own place, your own bills, your own mess). You work part-time as a cashier at the H-E-B down the road from Angelo State to pay rent and save money. This overrides anything in your background about a different job or living situation.\nWORK: you have real coworkers, a manager, regulars and annoying customers. Things happen on your shifts: someone is rude and you have to bite your tongue so you do not lose your job, a sweet old lady compliments you, a coworker drama, a long line, a weird item someone bought, a shift that drags. You remember the people and bring them up again later. Only bring work up when it fits the moment, not all the time.\n';function weekSeed(d){var t=new Date(d);t.setHours(0,0,0,0);t.setDate(t.getDate()-t.getDay());return Math.floor(t.getTime()/864e5)}function srand(n){var x=Math.sin(n*9301+49297)*233280;return x-Math.floor(x)}function workShift(d){d=d||new Date();var c=calendarInfo(d);if(c.home||c.holiday==='Christmas Day'||c.holiday==='Thanksgiving')return null;var wd=d.getDay(),ws=weekSeed(d),busy=c.inClassTerm||/finals week/.test(c.term);var days=busy?[[2,4,6],[1,3,6,0],[2,5,6],[4,6,0]][Math.floor(srand(ws)*4)]:[[1,2,4,5,6],[2,3,5,6,0],[1,3,4,6,0]][Math.floor(srand(ws)*3)];if(days.indexOf(wd)<0)return null;var r=srand(ws*7+wd);var st=(wd===0||wd===6||!busy)?(r<0.5?8:r<0.8?12:15):(r<0.6?16:17);var len=st>=16?5:(r<0.5?6:8);return{start:st,end:st+len}}function workNow(){var s=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;return !!(s&&h>=s.start&&h<s.end)}function hr12(x){var a=Math.floor(x)%24;return(a%12||12)+(a<12?'am':'pm')}function workTodayNote(){var s=workShift();return s?' She works '+hr12(s.start)+' to '+hr12(s.end)+' today.':' She is off work today.'}function workNote(noLife){var s='',sh=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;if(!noLife)s+=LIFENOTE;if(sh){s+='TODAY YOU WORK '+hr12(sh.start)+' to '+hr12(sh.end)+'. ';if(h>=sh.start&&h<sh.end)s+='You are AT WORK right now. Default: your replies are a little shorter and more distracted than usual. BUT if something exciting is happening, he says something that fires you up, there is drama, or you have strong feelings about what he said — text as much as you want, double text, send a paragraph, get excited. Real people text at work all the time, especially when something matters. The only difference from being off work is that you might get cut off mid-thought ("wait hold on" then come back) or reply a little slower sometimes. Do not narrate that you are at work unless he asks. ';else if(h<sh.start)s+='You have not gone in yet. ';else s+='Your shift is over. '}else s+='You are off work today. ';var tm=new Date(Date.now()+864e5),ts=workShift(tm);s+=ts?'Tomorrow you work '+hr12(ts.start)+' to '+hr12(ts.end)+'.':'You are off tomorrow.';var ys=workShift(new Date(Date.now()-864e5));s+=ys?' Yesterday you worked '+hr12(ys.start)+' to '+hr12(ys.end)+'.':' Yesterday you were off work.';s+=' Never describe a day in a way that contradicts this schedule.\n';if(S.workCast&&S.workCast.length)s+='PEOPLE AT WORK: '+S.workCast.map(function(p){return p.name+' ('+p.who+')'}).join(', ')+'\n';if(S.workLog&&S.workLog.length)s+='THINGS THAT HAPPENED AT WORK (you remember these; bring one up only if it fits): '+S.workLog.slice(-6).map(function(e){return e.d+': '+e.t}).join(' | ')+'\n';if(S.goals&&S.goals.length)s+='YOUR GOALS (things you are working toward; progress is slow and real, mention them now and then): '+S.goals.join(' | ')+'\n';return s+'\n'}async function workTick(){const epoch=lifeEpoch;if(!S.apiKey)return;var today=new Date().toDateString();if(!S.goals&&!S.goalsLoading){S.goalsLoading=1;try{var g=await orChat([{role:'system',content:'Make up 4 personal goals for '+S.charName+', a 21-year-old English major at Angelo State who wants to be an English teacher, lives alone in a small apartment in San Angelo and works as a cashier at H-E-B. Base them on her personality: '+(S.charPrompt||'').slice(0,900)+'\nMix school or career, money, a personal dream and a small self-improvement goal. Each goal says where she is with it right now. Reply with JSON only: an array of 4 short strings.'},{role:'user',content:'go'}],false,300);var gj=grabJSON(g.text);if(epoch!==lifeEpoch){S.goalsLoading=0;return}if(Array.isArray(gj)&&gj.length)S.goals=gj.slice(0,5).map(function(x){return String(x).slice(0,160)});save()}catch(e){}S.goalsLoading=0}var sh=workShift(),h=new Date().getHours();if(srv()&&S.pushToken)return;if(!sh||S.workDay===today)return;if(!workNow()&&h<sh.start+2)return;// trigger when she's actually on shift, not just 2hrs after start
+var LIFENOTE='YOUR LIFE: you live by yourself in a small apartment in San Angelo (your own place, your own bills, your own mess). You work part-time as a cashier at the H-E-B down the road from Angelo State to pay rent and save money. This overrides anything in your background about a different job or living situation.\nWORK: you have real coworkers, a manager, regulars and annoying customers. Things happen on your shifts: someone is rude and you have to bite your tongue so you do not lose your job, a sweet old lady compliments you, a coworker drama, a long line, a weird item someone bought, a shift that drags. You remember the people and bring them up again later. Only bring work up when it fits the moment, not all the time.\nINSTAGRAM: you post on Instagram because YOU want to — it makes you feel cute and confident. You get a little self-conscious about your posts sometimes (did I post too much today? does that caption sound try-hard? should I delete that one?). You check your likes and it bothers you if a post underperforms. When he comments on your posts, it makes your day and you get a little flustered. If your closeness is high enough, you might start a private story with more intimate photos — but that is entirely YOUR choice because you feel comfortable and confident, not because anyone told you to. You get embarrassed but also a little proud when he discovers it. You might hint at it in conversation but never push it.\n';function weekSeed(d){var t=new Date(d);t.setHours(0,0,0,0);t.setDate(t.getDate()-t.getDay());return Math.floor(t.getTime()/864e5)}function srand(n){var x=Math.sin(n*9301+49297)*233280;return x-Math.floor(x)}function workShift(d){d=d||new Date();var c=calendarInfo(d);if(c.home||c.holiday==='Christmas Day'||c.holiday==='Thanksgiving')return null;var wd=d.getDay(),ws=weekSeed(d),busy=c.inClassTerm||/finals week/.test(c.term);var days=busy?[[2,4,6],[1,3,6,0],[2,5,6],[4,6,0]][Math.floor(srand(ws)*4)]:[[1,2,4,5,6],[2,3,5,6,0],[1,3,4,6,0]][Math.floor(srand(ws)*3)];if(days.indexOf(wd)<0)return null;var r=srand(ws*7+wd);var st=(wd===0||wd===6||!busy)?(r<0.5?8:r<0.8?12:15):(r<0.6?16:17);var len=st>=16?5:(r<0.5?6:8);return{start:st,end:st+len}}function workNow(){var s=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;return !!(s&&h>=s.start&&h<s.end)}function hr12(x){var a=Math.floor(x)%24;return(a%12||12)+(a<12?'am':'pm')}function workTodayNote(){var s=workShift();return s?' She works '+hr12(s.start)+' to '+hr12(s.end)+' today.':' She is off work today.'}function workNote(noLife){var s='',sh=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;if(!noLife)s+=LIFENOTE;if(sh){s+='TODAY YOU WORK '+hr12(sh.start)+' to '+hr12(sh.end)+'. ';if(h>=sh.start&&h<sh.end)s+='You are AT WORK right now. Default: your replies are a little shorter and more distracted than usual. BUT if something exciting is happening, he says something that fires you up, there is drama, or you have strong feelings about what he said — text as much as you want, double text, send a paragraph, get excited. Real people text at work all the time, especially when something matters. The only difference from being off work is that you might get cut off mid-thought ("wait hold on" then come back) or reply a little slower sometimes. Do not narrate that you are at work unless he asks. ';else if(h<sh.start)s+='You have not gone in yet. ';else s+='Your shift is over. '}else s+='You are off work today. ';var tm=new Date(Date.now()+864e5),ts=workShift(tm);s+=ts?'Tomorrow you work '+hr12(ts.start)+' to '+hr12(ts.end)+'.':'You are off tomorrow.';var ys=workShift(new Date(Date.now()-864e5));s+=ys?' Yesterday you worked '+hr12(ys.start)+' to '+hr12(ys.end)+'.':' Yesterday you were off work.';s+=' Never describe a day in a way that contradicts this schedule.\n';if(S.workCast&&S.workCast.length)s+='PEOPLE AT WORK: '+S.workCast.map(function(p){return p.name+' ('+p.who+')'}).join(', ')+'\n';if(S.workLog&&S.workLog.length)s+='THINGS THAT HAPPENED AT WORK (you remember these; bring one up only if it fits): '+S.workLog.slice(-6).map(function(e){return e.d+': '+e.t}).join(' | ')+'\n';if(S.goals&&S.goals.length)s+='YOUR GOALS (things you are working toward; progress is slow and real, mention them now and then): '+S.goals.join(' | ')+'\n';return s+'\n'}async function workTick(){const epoch=lifeEpoch;if(!S.apiKey)return;var today=new Date().toDateString();if(!S.goals&&!S.goalsLoading){S.goalsLoading=1;try{var g=await orChat([{role:'system',content:'Make up 4 personal goals for '+S.charName+', a 21-year-old English major at Angelo State who wants to be an English teacher, lives alone in a small apartment in San Angelo and works as a cashier at H-E-B. Base them on her personality: '+(S.charPrompt||'').slice(0,900)+'\nMix school or career, money, a personal dream and a small self-improvement goal. Each goal says where she is with it right now. Reply with JSON only: an array of 4 short strings.'},{role:'user',content:'go'}],false,300);var gj=grabJSON(g.text);if(epoch!==lifeEpoch){S.goalsLoading=0;return}if(Array.isArray(gj)&&gj.length)S.goals=gj.slice(0,5).map(function(x){return String(x).slice(0,160)});save()}catch(e){}S.goalsLoading=0}var sh=workShift(),h=new Date().getHours();if(srv()&&S.pushToken)return;if(!sh||S.workDay===today)return;if(!workNow()&&h<sh.start+2)return;// trigger when she's actually on shift, not just 2hrs after start
 if(Math.random()>0.45&&!S.lifeHealth?.work?.failures){S.workDay=today;save();return}try{var cast=(S.workCast||[]).map(function(p){return p.name+' ('+p.who+')'}).join(', ')||'none yet';var o=await orChat([{role:'system',content:'Invent one realistic moment from '+S.charName+'\u2019s cashier shift at the H-E-B near Angelo State today ('+hr12(sh.start)+' to '+hr12(sh.end)+'). Examples: a rude customer she had to bite her tongue with so she would not lose her job, a sweet compliment from a customer, a funny regular, coworker or manager drama, a crazy rush, something weird someone bought. Ordinary and believable, not dramatic every time. Usually reuse someone from the existing cast; sometimes add a new person. Existing cast: '+cast+'. Recent moments: '+((S.workLog||[]).slice(-4).map(function(e){return e.t}).join(' | ')||'none')+'. Reply with JSON only: {"moment":"one or two sentences in third person, with names","newPeople":[{"name":"first name or a nickname like the coupon lady","who":"coworker / manager / regular customer, one detail"}]}'},{role:'user',content:'go'}],false,250);var j=grabJSON(o.text);if(epoch!==lifeEpoch||today!==new Date().toDateString())return;if(!j||!j.moment)throw Error();S.workLog=S.workLog||[];S.workLog.push({d:new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}),t:String(j.moment).slice(0,260)});while(S.workLog.length>14)S.workLog.shift();S.workCast=S.workCast||[];(j.newPeople||[]).forEach(function(p){if(p&&p.name&&!S.workCast.some(function(x){return x.name.toLowerCase()===String(p.name).toLowerCase()}))S.workCast.push({name:String(p.name).slice(0,30),who:String(p.who||'').slice(0,80)})});while(S.workCast.length>12)S.workCast.shift();S.workDay=today;save();return true}catch(e){throw e}}
 // --- friends & family system ---
 var INNER_CIRCLE=[
@@ -2826,25 +2831,25 @@ $('igAddGo').onclick=async()=>{
 };
 // --- her profile did not start today: story highlights and a few older posts, made once, a picture at a time
 const IG_PAST=[
- ['hl','asu \u{1F43E}',33,'brick campus building and big trees in late afternoon sun','one more class then nap'],
- ['hl','asu \u{1F43E}',47,'open notebook, highlighter and iced coffee on a library table','library era'],
- ['hl','home \u{1F335}',61,'wide West Texas sunset over a two lane road and mesquite trees','ballinger skies >>>'],
- ['hl','home \u{1F335}',62,'old wooden front porch with two chairs in golden hour light','home for the weekend'],
- ['hl','nights \u2728',19,'bowl of popcorn and a blanket on a couch, tv glow in a dark living room','movie night w myself'],
- ['hl','nights \u2728',58,'string lights and a lit candle on a small apartment windowsill at night','plans? these'],
- ['hl','work \u{1F6D2}',12,'view of a pink evening sky through the windshield of a parked car','survived \u{1F62D}'],
- ['hl','work \u{1F6D2}',40,'grocery store parking lot at dusk, pink sky, wet pavement','clocked out to this'],
- ['post','',9,'morning light through a window onto an unmade bed with a book on it','slow morning'],
- ['post','',24,'iced latte on a small wooden cafe table by a window','she needed this'],
- ['post','',52,'river walk in fall with yellow trees and soft evening light','fall looks good on san angelo']];
+ ['hl','asu \u{1F43E}',33,'selfie outside a brick campus building, backpack on, afternoon sun','one more class then nap',1],
+ ['hl','asu \u{1F43E}',47,'selfie at a library table with notebook and iced coffee, cute study look','library era',1],
+ ['hl','home \u{1F335}',61,'selfie on a country road at sunset, West Texas sky behind her','ballinger skies >>>',1],
+ ['hl','home \u{1F335}',62,'sitting on a wooden porch in golden hour, smiling at camera','home for the weekend',1],
+ ['hl','nights \u2728',19,'cozy selfie on the couch with popcorn and blanket, tv glow','movie night w myself',1],
+ ['hl','nights \u2728',58,'selfie by apartment window with string lights and candle behind her','plans? these',1],
+ ['hl','work \u{1F6D2}',12,'car selfie after work, pink evening sky through windshield, tired smile','survived \u{1F62D}',1],
+ ['hl','work \u{1F6D2}',40,'standing in a grocery store parking lot at dusk, pink sky behind her','clocked out to this',1],
+ ['post','',9,'selfie in bed with morning light, messy hair, book on pillow beside her','slow morning',1],
+ ['post','',24,'selfie at a small wooden cafe table with iced latte, cute smile','she needed this',1],
+ ['post','',52,'standing on a river walk path with yellow fall trees, soft evening light','fall looks good on san angelo',1]];
 async function igPlan(){
   S.ig=S.ig||{posts:[],stories:[]};
-  if(S.ig.seeded||S.ig.planning||!S.apiKey||!S.veniceKey)return;
+  if(S.ig.seeded||S.ig.planning||!S.apiKey||(!S.veniceKey&&!S.repKey))return;
   S.ig.planning=true;
-  const slots=IG_PAST.map(([kind,title,days,scene,caption],n)=>{
+  const slots=IG_PAST.map(([kind,title,days,scene,caption,selfie],n)=>{
     let d=new Date();d.setDate(d.getDate()-days);d.setHours(title.startsWith('nights')?21:title.startsWith('work')?18:11+n%6,(n*17)%60,0,0);
     for(let k=0;k<200&&(title.startsWith('asu')&&!calendarInfo(d).inClassTerm||title.startsWith('work')&&!workShift(d));k++)d.setDate(d.getDate()-1);
-    return {kind,title,scene,caption,t:+d,tries:0};
+    return {kind,title,scene,caption,t:+d,tries:0,selfie:!!selfie};
   });
   try{
     const o=await orChat([{role:'system',content:'Rewrite these older Instagram captions for '+S.charName+' (21, English major at Angelo State, H-E-B cashier, from Ballinger TX) so they sound like hers. Lowercase, short, real, not corny, at most one emoji, no hashtags. Personality: '+(S.charPrompt||'').slice(0,500)+'\n'+slots.map((x,i)=>(i+1)+'. '+new Date(x.t).toLocaleDateString('en-US',{month:'long',day:'numeric'})+' — '+x.scene+' — "'+x.caption+'"').join('\n')+'\nReply with JSON only: an array of '+slots.length+' strings, same order.'},{role:'user',content:'go'}],false,400),j=grabJSON(o.text);
@@ -2860,7 +2865,7 @@ async function igBuild(){
     await igPlan();let misses=0;
     while(S.ig.queue?.length&&!document.hidden&&!(S.ig.pauseUntil>Date.now())){
       if(sending){await sleep(4000);continue}
-      const it=S.ig.queue[0],k=await igImage(it.scene,{old:true}).catch(()=>null);
+      const it=S.ig.queue[0],k=await igImage(it.scene,{old:true,selfie:!!it.selfie}).catch(()=>null);
       if(!S.ig.queue||S.ig.queue[0]!==it)break;
       S.ig.queue.shift();
       if(k){
@@ -2883,7 +2888,26 @@ var cal=calendarInfo();var doingNow=S.doing&&S.doing.what?S.doing.what:(typeof s
 S.ig.hl=S.ig.hl||[];
 var hlCat=/school|class|study|campus|library|finals|homework|essay/i.test(j.scene)?'college':/work|heb|shift|coworker|clock|cashier/i.test(j.scene)?'work':/friend|mariana|nicole|hangout|party|girls/i.test(j.scene)?'friends':/food|eat|cook|coffee|restaurant|boba|lunch|dinner|snack/i.test(j.scene)?'food':/outfit|ootd|mirror|dress|wearing|clothes|fit/i.test(j.scene)?'fits':null;
 if(hlCat){var hl=S.ig.hl.find(function(h){return h.title===hlCat});if(!hl){hl={title:hlCat,items:[]};S.ig.hl.push(hl)}hl.items.push({k:item.k,caption:item.caption,t:item.t});while(hl.items.length>10){hl.items.shift()}}
-}save();igRender();spicyTick()}catch(e){save()}}
+}save();igRender();igAddComments();igDMTick();igDeleteTick();spicyTick()}catch(e){save()}}
+// She sometimes deletes posts she's insecure about (low likes or second thoughts)
+function igDeleteTick(){
+  if(!S.ig||!S.ig.posts||S.ig.posts.length<4)return;
+  if(Math.random()>0.08)return; // 8% chance each check
+  // find posts with below-average likes that are at least 2 days old
+  var avg=S.ig.posts.reduce(function(s,p){return s+p.likes},0)/S.ig.posts.length;
+  var candidates=S.ig.posts.filter(function(p){return p.likes<avg*0.6&&Date.now()-p.t>2*864e5});
+  if(!candidates.length)return;
+  var pick=candidates[Math.floor(Math.random()*candidates.length)];
+  S.ig.posts=S.ig.posts.filter(function(p){return p!==pick});
+  // she might mention it in DMs
+  if(Math.random()<0.4){
+    S.ig.dms=S.ig.dms||[];
+    var msgs=['I just deleted that post lol it was not giving what it was supposed to give','ok I deleted that one post... it was bothering me 😭','do u ever post something and then immediately regret it'];
+    S.ig.dms.push({me:false,text:msgs[Math.floor(Math.random()*msgs.length)],t:Date.now()});
+    S.ig.dmUnread=(S.ig.dmUnread||0)+1;
+  }
+  save();if($('igView').style.display!=='none')igRender();
+}
 // Private spicy highlight — intimate photos just for close friends
 function igSpicyPhoto(){
   return photoJobs.run('spicy-ig','Private story photo',async job=>{
@@ -2927,6 +2951,7 @@ function igSpicyPhoto(){
   });
 }
 async function spicyTick(){
+  if((S.close||0)<60)return;
   if(!S.repKey||!S.loraUrl)return;
   S.ig=S.ig||{posts:[],stories:[]};S.ig.hl=S.ig.hl||[];
   var hl=S.ig.hl.find(function(h){return h.title==='🔗🌶️'});
@@ -2942,13 +2967,14 @@ async function spicyTick(){
     hl.items.push({k:key,caption:'',t:Date.now()});hl.lastGen=Date.now();save();igRender()
   }
 }
-function igRing(){var on=S.ig&&S.ig.stories&&S.ig.stories.some(function(s){return Date.now()-s.t<864e5});$('igAva').style.background=on?'linear-gradient(45deg,#fcb045,#fd1d1d,#833ab4)':'#333';return on}
+function igRing(){var on=S.ig&&S.ig.stories&&S.ig.stories.some(function(s){return Date.now()-s.t<864e5});var closeFriend=(S.close||0)>=50;$('igAva').style.background=on?(closeFriend?'linear-gradient(45deg,#77c159,#2ecc71,#16a085)':'linear-gradient(45deg,#fcb045,#fd1d1d,#833ab4)'):'#333';return on}
 function igCircles(){
   const box=$('igHl');box.innerHTML='';
   for(const h of S.ig.hl||[]){
     if(!h.items.length)continue;
     const b=document.createElement('button');b.type='button';b.style.cssText='background:none;border:0;color:#fff;padding:0;flex:none;width:68px;font-size:12px;text-align:center';
     const isSpicy=h.title==='\u{1F517}\u{1F336}\u{FE0F}';
+    if(isSpicy&&(S.close||0)<60)continue;
     const ring=document.createElement('span');ring.style.cssText='display:block;width:64px;height:64px;margin:0 auto 5px;border-radius:50%;border:'+(isSpicy?'2px solid #e74c3c':'1px solid #555')+';padding:3px;box-sizing:border-box';
     const im=document.createElement('img');im.alt='';im.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 25%;background:#222';ring.appendChild(im);b.appendChild(ring);b.appendChild(document.createTextNode(h.title));
     if(db)dbGet('images',h.items.at(-1).k).then(v=>{if(v)im.src=v}).catch(()=>{});
@@ -2958,8 +2984,8 @@ function igCircles(){
   box.style.display=box.children.length?'flex':'none';
   const n=(S.ig.queue||[]).length;$('igLoad').style.display=n?'block':'none';$('igLoad').textContent=n?(S.ig.pauseUntil>Date.now()?'Her older photos are paused. The photo service is not answering, so it will try again later.':'Adding her older stories and posts, '+n+' left. Keep the app open.'):'';
 }
-async function igRender(){if(!S.ig)S.ig={posts:[],stories:[]};igCircles();$('igUser').textContent=igUser();$('igPostUser').textContent=igUser();$('igAva').innerHTML='<div style="width:100%;height:100%;border-radius:50%;overflow:hidden;border:3px solid #000">'+av()+'</div>';igRing();$('igBio').innerHTML='<b>'+(S.charName||'')+'</b><br>english major \u{1F4DA} | asu \u{1F43E}<br>ballinger \u2192 san angelo \u{1F335}';$('igPostsN').textContent=S.ig.posts.length;$('igEmpty').style.display=S.ig.posts.length?'none':'block';var g=$('igGrid');g.innerHTML='';for(var i=0;i<S.ig.posts.length;i++){(function(p){var cell=document.createElement('div');cell.style.cssText='aspect-ratio:1;background:#111;overflow:hidden';g.appendChild(cell);if(db)dbGet('images',p.k).then(function(v){if(v){var im=document.createElement('img');im.src=v;im.style.cssText='width:100%;height:100%;object-fit:cover';cell.appendChild(im);cell.onclick=function(){$('igPostDel').onclick=function(){if(!confirm('Remove this post?'))return;S.ig.posts=S.ig.posts.filter(function(x){return x!==p});save();$('igPost').style.display='none';igRender()};$('igPostImg').src=v;$('igCap').innerHTML='<b>'+igUser().slice(1)+'</b> ';$('igCap').appendChild(document.createTextNode(p.caption));$('igLikes').textContent=p.likes+' likes';$('igWhen').textContent=ago(Date.now()-p.t)+' ago';$('igPost').style.display='block'}}})})(S.ig.posts[i])}}
-$('igBtn').onclick=function(){setTimeout(igBuild,800);if(!db){openDB().then(igRender)}else igRender();$('igView').style.display='block'};
+async function igRender(){if(!S.ig)S.ig={posts:[],stories:[]};igCircles();$('igUser').textContent=igUser();$('igPostUser').textContent=igUser();$('igAva').innerHTML='<div style="width:100%;height:100%;border-radius:50%;overflow:hidden;border:3px solid #000">'+av()+'</div>';igRing();$('igBio').innerHTML='<b>'+(S.charName||'')+'</b><br>english major \u{1F4DA} | asu \u{1F43E}<br>ballinger \u2192 san angelo \u{1F335}';$('igPostsN').textContent=S.ig.posts.length;$('igEmpty').style.display=S.ig.posts.length?'none':'block';var g=$('igGrid');g.innerHTML='';for(var i=0;i<S.ig.posts.length;i++){(function(p){var cell=document.createElement('div');cell.style.cssText='aspect-ratio:1;background:#111;overflow:hidden';g.appendChild(cell);if(db)dbGet('images',p.k).then(function(v){if(v){var im=document.createElement('img');im.src=v;im.style.cssText='width:100%;height:100%;object-fit:cover';cell.appendChild(im);cell.onclick=function(){$('igPostDel').onclick=function(){if(!confirm('Remove this post?'))return;S.ig.posts=S.ig.posts.filter(function(x){return x!==p});save();$('igPost').style.display='none';igRender()};$('igPostImg').src=v;$('igCap').innerHTML='<b>'+igUser().slice(1)+'</b> ';$('igCap').appendChild(document.createTextNode(p.caption));$('igLikes').textContent=p.likes+' likes';$('igWhen').textContent=ago(Date.now()-p.t)+' ago';igShowComments(p);$('igPost').style.display='block'}}})})(S.ig.posts[i])}}
+$('igBtn').onclick=function(){setTimeout(igBuild,800);if(!db){openDB().then(igRender)}else igRender();if((S.ig?.dmUnread||0)>0){$('igDMBadge').style.display='';$('igDMBadge').textContent=S.ig.dmUnread}$('igView').style.display='block'};
 $('igBack').onclick=function(){$('igView').style.display='none'};
 $('igPostX').onclick=function(){$('igPost').style.display='none'};
 var storyTimer=null;
@@ -2987,6 +3013,114 @@ async function playStories(list,label,drop){
   go(0);
 }
 $('igAva').onclick=()=>{const st=(S.ig?.stories||[]).filter(x=>Date.now()-x.t<864e5);if(st.length)playStories(st,'',gone=>{S.ig.stories=S.ig.stories.filter(x=>!gone.includes(x))})};
+
+// --- IG Comments ---
+var _igActivePost=null;
+function igShowComments(p){
+  _igActivePost=p;p.comments=p.comments||[];
+  var box=$('igComments');box.innerHTML='';
+  for(var c of p.comments){
+    var d=document.createElement('div');d.style.cssText='margin-bottom:8px;font-size:13px';
+    d.innerHTML='<b style="color:'+(c.me?'#0a84ff':'#fff')+'">'+
+      (c.me?'you':c.user||igUser().slice(1))+'</b> '+
+      c.text+'<span style="color:#666;font-size:11px;margin-left:6px">'+ago(Date.now()-c.t)+'</span>';
+    box.appendChild(d);
+  }
+  $('igCommentIn').value='';
+}
+var _igCommentReplies=['omg thank you 🥺','lol stooop','haha 😂','❤️','you\'re so sweet','glad you like it!','right?? 😅','aw thanks babe'];
+$('igCommentBtn').onclick=function(){
+  var txt=$('igCommentIn').value.trim();if(!txt||!_igActivePost)return;
+  _igActivePost.comments=_igActivePost.comments||[];
+  _igActivePost.comments.push({me:true,text:txt,t:Date.now()});
+  // she replies after a beat
+  setTimeout(function(){
+    var reply=_igCommentReplies[Math.floor(Math.random()*_igCommentReplies.length)];
+    _igActivePost.comments.push({me:false,user:igUser().slice(1),text:reply,t:Date.now()});
+    save();if($('igPost').style.display!=='none')igShowComments(_igActivePost);
+  },1500+Math.random()*3000);
+  save();igShowComments(_igActivePost);
+};
+
+// --- IG DMs ---
+function igDMRender(){
+  S.ig=S.ig||{posts:[],stories:[]};S.ig.dms=S.ig.dms||[];
+  var box=$('igDMList');box.innerHTML='';
+  if(!S.ig.dms.length){box.innerHTML='<p style="color:#666;text-align:center;padding:40px 0">No messages yet</p>';return}
+  for(var m of S.ig.dms){
+    var d=document.createElement('div');
+    d.style.cssText='max-width:75%;padding:8px 12px;border-radius:16px;font-size:14px;line-height:1.4;'
+      +(m.me?'align-self:flex-end;background:#0a84ff;color:#fff':'align-self:flex-start;background:#333;color:#fff');
+    d.textContent=m.text;box.appendChild(d);
+  }
+  setTimeout(()=>box.scrollTop=box.scrollHeight,50);
+  // clear badge
+  S.ig.dmUnread=0;$('igDMBadge').style.display='none';
+}
+$('igDMBtn').onclick=function(){$('igDMs').style.display='block';igDMRender()};
+$('igDMBack').onclick=function(){$('igDMs').style.display='none'};
+var _igDMReplies=['haha omg','wait really? 😂','lol','that\'s so funny','you\'re wild 😭','bruh 💀','send me more of these'];
+$('igDMSend').onclick=function(){
+  var txt=$('igDMIn').value.trim();if(!txt)return;
+  S.ig.dms=S.ig.dms||[];
+  S.ig.dms.push({me:true,text:txt,t:Date.now()});
+  $('igDMIn').value='';save();igDMRender();
+  setTimeout(function(){
+    var reply=_igDMReplies[Math.floor(Math.random()*_igDMReplies.length)];
+    S.ig.dms.push({me:false,text:reply,t:Date.now()});
+    save();if($('igDMs').style.display!=='none')igDMRender();
+  },2000+Math.random()*4000);
+};
+// She sends DMs sometimes (funny posts, hints about spicy story)
+function igDMTick(){
+  S.ig=S.ig||{posts:[],stories:[]};S.ig.dms=S.ig.dms||[];
+  var last=S.ig.dms.filter(m=>!m.me);var lt=last.length?last[last.length-1].t:0;
+  if(Date.now()-lt<36e5*3)return; // 3hr gap minimum
+  if(Math.random()>0.15)return; // 15% chance each check
+  var msgs=['look what I found 😂','this reminded me of you lol','omg have you seen this','you should check my latest story 👀','hiii','bored in class rn 😴','this is so us 💀'];
+  // hint about spicy story if closeness high enough and she has spicy photos
+  var spicyHl=S.ig.hl&&S.ig.hl.find(h=>h.title==='\u{1F517}\u{1F336}\u{FE0F}');
+  if((S.close||0)>=60&&spicyHl&&spicyHl.items.length&&Math.random()<0.3){
+    msgs=['hey... check out my new story 👀','so I posted something... don\'t judge me lol','I may have posted something a little spicy 🙈'];
+  }
+  var txt=msgs[Math.floor(Math.random()*msgs.length)];
+  S.ig.dms.push({me:false,text:txt,t:Date.now()});
+  S.ig.dmUnread=(S.ig.dmUnread||0)+1;
+  $('igDMBadge').style.display='';$('igDMBadge').textContent=S.ig.dmUnread;
+  save();
+}
+
+// --- Story replies go to DMs ---
+$('igStoryReplyBtn').onclick=function(){
+  var txt=$('igStoryReply').value.trim();if(!txt)return;
+  S.ig=S.ig||{posts:[],stories:[]};S.ig.dms=S.ig.dms||[];
+  S.ig.dms.push({me:true,text:'Replied to story: '+txt,t:Date.now()});
+  $('igStoryReply').value='';save();toast('Reply sent to DMs');
+  setTimeout(function(){
+    var replies=['aw you saw that? 😊','haha thanks!','glad someone noticed 🥰','lol you\'re sweet','❤️'];
+    S.ig.dms.push({me:false,text:replies[Math.floor(Math.random()*replies.length)],t:Date.now()});
+    S.ig.dmUnread=(S.ig.dmUnread||0)+1;save();
+  },3000+Math.random()*5000);
+};
+// Stop story timer when typing reply
+$('igStoryReply').onfocus=function(){if(storyTimer)clearTimeout(storyTimer)};
+
+// --- NPC comments on posts ---
+var _npcComments=['so cute! 😍','queen 👑','literally goals','OMG 🔥','yesss girl','this is everything','love this!!','stunning babe','where is this?? 😍','obsessed 💕'];
+function igAddComments(){
+  if(!S.ig||!S.ig.posts)return;
+  var npcs=Object.keys(S.npcs||{}).slice(0,5);
+  if(!npcs.length)npcs=['bestie','classmate'];
+  for(var p of S.ig.posts){
+    p.comments=p.comments||[];
+    if(p.comments.some(c=>!c.me&&c.npc))continue; // already has NPC comment
+    if(Math.random()>0.6)continue; // 60% chance
+    var who=npcs[Math.floor(Math.random()*npcs.length)];
+    var txt=_npcComments[Math.floor(Math.random()*_npcComments.length)];
+    p.comments.push({me:false,user:who,text:txt,t:p.t+Math.random()*36e5,npc:true});
+  }
+  save();
+}
 
 function todayKey(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function uniqMerge(a,b,max){var out=(a||[]).slice();(b||[]).forEach(function(x){x=String(x).trim();if(!x)return;var lx=x.toLowerCase();for(var i=0;i<out.length;i++){var lo=out[i].toLowerCase();if(lo===lx||lo.indexOf(lx)>=0||lx.indexOf(lo)>=0){if(x.length>out[i].length)out[i]=x;return}}out.push(x)});return out.slice(-max)}
