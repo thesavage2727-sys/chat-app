@@ -935,7 +935,9 @@ dbg+='<b>Activity:</b> '+(S.doing&&S.doing.text?esc(S.doing.text)+' ('+Math.roun
 dbg+='<b>Place:</b> '+(S.doing&&S.doing.place?esc(S.doing.place):'home')+'<br>';
 dbg+='<b>Mood:</b> '+esc(todayMood())+'<br>';
 dbg+='<b>Energy:</b> '+esc(bs.energy)+'<br>';
-dbg+='<b>Money:</b> '+(S.money?esc(S.money.vibe):'unknown')+'<br>';
+dbg+='<b>Money:</b> '+(S.budget?'$'+S.budget.balance+' ('+esc(budgetVibe())+')':'unknown')+'<br>';
+dbg+='<b>Week spending:</b> $'+Math.round(recentSpending(7))+' · Last: '+(S.budget&&S.budget.spent&&S.budget.spent.length?esc(S.budget.spent[S.budget.spent.length-1].what)+' ($'+S.budget.spent[S.budget.spent.length-1].amt+')':'none')+'<br>';
+dbg+='<b>World events:</b> '+(S.worldEvents&&S.worldEvents.length?S.worldEvents.slice(-3).map(function(e){return esc(e.text.slice(0,50))+(e.resolved?' ✓':'')}).join(' | '):'none yet')+'<br>';
 dbg+='<b>Body:</b> '+(bs.onPeriod?'period ':'')+( bs.pms?'PMS ':'' )+(bs.gymRecent?'post-gym ':'')+'soreness from: '+(workNow()||workShift()?'work ':'')+'<br>';
 dbg+='<b>Closeness:</b> '+Math.round(S.close||0)+'/100 ('+esc(closeLevel())+')<br>';
 var fups=(S.followups||[]).length;dbg+='<b>Follow-ups pending:</b> '+fups+(fups?(' — '+S.followups.map(function(f){var d=Math.ceil((f.due-Date.now())/86400000);return esc(f.what)+' ('+d+'d)'}).join(', ')):'')+'<br>';
@@ -950,7 +952,7 @@ dbg+='</div>';
 b+=lifeSec('🔧 Debug panel',dbg);
 $('lifeBody').innerHTML=b;
 $('trClear').onclick=function(){if(confirm('Clear all of her training (likes, fixes and dislikes)?')){S.train={good:[],bad:[],fix:[]};save();lifeRender()}};
-$('sysReset').onclick=function(){if(confirm('Reset all systems? This keeps your chat history and her memory, but resets:\n• Activity/doing state\n• Preferences & interests\n• Inner life (will re-seed)\n• Follow-ups\n• Day timeline\n• Money state\n• Reality check log\n\nAre you sure?')){delete S.rhythm;delete S.quirk;delete S.doing;delete S.preferences;delete S.inner;delete S.followups;delete S.dayTimeline;delete S.dayHighlight;delete S.dayHighlightAt;delete S.nightNotes;delete S.money;delete S.rcLog;delete S.reflectDay;save();this.textContent='Reset done!';var t=this;setTimeout(function(){t.textContent='Reset systems (keeps chat & memory)';lifeRender()},1500)}};$('lfSave').onclick=function(){S.persona=$('lfPersona').value.trim()||null;S.goals=$('lfGoals').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts=S.facts||{him:[],her:[],dates:[]};S.facts.her=$('lfHer').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts.him=$('lfHim').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);save();this.textContent='Saved';var t=this;setTimeout(function(){t.textContent='Save changes'},1500)};
+$('sysReset').onclick=function(){if(confirm('Reset all systems? This keeps your chat history and her memory, but resets:\n• Activity/doing state\n• Preferences & interests\n• Inner life (will re-seed)\n• Follow-ups\n• Day timeline\n• Money state\n• Reality check log\n\nAre you sure?')){delete S.rhythm;delete S.quirk;delete S.doing;delete S.preferences;delete S.inner;delete S.followups;delete S.dayTimeline;delete S.dayHighlight;delete S.dayHighlightAt;delete S.nightNotes;delete S.money;delete S.budget;delete S.worldEvents;delete S.worldDay;delete S.rcLog;delete S.reflectDay;save();this.textContent='Reset done!';var t=this;setTimeout(function(){t.textContent='Reset systems (keeps chat & memory)';lifeRender()},1500)}};$('lfSave').onclick=function(){S.persona=$('lfPersona').value.trim()||null;S.goals=$('lfGoals').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts=S.facts||{him:[],her:[],dates:[]};S.facts.her=$('lfHer').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts.him=$('lfHim').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);save();this.textContent='Saved';var t=this;setTimeout(function(){t.textContent='Save changes'},1500)};
 lifeBalances()}
 async function lifeBalances(){var out=[];if(S.apiKey){try{var r=await fetch('https://openrouter.ai/api/v1/credits',{headers:{Authorization:'Bearer '+S.apiKey}});var d=await r.json();if(d.data)out.push('OpenRouter: $'+(d.data.total_credits-d.data.total_usage).toFixed(2)+' left ($'+(+d.data.total_usage).toFixed(2)+' used all time)')}catch(e){}}if(S.elKey){try{var r2=await fetch('https://api.elevenlabs.io/v1/user/subscription',{headers:{'xi-api-key':S.elKey}});var e2=await r2.json();if(e2.character_limit)out.push('ElevenLabs: '+(e2.character_limit-e2.character_count).toLocaleString()+' of '+e2.character_limit.toLocaleString()+' characters left this month')}catch(e){}}if(S.veniceKey){try{var r3=await fetch('https://api.venice.ai/api/v1/api_keys/rate_limits',{headers:{Authorization:'Bearer '+S.veniceKey}});var v=await r3.json();var bal=v&&v.data&&v.data.balances;if(bal)out.push('Venice: '+Object.keys(bal).map(function(k){return k+' '+(+bal[k]).toFixed(2)}).join(', '))}catch(e){}}var el=$('lfBal');if(el)el.innerHTML=out.length?out.map(esc).join('<br>'):'Could not load balances right now.'}
 $('lifeBtn').onclick=function(){lifeRender();$('lifeModal').classList.add('show')};$('lifeClose').onclick=function(){$('lifeModal').classList.remove('show')};$('lifeModal').addEventListener('click',function(e){if(e.target===this)this.classList.remove('show')});
@@ -1158,18 +1160,20 @@ async function catchUp(){
     if(!timeline.length){_catchingUp=false;return}
     // Ask AI to fill in what she did during free time, based on her life
     var sched=timeline.map(function(t){return t.start+' ('+t.hours+'hr): '+t.slot}).join('\n');
-    moneyState();var catchChoice=freeTimeChoice(bodyState(),calendarInfo());var innerCtx='For current free time only: '+catchChoice.note+'\n';
+    budgetTick();moneyState();var catchChoice=freeTimeChoice(bodyState(),calendarInfo());var innerCtx='For current free time only: '+catchChoice.note+'\n';
     if(S.inner){
       if(S.inner.dreams)innerCtx+='Her private dreams: '+S.inner.dreams.slice(0,2).join('; ')+'\n';
       if(S.inner.quirks)innerCtx+='Her quirks: '+S.inner.quirks.slice(0,3).join('; ')+'\n';
     }
     var prefCtx='';
     if(S.preferences){var liked=Object.keys(S.preferences).filter(function(k){return S.preferences[k].score>=2}).slice(0,4);if(liked.length)prefCtx='Activities she enjoys: '+liked.join(', ')+'\n'}
-    var o=await orChat([{role:'system',content:'You are filling in what '+S.charName+' (a 21-year-old girl in San Angelo, works at H-E-B, studies English at Angelo State) did while the guy she has been texting was away. Her schedule during this time:\n\n'+sched+'\n\nMood: '+todayMood()+'\nMoney: '+(S.money&&S.money.vibe||'normal')+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'\n':'')+innerCtx+prefCtx+(S.doing&&S.doing.interests?'Recent interests: '+S.doing.interests.slice(-4).join(', ')+'\n':'')+'\nFor each "free time" block, decide what she specifically did. Keep it ordinary and realistic — most of it is boring everyday stuff. Sometimes something small and interesting happens. Use real San Angelo places when she goes out.\n\nDO NOT invent activities during "working" or "in class" or "sleeping" blocks — those are locked.\n\nReply with JSON only:\n{"timeline":[{"time":"time range","did":"what she did, specific and short"}],"highlight":"the one thing from her day she would most likely mention to him, in her voice, one sentence","currentActivity":"what she is doing RIGHT NOW as he opens the app","currentPlace":"where she is right now","social":false,"impulse":false,"changed":false}'},{role:'user',content:'what did she do while he was away?'}],false,650);
+    var o=await orChat([{role:'system',content:'You are filling in what '+S.charName+' (a 21-year-old girl in San Angelo, works at H-E-B, studies English at Angelo State) did while the guy she has been texting was away. Her schedule during this time:\n\n'+sched+'\n\nMood: '+todayMood()+'\n'+budgetContext()+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'\n':'')+innerCtx+prefCtx+(S.doing&&S.doing.interests?'Recent interests: '+S.doing.interests.slice(-4).join(', ')+'\n':'')+'\nFor each "free time" block, decide what she specifically did. Keep it ordinary and realistic — most of it is boring everyday stuff. Sometimes something small and interesting happens. Use real San Angelo places when she goes out. MONEY MATTERS: if she did something that costs money (eating out, gas, shopping, movies), include a realistic "spent" amount in that timeline entry.\n\nDO NOT invent activities during "working" or "in class" or "sleeping" blocks — those are locked.\n\nReply with JSON only:\n{"timeline":[{"time":"time range","did":"what she did, specific and short","spent":0}],"highlight":"the one thing from her day she would most likely mention to him, in her voice, one sentence","currentActivity":"what she is doing RIGHT NOW as he opens the app","currentPlace":"where she is right now","social":false,"impulse":false,"changed":false}'},{role:'user',content:'what did she do while he was away?'}],false,650);
     var j=grabJSON(o.text);
     if(j){
-      // Store her day timeline so she can reference it
-      logDay((Array.isArray(j.timeline)?j.timeline:[]).map(function(t){return String(t&&t.time||'')+': '+String(t&&t.did||'')}).slice(0,12));
+      // Store her day timeline and deduct any spending
+      var tl=Array.isArray(j.timeline)?j.timeline:[];
+      tl.forEach(function(t){if(t&&t.spent&&t.spent>0)spendMoney(t.spent,String(t.did||'activity').slice(0,40),'activity')});
+      logDay(tl.map(function(t){return String(t&&t.time||'')+': '+String(t&&t.did||'')+(t&&t.spent?' ($'+t.spent+')':'')}).slice(0,12));
       // Set her current activity from the catch-up, but only in free time (work, class and sleep are fixed)
       var hNow=new Date().getHours();
       if(j.currentActivity&&!workNow()&&!inClassNow()&&hNow>=7&&hNow<23){
@@ -1193,7 +1197,7 @@ document.addEventListener('visibilitychange',function(){
 });
 
 function show(){$('setup').style.display='none';$('chatScreen').style.display='flex';$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();render();scr();setTimeout(maybeInitiate,4000);setTimeout(checkLate,2500);delete S.mapLoading;delete S.goalsLoading;delete S.xLoading;if(S.core==='(loading)')S.core=null;setInterval(checkLate,60000);// stagger background generators so they don't all fire at once on app open
-setTimeout(refreshWeather,1000);setTimeout(refreshLife,3000);setTimeout(workTick,9000);setInterval(workTick,15*60000);setTimeout(friendsTick,15000);setInterval(friendsTick,20*60000);setTimeout(refreshNP,8000);setTimeout(refreshPlaces,20000);setTimeout(igTick,12000);setTimeout(ensureCore,6000);setTimeout(catchUp,5000);pullPending();loadAvVideo();document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)})}
+setTimeout(refreshWeather,1000);setTimeout(refreshLife,3000);setTimeout(worldTick,7000);setTimeout(workTick,9000);setInterval(workTick,15*60000);setTimeout(friendsTick,15000);setInterval(friendsTick,20*60000);setTimeout(refreshNP,8000);setTimeout(refreshPlaces,20000);setTimeout(igTick,12000);setTimeout(ensureCore,6000);setTimeout(catchUp,5000);pullPending();loadAvVideo();document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)})}
 
 function uml(){updStatus()}
 
@@ -1334,41 +1338,110 @@ function consequenceNote(){
   return money?'\n'+money+'\n\n':'';
 }
 // --- MONEY AWARENESS: she's a college student on a cashier's budget ---
-function moneyState(){
-  S.money=S.money||{};
-  var today=new Date(),dayOfMonth=today.getDate();
-  // H-E-B pays biweekly — 1st and 15th are close enough
-  var daysSincePay=dayOfMonth<15?dayOfMonth-1:dayOfMonth-15;
-  var daysUntilPay=dayOfMonth<15?15-dayOfMonth:new Date(today.getFullYear(),today.getMonth()+1,0).getDate()-dayOfMonth+1;
-  // Her financial vibe shifts naturally — not scripted
-  if(!S.money.vibe||S.money.d!==today.toDateString()){
-    var pool;
-    if(daysSincePay<=2)pool=['feeling okay after payday','got paid so she is not stressed about money for once','comfortable, just got her check'];
-    else if(daysSincePay<=5)pool=['doing fine, still has money from payday','not thinking about money right now','comfortable'];
-    else if(daysUntilPay<=3)pool=['running low, counting the days until payday','being careful with spending','checking her bank app a lot','trying not to spend anything until she gets paid'];
-    else if(daysUntilPay<=5)pool=['starting to watch her spending','thinking twice before buying stuff','kinda tight on money this week'];
-    else pool=['normal, not rich but not broke','fine, just being a college student','not thinking about money much'];
-    S.money.vibe=pool[Math.floor(Math.random()*pool.length)];
-    S.money.d=today.toDateString();
-    // Random daily money events
-    S.money.event=null;
-    var r=Math.random();
-    if(r<0.08)S.money.event='she found a cute top online and is debating buying it';
-    else if(r<0.12)S.money.event='she needs gas and it is expensive';
-    else if(r<0.15)S.money.event='she just checked her bank account and winced';
-    else if(r<0.18)S.money.event='a friend asked her to go out this weekend and she is doing the mental math';
-    else if(r<0.20)S.money.event='she is craving something specific but trying to eat what she has at home';
+// === REAL BUDGET SYSTEM ===
+// H-E-B part-time cashier: ~$12/hr, 20-25 hrs/week, biweekly pay on 1st and 15th
+// Monthly: rent $650, utilities $100, phone $50, insurance $80, gas ~$35, groceries ~$175
+function initBudget(){
+  if(S.budget&&S.budget.balance!=null)return;
+  var dom=new Date().getDate();
+  var daysSincePay=dom<15?dom-1:dom-15;
+  S.budget={
+    balance:Math.round(450-daysSincePay*15-Math.random()*50),
+    lastPayDay:null,
+    lastBillDay:null,
+    spent:[], // [{d:'2026-12-22',amt:12,what:'lunch at Chick-fil-A',cat:'food'}]
+    monthlyBills:{rent:650,utilities:100,phone:50,insurance:80}
+  };
+  save();
+}
+function budgetTick(){
+  initBudget();
+  var today=new Date(),dom=today.getDate(),todayStr=todayKey();
+  // Payday: 1st and 15th — ~$430-470 after taxes (slight variation each check)
+  var isPayDay=(dom===1||dom===15);
+  if(isPayDay&&S.budget.lastPayDay!==todayStr){
+    var check=430+Math.floor(Math.random()*40);
+    S.budget.balance+=check;
+    S.budget.lastPayDay=todayStr;
+    S.budget.lastCheckAmt=check;
   }
-  var cal=calendarInfo();
-  // Short version most messages, full version only when money is relevant
-  var moneyRelevant=daysUntilPay<=3||daysSincePay<=1||S.money.event||cal.holiday;
-  if(!moneyRelevant)return 'MONEY: '+S.money.vibe+'. Show through choices, never exact amounts.\n';
-  var s='MONEY: you are a college student working part-time at H-E-B. Right now you are '+S.money.vibe+'. ';
+  // Bills: rent + utilities + phone + insurance on the 1st
+  if(dom===1&&S.budget.lastBillDay!==todayStr){
+    var bills=S.budget.monthlyBills;
+    var totalBills=bills.rent+bills.utilities+bills.phone+bills.insurance;
+    S.budget.balance-=totalBills;
+    S.budget.lastBillDay=todayStr;
+  }
+  // Trim spending log to last 30 days
+  var cutoff=Date.now()-30*86400000;
+  S.budget.spent=(S.budget.spent||[]).filter(function(e){
+    return new Date(e.d).getTime()>cutoff;
+  });
+  save();
+}
+function spendMoney(amount,what,category){
+  initBudget();
+  amount=Math.round(amount*100)/100;
+  S.budget.balance=Math.round((S.budget.balance-amount)*100)/100;
+  S.budget.spent.push({d:todayKey(),amt:amount,what:String(what).slice(0,60),cat:category||'misc'});
+  save();
+}
+function recentSpending(days){
+  if(!S.budget||!S.budget.spent)return 0;
+  var cutoff=Date.now()-days*86400000;
+  return S.budget.spent.filter(function(e){return new Date(e.d).getTime()>cutoff}).reduce(function(s,e){return s+e.amt},0);
+}
+function budgetVibe(){
+  initBudget();budgetTick();
+  var bal=S.budget.balance;
+  var today=new Date(),dom=today.getDate();
+  var daysUntilPay=dom<15?15-dom:new Date(today.getFullYear(),today.getMonth()+1,0).getDate()-dom+1;
+  var dailyBudget=daysUntilPay>0?Math.round(bal/daysUntilPay):bal;
+  // What she can comfortably spend today
+  var canSpend=Math.max(0,dailyBudget-5); // keep $5 buffer per day
+  if(bal<=0)return 'broke — literally has no money right now, cannot spend anything';
+  if(bal<50)return 'running on fumes, checking her bank app constantly, cannot spend on anything unnecessary';
+  if(bal<100)return 'being super careful, counting every dollar until payday';
+  if(canSpend<5)return 'tight, trying not to spend anything until payday';
+  if(canSpend<15)return 'watching her spending, can grab cheap food but nothing extra';
+  if(dom===1||dom===15)return 'just got paid, feeling a little relieved';
+  if(bal>300)return 'doing okay for once, not stressing about money';
+  return 'normal, not rich but not broke';
+}
+function moneyState(){
+  initBudget();budgetTick();
+  var bal=S.budget.balance;
+  var today=new Date(),dom=today.getDate();
+  var daysUntilPay=dom<15?15-dom:new Date(today.getFullYear(),today.getMonth()+1,0).getDate()-dom+1;
+  var dailyBudget=daysUntilPay>0?Math.round(bal/daysUntilPay):bal;
+  var canSpendToday=Math.max(0,dailyBudget-5);
+  var vibe=budgetVibe();
+  // Recent spending context
+  var lastSpend=S.budget.spent&&S.budget.spent.length?S.budget.spent[S.budget.spent.length-1]:null;
+  var weekSpent=Math.round(recentSpending(7));
+  // Build prompt — she knows her money situation but never says exact numbers to him
+  var s='MONEY: you are '+vibe+'. ';
   if(daysUntilPay<=2)s+='Payday is in '+daysUntilPay+' day'+(daysUntilPay>1?'s':'')+'. ';
-  if(S.money.event)s+=S.money.event+'. ';
+  else if(daysUntilPay<=5)s+='Payday is coming up in '+daysUntilPay+' days. ';
+  if(canSpendToday<=0)s+='You literally cannot afford to spend anything today. ';
+  else if(canSpendToday<10)s+='You can maybe afford a $5-8 meal but nothing else. ';
+  else if(canSpendToday<25)s+='You could do a cheap meal out (~$10-15) but a $30+ outing would hurt. ';
+  else s+='You could do a normal meal out or small purchase without stress. ';
+  if(lastSpend)s+='Last thing you spent money on: $'+lastSpend.amt+' on '+lastSpend.what+'. ';
+  if(weekSpent>50)s+='You have spent about $'+weekSpent+' this week and you know it. ';
+  var cal=calendarInfo();
   if(cal.holiday)s+='It is '+cal.holiday+' season so you might be thinking about gifts. ';
-  s+='NEVER mention exact dollar amounts. Show through choices.';
+  s+='NEVER mention exact dollar amounts to him. Show your financial state through your choices and reactions (hesitating at prices, suggesting cheaper options, treating yourself when you can).';
   return s;
+}
+// Budget context for the activity engine (what can she afford to do?)
+function budgetContext(){
+  initBudget();
+  var bal=S.budget.balance;
+  var today=new Date(),dom=today.getDate();
+  var daysUntilPay=dom<15?15-dom:new Date(today.getFullYear(),today.getMonth()+1,0).getDate()-dom+1;
+  var canSpend=Math.max(0,Math.round(bal/Math.max(1,daysUntilPay))-5);
+  return 'She has about $'+bal+' in her account. Payday is in '+daysUntilPay+' days. She can comfortably spend about $'+canSpend+' today without stressing. Spent $'+Math.round(recentSpending(7))+' this week. If an activity costs money, pick a realistic amount and include it in the response as "spent": amount.';
 }
 // === HER INNER LIFE: things she cares about that have nothing to do with him ===
 // This is her soul — fears, dreams, values, secrets, private thoughts
@@ -1459,6 +1532,39 @@ function truthSheet(){if(_truthCache.v&&Date.now()-_truthCache.at<15000)return _
   };
   _truthCache={v:t,at:Date.now()};return t;
 }
+// === WORLD TICK: her world moves on its own once a day ===
+async function worldTick(){
+  if(!S.apiKey)return;
+  var today=todayKey();
+  if(S.worldDay===today)return;
+  S.worldDay=today;
+  S.worldEvents=S.worldEvents||[];
+  // Context for the AI
+  var recentEvents=S.worldEvents.slice(-5).map(function(e){return e.d+': '+e.text}).join('\n');
+  var coworkers=S.workCast?S.workCast.map(function(p){return p.name+' ('+p.who+')'}).join(', '):'a few coworkers she is friendly with';
+  var friends='Mariana (best friend, known since high school), Nicole (close friend from Angelo State)';
+  var budgetNote=S.budget?'has about $'+S.budget.balance+' in her account':'tight on money as usual';
+  var cal=calendarInfo();
+  try{
+    var o=await orChat([{role:'system',content:'You simulate daily life events for '+S.charName+', a 21-year-old H-E-B cashier and Angelo State English major living alone in San Angelo, TX.\n\nHer world right now:\n- Coworkers: '+coworkers+'\n- Friends: '+friends+'\n- Money: '+budgetNote+'\n- Recent events: '+(recentEvents||'nothing notable recently')+'\n'+(S.inner&&S.inner.fears?'- Worries: '+S.inner.fears.slice(0,2).join(', ')+'\n':'')+(S.goals?'- Goals: '+S.goals.slice(0,3).join(', ')+'\n':'')+(cal.term?'- School: '+cal.term+'\n':'')+(S.weather?'- Weather: '+S.weather.temp+'F '+S.weather.desc+'\n':'')+'\nGenerate 0-2 small events that happened in her world today. RULES:\n- Most days have 0-1 events. Empty array is perfectly fine.\n- Keep it mundane and real — small-town Texas, not a soap opera.\n- If an event involves a CHOICE she has to make, include the options and what is at stake.\n- Rarely (once a week at most) something bigger: a coworker quits, she meets someone new, something breaks, an opportunity comes up, she fails a quiz, a friend has drama.\n- Events can involve: work (manager, coworkers, shifts), school (grades, professors, assignments), social (friends, parties, new people), personal (car trouble, apartment issues, health), money (unexpected expense, found money, sale).\n\nReply with JSON only:\n{"events":[{"text":"what happened, one sentence","type":"work|school|social|personal|money","choice":null}]}\nFor events with a choice:\n{"events":[{"text":"what happened","type":"work","choice":{"options":["option A","option B"],"stakes":"what is at risk"}}]}\nEmpty array for quiet days: {"events":[]}'},{role:'user',content:'what happened in her world today?'}],false,400);
+    var j=grabJSON(o.text);
+    if(j&&j.events&&Array.isArray(j.events)){
+      j.events.forEach(function(e){
+        if(!e||!e.text)return;
+        S.worldEvents.push({
+          d:today,
+          text:String(e.text).slice(0,200),
+          type:e.type||'personal',
+          choice:e.choice||null,
+          resolved:false
+        });
+      });
+      while(S.worldEvents.length>30)S.worldEvents.shift();
+    }
+    save();
+  }catch(e){console.warn('worldTick error:',e)}
+}
+
 // === CONSISTENCY CHECK: verify a draft doesn't contradict reality ===
 function truthCheck(text){
   var t=truthSheet(),issues=[];
@@ -1514,7 +1620,7 @@ async function nightlyReflect(){
   var ratings='';if(S.train){var goods=(S.train.good||[]).slice(-3).map(function(x){return x.her});var bads=(S.train.bad||[]).slice(-3);var fixes=(S.train.fix||[]).slice(-3).map(function(x){return'he rewrote one as "'+String(x.her||'').slice(0,60)+'"'});if(goods.length)ratings+='Texts he liked: '+goods.join(' | ')+'. ';if(bads.length)ratings+='Texts that sounded fake: '+bads.join(' | ')+'. ';if(fixes.length)ratings+='Corrections he made: '+fixes.join(' | ')+'. '}
   try{
     var innerCtx='';if(S.inner){if(S.inner.fears)innerCtx+='Her private fears: '+S.inner.fears.join('; ')+'\n';if(S.inner.dreams)innerCtx+='Her dreams: '+S.inner.dreams.join('; ')+'\n';if(S.inner.guilts)innerCtx+='Things nagging her: '+S.inner.guilts.join('; ')+'\n';if(S.inner.wants)innerCtx+='What she wants right now: '+S.inner.wants.join('; ')+'\n'}
-    var o=await orChat([{role:'system',content:'You are '+S.charName+'\'s private inner monologue. It is the end of her day. Look back and reflect on what happened.\n\nHer current self-portrait: '+(S.persona||'(none yet)')+'\nActivities today: '+activities+'\nPlaces she goes most: '+visits+'\nNew interests: '+interests+'\nMoney situation: '+(S.money&&S.money.vibe||'normal')+'\n'+innerCtx+(ratings?'How her texting went: '+ratings:'')+'\nRecent conversation:\n'+todayChat.slice(-1500)+'\n\nWrite a brief reflection as her (first person, private thoughts). Include:\n1. One thing she liked about today\n2. One thing she would do differently\n3. How she feels about him right now based on how their conversation went\n4. One small way she is growing or changing as a person\n5. One thing she wants to do tomorrow or this week\n\nReply with JSON only, nothing before or after it. The reflection goes inside the JSON: under 80 words, casual inner voice.\n{"reflection":"her private thoughts","growth":"one specific way she is evolving as a person, in a few words","newHabit":"one small habit or preference she is developing, or null","avoidNext":"one thing she will try to avoid or do differently, or null"}'},{role:'user',content:'reflect on today'}],false,450);
+    var o=await orChat([{role:'system',content:'You are '+S.charName+'\'s private inner monologue. It is the end of her day. Look back and reflect on what happened.\n\nHer current self-portrait: '+(S.persona||'(none yet)')+'\nActivities today: '+activities+'\nPlaces she goes most: '+visits+'\nNew interests: '+interests+'\nMoney: '+(S.budget?'$'+S.budget.balance+' in account, spent $'+Math.round(recentSpending(1))+' today, $'+Math.round(recentSpending(7))+' this week':budgetVibe())+'\n'+innerCtx+(ratings?'How her texting went: '+ratings:'')+'\nRecent conversation:\n'+todayChat.slice(-1500)+'\n\nWrite a brief reflection as her (first person, private thoughts). Include:\n1. One thing she liked about today\n2. One thing she would do differently\n3. How she feels about him right now based on how their conversation went\n4. One small way she is growing or changing as a person\n5. One thing she wants to do tomorrow or this week\n\nReply with JSON only, nothing before or after it. The reflection goes inside the JSON: under 80 words, casual inner voice.\n{"reflection":"her private thoughts","growth":"one specific way she is evolving as a person, in a few words","newHabit":"one small habit or preference she is developing, or null","avoidNext":"one thing she will try to avoid or do differently, or null"}'},{role:'user',content:'reflect on today'}],false,450);
     var j=grabJSON(o.text);
     if(j){
       // Update her persona with growth
@@ -1529,6 +1635,8 @@ async function nightlyReflect(){
     }
     // Evolve her inner life (runs every 3+ days during nightly reflection)
     await evolveInnerLife();
+    // World events tick (runs once per day)
+    await worldTick();
   }catch(e){}
 }
 function emoNeg(){return S.emo&&feelingStrength()>=5&&/hurt|angry|mad|upset|annoyed|sad|jealous|irritat|cold|distant|frustrat|disappoint|pissed|insecure|ignored|offended/i.test(S.emo.f)}function woken(){var h=new Date().getHours();if(!(h>=1&&h<7))return false;var H=S.history,c=0,first=0,last=0,lastA=0;for(var i=H.length-1;i>=0;i--){var m=H[i];if(m.note||m.call)continue;if(m.role!=='user'){lastA=m.t||0;break}c++;if(!last)last=m.t||0;first=m.t||0}if(lastA&&Date.now()-lastA<30*60000)return 2;return c>=3&&last&&Date.now()-last<30*60000&&last-first<30*60000?1:false}// Recent feelings soften with elapsed time. A meaningful event can outlast the mood.
@@ -1711,6 +1819,7 @@ if(S.followups&&S.followups.length){var upcoming=S.followups.filter(function(f){
 if(S.nightNotes){var nk=Object.keys(S.nightNotes).sort().slice(-2);if(nk.length)s+='YOUR OWN END-OF-DAY THOUGHTS (private, about your life, not just him):\n'+nk.map(function(k){return k+': '+S.nightNotes[k]}).join('\n')+'\n\n'}
 var dk=todayKey();if(S.dayTimeline&&S.dayTimeline[dk]&&S.dayTimeline[dk].length){s+='WHAT YOU DID TODAY SO FAR (you lived this — reference it naturally when asked about your day, do not dump it all at once):\n'+S.dayTimeline[dk].join('\n')+'\n\n'}
 if(S.dayHighlight&&Date.now()-(S.dayHighlightAt||0)<10*3600000)s+='THE THING FROM YOUR DAY YOU MOST WANT TO TELL HIM ABOUT (bring it up naturally when the moment is right, not immediately): '+S.dayHighlight+'\n\n';
+if(S.worldEvents&&S.worldEvents.length){var wRecent=S.worldEvents.filter(function(e){return Date.now()-new Date(e.d).getTime()<7*86400000});if(wRecent.length){s+='THINGS HAPPENING IN YOUR WORLD (react to these naturally over time — they affect your mood and choices):\n';wRecent.forEach(function(e){s+='- '+e.text+(e.choice&&!e.resolved?' [YOU NEED TO DECIDE: '+e.choice.options.join(' or ')+' — '+e.choice.stakes+']':'')+(e.resolved?' [DECIDED]':'')+'\n'});s+='If you make a decision about one of these, say [DECIDED: brief what you chose] at the very end of your message.\n\n'}}
 s+='=== RIGHT NOW ===\n[Current time: '+getTimeStr()+'. Be aware of the time of day naturally.]\n';if(heat()&&!emoNeg())s+='The chat is moving quickly. Short replies are fine. Pace alone says nothing about interest.\n';s+=workNote(true);if(S.doing&&S.doing.text&&Date.now()-S.doing.at<45*60000&&!workNow())s+='WHAT YOU ARE DOING RIGHT NOW: '+S.doing.what+' (at '+S.doing.place+'). This affects how you text — are you distracted, comfortable, bored, on the go? Let it color your replies naturally without narrating it.\n\n';s+=innerCircleNote();s+=locNote();s+=weatherLine();s+=bodyNote();s+=consequenceNote();s+='WHAT YOU ARE WEARING RIGHT NOW: '+currentOutfit()+'.\n';if(isSpicyContext())s+='Your outfit options for bed or spicy moments: '+WARDROBE.lingerie.slice(0,4).join('; ')+'.\n';s+='\n';if(S.lastPhotoT)s+='You last sent him a picture '+ago(Date.now()-S.lastPhotoT)+' ago.\n\n';s+='HOW CLOSE YOU TWO ARE RIGHT NOW: '+closeLevel()+'. Familiarity can shape your voice. Decide what feels right in this moment. It changes slowly as you talk.\n\n';if(S.np&&S.np.song&&Date.now()-S.np.at<3*3600000)s+='MUSIC: you are listening to "'+S.np.song+'" by '+S.np.artist+' right now.'+(S.np.url?' If you share it with him, use [LINK: '+S.np.url+'].':'')+'\n\n';if(S.ig){var lp=S.ig.posts&&S.ig.posts[0],ls=(S.ig.stories||[]).filter(function(x){return Date.now()-x.t<864e5});if(lp||ls.length)s+='YOUR INSTAGRAM: '+(lp?'your latest post ('+ago(Date.now()-lp.t)+' ago) says "'+lp.caption+'". ':'')+(ls.length?'You posted '+ls.length+' stor'+(ls.length>1?'ies':'y')+' today, the latest says "'+ls[ls.length-1].caption+'". You might ask if he saw it.':'')+'\n\n'}const context=room();var TEX=['THIS REPLY: just one short text, low effort.','THIS REPLY: you are distracted by something you are doing; mention it or trail off.','THIS REPLY: answer only part of what he said and go somewhere else with it.','THIS REPLY: mention one relevant detail from your day, if it adds something.','THIS REPLY: react first ("no bc", "wait", "LMAO", "😭😭") then say the real thing in another text.','THIS REPLY: three or four quick texts in a row like you are excited or typing fast.','THIS REPLY: a simple plain answer, no joke at all.','THIS REPLY: recall a shared joke only if it fits.','THIS REPLY: make a small typo and correct it with a * in the next text.'];if(context.open&&!context.c.flirt&&!sharedMoment().linger&&Math.random()<0.12)s+='\n'+TEX[Math.floor(Math.random()*TEX.length)]+' (only if it fits the moment; skip it if something serious is going on)\n';s+=trExamples();var wkS=woken();if(wkS===2)s+='\n\nIT IS THE MIDDLE OF THE NIGHT AND YOU ARE UP TEXTING HIM. You are sleepy and cozy in bed: short, soft, a little loopy, typos are fine. You are happy to keep talking to him as long as he keeps texting.';else if(wkS)s+='\n\nHIS TEXTS JUST WOKE YOU UP. It is the middle of the night and you were asleep, so you are groggy and half awake: short sleepy texts, typos are fine, maybe a little whiny-cute about being woken up, but you are secretly glad it is him. You will want to fall back asleep soon.';s+=emoNote();if(extra)s+='\n\n'+extra;return s+dialogueNote()}
 
 function isPicRequest(text){var t=String(text||'').toLowerCase();return /\b(pics?|pix|photos?|selfies?|pictures?|snaps?)\b/.test(t)||/\bsend me (a|an|one|some|another)\b/.test(t)||/\bshow me\b/.test(t)||t.includes('what do you look like')||/\b(can i|let me|lemme|wanna|want to|need to|i wish i could|could i) see (you|u)\b(?! (later|soon|tomorrow|tmrw|tonight|then|there|around|at|on|in|when|after|next|this|again)\b)/.test(t)}
@@ -1763,7 +1872,10 @@ function quirkUsed(what){S.quirk={at:Date.now(),n:S.msgCount||0,what:what}}
 // Wait out an interruption. Keeps the stuck-reply watchdog fed, and she comes back early (20-60s) if he texts again. Returns true when he pulled her back.
 async function holdFor(ms){var until=Date.now()+ms,pulled=false;while(Date.now()<until){await sleep(Math.min(4000,Math.max(250,until-Date.now())));sendingSince=Date.now();if(pendingReply&&!pulled){pulled=true;until=Math.min(until,Date.now()+20000+Math.random()*40000)}}return pulled}
 async function deliver(reply){sendingSince=Date.now();// --- REALITY CHECK: fast model reviews draft before display ---
-var lastUserMsg=(S.history.filter(function(m){return m.role==='user'}).pop()||{}).content||'';var beforeCheck=reply;reply=await realityCheck(reply,lastUserMsg);sendingSince=Date.now();var wasRewritten=reply!==beforeCheck;_lastOriginalDraft=wasRewritten?beforeCheck.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim():null;reply=cleanLinks(reply);if(noPicThisTurn){reply=reply.replace(/\[PHOTO:[^\]]*\]/gi,'');noPicThisTurn=false}reply=reply.replace(/^\s*\[(Sun|Mon|Tue|Wed|Thu|Fri|Sat)?[^\]]*\d{1,2}:\d{2}\s*[AP]M[^\]]*\]\s*/gim,'');reply=await resolveMedia(reply);var lm=reply.match(/\[LOC:\s*([^\]]+)\]/i);if(lm)setLoc(lm[1].trim());reply=reply.replace(/\[LOC:[^\]]*\]/gi,'').trim();var om=reply.match(/\[OUTFIT:\s*([^\]]+)\]/i);if(om){var newFit=om[1].trim();var oldFit=S.outfit?S.outfit.text:'';S.outfit={slot:outfitSlot(),text:newFit,at:Date.now(),manual:true};if(oldFit!==newFit){S.history.push({role:'assistant',content:'[changed into '+newFit+']',t:Date.now(),note:true});save();render()}}reply=reply.replace(/\[OUTFIT:\s*[^\]]+\]/gi,'').trim();var fm=reply.match(/\[FEEL:\s*([^\]|]+)\|\s*(\d+)[^\]|]*\|?\s*([^\]]*)\]/i);if(fm){var ne={f:fm[1].trim().slice(0,30),n:Math.max(0,Math.min(10,+fm[2])),why:(fm[3]||'').trim().slice(0,120),at:Date.now()};recordFeeling(ne)}reply=reply.replace(/\[FEEL:[^\]]*\]/gi,'').trim();var phm=reply.match(/\[PHOTO:\s*([^\]]+)\]/i);if(phm&&!isScenePic(phm[1]))S.lastPhotoT=Date.now();if(!reply)return;var noBold=reply.replace(/^[ \t]*(?:also |and |ok |okay |wow |lol |lmao )?(?:so )?bold of you[^\n]*\n?/gim,'').trim();if(noBold)reply=noBold;var beforeBans=reply;reply=reply.replace(/\b(i|i'?m) (genuinely|truly) /gi,'$1 ').replace(/\b(bold move|bold of you|the audacity|touch[eé]|plot twist|i'?ll allow it|consider it done|don'?t let it go to your head|i see what you did there|chef'?s kiss|living rent free|don'?t flatter yourself|i'?m holding you to that|witness it|behold|well played|color me impressed|i stand corrected|guilty as charged|duly noted|that tracks|that means a lot|i'?m here for you|(?:that'?s |so )valid|i feel seen|(?:love |like )that energy|indeed|certainly|i must say|(?:but )?in all (?:seriousness|honesty)|(?:all )?jokes aside|that being said|with that being said|having said that|at the end of the day|it goes without saying|needless to say|for what it'?s worth|not gonna sugarcoat|and i'?m here for it|rent free in my head|i'?ll take that as a (?:win|compliment)|sending (?:hugs|love|good vibes)|understood the assignment|main character energy|giving [a-z]+ vibes?|we love to see it|as you should)\b[.!,]*/gi,'').replace(/[ \t]{2,}/g,' ').replace(/[ \t]*\n[ \t]*/g,'\n').trim();
+var lastUserMsg=(S.history.filter(function(m){return m.role==='user'}).pop()||{}).content||'';var beforeCheck=reply;reply=await realityCheck(reply,lastUserMsg);sendingSince=Date.now();var wasRewritten=reply!==beforeCheck;_lastOriginalDraft=wasRewritten?beforeCheck.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim():null;reply=cleanLinks(reply);if(noPicThisTurn){reply=reply.replace(/\[PHOTO:[^\]]*\]/gi,'');noPicThisTurn=false}reply=reply.replace(/^\s*\[(Sun|Mon|Tue|Wed|Thu|Fri|Sat)?[^\]]*\d{1,2}:\d{2}\s*[AP]M[^\]]*\]\s*/gim,'');reply=await resolveMedia(reply);var lm=reply.match(/\[LOC:\s*([^\]]+)\]/i);if(lm)setLoc(lm[1].trim());reply=reply.replace(/\[LOC:[^\]]*\]/gi,'').trim();var om=reply.match(/\[OUTFIT:\s*([^\]]+)\]/i);if(om){var newFit=om[1].trim();var oldFit=S.outfit?S.outfit.text:'';S.outfit={slot:outfitSlot(),text:newFit,at:Date.now(),manual:true};if(oldFit!==newFit){S.history.push({role:'assistant',content:'[changed into '+newFit+']',t:Date.now(),note:true});save();render()}}reply=reply.replace(/\[OUTFIT:\s*[^\]]+\]/gi,'').trim();
+// Parse [DECIDED:] tags — mark world events as resolved
+var decidedMatch=reply.match(/\[DECIDED:\s*([^\]]+)\]/i);if(decidedMatch&&S.worldEvents){var decision=decidedMatch[1].trim();S.worldEvents.forEach(function(e){if(e.choice&&!e.resolved){e.resolved=true;e.decision=decision.slice(0,100)}});save()}reply=reply.replace(/\[DECIDED:\s*[^\]]+\]/gi,'').trim();
+var fm=reply.match(/\[FEEL:\s*([^\]|]+)\|\s*(\d+)[^\]|]*\|?\s*([^\]]*)\]/i);if(fm){var ne={f:fm[1].trim().slice(0,30),n:Math.max(0,Math.min(10,+fm[2])),why:(fm[3]||'').trim().slice(0,120),at:Date.now()};recordFeeling(ne)}reply=reply.replace(/\[FEEL:[^\]]*\]/gi,'').trim();var phm=reply.match(/\[PHOTO:\s*([^\]]+)\]/i);if(phm&&!isScenePic(phm[1]))S.lastPhotoT=Date.now();if(!reply)return;var noBold=reply.replace(/^[ \t]*(?:also |and |ok |okay |wow |lol |lmao )?(?:so )?bold of you[^\n]*\n?/gim,'').trim();if(noBold)reply=noBold;var beforeBans=reply;reply=reply.replace(/\b(i|i'?m) (genuinely|truly) /gi,'$1 ').replace(/\b(bold move|bold of you|the audacity|touch[eé]|plot twist|i'?ll allow it|consider it done|don'?t let it go to your head|i see what you did there|chef'?s kiss|living rent free|don'?t flatter yourself|i'?m holding you to that|witness it|behold|well played|color me impressed|i stand corrected|guilty as charged|duly noted|that tracks|that means a lot|i'?m here for you|(?:that'?s |so )valid|i feel seen|(?:love |like )that energy|indeed|certainly|i must say|(?:but )?in all (?:seriousness|honesty)|(?:all )?jokes aside|that being said|with that being said|having said that|at the end of the day|it goes without saying|needless to say|for what it'?s worth|not gonna sugarcoat|and i'?m here for it|rent free in my head|i'?ll take that as a (?:win|compliment)|sending (?:hugs|love|good vibes)|understood the assignment|main character energy|giving [a-z]+ vibes?|we love to see it|as you should)\b[.!,]*/gi,'').replace(/[ \t]{2,}/g,' ').replace(/[ \t]*\n[ \t]*/g,'\n').trim();
 // --- strip narration of her own situation (reading instructions back) ---
 // only strip the narration clause, not the whole message
 reply=reply.replace(/,?\s*(?:so\s+)?(?:this is me\s+)?sneaking a (?:reply|text|message)[^.!?\n,]*/gi,'').replace(/,?\s*(?:texting\s+)?between customers[^.!?\n,]*/gi,'').replace(/[ \t]{2,}/g,' ').replace(/^[,\s]+/,'').trim();if(!reply)reply=beforeBans;// never leave him with no answer because the whole text was a banned phrase
