@@ -2882,7 +2882,7 @@ var cal=calendarInfo();var doingNow=S.doing&&S.doing.what?S.doing.what:(typeof s
 // Auto-categorize into highlights
 S.ig.hl=S.ig.hl||[];
 var hlCat=/school|class|study|campus|library|finals|homework|essay/i.test(j.scene)?'college':/work|heb|shift|coworker|clock|cashier/i.test(j.scene)?'work':/friend|mariana|nicole|hangout|party|girls/i.test(j.scene)?'friends':/food|eat|cook|coffee|restaurant|boba|lunch|dinner|snack/i.test(j.scene)?'food':/outfit|ootd|mirror|dress|wearing|clothes|fit/i.test(j.scene)?'fits':null;
-if(hlCat){var hl=S.ig.hl.find(function(h){return h.title===hlCat});if(!hl){hl={title:hlCat,items:[]};S.ig.hl.push(hl)}hl.items.push({k:item.k,caption:item.caption,t:item.t});if(hl.items.length>10)hl.items.shift()}
+if(hlCat){var hl=S.ig.hl.find(function(h){return h.title===hlCat});if(!hl){hl={title:hlCat,items:[]};S.ig.hl.push(hl)}hl.items.push({k:item.k,caption:item.caption,t:item.t});while(hl.items.length>10){hl.items.shift()}}
 }save();igRender();spicyTick()}catch(e){save()}}
 // Private spicy highlight — intimate photos just for close friends
 function igSpicyPhoto(){
@@ -2908,11 +2908,15 @@ async function spicyTick(){
   S.ig=S.ig||{posts:[],stories:[]};S.ig.hl=S.ig.hl||[];
   var hl=S.ig.hl.find(function(h){return h.title==='🔗🌶️'});
   if(!hl){hl={title:'🔗🌶️',items:[]};S.ig.hl.push(hl)}
-  if(hl.items&&hl.items.length>=8)return;
   if(hl.lastGen&&Date.now()-hl.lastGen<24*3600000)return;
   if(Math.random()>0.3)return;
   var key=await igSpicyPhoto();
-  if(key){hl.items=hl.items||[];hl.items.push({k:key,caption:'',t:Date.now()});hl.lastGen=Date.now();save();igRender()}
+  if(key){
+    hl.items=hl.items||[];
+    // When full, bump oldest — photo stays in IndexedDB so it's still in the gallery
+    while(hl.items.length>=8){hl.items.shift()}
+    hl.items.push({k:key,caption:'',t:Date.now()});hl.lastGen=Date.now();save();igRender()
+  }
 }
 function igRing(){var on=S.ig&&S.ig.stories&&S.ig.stories.some(function(s){return Date.now()-s.t<864e5});$('igAva').style.background=on?'linear-gradient(45deg,#fcb045,#fd1d1d,#833ab4)':'#333';return on}
 function igCircles(){
