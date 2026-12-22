@@ -976,6 +976,29 @@ $('callBtn').onclick=startCall;$('callEnd').onclick=endCall;$('callMute').onclic
 var ASU={n:'Angelo State University',lat:31.4410,lon:-100.4612},HOME={n:'her apartment',lat:31.4352,lon:-100.4558};
 function fakeNum(){var x=Math.abs(hc(S.charName||'her'))%100;return '(325) 555-01'+('0'+x).slice(-2)}
 async function geoFind(q){S.geo=S.geo||{};var k=q.toLowerCase();if(S.geo[k])return S.geo[k];try{var r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=us&viewbox=-100.56,31.56,-100.33,31.36&bounded=1&q='+encodeURIComponent(q));var d=await r.json();if(d&&d.length){var best=d.map(function(x){return{lat:+x.lat,lon:+x.lon}}).sort(function(a,b){return Math.hypot(a.lat-ASU.lat,a.lon-ASU.lon)-Math.hypot(b.lat-ASU.lat,b.lon-ASU.lon)})[0];S.geo[k]=best;save();return best}}catch(e){}return null}
+// Haversine distance in miles between two {lat,lon} points
+function haversineMiles(a,b){
+  var R=3959,dLat=(b.lat-a.lat)*Math.PI/180,dLon=(b.lon-a.lon)*Math.PI/180;
+  var x=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
+  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+// Estimated drive time in minutes from her apartment to a {lat,lon} point
+// San Angelo: small city, avg 25-30mph on surface streets, 1.3x road winding factor
+function driveMinutes(dest){
+  if(!dest||!dest.lat)return null;
+  var miles=haversineMiles(HOME,dest)*1.3; // road winding factor
+  return Math.max(3,Math.round(miles/0.5)); // ~30mph avg = 0.5 miles/min
+}
+// Get drive time to a named place (uses cached geo or looks it up)
+async function driveTimeTo(name){
+  var coords=await placeCoords(name);
+  return coords?driveMinutes(coords):null;
+}
+// Get drive time to H-E-B (her work)
+function driveToWork(){
+  if(S.hebLoc)return driveMinutes(S.hebLoc);
+  return 10; // fallback only until hebLoc is geocoded
+}
 async function placeCoords(name){var m=S.cityMap&&S.cityMap.list?S.cityMap.list.filter(function(x){return x.name.toLowerCase()===String(name).toLowerCase()})[0]:null;var c=null;if(m)c=await geoFind(m.name+' '+m.street+' San Angelo TX');if(!c)c=await geoFind(name+' San Angelo TX');if(!c&&m)c=await geoFind(m.name+' San Angelo');return c}
 function inClassNow(){var d=new Date(),h=d.getHours(),wd=d.getDay();return calendarInfo().inClassTerm&&wd>=1&&wd<=5&&h>=9&&h<15}
 function herPlace(){var now=Date.now(),h=new Date().getHours();if(calendarInfo().home)return{n:'her family\u2019s house in Ballinger',lat:31.7382,lon:-99.9473};if(workNow())return{n:'H-E-B (at work)',lat:(S.hebLoc||{}).lat||31.4417,lon:(S.hebLoc||{}).lon||-100.4683,key:'work'};var o=S.locOverride;if(o&&now<o.until&&o.lat)return o;if(inClassNow())return ASU;if(h<7||h>=23)return HOME;return HOME}
@@ -1615,7 +1638,16 @@ function grabJSON(t){var m=(t||'').match(/[\[{][\s\S]*[\]}]/);if(!m)return null;
 async function refreshNP(){if(!S.apiKey||!waking())return;if(S.np&&Date.now()-S.np.at<2.5*3600000)return;S.np={song:'',artist:'',url:'',at:Date.now()};try{var o=await orChat([{role:'system',content:'Pick one real song that '+S.charName+', a 21-year-old college girl from West Texas who likes lo-fi, pop, country and indie, would be listening to right now. It is '+getTimeStr()+' and she is '+todayMood()+'. Search the web for its official YouTube or Spotify page. Reply with JSON only: {"song":"","artist":"","url":""}'},{role:'user',content:'pick the song'}],true,150);var j=grabJSON(o.text);if(j&&j.song){S.np={song:String(j.song).slice(0,60),artist:String(j.artist||'').slice(0,60),url:o.urls.indexOf(j.url)>=0?j.url:'',at:Date.now()};save();updStatus()}}catch(e){}}
 // --- real places
 async function refreshPlaces(){if(!S.apiKey||S.mapLoading)return;if(S.cityMap&&S.cityMap.list&&S.cityMap.list.length>=15&&Date.now()-S.cityMap.at<30*864e5)return;S.mapLoading=1;var groups=['restaurants, fast food, Mexican food, BBQ, burgers, pizza, coffee shops, boba, donut shops and dessert places','movie theaters, the mall, shopping centers, Target, Walmart, clothing stores, bookstores, bowling, parks, the river walk, bars, live music and things to do','car washes, gas stations, gyms, nail salons, hair salons, pharmacies, grocery stores, apartment complexes near Angelo State, and the Angelo State campus buildings and spots students use'];var all=[];for(var g=0;g<groups.length;g++){try{var o=await orChat([{role:'system',content:'Search the web for REAL, currently open places in San Angelo, Texas: '+groups[g]+'. Only include places you actually found with their real street. Reply with JSON only: an array of up to 18 objects {"name":"exact business name","type":"what it is","street":"street address or the street it is on","area":"part of town or what it is near, like near Angelo State, Sherwood Way, Sunset Mall, downtown"}.'},{role:'user',content:'search and list'}],true,1400);var j=grabJSON(o.text);if(Array.isArray(j))j.forEach(function(x){if(x&&x.name&&x.street&&!all.some(function(y){return y.name.toLowerCase()===String(x.name).toLowerCase()}))all.push({name:String(x.name).slice(0,50),type:String(x.type||'').slice(0,40),street:String(x.street).slice(0,60),area:String(x.area||'').slice(0,50)})})}catch(e){}}if(all.length<8){S.mapLoading=0;return}var fav={};try{var f=await orChat([{role:'system',content:'From this list of real places in San Angelo, pick '+S.charName+'\u2019s regular spots as a 21-year-old ASU student who works at the H-E-B near campus. Personality: '+(S.charPrompt||'').slice(0,600)+'\nList:\n'+all.map(function(x){return x.name+' ('+x.type+', '+x.street+')'}).join('\n')+'\nReply with JSON only: {"coffee":"","quick food":"","sit-down food":"","dessert":"","movies":"","car wash":"","gas":"","gym":"","nails or hair":"","shopping":"","hangout":""} using exact names from the list, or leave blank.'},{role:'user',content:'pick'}],false,300);fav=grabJSON(f.text)||{}}catch(e){}S.cityMap={list:all,fav:fav,at:Date.now()};S.mapLoading=0;save()}
-function mapNote(){var m=S.cityMap;if(!m||!m.list||!m.list.length){return S.places&&S.places.length&&S.places[0]!=='(loading)'?'REAL PLACES YOU GO (mention them by name when it fits, like a local would): '+S.places.join('; ')+'\n\n':''}var find=function(n){return m.list.filter(function(x){return x.name===n})[0]};var favs=Object.keys(m.fav||{}).filter(function(k){return m.fav[k]&&find(m.fav[k])}).map(function(k){var x=find(m.fav[k]);return k+': '+x.name+' on '+x.street});var seed=Math.floor(Date.now()/864e5),pool=m.list.slice(),pick=[];for(var i=0;i<14&&pool.length;i++){var ix=Math.floor(srand(seed*31+i)*pool.length);pick.push(pool.splice(ix,1)[0])}var s='YOUR CITY (San Angelo, you know it like a local; only name real places from here, with the street or area when it fits; never invent a business or an address):\n';if(favs.length)s+='Your regular spots: '+favs.join(' | ')+'\n';s+='Other places around town: '+pick.map(function(x){return x.name+' ('+x.type+', '+x.street+(x.area?', '+x.area:'')+')'}).join('; ')+'\n';s+='\n\n';return s}
+function mapNote(){var m=S.cityMap;if(!m||!m.list||!m.list.length){return S.places&&S.places.length&&S.places[0]!=='(loading)'?'REAL PLACES YOU GO (mention them by name when it fits, like a local would): '+S.places.join('; ')+'\n\n':''}var find=function(n){return m.list.filter(function(x){return x.name===n})[0]};var favs=Object.keys(m.fav||{}).filter(function(k){return m.fav[k]&&find(m.fav[k])}).map(function(k){var x=find(m.fav[k]);
+  var driveNote='';var coords=S.geo&&S.geo[(x.name+' '+x.street+' San Angelo TX').toLowerCase()];
+  if(!coords)coords=S.geo&&S.geo[(x.name+' San Angelo TX').toLowerCase()];
+  if(coords){var mins=driveMinutes(coords);if(mins)driveNote=' (~'+mins+' min drive)'}
+  return k+': '+x.name+' on '+x.street+driveNote});var seed=Math.floor(Date.now()/864e5),pool=m.list.slice(),pick=[];for(var i=0;i<14&&pool.length;i++){var ix=Math.floor(srand(seed*31+i)*pool.length);pick.push(pool.splice(ix,1)[0])}var s='YOUR CITY (San Angelo, you know it like a local; only name real places from here, with the street or area when it fits; never invent a business or an address):\n';if(favs.length)s+='Your regular spots: '+favs.join(' | ')+'\n';s+='Other places around town: '+pick.map(function(x){
+  var driveNote='';
+  var coords=S.geo&&S.geo[(x.name+' '+x.street+' San Angelo TX').toLowerCase()];
+  if(!coords)coords=S.geo&&S.geo[(x.name+' San Angelo TX').toLowerCase()];
+  if(coords){var mins=driveMinutes(coords);if(mins)driveNote=', ~'+mins+' min drive'}
+  return x.name+' ('+x.type+', '+x.street+(x.area?', '+x.area:'')+driveNote+')'}).join('; ')+'\n';s+='\n\n';return s}
 // --- instagram
 function igUser(){return '@'+(S.charName||'her').toLowerCase().replace(/[^a-z]/g,'')+'.k'}
 function igImage(scene,selfie){
@@ -1890,9 +1922,8 @@ function herActivity(){
     if(lastHer&&lastHer.t&&(Date.now()-lastHer.t<1800000))return'\u{1F6CF}\u{FE0F} Probably fell asleep';
     return'\u{1F4A4} Sleeping';
   }
-  // Real morning routine: ~35 min to get ready + ~10 min drive to H-E-B (a few miles in San Angelo, light traffic)
-  // So she needs to be up ~50 min before her shift starts
-  var PREP_MIN=35,COMMUTE_MIN=10,BUFFER_MIN=5;
+  // Real morning routine: ~35 min to get ready + actual drive to H-E-B (from geocoded data) + buffer
+  var PREP_MIN=35,COMMUTE_MIN=driveToWork(),BUFFER_MIN=5;
   var readyLeadHours=(PREP_MIN+COMMUTE_MIN+BUFFER_MIN)/60; // ~0.83 hours before shift
   var drivingStart=sh?sh.start-(COMMUTE_MIN+BUFFER_MIN)/60:0; // leaves ~15 min before shift
   var alarmTime=sh?sh.start-readyLeadHours:0; // needs to wake up ~50 min before
