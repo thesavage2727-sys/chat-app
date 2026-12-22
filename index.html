@@ -304,7 +304,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <label>Test method<select id="mergeMode"><option value="fixed">Photo · fixed reference</option><option value="wardrobe">Photo · wardrobe and pose</option><option value="venice">Form07 + Venice edit</option><option value="original">Original test</option></select></label><label>Photo framing<select id="mergeFrame"><option value="auto">Mix · full body first</option><option value="full">Full body</option><option value="half">Waist up</option></select></label><p>Fixed uses the original photo and outfit and ignores prompts. Wardrobe uses your prompt and her outfit, and may change proportions. Venice builds a consistent body from Form07, then applies your prompt via Venice uncensored editor. All three use your saved face and paid Replicate merge. Original keeps previous behavior.</p>
 <button class="ref-btn" id="mFaceTest" type="button" style="margin-top:8px">Test merge</button>
 <div class="train-status" id="mergeStatus"></div>
-<img id="mergeTestImg" style="display:none;width:100%;border-radius:12px;margin-top:8px">
+<img id="mergeTestImg" style="display:none;width:100%;border-radius:12px;margin-top:8px"><div id="mergeDiagBox" style="display:flex;gap:10px;align-items:center;margin-top:8px"><img id="mergeFaceThumb" alt="Saved face" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none"><div id="mergeDiag" style="font-size:12px;opacity:.8;white-space:pre-line"></div></div>
 <button id="albumOpen" type="button" style="width:100%;margin-top:10px">★ Photo favorites &amp; ratings</button>
 <p style="color:#aaa;font-size:13px">Hold a test result or chat photo to rate it. On desktop, right-click. Reveal blurred photos first.</p>
 <details style="margin-top:12px;font-size:13px;line-height:1.5">
@@ -2061,6 +2061,20 @@ function down(d,max){return new Promise(function(res){var im=new Image();im.onlo
 function headInFrame(p){var o=String(p).replace(/\bfaceless\b/gi,'').replace(/\bcropped at the chin\b/gi,'').replace(/\bhead out of frame\b/gi,'').replace(/\bno face visible\b/gi,'');for(var i=0;i<4;i++)o=o.replace(/\s*,\s*,/g,',');o=o.replace(/[,\s]+$/,'');return o+', full head in frame, face visible, natural head size, head in proportion to body, natural camera distance, no wide-angle distortion'}
 
 var REP_PROXY='https://faceswap.the-savage2727.workers.dev';
+function mergePx(d){return new Promise(function(res,rej){var im=new Image();im.onload=function(){var c=document.createElement('canvas');c.width=c.height=128;var x=c.getContext('2d');x.drawImage(im,0,0,128,128);res(x.getImageData(0,0,128,128).data)};im.onerror=rej;im.src=d})}
+async function mergeDelta(a,b){var A=await mergePx(a),B=await mergePx(b),max=0;for(var by=0;by<16;by++)for(var bx=0;bx<16;bx++){var t=0;for(var y=0;y<8;y++)for(var x=0;x<8;x++){var i=((by*8+y)*128+bx*8+x)*4;t+=Math.abs(A[i]-B[i])+Math.abs(A[i+1]-B[i+1])+Math.abs(A[i+2]-B[i+2])}t/=192;if(t>max)max=t}return max}
+function mergeDiag(){
+var t=gid('mergeFaceThumb'),box=gid('mergeDiag'),f=null,info=null;
+try{f=localStorage.getItem('merge_face');info=JSON.parse(localStorage.getItem('merge_lastInfo')||'null')}catch(e){}
+var ok=!!(f&&f.indexOf('data:image')===0);
+if(t){if(ok){t.src=f;t.style.display='block'}else{t.style.display='none'}}
+if(!box)return;
+var lines=[ok?'Saved face: shown at left ('+Math.round(f.length/1024)+' KB)':'Saved face: none'];
+if(info)lines.push('Last swap: '+info.model+' \u00b7 change '+info.delta+(info.delta<6?'\nResult looks UNCHANGED. The swapper probably found no face in the saved face photo.':'\nFace area changed.'));
+box.textContent=lines.join('\n');
+}
+window.mergeInfoText=function(){try{var i=JSON.parse(localStorage.getItem('merge_lastInfo')||'null');return i?(i.model+' \u00b7 change '+i.delta+(i.delta<6?' \u00b7 looks UNCHANGED':' \u00b7 face area changed')):''}catch(e){return ''}};
+mergeDiag();
 var mergeOn=function(){try{return !!(S.repKey&&localStorage.getItem('merge_face'))}catch(e){return false}};
 
 async function repUpload(dataUrl,job){
@@ -2116,7 +2130,10 @@ if(!out){if(mi<tryModels.length-1){st(tm.name+' returned empty, trying '+tryMode
 throw new Error('No output from '+tm.name+': '+JSON.stringify(pj).slice(0,200))}
 var outUrl=typeof out==='string'?out:(Array.isArray(out)?out[0]:(out.url||out));
 if(typeof outUrl!=='string'){if(mi<tryModels.length-1){break}throw new Error('Bad output format: '+JSON.stringify(out).slice(0,200))}
-return await toData(await (await job.fetch(outUrl)).blob());
+var outData=await toData(await (await job.fetch(outUrl)).blob());
+try{var dl=await mergeDelta(bodyData,outData);localStorage.setItem('merge_lastInfo',JSON.stringify({model:tm.name,delta:Math.round(dl*10)/10,at:Date.now()}))}catch(de){}
+mergeDiag();
+return outData;
 }
 if(pj.status==='failed'){if(mi<tryModels.length-1){st(tm.name+' failed, trying '+tryModels[mi+1].name+'...');break}
 throw new Error(pj.error||('Failed: '+JSON.stringify(pj).slice(0,200)))}
@@ -2706,7 +2723,7 @@ async function formTest(job,portrait){
     }
     if(!result)throw Error('No face returned.');
     await formImage(result);job.saving();output.src=result;output.style.display='block';job.done();
-    message(detail+' · Face merge returned. Check likeness.');
+    message(detail+' · Face merge returned. '+((window.mergeInfoText&&window.mergeInfoText())||'Check likeness.'));
   }catch(e){job.error=job.reason||job.error||e.message;message(job.error)}
 }
 window.form07Test=formTest;
@@ -2855,7 +2872,7 @@ if(d.images&&d.images[0]&&d.images[0].url){
 var bl=await (await job.fetch(d.images[0].url)).blob();
 var du=await toData(bl);
 job.saving();
-localStorage.setItem('merge_face',du);
+localStorage.setItem('merge_face',du);mergeDiag();
 st('LoRA face saved for merging. Tap Test merge.');
 job.done();
 var prev=gid('mergeTestImg');if(prev){prev.src=du;prev.style.display='block'}
@@ -2867,7 +2884,7 @@ if(file)file.onchange=async function(e){
 var f=e.target.files[0];e.target.value='';if(!f)return;
 if(!S.falKey){st('Enter your fal.ai key first');return}
 st('Saving face...');
-try{var du=await shrink(f);localStorage.setItem('merge_face',du);st('Face saved. Tap Test merge.')}catch(err){st('Could not save face: '+err.message)}
+try{var du=await shrink(f);if(!du)throw Error('could not read that image');localStorage.setItem('merge_face',du);mergeDiag();st('Face saved. Tap Test merge.')}catch(err){st('Could not save face: '+err.message)}
 };
 async function veniceFormTest(job){
 var status=gid('mergeStatus'),output=gid('mergeTestImg');
