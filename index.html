@@ -3389,7 +3389,7 @@ function runLoraVeniceTest(){
       // Venice's content filter rejects NSFW prompts even on the uncensored model.
       // Kontext with enable_safety_checker:false actually works (the existing Form07 pipeline uses it).
       st('Step 2/2: Applying NSFW edit via Kontext...');
-      var kontextEditPrompt='Edit this photo of the same woman. CRITICAL: her face must stay IDENTICAL — do not change her eyes, nose, mouth, jawline, or any facial features at all. Only change her clothing: remove all clothing so she is undressed. Keep her exact same face, same skin tone, same hair, same pose, same angle, same background, same lighting. Realistic skin texture, natural body, photorealistic, amateur iPhone photo.';
+      var kontextEditPrompt='Edit this photo: remove all clothing, she is now completely undressed. Keep the same woman, same face, same body, same pose, same background. Intimate boudoir bedroom setting, amateur iPhone photo, natural lighting, realistic skin texture with pores and imperfections, photorealistic.';
       var kontextEditRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:baseImage,prompt:kontextEditPrompt,output_format:'jpeg',sync_mode:true,enable_safety_checker:false})});
       if(!kontextEditRes.ok){var et=await kontextEditRes.text().catch(()=>'');throw Error('Kontext HTTP '+kontextEditRes.status+': '+et.slice(0,200))}
       var kontextEditData=await kontextEditRes.json();
