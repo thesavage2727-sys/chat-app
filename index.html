@@ -2654,27 +2654,20 @@ if(baseImage&&S.veniceKey){
     var verifyImg=new Image();verifyImg.src=du;await verifyImg.decode();
     job.check();
 
-    // ── STEP 3b: If LoRA body path, swap the trained face onto the NSFW result ──
+    // ── STEP 3b: If LoRA body path, add trained face via Kontext ──
     if(loraBodyDone&&loraFaceRef&&S.falKey){
-      st('Swapping trained face onto body...');
-      var postSwapModels=[
-        {url:'https://fal.run/half-moon-ai/ai-face-swap/faceswapimage',body:{source_face_url:loraFaceRef,target_face_url:du}},
-        {url:'https://fal.run/easel-ai/advanced-face-swap',body:{face_image_0:loraFaceRef,gender_0:'female',target_image:du,workflow_type:'target_hair',upscale:false}}
-      ];
-      for(var psi=0;psi<postSwapModels.length;psi++){
-        try{
-          var psm=postSwapModels[psi];
-          var postSwapRes=await job.fetch(psm.url,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(psm.body)});
-          if(!postSwapRes.ok)continue;
-          var postSwapData=await postSwapRes.json();
-          var postSwapUrl=postSwapData.image&&(typeof postSwapData.image==='string'?postSwapData.image:postSwapData.image.url);
-          if(postSwapUrl){
-            if(typeof postSwapUrl==='string'&&!postSwapUrl.startsWith('data:'))du=await toData(await(await job.fetch(postSwapUrl)).blob());
-            else du=postSwapUrl;
-            break;
+      st('Adding trained face via Kontext...');
+      try{
+        var kontextFaceRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:du,prompt:'Replace the face in this image with the face from the reference photo. Keep the exact same face as the reference: same eyes, nose, mouth, jawline, skin tone. Keep the body, pose, clothing and background exactly the same. Only change the face.',reference_image_url:loraFaceRef,output_format:'jpeg',sync_mode:true,enable_safety_checker:false})});
+        if(kontextFaceRes.ok){
+          var kontextFaceData=await kontextFaceRes.json();
+          var kontextFaceUrl=kontextFaceData.images&&kontextFaceData.images[0]&&kontextFaceData.images[0].url;
+          if(kontextFaceUrl){
+            if(!kontextFaceUrl.startsWith('data:'))du=await toData(await(await job.fetch(kontextFaceUrl)).blob());
+            else du=kontextFaceUrl;
           }
-        }catch(e){continue}
-      }
+        }
+      }catch(e){job.check()}
     }
 
     if(faceless&&!loraBodyDone)du=await cropTop(du,0.33);
@@ -3368,33 +3361,24 @@ function runLoraVeniceTest(){
       if(editCT.includes('image')){nsfwImage=await toData(await editRes.blob())}
       else{var editData=await editRes.json();if(editData.images&&editData.images[0])nsfwImage='data:image/png;base64,'+editData.images[0];else if(editData.image)nsfwImage=editData.image.startsWith('data:')?editData.image:'data:image/png;base64,'+editData.image;else throw Error('No image in Venice response')}
       job.check();
-      // Step 3: Swap the trained face onto the NSFW body
-      // Try multiple face swap models in case one rejects NSFW content
-      st('Step 3/3: Swapping trained face onto body...');
-      var du=null;
-      var swapModels=[
-        {url:'https://fal.run/half-moon-ai/ai-face-swap/faceswapimage',body:{source_face_url:savedFace,target_face_url:nsfwImage},key:'image'},
-        {url:'https://fal.run/easel-ai/advanced-face-swap',body:{face_image_0:savedFace,gender_0:'female',target_image:nsfwImage,workflow_type:'target_hair',upscale:false},key:'image'}
-      ];
-      for(var si=0;si<swapModels.length;si++){
-        try{
-          var sm=swapModels[si];
-          var swapRes=await job.fetch(sm.url,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(sm.body)});
-          if(!swapRes.ok){st('Swap model '+(si+1)+' HTTP '+swapRes.status+', trying next...');continue}
-          var swapData=await swapRes.json();
-          var swapUrl=swapData[sm.key]&&(typeof swapData[sm.key]==='string'?swapData[sm.key]:swapData[sm.key].url);
-          if(!swapUrl&&swapData.image)swapUrl=typeof swapData.image==='string'?swapData.image:swapData.image.url;
-          if(swapUrl){
-            if(typeof swapUrl==='string'&&!swapUrl.startsWith('data:'))du=await toData(await(await job.fetch(swapUrl)).blob());
-            else du=swapUrl;
-            break;
+      // Step 3: Add trained face via Kontext edit
+      // Face swap models reject NSFW images, so use Kontext to edit the face onto the body
+      st('Step 3/3: Adding trained face via Kontext...');
+      var du=nsfwImage;
+      try{
+        var kontextFaceRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:nsfwImage,prompt:'Replace the face in this image with the face from the reference photo. Keep the exact same face as the reference: same eyes, nose, mouth, jawline, skin tone. Keep the body, pose, clothing and background exactly the same. Only change the face.',reference_image_url:savedFace,output_format:'jpeg',sync_mode:true,enable_safety_checker:false})});
+        if(kontextFaceRes.ok){
+          var kontextFaceData=await kontextFaceRes.json();
+          var kontextFaceUrl=kontextFaceData.images&&kontextFaceData.images[0]&&kontextFaceData.images[0].url;
+          if(kontextFaceUrl){
+            if(!kontextFaceUrl.startsWith('data:'))du=await toData(await(await job.fetch(kontextFaceUrl)).blob());
+            else du=kontextFaceUrl;
           }
-        }catch(e){st('Swap model '+(si+1)+' failed: '+e.message);continue}
-      }
-      if(!du){
-        st('All face swaps failed, showing Venice result without face.');
-        du=nsfwImage;
-      }
+        }else{
+          var kErr=await kontextFaceRes.text().catch(()=>'');
+          st('Kontext face failed (HTTP '+kontextFaceRes.status+'), showing without face. '+kErr.slice(0,100));
+        }
+      }catch(e){st('Kontext face error: '+e.message+', showing without face.')}
       job.check();
       job.saving();preview.src=du;preview.style.display='block';job.done();
       st('Ready · Body LoRA → Venice NSFW → face swap · pose: '+pose.id);
