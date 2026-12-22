@@ -3131,6 +3131,8 @@ async function igBuild(){
     await igPlan();let misses=0;
     while(S.ig.queue?.length&&!document.hidden&&!(S.ig.pauseUntil>Date.now())){
       if(!igReady()||lifeLocks.has('doing'))break;
+      // On a weak connection wait for signal: no failed attempts, no wasted credit, no six hour pause.
+      if(!(await netProbe()))break;
       const it=S.ig.queue[0],k=await igImage(it.scene,{old:true,selfie:!!it.selfie}).catch(()=>null);
       if(!S.ig.queue||S.ig.queue[0]!==it)break;
       S.ig.queue.shift();
@@ -3139,7 +3141,8 @@ async function igBuild(){
         if(it.kind==='post'){item.likes=40+hc(it.scene)%160;S.ig.posts.push(item);S.ig.posts.sort((a,b)=>b.t-a.t)}
         else{let h=S.ig.hl.find(x=>x.title===it.title);if(!h)S.ig.hl.push(h={title:it.title,items:[]});h.items.push(item);h.items.sort((a,b)=>a.t-b.t)}
       }else{
-        if(++it.tries<2)S.ig.queue.push(it);
+        if(!(await netProbe())){S.ig.queue.unshift(it);save();break}// the signal dropped mid-photo: keep it first in line, try again later
+        if(++it.tries<4)S.ig.queue.push(it);
         if(++misses>=3)S.ig.pauseUntil=Date.now()+6*3600000;// out of credit or service down: stop spending, try later
       }
       save();if($('igView').style.display!=='none')igRender();
@@ -3272,7 +3275,7 @@ function igCircles(){
 async function igRender(){if(!S.ig)S.ig={posts:[],stories:[]};igCircles();$('igUser').textContent=igUser();$('igPostUser').textContent=igUser();$('igAva').innerHTML='<div style="width:100%;height:100%;border-radius:50%;overflow:hidden;border:3px solid #000">'+av()+'</div>';igRing();igBadge();$('igBio').innerHTML='<b></b><br>english major \u{1F4DA} | asu \u{1F43E}<br>ballinger \u2192 san angelo \u{1F335}';$('igBio').firstChild.textContent=S.charName||'';$('igPostsN').textContent=S.ig.posts.length;$('igEmpty').style.display=S.ig.posts.length?'none':'block';var g=$('igGrid');g.innerHTML='';for(var i=0;i<S.ig.posts.length;i++){(function(p){var cell=document.createElement('div');cell.style.cssText='aspect-ratio:1;background:#111;overflow:hidden';g.appendChild(cell);if(db)dbGet('images',p.k).then(function(v){if(v){var im=document.createElement('img');im.src=v;im.style.cssText='width:100%;height:100%;object-fit:cover';cell.appendChild(im);cell.onclick=()=>igOpen(p,v)}})})(S.ig.posts[i])}var ar=S.ig.archive||[],al=$('igArch'),ag=$('igArchGrid');al.style.display=ar.length?'block':'none';al.textContent=(igArchOpen?'Hide':'Show')+' posts she archived ('+ar.length+')';al.onclick=function(){igArchOpen=!igArchOpen;igRender()};ag.style.display=ar.length&&igArchOpen?'grid':'none';ag.innerHTML='';if(igArchOpen)ar.forEach(function(p){var cell=document.createElement('div');cell.style.cssText='aspect-ratio:1;background:#111;overflow:hidden';ag.appendChild(cell);if(db)dbGet('images',p.k).then(function(v){if(v){var im=document.createElement('img');im.src=v;im.style.cssText='width:100%;height:100%;object-fit:cover';cell.appendChild(im);cell.onclick=()=>igOpen(p,v)}})})}var igArchOpen=false;
 $('igBtn').onclick=function(){social();setTimeout(igBuild,800);if(!db){openDB().then(igRender)}else igRender();if((S.ig?.dmUnread||0)>0){$('igDMBadge').style.display='';$('igDMBadge').textContent=S.ig.dmUnread}$('igView').style.display='block'};
 $('igBack').onclick=function(){$('igView').style.display='none'};
-$('igRefresh').onclick=async function(){var b=this;if(b.disabled)return;if(!S.apiKey||!S.repKey&&!S.veniceKey){toast('Add your keys in Settings first');return}if(!igReady()||serious()||igQueue().length){toast('She is busy right now. Try again in a bit');return}b.disabled=true;b.style.opacity=.4;toast('Seeing if she wants to post...');try{var lastPost=S.ig.posts.length?S.ig.posts[0].t:0;var made=await igTick(Date.now()-lastPost>6*3600000?'post':'story');toast(made?'She posted':'Nothing new. She did not feel like posting right now')}catch(e){toast('Could not post: '+(e.message||'error'))}finally{b.disabled=false;b.style.opacity=1;igRender()}};
+$('igRefresh').onclick=async function(){var b=this;if(b.disabled)return;if(!S.apiKey||!S.repKey&&!S.veniceKey){toast('Add your keys in Settings first');return}if(S.ig.queue&&S.ig.queue.length){delete S.ig.pauseUntil;save();toast('Building her starter photos: '+S.ig.queue.length+' left. Keep this page open');igBuild();return}if(!igReady()||serious()||igQueue().length){toast('She is busy right now. Try again in a bit');return}b.disabled=true;b.style.opacity=.4;toast('Seeing if she wants to post...');try{var lastPost=S.ig.posts.length?S.ig.posts[0].t:0;var made=await igTick(Date.now()-lastPost>6*3600000?'post':'story');toast(made?'She posted':'Nothing new. She did not feel like posting right now')}catch(e){toast('Could not post: '+(e.message||'error'))}finally{b.disabled=false;b.style.opacity=1;igRender()}};
 $('igPostX').onclick=function(){$('igPost').style.display='none'};
 var storyTimer=null;
 // Plays today's stories or a highlight. Tap the right side for next, the left side to go back.
