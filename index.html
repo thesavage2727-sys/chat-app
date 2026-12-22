@@ -953,14 +953,14 @@ if(S.inner){dbg+='<b>Inner life:</b> fears:'+((S.inner.fears||[]).length)+' drea
 var tdk=todayKey();if(S.dayTimeline&&S.dayTimeline[tdk])dbg+='<b>Today\'s catch-up:</b> '+S.dayTimeline[tdk].length+' events<br>';if(S.dayHighlight)dbg+='<b>Wants to tell him:</b> '+esc(S.dayHighlight).slice(0,80)+'<br>';
 dbg+='<b>Last quirk:</b> '+(S.quirk&&S.quirk.at?esc(S.quirk.what)+' ('+ago(Date.now()-S.quirk.at)+' ago, '+Math.max(0,(S.msgCount||0)-(S.quirk.n||0))+' messages since) \u2014 next one '+(quirkOK()?'allowed':'on hold'):'none yet')+'<br>';
 var rcl=(S.rcLog||[]).length;dbg+='<b>Reality check catches:</b> '+rcl+(rcl?' (latest: '+esc((S.rcLog[S.rcLog.length-1]||{}).original||'').slice(0,60)+'… → '+esc((S.rcLog[S.rcLog.length-1]||{}).rewritten||'').slice(0,60)+'…)':'')+'<br>';
-dbg+='<br><b>System health:</b><br>'+heartbeatStatus().map(esc).join('<br>')+'<br>';
+dbg+='<br><b>System health:</b><br>'+heartbeatStatus().map(esc).join('<br>')+'<br>';normalizeEvents();dbg+=dashboard();
 var _stale=checkStale();if(_stale.length)dbg+='<b style="color:#e11d48">⚠ Stale systems:</b> '+_stale.join(', ')+'<br>';
 dbg+='<br><button class="ref-btn" id="sysReset" type="button" style="margin-top:8px;border-color:#e11d48;color:#e11d48">Reset systems (keeps chat & memory)</button>';
 dbg+='</div>';
 b+=lifeSec('🔧 Debug panel',dbg);
 $('lifeBody').innerHTML=b;
 $('trClear').onclick=function(){if(confirm('Clear all of her training (likes, fixes and dislikes)?')){S.train={good:[],bad:[],fix:[]};save();lifeRender()}};
-$('sysReset').onclick=function(){if(confirm('Reset all systems? This keeps your chat history and her memory, but resets:\n• Activity/doing state\n• Preferences & interests\n• Inner life (will re-seed)\n• Follow-ups\n• Day timeline\n• Money state\n• Reality check log\n\nAre you sure?')){delete S.rhythm;delete S.quirk;delete S.doing;delete S.preferences;delete S.inner;delete S.followups;delete S.dayTimeline;delete S.dayHighlight;delete S.dayHighlightAt;delete S.nightNotes;delete S.money;delete S.budget;delete S.worldEvents;delete S.worldDay;delete S.npcs;delete S.rcLog;delete S.reflectDay;delete S.possessions;delete S.habits;delete S.npcText;save();this.textContent='Reset done!';var t=this;setTimeout(function(){t.textContent='Reset systems (keeps chat & memory)';lifeRender()},1500)}};$('lfSave').onclick=function(){S.persona=$('lfPersona').value.trim()||null;S.goals=$('lfGoals').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts=S.facts||{him:[],her:[],dates:[]};S.facts.her=$('lfHer').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts.him=$('lfHim').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);save();this.textContent='Saved';var t=this;setTimeout(function(){t.textContent='Save changes'},1500)};
+$('sysReset').onclick=function(){if(confirm('Reset all systems? This keeps your chat history and her memory, but resets:\n• Activity/doing state\n• Preferences & interests\n• Inner life (will re-seed)\n• Follow-ups\n• Day timeline\n• Money state\n• Reality check log\n\nAre you sure?')){lifeEpoch++;lifeWaiting.clear();_lastMonologue={};for(const key of ['lifeHealth','heartbeat','lifeLog','decisionLog','emotionalTrace','caughtUntil','evidence'])delete S[key];delete S.rhythm;delete S.quirk;delete S.doing;delete S.preferences;delete S.inner;delete S.followups;delete S.dayTimeline;delete S.dayHighlight;delete S.dayHighlightAt;delete S.nightNotes;delete S.money;delete S.budget;delete S.worldEvents;delete S.worldDay;delete S.npcs;delete S.rcLog;delete S.reflectDay;delete S.possessions;delete S.habits;delete S.npcText;save();this.textContent='Reset done!';var t=this;setTimeout(function(){t.textContent='Reset systems (keeps chat & memory)';lifeRender()},1500)}};$('lfSave').onclick=function(){S.persona=$('lfPersona').value.trim()||null;S.goals=$('lfGoals').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts=S.facts||{him:[],her:[],dates:[]};S.facts.her=$('lfHer').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts.him=$('lfHim').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);save();this.textContent='Saved';var t=this;setTimeout(function(){t.textContent='Save changes'},1500)};
 lifeBalances()}
 async function lifeBalances(){var out=[];if(S.apiKey){try{var r=await fetch('https://openrouter.ai/api/v1/credits',{headers:{Authorization:'Bearer '+S.apiKey}});var d=await r.json();if(d.data)out.push('OpenRouter: $'+(d.data.total_credits-d.data.total_usage).toFixed(2)+' left ($'+(+d.data.total_usage).toFixed(2)+' used all time)')}catch(e){}}if(S.elKey){try{var r2=await fetch('https://api.elevenlabs.io/v1/user/subscription',{headers:{'xi-api-key':S.elKey}});var e2=await r2.json();if(e2.character_limit)out.push('ElevenLabs: '+(e2.character_limit-e2.character_count).toLocaleString()+' of '+e2.character_limit.toLocaleString()+' characters left this month')}catch(e){}}if(S.veniceKey){try{var r3=await fetch('https://api.venice.ai/api/v1/api_keys/rate_limits',{headers:{Authorization:'Bearer '+S.veniceKey}});var v=await r3.json();var bal=v&&v.data&&v.data.balances;if(bal)out.push('Venice: '+Object.keys(bal).map(function(k){return k+' '+(+bal[k]).toFixed(2)}).join(', '))}catch(e){}}var el=$('lfBal');if(el)el.innerHTML=out.length?out.map(esc).join('<br>'):'Could not load balances right now.'}
 $('lifeBtn').onclick=function(){lifeRender();$('lifeModal').classList.add('show')};$('lifeClose').onclick=function(){$('lifeModal').classList.remove('show')};$('lifeModal').addEventListener('click',function(e){if(e.target===this)this.classList.remove('show')});
@@ -1040,10 +1040,11 @@ async function cacheRoutes(){
 }
 setTimeout(cacheRoutes,15000); // run 15s after load
 async function placeCoords(name){var m=S.cityMap&&S.cityMap.list?S.cityMap.list.filter(function(x){return x.name.toLowerCase()===String(name).toLowerCase()})[0]:null;var c=null;if(m)c=await geoFind(m.name+' '+m.street+' San Angelo TX');if(!c)c=await geoFind(name+' San Angelo TX');if(!c&&m)c=await geoFind(m.name+' San Angelo');return c}
-function inClassNow(){var d=new Date(),h=d.getHours(),wd=d.getDay();return calendarInfo().inClassTerm&&wd>=1&&wd<=5&&h>=9&&h<15}
-function herPlace(){var now=Date.now(),h=new Date().getHours();if(calendarInfo().home)return{n:'her family\u2019s house in Ballinger',lat:31.7382,lon:-99.9473};if(workNow())return{n:'H-E-B (at work)',lat:(S.hebLoc||{}).lat||31.4417,lon:(S.hebLoc||{}).lon||-100.4683,key:'work'};var o=S.locOverride;if(o&&now<o.until&&o.lat)return o;if(inClassNow())return ASU;if(h<7||h>=23)return HOME;return HOME}
+function classAt(d){return calendarInfo(d).inClassTerm&&d.getDay()>=1&&d.getDay()<=5&&[9,10,13].includes(d.getHours())}
+function inClassNow(){return !workNow()&&classAt(new Date())}
+function herPlace(){var now=Date.now(),h=new Date().getHours();if(calendarInfo().home)return{n:'her family\u2019s house in Ballinger',lat:31.7382,lon:-99.9473};if(workNow())return{n:'H-E-B (at work)',lat:(S.hebLoc||{}).lat||31.4417,lon:(S.hebLoc||{}).lon||-100.4683,key:'work'};if(inClassNow())return ASU;if(h<7||h>=23)return HOME;var o=S.locOverride;if(o&&now<o.until&&o.lat)return o;return HOME}
 function locTick(){var p=herPlace();var k=p.n+'|'+p.lat;if(S.locKey!==k){S.locKey=k;S.locSince=Date.now();save()}return p}
-async function setLoc(name){var c=await placeCoords(name);if(!c)return;S.locOverride={n:name,lat:c.lat,lon:c.lon,until:Date.now()+(90+Math.random()*60)*60000};locTick();save()}
+async function setLoc(name){var stamp=S.doing?.at,c=await placeCoords(name);if(!c||stamp!==S.doing?.at||lifeMode()!=='free')return;S.locOverride={n:name,lat:c.lat,lon:c.lon,until:Date.now()+(90+Math.random()*60)*60000};locTick();save()}
 async function ensureHeb(){if(S.hebLoc)return;var c=await geoFind('H-E-B San Angelo TX');if(c){S.hebLoc=c;save()}}
 function locNote(){var p=locTick();var mins=Math.round((Date.now()-(S.locSince||Date.now()))/60000);return 'YOUR LOCATION (you share your location with him, so he can see it on his phone): you are at '+p.n.replace(/^her /,'your ')+(mins>3?' (for about '+(mins<60?mins+' min':Math.round(mins/60)+' hr')+')':'')+'. Never claim to be somewhere else. When you actually go somewhere (food, gym, store, a friend\u2019s place, a car wash), say so and put [LOC: exact place name from your city map] on its own line so your location moves there. If he asks for a picture, it is taken where you are.\n'}
 function ago2(ms){var m=Math.round(ms/60000);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' hr ago'}
@@ -1129,10 +1130,207 @@ function av(){return S.charRef?'<img src="'+S.charRef+'" alt="">':''}
 function logDay(lines){S.dayTimeline=S.dayTimeline||{};var dk=todayKey();var cur=Array.isArray(S.dayTimeline[dk])?S.dayTimeline[dk]:[];(lines||[]).forEach(function(x){x=String(x||'').trim().slice(0,140);if(x&&x!==':'&&cur.indexOf(x)<0)cur.push(x)});S.dayTimeline[dk]=cur.slice(-14);var dks=Object.keys(S.dayTimeline).sort();while(dks.length>3)delete S.dayTimeline[dks.shift()]}
 // === CATCH-UP: her life continues while you're away ===
 // When app opens after 2+ hours away, simulate what she did during the gap
+// Life coordinator. Independent jobs may overlap. Jobs that own the same state serialize.
+var lifeLocks=new Set(),lifeWaiting=new Map(),lifeEpoch=0;
+function lifeLog(job,state,detail=''){
+  S.lifeLog=[...(S.lifeLog||[]),{at:Date.now(),job,state,detail:String(detail).slice(0,110)}].slice(-80);
+  save();
+}
+function lifeStatus(job,state,detail=''){
+  const all=S.lifeHealth ||= {}, prior=all[job]||{}, now=Date.now();
+  const failures=state==='completed'?0:(prior.failures||0)+Number(state==='retry');
+  if(state==='retry'&&failures>=3)state='repeated failure';
+  all[job]={state,at:now,detail,failures,success:state==='completed'?now:prior.success,
+    after:failures?now+Math.min(3600000,60000*2**Math.min(6,failures-1)):0};
+  if(state==='completed')heartbeat(job);
+  if(prior.state!==state||prior.detail!==detail)lifeLog(job,state,detail);
+}
+function lifeMode(){
+  const d=new Date(),h=d.getHours()+d.getMinutes()/60,sh=workShift();
+  if(workNow())return 'work';
+  if(inClassNow())return 'class';
+  if(sh&&h<sh.start&&h>=sh.start-(40+driveToWork())/60)return 'commute or prep';
+  if(h<7)return recentlyAwake()?'awake in bed':'sleep';
+  return h>=23?'bedtime':'free';
+}
+function lastText(role){
+  return (S.history||[]).slice().reverse().find(m=>m.role===role&&!m.note&&m.t&&m.t<=Date.now());
+}
+function recentlyAwake(){return Date.now()-(lastText('assistant')?.t||0)<600000}
+function lifeJob(job,lane,fn){
+  return async function runJob(...args){
+    const health=S.lifeHealth?.[job], lock='job:'+job, epoch=lifeEpoch;
+    if(lifeLocks.has(lock)||health?.after>Date.now())return '';
+    if(!S.apiKey&&job!=='weather')return '';
+    if(lifeLocks.has(lane)||(['activity','reflection','catchUp'].includes(job)&&(sending||initiating))){
+      lifeWaiting.set(job,()=>{if(epoch===lifeEpoch)return runJob(...args)});
+      lifeStatus(job,'skipped','deferred while busy');
+      setTimeout(drainLife,5000);return '';
+    }
+    if(['activity','npcTexts'].includes(job)&&lifeMode()!=='free'){
+      lifeStatus(job,'skipped',lifeMode());return '';
+    }
+    lifeLocks.add(lock);lifeLocks.add(lane);
+    lifeStatus(job,'running');
+    try{
+      const out=await fn(...args);
+      if(epoch===lifeEpoch)lifeStatus(job,out?'completed':'skipped',out?'':'not due or no change');
+      return out||'';
+    }catch(err){
+      if(epoch===lifeEpoch)lifeStatus(job,'retry',err.name||'error');
+      return '';
+    }finally{lifeLocks.delete(lock);lifeLocks.delete(lane);setTimeout(drainLife,50)}
+  }
+}
+function drainLife(){
+  if(sending||initiating){if(lifeWaiting.size)setTimeout(drainLife,5000);return}
+  const todo=[...lifeWaiting.values()];lifeWaiting.clear();todo.forEach(run=>run());
+}
+function lifeResume(){
+  if(!S.charName||document.hidden)return;
+  budgetTick();normalizeEvents();reconcileState();
+  if(!S.apiKey)return;
+  if(S.life?.d!==new Date().toDateString())refreshLife();
+  if(S.worldDay!==todayKey())worldTick();
+  if(S.lifeHealth?.growth?.failures&&S.reflectDay===new Date().toDateString())evolveInnerLife();
+  if(new Date().getHours()>=21)nightlyReflect();
+  if(Date.now()-(S.weather?.at||0)>3600000)refreshWeather();
+  if(Date.now()-Math.max(S.lastSeenAt||S.lastMsgTime||0,S.caughtUntil||0)>=7200000)catchUp();
+  if(lifeMode()==='free'&&S.lifeHealth?.activity?.failures&&!lifeLocks.has('doing'))decideNextActivity();
+}
+function lifeDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+function ledger(day,amount,what,cat){
+  const b=S.budget;
+  if(!Number.isFinite(amount)||!Number.isFinite(b.balance))throw Error('Invalid amount');
+  b.balance=Math.round((b.balance+amount)*100)/100;
+  b.ledger=[...(b.ledger||[]),{day,amount,what,cat,balance:b.balance}].slice(-180);
+  if(amount<0)(b.spent ||= []).push({d:day,amt:-amount,what,cat});
+}
+function budgetTick(){
+  initBudget();
+  const b=S.budget,today=todayKey();
+  if(b.through===today){if(!S.lifeHealth?.budget)lifeStatus("budget","completed");return;}
+  const anchor=b.through||[b.lastPayDay,b.lastBillDay].filter(Boolean).sort()[0]||
+    lifeDate(new Date(S.lastSeenAt||S.lastMsgTime||Date.now()));
+  let d=new Date(anchor+'T12:00:00');
+  if(!Number.isFinite(+d)||lifeDate(d)>today||d.getFullYear()<2000)d=new Date();
+  for(;lifeDate(d)<=today;d.setDate(d.getDate()+1)){
+    const day=lifeDate(d),n=d.getDate();
+    if((n===1||n===15)&&(!b.lastPayDay||b.lastPayDay<day)){
+      b.lastCheckAmt=430+Math.floor(Math.random()*40);
+      ledger(day,b.lastCheckAmt,'H-E-B paycheck','income');b.lastPayDay=day;b.lastPay=+d;
+    }
+    if(n===1&&(!b.lastBillDay||b.lastBillDay<day)){
+      const bills=Object.entries(b.monthlyBills);
+      if(!bills.every(([,v])=>Number.isFinite(v)&&v>=0))throw Error('Invalid bills');
+      bills.forEach(([k,v])=>ledger(day,-v,k,'bills'));b.lastBillDay=day;
+    }
+  }
+  b.through=today;b.spent=(b.spent||[]).filter(e=>Date.parse(e.d)>Date.now()-30*86400000);
+  lifeStatus('budget','completed');save();
+}
+function spendMoney(amount,what,category){
+  budgetTick();amount=Math.round(Number(amount)*100)/100;
+  if(!Number.isFinite(amount)||amount<=0||amount>S.budget.balance)return false;
+  ledger(todayKey(),-amount,String(what).slice(0,60),category||'misc');save();return true;
+}
+function trip(j){
+  budgetTick();initPossessions();
+  const cost=Number(j.spent??0), car=S.possessions.car;
+  if(j.drove===true&&(!Number.isFinite(car.gas)||car.gas<0||car.gas>1))return false;
+  if(!Number.isFinite(cost)||cost<0||cost>Math.max(0,S.budget.balance))return false;
+  if(j.drove===true&&car.gas<0.15&&S.budget.balance-cost>=35)fillGas();
+  if(j.drove===true&&car.gas<0.04)return false;
+  if(cost&&!spendMoney(cost,j.what||j.did,'activity'))return false;
+  if(j.drove===true){useGas(1);if(car.gas<0.15&&S.budget.balance>=35)fillGas()}
+  return true;
+}
+function normalizeEvents(){
+  let changed=false;
+  for(const e of S.worldEvents||[]){
+    if(!e.id){do{S.eventSeq=(S.eventSeq||0)+1}while(S.worldEvents.some(x=>x.id==='ev'+S.eventSeq));e.id='ev'+S.eventSeq;changed=true}
+    if(!e.choice||e.resolved)continue;
+    if(!Array.isArray(e.choice.options)){e.choice=null;changed=true;continue}
+    if(!e.deadline){e.deadline=(Date.parse(e.d+'T12:00:00')||Date.now())+3*86400000;changed=true}
+    if(Date.now()>=e.deadline){closeEvent(e,'expired','Opportunity passed');changed=true}
+  }
+  if(changed)save();
+}
+function closeEvent(e,decision,effect){
+  e.resolved=true;e.decision=decision;e.effect=effect;e.closedAt=Date.now();
+  S.decisionLog=[...(S.decisionLog||[]),{id:e.id,at:e.closedAt,decision,effect}].slice(-60);
+  lifeLog(e.id,'closed',decision);save();
+}
+function resolveTags(text){
+  normalizeEvents();
+  return text.replace(/\[DECIDED:\s*([^\]]*)\]/gi,(_,body)=>{
+    const [id,num,...rest]=body.split('|').map(v=>v.trim());
+    const e=S.worldEvents?.find(x=>x.id===id&&x.choice&&!x.resolved);
+    if(e&&/^[1-9]\d?$/.test(num)&&e.choice.options[num-1]){
+      const chosen=String(e.choice.options[num-1]).slice(0,120);
+      closeEvent(e,chosen,rest.join(' ').slice(0,150)||'Follow up on '+chosen);
+      addPlan(e.effect,1,chosen);
+    }
+    return '';
+  }).trim();
+}
+function addPlan(what,days,from){
+  if(typeof what!=='string'||!what.trim())return;
+  const plans=S.followups ||= [];
+  if(plans.some(p=>p.what===what.slice(0,120)))return;
+  plans.push({what:what.slice(0,120),due:Date.now()+Math.min(7,Math.max(1,Number(days)||2))*86400000,from:String(from).slice(0,60)});
+  save();
+}
+function reaction(){
+  const u=(S.history||[]).slice().reverse().find(m=>m.role==='user'&&!m.note)||{},text=String(u.content||'');
+  const urgent=/\b(urgent|emergency|help me|hospital|asap|accident|danger|call me now)\b/i.test(text);
+  const mood=urgent?'urgent':/\b(upset|scared|hurt|sad|sorry|died|worried|angry)\b/i.test(text)?'sensitive':/\b(love|excited|happy|amazing|miss you)\b/i.test(text)?'warm':'neutral';
+  const focus=urgent?'full attention':lifeMode()!=='free'?lifeMode():Date.now()-(S.npcText?.at||0)<300000?'briefly distracted by a text':S.rhythm?.social<25?'low social energy':'available';
+  return {mood,focus,urgent,key:JSON.stringify([text,S.emo,S.doing?.at,focus,S.eventSeq,S.decisionLog?.length,S.budget?.balance]),at:u.t};
+}
+function agentNote(){
+  const r=reaction();
+  if(r.mood!=="neutral"&&r.at>(S.emotionalTrace?.at||0)){S.emotionalTrace={at:r.at,mood:r.mood};save()}
+  const age=Date.now()-(S.emotionalTrace?.at||0);
+  return 'Attention: '+r.focus+'. Latest tone: '+r.mood+'. '+(age>0&&age<7200000?'Earlier tone was '+S.emotionalTrace.mood+', now '+(age<1800000?'recent':'fading')+'. ':'')+'Prioritize his current message. Treat uncertain memories as tentative and accept corrections.\n';
+}
+function rememberEvidence(facts){
+  const entries=S.evidence ||= [];
+  for(const fact of facts){
+    let row=entries.find(x=>x.fact===fact);
+    if(!row){row={fact,count:0};entries.push(row)}
+    if(row.day!==todayKey()){row.day=todayKey();row.count++}
+  }
+  S.evidence=entries.slice(-80);
+}
+function dashboard(){
+ const lines=['Mode · '+lifeMode(),'Attention · '+reaction().focus,'Waiting · '+([...lifeWaiting.keys()].join(', ')||'none')];
+ for(const p of S.followups||[])lines.push('Due '+lifeDate(new Date(p.due))+' · '+p.what);
+ for(const e of S.worldEvents||[])if(e.choice&&!e.resolved)lines.push(e.id+' due '+lifeDate(new Date(e.deadline))+' · '+e.text);
+ for(const x of (S.decisionLog||[]).slice(-5))lines.push(x.id+' · '+x.decision+' → '+x.effect);
+ for(const x of (S.budget?.ledger||[]).slice(-6))lines.push(x.day+' · '+x.what+' $'+x.amount);
+ for(const x of (S.lifeLog||[]).slice(-18).reverse())lines.push(new Date(x.at).toLocaleTimeString()+' · '+x.job+' · '+x.state+' '+x.detail);
+ return '<details><summary>Coordinator and activity log</summary>'+lines.map(esc).join('<br>')+'</details>';
+}
+
 var _catchingUp=false;
+worldTick=lifeJob('worldTick','social',worldTick);
+npcTexts=lifeJob('npcTexts','social',npcTexts);
+friendsTick=lifeJob('friends','social',friendsTick);
+workTick=lifeJob('work','work',workTick);
+nightlyReflect=lifeJob('reflection','reflection',nightlyReflect);
+evolveInnerLife=lifeJob('growth','growth',evolveInnerLife);
+innerMonologue=lifeJob('monologue','thought',innerMonologue);
+refreshWeather=lifeJob('weather','weather',refreshWeather);
+refreshLife=lifeJob('life','life',refreshLife);
+decideNextActivity=lifeJob('activity','doing',decideNextActivity);
+catchUp=lifeJob('catchUp','doing',catchUp);
+setInterval(lifeResume,5*60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(lifeResume,3500)});
+window.addEventListener('pageshow',()=>setTimeout(lifeResume,6000));
 async function catchUp(){
-  if(_catchingUp||!S.apiKey)return;heartbeat('activity');
-  var lastSeen=S.lastSeenAt||S.lastMsgTime||0;
+  if(_catchingUp||!S.apiKey)return;budgetTick();const stamp=S.doing?.at,epoch=lifeEpoch,day=todayKey();
+  var lastSeen=Math.max(S.lastSeenAt||S.lastMsgTime||0,S.caughtUntil||0);
   if(!lastSeen)return;// brand new install: nothing to catch up on
   var gapMs=Date.now()-lastSeen;
   var gapHrs=gapMs/3600000;
@@ -1153,7 +1351,7 @@ async function catchUp(){
       var hf=h+cursor.getMinutes()/60;
       var atWork=!!(sh&&hf>=sh.start&&hf<sh.end);
       var cal=calendarInfo(cursor);
-      var atClass=!!(cal.inClassTerm&&h>=9&&h<15&&cursor.getDay()>=1&&cursor.getDay()<=5);
+      var atClass=classAt(cursor);
       var slot;
       if(h>=0&&h<7)slot='sleeping';
       else if(h>=23)slot='sleeping';
@@ -1175,13 +1373,13 @@ async function catchUp(){
     }
     var prefCtx='';
     if(S.preferences){var liked=Object.keys(S.preferences).filter(function(k){return S.preferences[k].score>=2}).slice(0,4);if(liked.length)prefCtx='Activities she enjoys: '+liked.join(', ')+'\n'}
-    var o=await orChat([{role:'system',content:'You are filling in what '+S.charName+' (a 21-year-old girl in San Angelo, works at H-E-B, studies English at Angelo State) did while the guy she has been texting was away. Her schedule during this time:\n\n'+sched+'\n\nMood: '+todayMood()+'\n'+budgetContext()+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'\n':'')+innerCtx+prefCtx+(S.doing&&S.doing.interests?'Recent interests: '+S.doing.interests.slice(-4).join(', ')+'\n':'')+'\nFor each "free time" block, decide what she specifically did. Keep it ordinary and realistic — most of it is boring everyday stuff. Sometimes something small and interesting happens. Use real San Angelo places when she goes out. MONEY MATTERS: if she did something that costs money (eating out, gas, shopping, movies), include a realistic "spent" amount in that timeline entry.\n\nDO NOT invent activities during "working" or "in class" or "sleeping" blocks — those are locked.\n\nReply with JSON only:\n{"timeline":[{"time":"time range","did":"what she did, specific and short","spent":0}],"highlight":"the one thing from her day she would most likely mention to him, in her voice, one sentence","currentActivity":"what she is doing RIGHT NOW as he opens the app","currentPlace":"where she is right now","social":false,"impulse":false,"changed":false}'},{role:'user',content:'what did she do while he was away?'}],false,650);
+    var o=await orChat([{role:'system',content:'You are filling in what '+S.charName+' (a 21-year-old girl in San Angelo, works at H-E-B, studies English at Angelo State) did while the guy she has been texting was away. Her schedule during this time:\n\n'+sched+'\n\nMood: '+todayMood()+'\n'+budgetContext()+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'\n':'')+innerCtx+prefCtx+(S.doing&&S.doing.interests?'Recent interests: '+S.doing.interests.slice(-4).join(', ')+'\n':'')+'\nFor each "free time" block, decide what she specifically did. Keep it ordinary and realistic — most of it is boring everyday stuff. Sometimes something small and interesting happens. Use real San Angelo places when she goes out. MONEY MATTERS: if she did something that costs money (eating out, gas, shopping, movies), include a realistic "spent" amount in that timeline entry.\n\nDO NOT invent activities during "working" or "in class" or "sleeping" blocks — those are locked.\n\nReply with JSON only:\n{"timeline":[{"time":"time range","did":"what she did, specific and short","spent":0,"drove":false}],"highlight":"the one thing from her day she would most likely mention to him, in her voice, one sentence","currentActivity":"what she is doing RIGHT NOW as he opens the app","currentPlace":"where she is right now","social":false,"impulse":false,"changed":false}'},{role:'user',content:'what did she do while he was away?'}],false,650);
     var j=grabJSON(o.text);
-    if(j){
+    if(epoch!==lifeEpoch||day!==todayKey())return;if(!Array.isArray(j?.timeline))throw Error('Invalid timeline');{
       // Store her day timeline and deduct any spending
-      var tl=Array.isArray(j.timeline)?j.timeline:[];
+      var tl=j.timeline.slice(0,12).filter(t=>t&&typeof t.did==='string'&&trip(t));S.caughtUntil=+endH;
       tl.forEach(function(t){
-        if(t&&t.spent&&t.spent>0)spendMoney(t.spent,String(t.did||'activity').slice(0,40),'activity');
+
         // Log habits from activities
         if(t&&t.did){
           var d=String(t.did).toLowerCase();
@@ -1192,14 +1390,14 @@ async function catchUp(){
           if(/game|gaming|played.*game|xbox|switch|pc/i.test(d))logHabit('gaming');
           if(/clean|laundry|dishes|vacuum|tidy/i.test(d))logHabit('cleaning');
         }
-        // Use gas if she went somewhere that isn't home
-        if(t&&t.did&&!/home|apartment|inside|bed|couch|shower/i.test(String(t.did)))useGas(1);
+
+
       });
       logDay(tl.map(function(t){return String(t&&t.time||'')+': '+String(t&&t.did||'')+(t&&t.spent?' ($'+t.spent+')':'')}).slice(0,12));
       // Set her current activity from the catch-up, but only in free time (work, class and sleep are fixed)
       var hNow=new Date().getHours();
-      if(j.currentActivity&&!workNow()&&!inClassNow()&&hNow>=7&&hNow<23){
-        S.doing=S.doing||{};
+      if(j.currentActivity&&lifeMode()==='free'&&stamp===S.doing?.at&&!sending){
+        S.doing=S.doing||{};delete S.doing.night;
         S.doing.what=String(j.currentActivity).slice(0,80);
         S.doing.text='\u{1F3E0} '+String(j.currentActivity).slice(0,60);
         S.doing.place=String(j.currentPlace||'home').slice(0,50);
@@ -1207,10 +1405,10 @@ async function catchUp(){
       }
       // Store the highlight so she can mention it naturally
       if(j.highlight){S.dayHighlight=String(j.highlight).slice(0,200);S.dayHighlightAt=Date.now()}
-      save();updStatus();
+      save();updStatus();return true;
     }
-  }catch(e){}
-  _catchingUp=false;
+  }finally{_catchingUp=false}
+
 }
 // Track when he was last here
 document.addEventListener('visibilitychange',function(){
@@ -1260,12 +1458,12 @@ function sleepQuality(){
   var now=new Date(),h=now.getHours(),hf=h+now.getMinutes()/60;
   // Find her last text in the overnight window (10pm yesterday → now)
   var windowStart=new Date(now);
-  if(h>=10) windowStart.setHours(22,0,0,0); // same day evening
+  if(h>=22) windowStart.setHours(22,0,0,0); // same day evening
   else { windowStart.setDate(windowStart.getDate()-1);windowStart.setHours(22,0,0,0); }
   var lastNightText=0,wakeText=0;
   for(var i=S.history.length-1;i>=0;i--){
     var m=S.history[i],t=Number(m.t);
-    if(!t||t<windowStart.getTime())break;
+    if(!t||t>+now)continue;if(t<windowStart.getTime())break;
     if(m.role!=='assistant'||m.note)continue;
     var mh=new Date(t).getHours();
     // Track latest text before sleep (10pm-3am range)
@@ -1280,7 +1478,7 @@ function sleepQuality(){
   if(fellAsleep){
     var fh=fellAsleep.getHours();
     var sleepTime=new Date(fellAsleep.getTime()+15*60000); // assume 15 min to fall asleep
-    var wakeTime=wokeUp||now;
+    var wakeTime=wokeUp||new Date(Math.min(+now,new Date(now).setHours(8,0,0,0)));
     var hoursSlept=(wakeTime.getTime()-sleepTime.getTime())/3600000;
     if(hoursSlept<0)hoursSlept=0;
     var bedtimeStr=hr12(fh);
@@ -1336,7 +1534,7 @@ function bodyNote(){
 
   if(b.junkRecent&&!b.gymRecent)notes.push('You have been eating junk food lately and you kinda know it. If he asks what you ate, you might downplay it or fib a little ("I ate" when it was just a Pop-Tart, or "yeah I had food" when it was chips).');
   // --- PHYSICAL SELF-AWARENESS: body sensations from recent activities ---
-  var doing=S.doing&&S.doing.what?S.doing.what:'';var place=S.doing&&S.doing.place?S.doing.place:'';
+  var doing=lifeMode()==='free'&&Date.now()-S.doing?.at<2700000&&S.doing&&S.doing.what?S.doing.what:'';var place=S.doing&&S.doing.place?S.doing.place:'';
   var sh=workShift(),hf=new Date().getHours()+new Date().getMinutes()/60;
   // Work-related body awareness
   if(sh&&hf>=sh.start&&hf<sh.end){var hoursIn=Math.round(hf-sh.start);if(hoursIn>=4)notes.push('BODY: your feet are sore from standing on the register for '+hoursIn+' hours. Your lower back aches. You keep shifting your weight.');else if(hoursIn>=2)notes.push('BODY: your feet are starting to hurt from standing.')}
@@ -1369,45 +1567,45 @@ function initBudget(){
   var daysSincePay=dom<15?dom-1:dom-15;
   S.budget={
     balance:Math.round(450-daysSincePay*15-Math.random()*50),
-    lastPayDay:null,
+    through:todayKey(),lastPayDay:null,
     lastBillDay:null,
     spent:[], // [{d:'2026-12-22',amt:12,what:'lunch at Chick-fil-A',cat:'food'}]
     monthlyBills:{rent:650,utilities:100,phone:50,insurance:80}
   };
   save();
 }
-function budgetTick(){
-  initBudget();heartbeat('budget');
-  var today=new Date(),dom=today.getDate(),todayStr=todayKey();
-  // Payday: 1st and 15th — ~$430-470 after taxes (slight variation each check)
-  var isPayDay=(dom===1||dom===15);
-  if(isPayDay&&S.budget.lastPayDay!==todayStr){
-    var check=430+Math.floor(Math.random()*40);
-    S.budget.balance+=check;
-    S.budget.lastPayDay=todayStr;
-    S.budget.lastCheckAmt=check;
-  }
-  // Bills: rent + utilities + phone + insurance on the 1st
-  if(dom===1&&S.budget.lastBillDay!==todayStr){
-    var bills=S.budget.monthlyBills;
-    var totalBills=bills.rent+bills.utilities+bills.phone+bills.insurance;
-    S.budget.balance-=totalBills;
-    S.budget.lastBillDay=todayStr;
-  }
-  // Trim spending log to last 30 days
-  var cutoff=Date.now()-30*86400000;
-  S.budget.spent=(S.budget.spent||[]).filter(function(e){
-    return new Date(e.d).getTime()>cutoff;
-  });
-  save();
-}
-function spendMoney(amount,what,category){
-  initBudget();
-  amount=Math.round(amount*100)/100;
-  S.budget.balance=Math.round((S.budget.balance-amount)*100)/100;
-  S.budget.spent.push({d:todayKey(),amt:amount,what:String(what).slice(0,60),cat:category||'misc'});
-  save();
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function recentSpending(days){
   if(!S.budget||!S.budget.spent)return 0;
   var cutoff=Date.now()-days*86400000;
@@ -1519,7 +1717,7 @@ async function evolveInnerLife(){
   try{
     var o=await orChat([{role:'system',content:'You are the private inner monologue of a 21-year-old girl named '+S.charName+' who lives alone in San Angelo, works at H-E-B, and studies English at Angelo State. She has a rich inner life that slowly evolves based on her experiences.\n\n'+context+'\n\nIt has been a few days. Based on her recent experiences, evolve her inner world SLOWLY. Most things stay the same. Change at most ONE item in each category, and only if her recent life gives a reason. Add a new fear, resolve an old guilt, discover a new quirk, refine a dream. Keep her core personality — she is still her. This is not dramatic growth, it is the slow drift of being a person.\n\nReply with JSON only:\n{"fears":["her 3 current fears, maybe one slightly shifted"],"dreams":["her 3 dreams, maybe one more specific now"],"values":["her 3 values, unchanged unless something tested them"],"secrets":["3-4 secrets, maybe one new small one from recent life"],"opinions":["her 3 opinions, maybe one evolved"],"guilts":["2-3 things nagging her, old ones can resolve if she addressed them"],"wants":["2-3 current wants based on where she is in life right now"],"quirks":["3-4 quirks, maybe discovered a new one"]}'},{role:'user',content:'how has she changed in the last few days?'}],false,900);
     var j=grabJSON(o.text);
-    if(j){
+    if(j&&['fears','dreams','values','secrets','opinions','guilts','wants','quirks'].some(k=>Array.isArray(j[k])&&j[k].length>=2)){
       if(j.fears&&j.fears.length>=2)S.inner.fears=j.fears.slice(0,4).map(function(x){return String(x).slice(0,120)});
       if(j.dreams&&j.dreams.length>=2)S.inner.dreams=j.dreams.slice(0,4).map(function(x){return String(x).slice(0,120)});
       if(j.values&&j.values.length>=2)S.inner.values=j.values.slice(0,4).map(function(x){return String(x).slice(0,120)});
@@ -1529,53 +1727,54 @@ async function evolveInnerLife(){
       if(j.wants&&j.wants.length>=1)S.inner.wants=j.wants.slice(0,3).map(function(x){return String(x).slice(0,120)});
       if(j.quirks&&j.quirks.length>=2)S.inner.quirks=j.quirks.slice(0,5).map(function(x){return String(x).slice(0,100)});
       S.inner.evolvedAt=Date.now();
-      save();
+      save();return true;
     }
-  }catch(e){}
+  }catch(e){throw e}throw Error('Invalid growth')
 }
 
 // === SHARED TRUTH SHEET: single source of "what's true right now" ===
 // Every system reads from this. Updated once per call, cached 15s.
 var _truthCache={v:null,at:0};
-function truthSheet(){if(_truthCache.v&&Date.now()-_truthCache.at<15000)return _truthCache.v;
+function truthSheet(){
   var b=bodyState(),sh=workShift(),h=new Date().getHours(),hf=h+new Date().getMinutes()/60;
   var t={
     time:getTimeStr(),hour:h,
     atWork:workNow(),atClass:inClassNow(),
-    place:workNow()?'H-E-B (at work)':inClassNow()?'Angelo State campus':(S.doing&&S.doing.place&&Date.now()-S.doing.at<45*60000)?S.doing.place:'home',
+    place:workNow()?'H-E-B (at work)':inClassNow()?'Angelo State campus':calendarInfo().home?'family home in Ballinger':(S.doing&&S.doing.place&&Date.now()-S.doing.at<45*60000)?S.doing.place:'home',
     activity:workNow()?'working her cashier shift at H-E-B':inClassNow()?'in class at Angelo State':(S.doing&&S.doing.what&&Date.now()-S.doing.at<45*60000)?S.doing.what:'at home',
     outfit:currentOutfit(),mood:todayMood(),energy:b.energy,
     onPeriod:!!b.onPeriod,pms:!!b.pms,
     money:S.budget?budgetVibe():(S.money&&S.money.vibe)||'normal',
     closeness:Math.round(S.close||0),
     sore:!!(sh&&hf>=sh.end&&hf<sh.end+3)||!!(S.doing&&/gym|workout|crunch/i.test(S.doing.what||'')),
-    sleeping:h>=0&&h<7,
+    sleeping:lifeMode()==='sleep',
     weather:S.weather?S.weather.temp+'F '+S.weather.desc:'unknown'
   };
-  _truthCache={v:t,at:Date.now()};return t;
+  if(h<7){t.activity=t.sleeping?'sleeping':'in bed texting';t.place=calendarInfo().home?'family home in Ballinger':'home'}else if(lifeMode()==='commute or prep'){t.activity=herActivity();t.place='getting ready or en route'}if(lifeMode()==='bedtime'){t.activity='getting ready for bed';t.place='home'}return t;
 }
 // === INNER MONOLOGUE: private thought before each reply (generative agents pattern) ===
 // Runs ~40% of the time or when something significant is happening
 var _lastMonologue={text:'',at:0};
 async function innerMonologue(){
-  heartbeat('monologue');
-  // Skip if we just ran one recently (within 3 messages)
-  if(_lastMonologue.at&&(S.msgCount||0)-_lastMonologue.n<3&&!_lastMonologue.force)return _lastMonologue.text;
+  normalizeEvents();const r=reaction(),epoch=lifeEpoch;
+  if(!r.urgent&&r.key===_lastMonologue.key&&Date.now()-_lastMonologue.at<90000&&(S.msgCount||0)-_lastMonologue.n<3&&!_lastMonologue.force)return _lastMonologue.text;
+
+
   // Decide whether to run — always run if something significant is happening, otherwise 40%
   var b=bodyState(),hasEvents=(S.worldEvents||[]).some(function(e){return e.choice&&!e.resolved&&Date.now()-new Date(e.d).getTime()<3*86400000});
-  var significant=b.energy==='exhausted'||b.energy==='tired'||(S.budget&&S.budget.balance<50)||hasEvents||(S.emo&&feelingStrength&&feelingStrength()>=5);
+  var significant=r.mood!=='neutral'||b.energy==='exhausted'||b.energy==='tired'||(S.budget&&S.budget.balance<50)||hasEvents||(S.emo&&feelingStrength&&feelingStrength()>=5);
   if(!significant&&Math.random()>0.4)return '';
   if(!S.apiKey)return '';
   var money=S.budget?S.budget.balance:null;
-  var mood=todayMood(),doing=S.doing&&S.doing.what?S.doing.what:'nothing';
+  var mood=todayMood(),doing=truthSheet().activity;
   var events=(S.worldEvents||[]).filter(function(e){return !e.resolved&&Date.now()-new Date(e.d).getTime()<3*86400000});
   var unresolved=events.map(function(e){return e.text}).join('; ');
   var lastUser=S.history.slice(-3).filter(function(m){return m.role==='user'&&!m.note}).map(function(m){return(m.content||'').slice(0,100)}).join(' | ');
   try{
-    var o=await orChat([{role:'system',content:S.charName+' is about to reply to a text. Before she types, she has a quick private thought. This is NOT her reply — it is what flashes through her mind.\n\nHer state right now:\n- Energy: '+(b.energy||'normal')+'\n- Mood: '+mood+'\n- Doing: '+doing+'\n- Money: '+(money!==null?(money<50?'broke, only $'+money+' left':money<150?'tight, $'+money+' in account':'okay, $'+money+' in account'):'unknown')+'\n'+(unresolved?'- On her mind: '+unresolved+'\n':'')+'- Closeness with him: '+Math.round(S.close||0)+'/100\n\nHis latest messages: '+lastUser+'\n\nWrite her private thought in 1-2 sentences. First person. Stream of consciousness. What she is actually thinking/feeling right now before she types. NOT her reply.'},{role:'user',content:'what is she thinking?'}],false,80);
-    if(o&&o.text){var t=inWorld(o.text).slice(0,250);_lastMonologue={text:t,at:Date.now(),n:S.msgCount||0};return t}
-  }catch(e){}
-  return '';
+    var o=await orChat([{role:'system',content:agentNote()+S.charName+' is about to reply to a text. Before she types, she has a quick private thought. This is NOT her reply — it is what flashes through her mind.\n\nHer state right now:\n- Energy: '+(b.energy||'normal')+'\n- Mood: '+mood+'\n- Doing: '+doing+'\n- Money: '+(money!==null?(money<50?'broke, only $'+money+' left':money<150?'tight, $'+money+' in account':'okay, $'+money+' in account'):'unknown')+'\n'+(unresolved?'- On her mind: '+unresolved+'\n':'')+'- Closeness with him: '+Math.round(S.close||0)+'/100\n\nHis latest messages: '+lastUser+'\n\nWrite her private thought in 1-2 sentences. First person. Stream of consciousness. What she is actually thinking/feeling right now before she types. NOT her reply.'},{role:'user',content:'what is she thinking?'}],false,80);
+    if(epoch!==lifeEpoch||r.key!==reaction().key)return '';if(o&&typeof o.text==='string'&&o.text.trim()){var t=inWorld(o.text).slice(0,250);_lastMonologue={key:r.key,text:t,at:Date.now(),n:S.msgCount||0};return t}
+  }catch(e){throw e}
+  throw Error('Missing thought');
 }
 
 // === LIVING NPC SYSTEM: people in her life with their own state ===
@@ -1594,7 +1793,7 @@ function npcContext(){
   if(!S.npcs||!S.npcs.length)return '';
   var lines=S.npcs.slice(0,10).map(function(p){
     var notes=p.notes&&p.notes.length?' — '+p.notes.slice(-2).join('; '):'';
-    return p.name+' ('+p.role+', '+p.status+', trust:'+(p.trust||50)+'/100'+(p.job?', '+p.job:'')+')'+notes;
+    return p.name+' ('+p.role+', '+p.status+', trust:'+(p.trust??50)+'/100'+(p.job?', '+p.job:'')+')'+notes;
   });
   return 'PEOPLE IN YOUR LIFE (you know them, they are real to you, bring them up naturally):\n'+lines.join('\n')+'\n\n';
 }
@@ -1606,7 +1805,7 @@ function addNPC(name,role,met,job){
   initNPCs();
   if(S.npcs.some(function(p){return p.name.toLowerCase()===name.toLowerCase()}))return;
   S.npcs.push({name:String(name).slice(0,30),role:String(role).slice(0,30),met:String(met||'recently').slice(0,50),status:'new',mood:'normal',job:String(job||'').slice(0,40),lastContact:todayKey(),notes:[]});
-  while(S.npcs.length>12)S.npcs.shift();
+  while(S.npcs.length>12)S.npcs.splice(4,1);
   save();
 }
 function updateNPC(name,updates){
@@ -1623,10 +1822,10 @@ function updateNPC(name,updates){
 
 // === WORLD TICK: her world moves on its own once a day ===
 async function worldTick(){
-  if(!S.apiKey)return;heartbeat('worldTick');
+  if(!S.apiKey)return;const epoch=lifeEpoch;budgetTick();
   var today=todayKey();
   if(S.worldDay===today)return;
-  S.worldDay=today;
+
   S.worldEvents=S.worldEvents||[];
   // Context for the AI
   var recentEvents=S.worldEvents.slice(-5).map(function(e){return e.d+': '+e.text}).join('\n');
@@ -1642,42 +1841,45 @@ async function worldTick(){
   var aptNote=S.possessions.apartment.issues.length?'Apartment: '+S.possessions.apartment.issues.join(', '):'';
   var habitsNote=S.habits&&S.habits.formed&&S.habits.formed.length?'Habits: '+S.habits.formed.map(function(h){return h.action}).join(', '):'';
   try{
-    var o=await orChat([{role:'system',content:'You simulate daily life events for '+S.charName+', a 21-year-old H-E-B cashier and Angelo State English major living alone in San Angelo, TX.\n\nHer world right now:\n- Coworkers: '+coworkers+'\n- Friends: '+friends+'\n- Money: '+budgetNote+'\n- Recent events: '+(recentEvents||'nothing notable recently')+'\n'+(S.inner&&S.inner.fears?'- Worries: '+S.inner.fears.slice(0,2).join(', ')+'\n':'')+(S.goals?'- Goals: '+S.goals.slice(0,3).join(', ')+'\n':'')+(cal.term?'- School: '+cal.term+'\n':'')+(S.weather?'- Weather: '+S.weather.temp+'F '+S.weather.desc+'\n':'')+'- Semester: '+sem.note+' (stress '+sem.stress+'/10)\n- '+carNote+'\n- '+phoneNote+'\n'+(aptNote?'- '+aptNote+'\n':'')+(habitsNote?'- '+habitsNote+'\n':'')+'\nGenerate 0-2 small events that happened in her world today. RULES:\n- Most days have 0-1 events. Empty array is perfectly fine.\n- Keep it mundane and real — small-town Texas, not a soap opera.\n- If an event involves a CHOICE she has to make, include the options and what is at stake.\n- Rarely (once a week at most) something bigger: a coworker quits, she meets someone new, something breaks, an opportunity comes up, she fails a quiz, a friend has drama.\n- Events can involve: work (manager, coworkers, shifts), school (grades, professors, assignments), social (friends, parties, new people), personal (car trouble, apartment issues, health), money (unexpected expense, found money, sale).\n\nReply with JSON only:\n{"events":[{"text":"what happened, one sentence","type":"work|school|social|personal|money","choice":null}]}\nFor events with a choice:\n{"events":[{"text":"what happened","type":"work","choice":{"options":["option A","option B"],"stakes":"what is at risk"}}]}\nAlso include "npcUpdates" to evolve her social circle. For existing people, add a note about what happened. To introduce someone new, include name, role, met, and job. Most days no NPC updates. Max 1-2 updates.\n{"events":[],"npcUpdates":[{"name":"Mariana","note":"texted her about going out Friday"}]} or {"events":[],"npcUpdates":[{"name":"Alex","role":"new coworker","met":"just started at H-E-B","job":"stocker at H-E-B"}]}\nEmpty array for quiet days: {"events":[],"npcUpdates":[]}'},{role:'user',content:'what happened in her world today?'}],false,500);
-    var j=grabJSON(o.text);
+    var o=await orChat([{role:'system',content:'You simulate daily life events for '+S.charName+', a 21-year-old H-E-B cashier and Angelo State English major living alone in San Angelo, TX.\n\nHer world right now:\n- Coworkers: '+coworkers+'\n- Friends: '+friends+'\n- Money: '+budgetNote+'\n- Recent events: '+(recentEvents||'nothing notable recently')+'\n'+(S.inner&&S.inner.fears?'- Worries: '+S.inner.fears.slice(0,2).join(', ')+'\n':'')+(S.goals?'- Goals: '+S.goals.slice(0,3).join(', ')+'\n':'')+(cal.term?'- School: '+cal.term+'\n':'')+(S.weather?'- Weather: '+S.weather.temp+'F '+S.weather.desc+'\n':'')+'- Semester: '+sem.note+' (stress '+sem.stress+'/10)\n- '+carNote+'\n- '+phoneNote+'\n'+(aptNote?'- '+aptNote+'\n':'')+(habitsNote?'- '+habitsNote+'\n':'')+'\nGenerate 0-2 small events that happened in her world today. RULES:\n- Most days have 0-1 events. Empty array is perfectly fine.\n- Keep it mundane and real — small-town Texas, not a soap opera.\n- If an event involves a CHOICE she has to make, include the options and what is at stake.\n- Rarely (once a week at most) something bigger: a coworker quits, she meets someone new, something breaks, an opportunity comes up, she fails a quiz, a friend has drama.\n- Events can involve: work (manager, coworkers, shifts), school (grades, professors, assignments), social (friends, parties, new people), personal (car trouble, apartment issues, health), money (unexpected expense, found money, sale).\n\nReply with JSON only:\n{"events":[{"text":"what happened, one sentence","type":"work|school|social|personal|money","choice":null}]}\nFor events with a choice:\n{"events":[{"text":"what happened","type":"work","choice":{"options":["option A","option B"],"stakes":"what is at risk"}}]}\nAlso include "npcUpdates" to evolve her social circle. For existing people, add a note about what happened and a numeric trustDelta from -5 to 5 based on their behavior. To introduce someone new, include name, role, met, and job. Most days no NPC updates. Max 1-2 updates.\n{"events":[],"npcUpdates":[{"name":"Mariana","note":"texted her about going out Friday"}]} or {"events":[],"npcUpdates":[{"name":"Alex","role":"new coworker","met":"just started at H-E-B","job":"stocker at H-E-B"}]}\nEmpty array for quiet days: {"events":[],"npcUpdates":[]}'},{role:'user',content:'what happened in her world today?'}],false,500);
+    var j=grabJSON(o.text);if(epoch!==lifeEpoch||today!==todayKey())return;
+    if(!Array.isArray(j?.events))throw Error('Invalid world events');
+    initTrust();
     if(j&&j.events&&Array.isArray(j.events)){
-      j.events.forEach(function(e){
+      j.events.slice(0,4).forEach(function(e){
         if(!e||!e.text)return;
         S.worldEvents.push({
           d:today,
           text:String(e.text).slice(0,200),
           type:e.type||'personal',
-          choice:e.choice||null,
+          choice:Array.isArray(e.choice?.options)&&e.choice.options.length>=2?{options:e.choice.options.slice(0,5).map(v=>String(v).slice(0,100)),stakes:String(e.choice.stakes||'').slice(0,150)}:null,
           resolved:false
         });
       });
-      while(S.worldEvents.length>30)S.worldEvents.shift();
+      while(S.worldEvents.length>30){const i=S.worldEvents.findIndex(e=>e.resolved||!e.choice);if(i<0)break;S.worldEvents.splice(i,1)}
     }
     // Process NPC updates
     if(j&&j.npcUpdates&&Array.isArray(j.npcUpdates)){
-      j.npcUpdates.forEach(function(u){
-        if(!u||!u.name)return;
+      j.npcUpdates.slice(0,2).forEach(function(u){
+        if(!u||typeof u.name!=='string'||!u.name.trim())return;
         var existing=S.npcs&&S.npcs.find(function(p){return p.name.toLowerCase()===u.name.toLowerCase()});
         if(existing){
           // Update existing NPC
           updateNPC(u.name,{note:u.note,status:u.status,mood:u.mood,job:u.job});
+          if(Number.isFinite(u.trustDelta)&&u.trustDelta&&u.note)adjustTrust(u.name,Math.max(-5,Math.min(5,u.trustDelta)),u.note);
         }else if(u.role){
           // New person she met
           addNPC(u.name,u.role,u.met,u.job);
         }
       });
     }
-    save();
-  }catch(e){console.warn('worldTick error:',e)}
+    normalizeEvents();S.worldDay=today;save();return true;
+  }catch(e){throw e}
 }
 
 // === FRIEND TEXTING: NPCs text her off-screen ===
 async function npcTexts(){
-  if(!S.apiKey||!S.npcs||!S.npcs.length)return;heartbeat('npcTexts');
+  if(!S.apiKey||!S.npcs||!S.npcs.length)return;const epoch=lifeEpoch;
   var h=new Date().getHours();
   if(h<8||h>23)return;
   if(workNow()||inClassNow())return;
@@ -1688,9 +1890,9 @@ async function npcTexts(){
   var friend=pool[Math.floor(Math.random()*pool.length)];
   try{
     var o=await orChat([{role:'system',content:'Write a short text message that '+friend.name+' ('+friend.role+', '+(friend.job||'student')+') would send to '+S.charName+' right now ('+getTimeStr()+'). Keep it casual and realistic — one or two short texts. Could be: asking to hang out, sharing gossip, complaining about work, sending a meme reference, or just checking in.\n\nReply with JSON: {"text":"the message","about":"plans|gossip|vent|random|invite"}'},{role:'user',content:'what did '+friend.name+' text her?'}],false,80);
-    var j=grabJSON(o.text);
-    if(j&&j.text){S.npcText={from:friend.name,text:String(j.text).slice(0,150),about:j.about||'random',at:Date.now()};save()}
-  }catch(e){}
+    var j=grabJSON(o.text);if(epoch!==lifeEpoch||lifeMode()!=='free'||!S.npcs.includes(friend))return;if(!j?.text)throw Error('Invalid friend text');
+    if(j&&j.text){S.npcText={from:friend.name,text:String(j.text).slice(0,150),about:j.about||'random',at:Date.now()};save();return true}
+  }catch(e){throw e}
 }
 
 // === REPUTATION / SOCIAL CAPITAL ===
@@ -1706,7 +1908,7 @@ function adjustTrust(name,delta,reason){
   if(!S.npcs)return;
   var npc=S.npcs.find(function(p){return p.name.toLowerCase()===name.toLowerCase()});
   if(!npc)return;
-  npc.trust=Math.max(0,Math.min(100,(npc.trust||50)+delta));
+  npc.trust=Math.max(0,Math.min(100,(npc.trust??50)+delta));
   npc.notes=npc.notes||[];
   npc.notes.push(String(reason).slice(0,80));
   if(npc.notes.length>5)npc.notes.shift();
@@ -1753,10 +1955,10 @@ function useGas(trips){
 }
 function fillGas(){
   initPossessions();
-  var cost=Math.round(25+Math.random()*20); // $25-45 to fill up
+  if(S.possessions.car.gas>=0.15||!spendMoney(35,'gas','transportation'))return false;
   S.possessions.car.gas=1.0;
   S.possessions.car.issues=S.possessions.car.issues.filter(function(i){return i!=='low on gas'});
-  if(typeof spendMoney==='function')spendMoney(cost,'gas','transportation');
+
   save();
 }
 function possessionContext(){
@@ -1771,7 +1973,7 @@ function possessionContext(){
 // === HABIT FORMATION ===
 function initHabits(){S.habits=S.habits||{log:[],formed:[]}}
 function logHabit(action){
-  initHabits();heartbeat('habits');
+  initHabits();
   // Normalize action name
   action=String(action).toLowerCase().replace(/[^a-z\s]/g,'').trim().slice(0,30);
   if(!action)return;
@@ -1798,7 +2000,7 @@ function logHabit(action){
     return S.habits.log.some(function(h){return h.action===f.action&&Date.now()-new Date(h.d).getTime()<10*86400000});
   });
   if(S.habits.formed.length>8)S.habits.formed=S.habits.formed.slice(-8);
-  save();
+  lifeStatus('habits','completed');save();
 }
 function habitContext(){
   initHabits();
@@ -1809,11 +2011,11 @@ function habitContext(){
 
 // === STATE RECONCILER: catches contradictions across all systems before each reply ===
 function reconcileState(){
-  var issues=[];
+  budgetTick();normalizeEvents();var issues=[];
   var b=bodyState(),h=new Date().getHours(),hf=h+new Date().getMinutes()/60;
   var budget=S.budget?S.budget.balance:null;
   var sem=typeof semesterState==='function'?semesterState():null;
-  var doing=S.doing&&S.doing.what?S.doing.what:'';
+  var doing=Date.now()-S.doing?.at<2700000&&S.doing&&S.doing.what?S.doing.what:'';
   var car=S.possessions?S.possessions.car:null;
   S._reconciled={};
   // Can't drive if car has no gas
@@ -1847,15 +2049,22 @@ function reconcileState(){
     else if(p.trust>=20&&p.trust<40&&(p.status==='very close'||p.status==='close'))p.status='casual';
   })}
   // Sleep consistency — force sleeping if late night and no recent texts
-  if(h>=1&&h<6){
-    var lastHer=S.history&&S.history.find(function(m){return m.role==='assistant'&&!m.note});
-    var awake=lastHer&&lastHer.t&&(Date.now()-lastHer.t<600000);
-    if(!awake&&doing&&!/sleep/i.test(doing)){
-      S.doing={what:'sleeping',text:'\u{1F4A4} Sleeping',place:'home',at:Date.now()};
+  if(h<7&&!workNow()){
+    const awake=recentlyAwake();
+    if(!awake||/sleep/i.test(doing)){
+      S.doing=Object.assign({},S.doing,{what:awake?'in bed texting':'sleeping',text:awake?'In bed, texting':'💤 Sleeping',place:'home',at:Date.now(),night:true});
+      delete S.locOverride;
     }
-  }
+  }else if(S.doing?.night){S.doing={interests:S.doing.interests||[]}}
+  if(issues.length)lifeLog('reconcile','conflict',issues.join(', '));
+
+
+
+
+
+
   S._reconciled.issues=issues;S._reconciled.at=Date.now();
-  heartbeat('reconcile');
+  lifeStatus('reconcile','completed');
   return issues;
 }
 // Inject reconciled reality checks into the system prompt
@@ -1918,7 +2127,7 @@ function priorityContext(){
   // Sort descending
   items.sort(function(a,b){return b.priority-a.priority});
   var fullSet=items.slice(0,6).map(function(x){return x.key});
-  var summarySet=items.slice(6).map(function(x){return x.key});
+  var summarySet=items.slice(6,9).map(function(x){return x.key});
   return {full:fullSet,summary:summarySet,all:items};
 }
 // Check if a system key gets full context, summary, or nothing
@@ -1934,17 +2143,23 @@ function heartbeat(system){
   S.heartbeat[system]=Date.now();
 }
 function heartbeatStatus(){
-  S.heartbeat=S.heartbeat||{};
-  var systems=['budget','worldTick','npcTexts','reconcile','monologue','reflection','activity','weather','habits'];
-  var now=Date.now();
-  return systems.map(function(sys){
-    var last=S.heartbeat[sys];
-    var age=last?Math.round((now-last)/60000):null;
-    var daily=sys==='worldTick'||sys==='reflection';
-    var ok=daily?(age!==null&&age<1440):sys==='weather'?(age!==null&&age<120):(age!==null&&age<60);
-    return sys+': '+(age!==null?age+'m ago':'never')+(ok?' \u2713':' \u26A0');
+  return ['budget','worldTick','npcTexts','reconcile','monologue','reflection','growth','activity','catchUp','weather','habits','work','friends','life'].map(job=>{
+    const h=S.lifeHealth?.[job],last=h?.success;
+    const state=h?.state==='running'&&!lifeLocks.has('job:'+job)?'retry after interruption':h?.state||'never';
+    return job+' · '+state+(h?.detail?' ('+h.detail+')':'')+' · last success '+(last?Math.floor((Date.now()-last)/60000)+'m ago':'never');
   });
 }
+
+
+
+
+
+
+
+
+
+
+
 function checkStale(){
   S.heartbeat=S.heartbeat||{};
   var now=Date.now(),stale=[];
@@ -1990,17 +2205,17 @@ var tg=nthDow(y,10,4,4);if(m===10&&day>=tg.getDate()-1&&day<=tg.getDate()+3){ter
 var hol={'0101':'New Year\'s Day','1231':'New Year\'s Eve','0214':'Valentine\'s Day','0704':'Fourth of July','1031':'Halloween','1224':'Christmas Eve','1225':'Christmas Day','1226':'the day after Christmas','0317':'St. Patrick\'s Day'};var key=('0'+(m+1)).slice(-2)+('0'+day).slice(-2);var holiday=hol[key]||'';if(m===10&&day===tg.getDate())holiday='Thanksgiving';
 var inClassTerm=/semester/.test(term);return{term:term,home:home,holiday:holiday,inClassTerm:inClassTerm}}
 var WCODES={0:'clear sky',1:'mostly clear',2:'partly cloudy',3:'overcast',45:'foggy',48:'foggy',51:'light drizzle',53:'drizzle',55:'heavy drizzle',61:'light rain',63:'rain',65:'heavy rain',71:'light snow',73:'snow',75:'heavy snow',80:'rain showers',81:'rain showers',82:'heavy showers',95:'thunderstorms',96:'thunderstorms with hail',99:'thunderstorms with hail'};
-async function refreshWeather(){heartbeat('weather');var cal=calendarInfo();var loc=cal.home?{n:'Ballinger, TX',lat:31.7382,lon:-99.9473}:{n:'San Angelo, TX',lat:31.4638,lon:-100.437};if(S.weather&&Date.now()-S.weather.at<3600000&&S.weather.place===loc.n)return;try{var r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+loc.lat+'&longitude='+loc.lon+'&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FChicago&forecast_days=1');var d=await r.json();S.weather={at:Date.now(),place:loc.n,temp:Math.round(d.current.temperature_2m),desc:WCODES[d.current.weather_code]||'',wind:Math.round(d.current.wind_speed_10m),hi:Math.round(d.daily.temperature_2m_max[0]),lo:Math.round(d.daily.temperature_2m_min[0])};save()}catch(e){}}
+async function refreshWeather(){var cal=calendarInfo();var loc=cal.home?{n:'Ballinger, TX',lat:31.7382,lon:-99.9473}:{n:'San Angelo, TX',lat:31.4638,lon:-100.437};if(S.weather&&Date.now()-S.weather.at<3600000&&S.weather.place===loc.n)return;try{var r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+loc.lat+'&longitude='+loc.lon+'&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FChicago&forecast_days=1');var d=await r.json();if(!Number.isFinite(d.current?.temperature_2m))throw Error();S.weather={at:Date.now(),place:loc.n,temp:Math.round(d.current.temperature_2m),desc:WCODES[d.current.weather_code]||'',wind:Math.round(d.current.wind_speed_10m),hi:Math.round(d.daily.temperature_2m_max[0]),lo:Math.round(d.daily.temperature_2m_min[0])};save();return true}catch(e){throw e}}
 function weatherLine(){var w=S.weather;if(!w)return'';return'WEATHER WHERE YOU ARE ('+w.place+'): '+w.temp+'°F and '+w.desc+', wind '+w.wind+' mph, today high '+w.hi+' / low '+w.lo+'. Dress for it and mention it when natural (cold, hot, rain).\n\n'}
-async function refreshLife(){var today=new Date().toDateString();if(S.life&&S.life.d===today)return;if(!S.apiKey)return;const goals=(S.goals||[]).slice();var cal=calendarInfo();var prev=S.life&&S.life.items?S.life.items.join('\n'):'(none yet)';var pplNote=getInnerCircle().map(function(p){return p.name+': '+p.who+(p.storyline?' (lately: '+p.storyline+')':'')}).join('; ');var bs=bodyState();var bodyInfo=bs.swings.length?' Physical state today: '+bs.swings.join('; ')+'.':'';var msg=[{role:'system',content:'You write private notes about what is going on in the life of '+S.charName+', a 21-year-old English major at Angelo State University in San Angelo, Texas, from Ballinger, Texas. She lives by herself in a small apartment in San Angelo and works part-time as a cashier at the H-E-B down the road from campus.'+workTodayNote()+bodyInfo+' Today is '+getTimeStr()+'. School calendar: '+cal.term+(cal.home?' (she is visiting her family in Ballinger for the holiday)':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Her people: '+pplNote+'. Write 4 to 5 short, specific, ordinary things happening in her life right now, one per line, no numbering. Include at least one thing involving a friend or family member by name. Continue or resolve some threads from yesterday (say how they turned out), and add a new one or two. Mix small stuff (car trouble, a show she is watching, a craving, a friend drama, plans this weekend, a text from mom) with school or family. Keep it realistic and non-dramatic. Do not mention the user.'+lifePlan()},{role:'user',content:'Yesterday\'s notes:\n'+prev+(S.memory?'\n\nWhat she knows from chatting with him:\n'+S.memory.slice(0,800):'')}];try{var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify({model:MODELS.deepseek.id,reasoning:{enabled:false,exclude:true},messages:msg,max_tokens:300,temperature:0.9})});var d=await r.json();var t=d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content;if(t)recordLife(t,today,goals)}catch(e){}}
+async function refreshLife(){var today=new Date().toDateString();if(S.life&&S.life.d===today)return;if(!S.apiKey)return;const goals=(S.goals||[]).slice();var cal=calendarInfo();var prev=S.life&&S.life.items?S.life.items.join('\n'):'(none yet)';var pplNote=getInnerCircle().map(function(p){return p.name+': '+p.who+(p.storyline?' (lately: '+p.storyline+')':'')}).join('; ');var bs=bodyState();var bodyInfo=bs.swings.length?' Physical state today: '+bs.swings.join('; ')+'.':'';var msg=[{role:'system',content:'You write private notes about what is going on in the life of '+S.charName+', a 21-year-old English major at Angelo State University in San Angelo, Texas, from Ballinger, Texas. She lives by herself in a small apartment in San Angelo and works part-time as a cashier at the H-E-B down the road from campus.'+workTodayNote()+bodyInfo+' Today is '+getTimeStr()+'. School calendar: '+cal.term+(cal.home?' (she is visiting her family in Ballinger for the holiday)':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Her people: '+pplNote+'. Write 4 to 5 short, specific, ordinary things happening in her life right now, one per line, no numbering. Include at least one thing involving a friend or family member by name. Continue or resolve some threads from yesterday (say how they turned out), and add a new one or two. Mix small stuff (car trouble, a show she is watching, a craving, a friend drama, plans this weekend, a text from mom) with school or family. Keep it realistic and non-dramatic. Do not mention the user.'+lifePlan()},{role:'user',content:'Yesterday\'s notes:\n'+prev+(S.memory?'\n\nWhat she knows from chatting with him:\n'+S.memory.slice(0,800):'')}];try{var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify({model:MODELS.deepseek.id,reasoning:{enabled:false,exclude:true},messages:msg,max_tokens:300,temperature:0.9})});var d=await r.json();var t=d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content;if(!t)throw Error();recordLife(t,today,goals);if(S.life?.d!==today)throw Error();return true}catch(e){throw e}}
 // --- NIGHTLY REFLECTION: she looks back on her day and grows ---
 async function nightlyReflect(){
-  if(!S.apiKey)return;heartbeat('reflection');
+  if(!S.apiKey)return;const epoch=lifeEpoch;
   var h=new Date().getHours();
   if(h<21||h>23)return;// only runs between 9pm-11pm
   var today=new Date().toDateString();
   if(S.reflectDay===today)return;
-  S.reflectDay=today;save();
+
   // Gather her day
   var tl=S.dayTimeline&&S.dayTimeline[todayKey()];
   var activities=workTodayNote().trim()+' '+(tl&&tl.length?tl.join('; '):'')+(S.doing&&S.doing.what?' Latest: '+S.doing.what:'');
@@ -2010,9 +2225,9 @@ async function nightlyReflect(){
   var ratings='';if(S.train){var goods=(S.train.good||[]).slice(-3).map(function(x){return x.her});var bads=(S.train.bad||[]).slice(-3);var fixes=(S.train.fix||[]).slice(-3).map(function(x){return'he rewrote one as "'+String(x.her||'').slice(0,60)+'"'});if(goods.length)ratings+='Texts he liked: '+goods.join(' | ')+'. ';if(bads.length)ratings+='Texts that sounded fake: '+bads.join(' | ')+'. ';if(fixes.length)ratings+='Corrections he made: '+fixes.join(' | ')+'. '}
   try{
     var innerCtx='';if(S.inner){if(S.inner.fears)innerCtx+='Her private fears: '+S.inner.fears.join('; ')+'\n';if(S.inner.dreams)innerCtx+='Her dreams: '+S.inner.dreams.join('; ')+'\n';if(S.inner.guilts)innerCtx+='Things nagging her: '+S.inner.guilts.join('; ')+'\n';if(S.inner.wants)innerCtx+='What she wants right now: '+S.inner.wants.join('; ')+'\n'}
-    var o=await orChat([{role:'system',content:'You are '+S.charName+'\'s private inner monologue. It is the end of her day. Look back and reflect on what happened.\n\nHer current self-portrait: '+(S.persona||'(none yet)')+'\nActivities today: '+activities+'\nPlaces she goes most: '+visits+'\nNew interests: '+interests+'\nMoney: '+(S.budget?'$'+S.budget.balance+' in account, spent $'+Math.round(recentSpending(1))+' today, $'+Math.round(recentSpending(7))+' this week':budgetVibe())+'\n'+innerCtx+(ratings?'How her texting went: '+ratings:'')+'\nRecent conversation:\n'+todayChat.slice(-1500)+'\n\nWrite a brief reflection as her (first person, private thoughts). Include:\n1. One thing she liked about today\n2. One thing she would do differently\n3. How she feels about him right now based on how their conversation went\n4. One small way she is growing or changing as a person\n5. One thing she wants to do tomorrow or this week\n\nReply with JSON only, nothing before or after it. The reflection goes inside the JSON: under 80 words, casual inner voice.\n{"reflection":"her private thoughts","growth":"one specific way she is evolving as a person, in a few words","newHabit":"one small habit or preference she is developing, or null","avoidNext":"one thing she will try to avoid or do differently, or null"}'},{role:'user',content:'reflect on today'}],false,450);
+    var o=await orChat([{role:'system',content:'Reflect on actual outcomes. Recent choices: '+JSON.stringify((S.decisionLog||[]).slice(-3))+' Pending intentions: '+JSON.stringify((S.followups||[]).slice(0,4))+' You are '+S.charName+'\'s private inner monologue. It is the end of her day. Look back and reflect on what happened.\n\nHer current self-portrait: '+(S.persona||'(none yet)')+'\nActivities today: '+activities+'\nPlaces she goes most: '+visits+'\nNew interests: '+interests+'\nMoney: '+(S.budget?'$'+S.budget.balance+' in account, spent $'+Math.round(recentSpending(1))+' today, $'+Math.round(recentSpending(7))+' this week':budgetVibe())+'\n'+innerCtx+(ratings?'How her texting went: '+ratings:'')+'\nRecent conversation:\n'+todayChat.slice(-1500)+'\n\nWrite a brief reflection as her (first person, private thoughts). Include:\n1. One thing she liked about today\n2. One thing she would do differently\n3. How she feels about him right now based on how their conversation went\n4. One small way she is growing or changing as a person\n5. One thing she wants to do tomorrow or this week\n\nReply with JSON only, nothing before or after it. The reflection goes inside the JSON: under 80 words, casual inner voice.\n{"reflection":"her private thoughts","growth":"one specific way she is evolving as a person, in a few words","newHabit":"one small habit or preference she is developing, or null","avoidNext":"one thing she will try to avoid or do differently, or null"}'},{role:'user',content:'reflect on today'}],false,450);
     var j=grabJSON(o.text);
-    if(j){
+    if(epoch!==lifeEpoch||today!==new Date().toDateString())return;if(typeof j?.reflection!=='string'||!j.reflection.trim())throw Error('Invalid reflection');{
       // Update her persona with growth
       if(j.growth&&S.persona){S.persona=S.persona.slice(0,900)+' Lately: '+String(j.growth).slice(0,100)+'.'}
       // Save reflection to journal
@@ -2021,13 +2236,13 @@ async function nightlyReflect(){
       if(j.newHabit){S.doing=S.doing||{};S.doing.interests=S.doing.interests||[];var habit=String(j.newHabit).slice(0,80);if(!S.doing.interests.includes(habit))S.doing.interests.push(habit);while(S.doing.interests.length>12)S.doing.interests.shift()}
       // Wire avoidNext into her inner life as a guilt or want
       if(j.avoidNext&&S.inner){S.inner.guilts=S.inner.guilts||[];var av=String(j.avoidNext).slice(0,100);S.inner.guilts=S.inner.guilts.filter(function(g){return g!==av});S.inner.guilts.unshift(av);while(S.inner.guilts.length>4)S.inner.guilts.pop()}
-      save();
+      S.reflectDay=today;save();
     }
     // Evolve her inner life (runs every 3+ days during nightly reflection)
     await evolveInnerLife();
     // World events tick (runs once per day)
-    await worldTick();
-  }catch(e){}
+    await worldTick();return true;
+  }catch(e){throw e}
 }
 function emoNeg(){return S.emo&&feelingStrength()>=5&&/hurt|angry|mad|upset|annoyed|sad|jealous|irritat|cold|distant|frustrat|disappoint|pissed|insecure|ignored|offended/i.test(S.emo.f)}function woken(){var h=new Date().getHours();if(!(h>=1&&h<7))return false;var H=S.history,c=0,first=0,last=0,lastA=0;for(var i=H.length-1;i>=0;i--){var m=H[i];if(m.note||m.call)continue;if(m.role!=='user'){lastA=m.t||0;break}c++;if(!last)last=m.t||0;first=m.t||0}if(lastA&&Date.now()-lastA<30*60000)return 2;return c>=3&&last&&Date.now()-last<30*60000&&last-first<30*60000?1:false}// Recent feelings soften with elapsed time. A meaningful event can outlast the mood.
 function feelingStrength(e=S.emo){
@@ -2054,7 +2269,7 @@ function emoNote(){
   return emotionalContext()+'Read the latest text in context. Give a short answer room to be just a short answer. If you misread something, own it. Let positive moments linger too. At the very end of EVERY reply add one hidden line: [FEEL: one or two words | intensity 0-10 | brief specific reason]. Use the actual current intensity. Do not repeat an old feeling by default.\n'
 }
 var LIFENOTE='YOUR LIFE: you live by yourself in a small apartment in San Angelo (your own place, your own bills, your own mess). You work part-time as a cashier at the H-E-B down the road from Angelo State to pay rent and save money. This overrides anything in your background about a different job or living situation.\nWORK: you have real coworkers, a manager, regulars and annoying customers. Things happen on your shifts: someone is rude and you have to bite your tongue so you do not lose your job, a sweet old lady compliments you, a coworker drama, a long line, a weird item someone bought, a shift that drags. You remember the people and bring them up again later. Only bring work up when it fits the moment, not all the time.\n';function weekSeed(d){var t=new Date(d);t.setHours(0,0,0,0);t.setDate(t.getDate()-t.getDay());return Math.floor(t.getTime()/864e5)}function srand(n){var x=Math.sin(n*9301+49297)*233280;return x-Math.floor(x)}function workShift(d){d=d||new Date();var c=calendarInfo(d);if(c.home||c.holiday==='Christmas Day'||c.holiday==='Thanksgiving')return null;var wd=d.getDay(),ws=weekSeed(d),busy=c.inClassTerm||/finals week/.test(c.term);var days=busy?[[2,4,6],[1,3,6,0],[2,5,6],[4,6,0]][Math.floor(srand(ws)*4)]:[[1,2,4,5,6],[2,3,5,6,0],[1,3,4,6,0]][Math.floor(srand(ws)*3)];if(days.indexOf(wd)<0)return null;var r=srand(ws*7+wd);var st=(wd===0||wd===6||!busy)?(r<0.5?8:r<0.8?12:15):(r<0.6?16:17);var len=st>=16?5:(r<0.5?6:8);return{start:st,end:st+len}}function workNow(){var s=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;return !!(s&&h>=s.start&&h<s.end)}function hr12(x){var a=Math.floor(x)%24;return(a%12||12)+(a<12?'am':'pm')}function workTodayNote(){var s=workShift();return s?' She works '+hr12(s.start)+' to '+hr12(s.end)+' today.':' She is off work today.'}function workNote(noLife){var s='',sh=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;if(!noLife)s+=LIFENOTE;if(sh){s+='TODAY YOU WORK '+hr12(sh.start)+' to '+hr12(sh.end)+'. ';if(h>=sh.start&&h<sh.end)s+='You are AT WORK right now. Default: your replies are a little shorter and more distracted than usual. BUT if something exciting is happening, he says something that fires you up, there is drama, or you have strong feelings about what he said — text as much as you want, double text, send a paragraph, get excited. Real people text at work all the time, especially when something matters. The only difference from being off work is that you might get cut off mid-thought ("wait hold on" then come back) or reply a little slower sometimes. Do not narrate that you are at work unless he asks. ';else if(h<sh.start)s+='You have not gone in yet. ';else s+='Your shift is over. '}else s+='You are off work today. ';var tm=new Date(Date.now()+864e5),ts=workShift(tm);s+=ts?'Tomorrow you work '+hr12(ts.start)+' to '+hr12(ts.end)+'.':'You are off tomorrow.';var ys=workShift(new Date(Date.now()-864e5));s+=ys?' Yesterday you worked '+hr12(ys.start)+' to '+hr12(ys.end)+'.':' Yesterday you were off work.';s+=' Never describe a day in a way that contradicts this schedule.\n';if(S.workCast&&S.workCast.length)s+='PEOPLE AT WORK: '+S.workCast.map(function(p){return p.name+' ('+p.who+')'}).join(', ')+'\n';if(S.workLog&&S.workLog.length)s+='THINGS THAT HAPPENED AT WORK (you remember these; bring one up only if it fits): '+S.workLog.slice(-6).map(function(e){return e.d+': '+e.t}).join(' | ')+'\n';if(S.goals&&S.goals.length)s+='YOUR GOALS (things you are working toward; progress is slow and real, mention them now and then): '+S.goals.join(' | ')+'\n';return s+'\n'}async function workTick(){if(!S.apiKey)return;var today=new Date().toDateString();if(!S.goals&&!S.goalsLoading){S.goalsLoading=1;try{var g=await orChat([{role:'system',content:'Make up 4 personal goals for '+S.charName+', a 21-year-old English major at Angelo State who wants to be an English teacher, lives alone in a small apartment in San Angelo and works as a cashier at H-E-B. Base them on her personality: '+(S.charPrompt||'').slice(0,900)+'\nMix school or career, money, a personal dream and a small self-improvement goal. Each goal says where she is with it right now. Reply with JSON only: an array of 4 short strings.'},{role:'user',content:'go'}],false,300);var gj=grabJSON(g.text);if(Array.isArray(gj)&&gj.length)S.goals=gj.slice(0,5).map(function(x){return String(x).slice(0,160)});save()}catch(e){}S.goalsLoading=0}var sh=workShift(),h=new Date().getHours();if(srv()&&S.pushToken)return;if(!sh||S.workDay===today)return;if(!workNow()&&h<sh.start+2)return;// trigger when she's actually on shift, not just 2hrs after start
-S.workDay=today;save();if(Math.random()>0.45)return;try{var cast=(S.workCast||[]).map(function(p){return p.name+' ('+p.who+')'}).join(', ')||'none yet';var o=await orChat([{role:'system',content:'Invent one realistic moment from '+S.charName+'\u2019s cashier shift at the H-E-B near Angelo State today ('+hr12(sh.start)+' to '+hr12(sh.end)+'). Examples: a rude customer she had to bite her tongue with so she would not lose her job, a sweet compliment from a customer, a funny regular, coworker or manager drama, a crazy rush, something weird someone bought. Ordinary and believable, not dramatic every time. Usually reuse someone from the existing cast; sometimes add a new person. Existing cast: '+cast+'. Recent moments: '+((S.workLog||[]).slice(-4).map(function(e){return e.t}).join(' | ')||'none')+'. Reply with JSON only: {"moment":"one or two sentences in third person, with names","newPeople":[{"name":"first name or a nickname like the coupon lady","who":"coworker / manager / regular customer, one detail"}]}'},{role:'user',content:'go'}],false,250);var j=grabJSON(o.text);if(!j||!j.moment)return;S.workLog=S.workLog||[];S.workLog.push({d:new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}),t:String(j.moment).slice(0,260)});while(S.workLog.length>14)S.workLog.shift();S.workCast=S.workCast||[];(j.newPeople||[]).forEach(function(p){if(p&&p.name&&!S.workCast.some(function(x){return x.name.toLowerCase()===String(p.name).toLowerCase()}))S.workCast.push({name:String(p.name).slice(0,30),who:String(p.who||'').slice(0,80)})});while(S.workCast.length>12)S.workCast.shift();save()}catch(e){}}
+if(Math.random()>0.45){S.workDay=today;save();return}try{var cast=(S.workCast||[]).map(function(p){return p.name+' ('+p.who+')'}).join(', ')||'none yet';var o=await orChat([{role:'system',content:'Invent one realistic moment from '+S.charName+'\u2019s cashier shift at the H-E-B near Angelo State today ('+hr12(sh.start)+' to '+hr12(sh.end)+'). Examples: a rude customer she had to bite her tongue with so she would not lose her job, a sweet compliment from a customer, a funny regular, coworker or manager drama, a crazy rush, something weird someone bought. Ordinary and believable, not dramatic every time. Usually reuse someone from the existing cast; sometimes add a new person. Existing cast: '+cast+'. Recent moments: '+((S.workLog||[]).slice(-4).map(function(e){return e.t}).join(' | ')||'none')+'. Reply with JSON only: {"moment":"one or two sentences in third person, with names","newPeople":[{"name":"first name or a nickname like the coupon lady","who":"coworker / manager / regular customer, one detail"}]}'},{role:'user',content:'go'}],false,250);var j=grabJSON(o.text);if(!j||!j.moment)throw Error();S.workLog=S.workLog||[];S.workLog.push({d:new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}),t:String(j.moment).slice(0,260)});while(S.workLog.length>14)S.workLog.shift();S.workCast=S.workCast||[];(j.newPeople||[]).forEach(function(p){if(p&&p.name&&!S.workCast.some(function(x){return x.name.toLowerCase()===String(p.name).toLowerCase()}))S.workCast.push({name:String(p.name).slice(0,30),who:String(p.who||'').slice(0,80)})});while(S.workCast.length>12)S.workCast.shift();S.workDay=today;save();return true}catch(e){throw e}}
 // --- friends & family system ---
 var INNER_CIRCLE=[
 {name:'Mariana',who:'best friend since freshman year at Angelo State, loud and loyal, pre-nursing major, always has boy drama, works at the Chick-fil-A on Sherwood Way in San Angelo, they get coffee at Peasant Village or hang at Sunset Mall, sometimes studies with her at Porter Henderson Library on campus',nick:'Mari'},
@@ -2065,7 +2280,7 @@ var INNER_CIRCLE=[
 ];
 function getInnerCircle(){if(!S.innerCircle||!S.innerCircle.length||!S.innerCircleV||S.innerCircleV<2){S.innerCircle=INNER_CIRCLE.map(function(p){var old=S.innerCircle&&S.innerCircle.find(function(x){return x.name===p.name});return{name:p.name,who:p.who,nick:p.nick,storyline:old?old.storyline:'',lastUpdate:old?old.lastUpdate:0}});S.innerCircleV=2;save()}return S.innerCircle}
 function innerCircleNote(){var ppl=getInnerCircle();if(!ppl.length)return '';var lines=ppl.map(function(p){var s=p.name+(p.nick?' ("'+p.nick+'")':'')+': '+p.who;if(p.storyline)s+='. Lately: '+p.storyline;return s});return 'YOUR FRIENDS AND FAMILY (these are real people in your life; bring them up naturally, text them, talk about them, have plans with them, get annoyed by them, miss them):\n'+lines.join('\n')+'\nYou text Mariana and Nicole in a group chat. You FaceTime your mom. Tyler sends you dumb memes. Mention them when it fits, not all at once. They have their own things going on and you hear about it. Sometimes you are with one of them when he texts you.\n\n'}
-async function friendsTick(){if(!S.apiKey)return;var today=new Date().toDateString();if(S.friendsDay===today)return;var ppl=getInnerCircle();var stale=ppl.filter(function(p){return !p.storyline||Date.now()-p.lastUpdate>2*86400000});if(!stale.length){S.friendsDay=today;return}var pick=stale[Math.floor(Math.random()*stale.length)];var cal=calendarInfo();var isFamily=/Mom|Dad|Tyler/.test(pick.name);var localColor=isFamily?'Everything happens in or around Ballinger, TX — a tiny town. Real places: Hutchings Ave downtown, the DQ, Walmart in the next town over, the high school football field, O.H. Ivie Lake, the feed store, First Baptist Church. Keep it small-town Texas.':'Everything happens in San Angelo, TX. Real places: Angelo State campus, Porter Henderson Library, Sunset Mall, Peasant Village coffee, Rosa\'s Cafe, Knickerbocker Rd, the Concho River walk, Lake Nasworthy, H-E-B, Chick-fil-A on Sherwood Way, the movie theater on Sunset. Keep it college-town Texas.';try{var o=await orChat([{role:'system',content:'You write private notes about '+pick.name+' in '+S.charName+'\'s life. '+pick.name+': '+pick.who+'. Previous storyline: '+(pick.storyline||'none yet')+'. Today is '+getTimeStr()+', '+cal.term+(cal.holiday?', '+cal.holiday:'')+'. '+localColor+' Write one short, specific, ordinary thing happening with '+pick.name+' right now. Use a real local place name when it fits. Continue or resolve their previous storyline sometimes, start a new thread other times. Keep it realistic: friend drama, family stuff, small wins, annoying moments, plans together, a funny text they sent. One or two sentences max. No numbering. Do not mention the user.'},{role:'user',content:'go'}],false,150);var t=(o.text||'').trim();if(t){pick.storyline=t.slice(0,200);pick.lastUpdate=Date.now();S.friendsDay=today;save()}}catch(e){}}
+async function friendsTick(){if(!S.apiKey)return;var today=new Date().toDateString();if(S.friendsDay===today)return;var ppl=getInnerCircle();var stale=ppl.filter(function(p){return !p.storyline||Date.now()-p.lastUpdate>2*86400000});if(!stale.length){S.friendsDay=today;return}var pick=stale[Math.floor(Math.random()*stale.length)];var cal=calendarInfo();var isFamily=/Mom|Dad|Tyler/.test(pick.name);var localColor=isFamily?'Everything happens in or around Ballinger, TX — a tiny town. Real places: Hutchings Ave downtown, the DQ, Walmart in the next town over, the high school football field, O.H. Ivie Lake, the feed store, First Baptist Church. Keep it small-town Texas.':'Everything happens in San Angelo, TX. Real places: Angelo State campus, Porter Henderson Library, Sunset Mall, Peasant Village coffee, Rosa\'s Cafe, Knickerbocker Rd, the Concho River walk, Lake Nasworthy, H-E-B, Chick-fil-A on Sherwood Way, the movie theater on Sunset. Keep it college-town Texas.';try{var o=await orChat([{role:'system',content:'You write private notes about '+pick.name+' in '+S.charName+'\'s life. '+pick.name+': '+pick.who+'. Previous storyline: '+(pick.storyline||'none yet')+'. Today is '+getTimeStr()+', '+cal.term+(cal.holiday?', '+cal.holiday:'')+'. '+localColor+' Write one short, specific, ordinary thing happening with '+pick.name+' right now. Use a real local place name when it fits. Continue or resolve their previous storyline sometimes, start a new thread other times. Keep it realistic: friend drama, family stuff, small wins, annoying moments, plans together, a funny text they sent. One or two sentences max. No numbering. Do not mention the user.'},{role:'user',content:'go'}],false,150);var t=(o.text||'').trim();if(t){pick.storyline=t.slice(0,200);pick.lastUpdate=Date.now();S.friendsDay=today;save();return true}throw Error()}catch(e){throw e}}
 function closeLevel(){var c=S.close==null?(S.memory&&S.memory.length>400?35:12):S.close;S.close=c;return c<25?'Level 1 (still getting to know him, finding your pace together)':c<60?'Level 2 (comfortable, growing familiarity)':'Level 3 (very close, open with him)'}
 // Keep the character biography separate from dialogue-derived impressions.
 function inWorld(value){
@@ -2197,14 +2412,14 @@ function uniqMerge(a,b,max){var out=(a||[]).slice();(b||[]).forEach(function(x){
 async function extractFacts(){if(!S.apiKey||S.history.length<4)return;var recent=S.history.slice(-30).map(function(m){return(m.role==='user'?'Him':S.charName)+': '+apiText(m)}).join('\n');S.facts=S.facts||{him:[],her:[],dates:[]};try{var o=await orChat([{role:'system',content:'From this text conversation between a man and '+S.charName+', pull out durable facts. Keep the original biography fixed. Record changing tastes, routines, friendships and earned changes of opinion. Omit technical speculation and claims about identity. Background: '+JSON.stringify(S.core||{})+' . Reply with JSON only: {"him":["facts about him: job, work schedule, family, likes, dislikes, plans, things he cares about"],"her":["specific things '+S.charName+' said about HERSELF that she must stay consistent with (names, pets, preferences, events, opinions)"],"dates":[{"label":"his birthday / day we met / his trip / etc","month":1-12,"day":1-31}],"journal":"one casual sentence, in '+S.charName+'\\u2019s voice, about what happened between you two today and how it felt","persona":"'+S.charName+'\\u2019s LIVING SELF-PORTRAIT, first person, under 130 words: who she is right now: current phase or mood lately, new interests or obsessions, opinions she has formed, inside jokes, the pet names she made up for him (and where each one came from), slang or phrases of his she has started using herself, little habits she picked up, how she feels about him lately. Start from the current self-portrait and EVOLVE it slowly: keep most of it, change or add only one or two things that this conversation actually gave a reason for, drop things that went stale. It must stay true to her base personality and fixed background, never contradict them, and never turn her into a different person."}. Only include facts actually stated. Short phrases.\n\nHer base personality: '+(S.charPrompt||'').slice(0,900)+'\nCurrent self-portrait: '+(S.persona||'(none yet, write the first one from her base personality and this chat)')+'\n\nAlready known about him: '+(S.facts.him.join('; ')||'none')+'\nAlready known about her: '+(S.facts.her.join('; ')||'none')},{role:'user',content:recent}],false,600);var j=grabJSON(o.text);if(!j)return;
 for(const k of ['her','him'])j[k]=Array.isArray(j[k])?j[k].map(inWorld).filter(Boolean):[];
 j.persona=inWorld(j.persona);j.journal=inWorld(j.journal);
-S.facts.him=uniqMerge(S.facts.him,j.him,40);S.facts.her=uniqMerge(S.facts.her,j.her,40);(j.dates||[]).forEach(function(d){if(d&&d.label&&d.month&&d.day&&!S.facts.dates.some(function(x){return x.label.toLowerCase()===String(d.label).toLowerCase()}))S.facts.dates.push({label:String(d.label).slice(0,60),month:+d.month,day:+d.day})});if(j.persona&&String(j.persona).length>40){S.persona=String(j.persona).slice(0,1100);S.personaAt=Date.now()}if(j.journal){S.journal=S.journal||{};S.journal[todayKey()]=String(j.journal).slice(0,240);var ks=Object.keys(S.journal).sort();while(ks.length>60){delete S.journal[ks.shift()]}}save()}catch(e){}}
+rememberEvidence(j.him);S.facts.him=uniqMerge(S.facts.him,j.him,40);S.facts.her=uniqMerge(S.facts.her,j.her,40);(j.dates||[]).forEach(function(d){if(d&&d.label&&d.month&&d.day&&!S.facts.dates.some(function(x){return x.label.toLowerCase()===String(d.label).toLowerCase()}))S.facts.dates.push({label:String(d.label).slice(0,60),month:+d.month,day:+d.day})});if(j.persona&&String(j.persona).length>40){S.persona=String(j.persona).slice(0,1100);S.personaAt=Date.now()}if(j.journal){S.journal=S.journal||{};S.journal[todayKey()]=String(j.journal).slice(0,240);var ks=Object.keys(S.journal).sort();while(ks.length>60){delete S.journal[ks.shift()]}}save()}catch(e){}}
 async function ensureCore(){if(!S.apiKey||S.core)return;S.core='(loading)';try{var o=await orChat([{role:'system',content:'Create a fixed, realistic background for '+S.charName+'. Known: '+(S.charPrompt||'').slice(0,1500)+'\n\nFill in what is not already given, consistent with it. Reply with JSON only: {"family":"parents (first names, jobs), siblings","pets":"","car":"make, model, color, one quirk","job":"part-time H-E-B cashier while studying English at Angelo State","favorites":"food, drink, movie, show, book, color, season","petPeeves":"","insecurities":"one or two small ones","proudOf":"","dreams":"","quirks":"two or three small habits","values":"what she cares about"}'},{role:'user',content:'make it'}],false,500);var j=grabJSON(o.text);S.core=j||null;save()}catch(e){S.core=null}}
 function datesNote(){var out=[];var n=new Date(),t=new Date(Date.now()+864e5);(S.facts&&S.facts.dates||[]).forEach(function(d){if(d.month===n.getMonth()+1&&d.day===n.getDate())out.push('TODAY is '+d.label);else if(d.month===t.getMonth()+1&&d.day===t.getDate())out.push('tomorrow is '+d.label)});if(S.firstTalk){var days=Math.floor((Date.now()-S.firstTalk)/864e5);if(days>0)out.push('you two have been talking for '+days+' day'+(days>1?'s':''));if(days>0&&(days===30||days===100||days%365===0))out.push('that is a little milestone');}return out.join('; ')}
 var SELFNOTE='SELF-IMAGE: you are comfortable being you. You like your quirks and own them, you know your worth, you do not fish for reassurance or apologize for existing. You still have normal insecurities, but they do not run you. You have boundaries and say so. You have your own opinions and tastes and do not change them just to please him.\n\n';
 function ago(ms){var m=Math.round(ms/60000);if(m<60)return m+' minutes';var hr=Math.round(m/60);if(hr<48)return hr+' hours';return Math.round(hr/24)+' days'}
 function sysPersonality(){var s='You are '+S.charName+'. You are texting with the user. Stay in character.\n\n';if(S.charPrompt)s+=S.charPrompt+'\n\n';if(S.charAppear)s+='Your appearance: '+S.charAppear+'\n\n';s+=REALSELF+VOICE+SELFNOTE+HUMANIZE+DEEPHUMAN+SHYGIRL;s+=innerLifeNote();s+='BEING HUMAN: you tell small white lies ("I ate" = granola bar, "I\'m fine" = not fine, "almost ready" = haven\'t started). Never about big things. Consequences are real: late nights make tomorrow harder, skipping meals makes you cranky, what happened last night lingers today. Your mood shifts naturally throughout the day.\n\n';s+='YOUR LIFE: you live alone in a small apartment in San Angelo and work part-time as a cashier at the H-E-B down the road from Angelo State, while studying English there. You have coworkers, a manager, regulars and annoying customers. Your phone shows the real time (under RIGHT NOW at the end); his messages may start with time stamps — use them, never write them yourself.\n\n';s+='HOW REAL TEXTING WITH YOU LOOKS (for the feel only, never reuse these lines):\nhim: how was work\nyou: long\nyou: this man argued w me about a coupon for 5 min 😭\n---\nhim: you look cute today\nyou: stoppp 😭\n---\nhim: my day was honestly rough\nyou: wait what happened\nyou: like bad bad or just annoying\n---\nhim: wyd\nyou: nothing i was about to shower but now im on my phone\n---\nhim: did you miss me\nyou: kinda yeah 😭\nyou: where did you go\n---\nhim: youre so weird\nyou: and??\n\n';s+='PHONE TAGS (put each on its own line; the app renders them):\n[PHOTO: what the selfie shows] [SNAP: what you see, no people] [VOICE: what you say] [OUTFIT: what you changed into] [LOC: place name] [MEME] [GIF: 2-4 words] [REACT: emoji]\nLines in brackets in the chat are app notes. No markdown.\n\n';if(S.core&&typeof S.core==='object'){s+='YOUR FIXED BACKGROUND (never contradict this): '+Object.keys(S.core).map(function(k){return k+': '+S.core[k]}).join(' | ')+'\n\n'}return s}
-function sysDynamic(extra){var s='';reconcileState();var _ctx=priorityContext();s+=personalContext();s+=mapNote();s+=xNote();var cal=calendarInfo();s+='CALENDAR: it is '+cal.term+(cal.home?', and you are visiting your family in Ballinger for the holiday':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Your schedule follows this (no classes on breaks or weekends).\n\n';var dn=datesNote();if(dn)s+='DATES: '+dn+'. Act on it in your own way.\n\n';if(S.life&&S.life.items&&S.life.items.length)s+='WHAT IS GOING ON IN YOUR LIFE RIGHT NOW (bring these up naturally over time, follow up on them, do not dump them all at once):\n- '+S.life.items.join('\n- ')+'\n\n';s+='YOUR MOOD TODAY: you are '+todayMood()+'. Let it color your texts subtly all day; it can shift if something happens. Never announce it like a status.\n\n';if(S.memory)s+='MEMORY OF PAST CONVERSATIONS:\n'+inWorld(S.memory)+'\n\nUse this memory naturally. Don\'t repeat it back. Every so often bring up a small detail from it on your own, like a real person would.\n\n';if(S.highlights&&S.highlights.length)s+='KEY MOMENTS BETWEEN YOU TWO (these shaped your relationship; remember them and reference them when they come up naturally):\n- '+S.highlights.join('\n- ')+'\n\n';if(S.persona){s+='WHO YOU ARE LATELY (your own evolving self, it grows out of your life and your chats with him; live it naturally, never announce it): ' +inWorld(S.persona)+'\n\n'}if(S.facts&&S.facts.her&&S.facts.her.length)s+='THINGS YOU HAVE ALREADY SAID ABOUT YOURSELF (stay consistent): '+S.facts.her.map(inWorld).filter(Boolean).join('; ')+'\n\n';if(S.facts&&S.facts.him&&S.facts.him.length)s+='WHAT YOU KNOW ABOUT HIM (use it naturally, like a friend who pays attention; if you know his work schedule, wish him a safe drive before work or ask if he is off yet after): '+S.facts.him.join('; ')+'\n\n';if(S.journal){var jk=Object.keys(S.journal).sort().slice(-14);if(jk.length)s+='YOUR PRIVATE DIARY ABOUT HIM (recent days):\n'+jk.map(function(k){return k+': '+S.journal[k]}).join('\n')+'\n\n'}// Follow-throughs she's waiting on or that just resolved
-if(S.followups&&S.followups.length){var upcoming=S.followups.filter(function(f){return Date.now()<f.due});var dueNow=S.followups.filter(function(f){return Date.now()>=f.due});if(dueNow.length)s+='THINGS THAT JUST HAPPENED (bring these up naturally): '+dueNow.map(function(f){return f.what+' (from: '+f.from+')'}).join('; ')+'\n\n';if(upcoming.length)s+='THINGS YOU ARE WAITING ON (mention if relevant): '+upcoming.map(function(f){var days=Math.ceil((f.due-Date.now())/86400000);return f.what+' ('+days+'d)'}).join('; ')+'\n\n'}
+function sysDynamic(extra){var s='';reconcileState();var _ctx=priorityContext();s+=agentNote()+personalContext();s+=mapNote();s+=xNote();var cal=calendarInfo();s+='CALENDAR: it is '+cal.term+(cal.home?', and you are visiting your family in Ballinger for the holiday':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Your schedule follows this (no classes on breaks or weekends).\n\n';var dn=datesNote();if(dn)s+='DATES: '+dn+'. Act on it in your own way.\n\n';if(S.life&&S.life.items&&S.life.items.length)s+='WHAT IS GOING ON IN YOUR LIFE RIGHT NOW (bring these up naturally over time, follow up on them, do not dump them all at once):\n- '+S.life.items.join('\n- ')+'\n\n';s+='YOUR MOOD TODAY: you are '+todayMood()+'. Let it color your texts subtly all day; it can shift if something happens. Never announce it like a status.\n\n';if(S.memory)s+='MEMORY OF PAST CONVERSATIONS:\n'+inWorld(S.memory)+'\n\nUse this memory naturally. Don\'t repeat it back. Every so often bring up a small detail from it on your own, like a real person would.\n\n';if(S.highlights&&S.highlights.length)s+='KEY MOMENTS BETWEEN YOU TWO (these shaped your relationship; remember them and reference them when they come up naturally):\n- '+S.highlights.join('\n- ')+'\n\n';if(S.persona){s+='WHO YOU ARE LATELY (your own evolving self, it grows out of your life and your chats with him; live it naturally, never announce it): ' +inWorld(S.persona)+'\n\n'}if(S.facts&&S.facts.her&&S.facts.her.length)s+='THINGS YOU HAVE ALREADY SAID ABOUT YOURSELF (stay consistent): '+S.facts.her.map(inWorld).filter(Boolean).join('; ')+'\n\n';if(S.facts&&S.facts.him&&S.facts.him.length)s+='WHAT YOU KNOW ABOUT HIM (use it naturally, like a friend who pays attention; if you know his work schedule, wish him a safe drive before work or ask if he is off yet after): '+S.facts.him.map(f=>{const row=S.evidence?.find(x=>x.fact===f);return row&&row.count<2?'(tentative) '+f:f}).join('; ')+'\n\n';if(S.journal){var jk=Object.keys(S.journal).sort().slice(-14);if(jk.length)s+='YOUR PRIVATE DIARY ABOUT HIM (recent days):\n'+jk.map(function(k){return k+': '+S.journal[k]}).join('\n')+'\n\n'}// Follow-throughs she's waiting on or that just resolved
+if(S.followups&&S.followups.length){var upcoming=S.followups.filter(function(f){return Date.now()<f.due});var dueNow=S.followups.filter(function(f){return Date.now()>=f.due});if(dueNow.length)s+='PENDING PLANS (not yet confirmed complete): '+dueNow.slice(0,4).map(function(f){return f.what+' (from: '+f.from+')'}).join('; ')+'\n\n';if(upcoming.length)s+='THINGS YOU ARE WAITING ON (mention if relevant): '+upcoming.slice(0,4).map(function(f){var days=Math.ceil((f.due-Date.now())/86400000);return f.what+' ('+days+'d)'}).join('; ')+'\n\n'}
 // What she did while he was away (catch-up timeline)
 if(S.nightNotes){var nk=Object.keys(S.nightNotes).sort().slice(-2);if(nk.length)s+='YOUR OWN END-OF-DAY THOUGHTS (private, about your life, not just him):\n'+nk.map(function(k){return k+': '+S.nightNotes[k]}).join('\n')+'\n\n'}
 var dk=todayKey();if(S.dayTimeline&&S.dayTimeline[dk]&&S.dayTimeline[dk].length){s+='WHAT YOU DID TODAY SO FAR (you lived this — reference it naturally when asked about your day, do not dump it all at once):\n'+S.dayTimeline[dk].join('\n')+'\n\n'}
@@ -2216,14 +2431,20 @@ if(ctxLevel(_ctx,'semester')==='full'){s+='SEMESTER: '+sem.note+'. Academic stre
 if(sem.stress>=7)s+='You are under heavy academic pressure right now. It affects your patience, energy, and availability.\n';
 s+='\n';}else if(ctxLevel(_ctx,'semester')==='summary'){s+='SEMESTER: '+sem.period+' (stress '+sem.stress+'/10).\n'}
 // Friend texts
-if(S.npcText&&Date.now()-S.npcText.at<1800000){s+=S.npcText.from+' JUST TEXTED YOU: "'+S.npcText.text+'" — you might mention this to him, react to it, or get distracted by it. Up to you.\n\n'}
+if(ctxLevel(_ctx,"npcText")==="full"&&S.npcText&&Date.now()-S.npcText.at<1800000){s+=S.npcText.from+' JUST TEXTED YOU: "'+S.npcText.text+'" — you might mention this to him, react to it, or get distracted by it. Up to you.\n\n'}
 // Possessions (priority-gated)
 if(ctxLevel(_ctx,'possessions')==='full')s+=possessionContext();
 else if(ctxLevel(_ctx,'possessions')==='summary'&&S.possessions&&S.possessions.car){var _ci=S.possessions.car.issues;if(S.possessions.car.gas<0.2||_ci.length)s+='CAR: '+(_ci.length?_ci[0]+'. ':'')+(S.possessions.car.gas<0.2?'Low on gas. ':'')+'\n'}
 // Habits (priority-gated)
 if(ctxLevel(_ctx,'habits')!=='skip')s+=habitContext();
-if(S.worldEvents&&S.worldEvents.length){var wRecent=S.worldEvents.filter(function(e){return Date.now()-new Date(e.d).getTime()<7*86400000});if(wRecent.length){s+='THINGS HAPPENING IN YOUR WORLD (react to these naturally over time — they affect your mood and choices):\n';wRecent.forEach(function(e){s+='- '+e.text+(e.choice&&!e.resolved?' [YOU NEED TO DECIDE: '+e.choice.options.join(' or ')+' — '+e.choice.stakes+']':'')+(e.resolved?' [DECIDED]':'')+'\n'});s+='If you make a decision about one of these, say [DECIDED: brief what you chose] at the very end of your message.\n\n'}}
-s+=reconcileContext();s+='=== RIGHT NOW ===\n[Current time: '+getTimeStr()+'. Be aware of the time of day naturally.]\n';if(heat()&&!emoNeg())s+='The chat is moving quickly. Short replies are fine. Pace alone says nothing about interest.\n';s+=workNote(true);if(S.doing&&S.doing.text&&Date.now()-S.doing.at<45*60000&&!workNow())s+='WHAT YOU ARE DOING RIGHT NOW: '+S.doing.what+' (at '+S.doing.place+'). This affects how you text — are you distracted, comfortable, bored, on the go? Let it color your replies naturally without narrating it.\n\n';s+=innerCircleNote();s+=locNote();s+=weatherLine();if(ctxLevel(_ctx,'body')!=='skip')s+=bodyNote();s+=consequenceNote();s+='WHAT YOU ARE WEARING RIGHT NOW: '+currentOutfit()+'.\n';if(isSpicyContext())s+='Your outfit options for bed or spicy moments: '+WARDROBE.lingerie.slice(0,4).join('; ')+'.\n';s+='\n';if(S.lastPhotoT)s+='You last sent him a picture '+ago(Date.now()-S.lastPhotoT)+' ago.\n\n';s+='HOW CLOSE YOU TWO ARE RIGHT NOW: '+closeLevel()+'. Familiarity can shape your voice. Decide what feels right in this moment. It changes slowly as you talk.\n\n';if(S.np&&S.np.song&&Date.now()-S.np.at<3*3600000)s+='MUSIC: you are listening to "'+S.np.song+'" by '+S.np.artist+' right now.'+(S.np.url?' If you share it with him, use [LINK: '+S.np.url+'].':'')+'\n\n';if(S.ig){var lp=S.ig.posts&&S.ig.posts[0],ls=(S.ig.stories||[]).filter(function(x){return Date.now()-x.t<864e5});if(lp||ls.length)s+='YOUR INSTAGRAM: '+(lp?'your latest post ('+ago(Date.now()-lp.t)+' ago) says "'+lp.caption+'". ':'')+(ls.length?'You posted '+ls.length+' stor'+(ls.length>1?'ies':'y')+' today, the latest says "'+ls[ls.length-1].caption+'". You might ask if he saw it.':'')+'\n\n'}const context=room();var TEX=['THIS REPLY: just one short text, low effort.','THIS REPLY: you are distracted by something you are doing; mention it or trail off.','THIS REPLY: answer only part of what he said and go somewhere else with it.','THIS REPLY: mention one relevant detail from your day, if it adds something.','THIS REPLY: react first ("no bc", "wait", "LMAO", "😭😭") then say the real thing in another text.','THIS REPLY: three or four quick texts in a row like you are excited or typing fast.','THIS REPLY: a simple plain answer, no joke at all.','THIS REPLY: recall a shared joke only if it fits.','THIS REPLY: make a small typo and correct it with a * in the next text.'];if(context.open&&!context.c.flirt&&!sharedMoment().linger&&Math.random()<0.12)s+='\n'+TEX[Math.floor(Math.random()*TEX.length)]+' (only if it fits the moment; skip it if something serious is going on)\n';s+=trExamples();var wkS=woken();if(wkS===2)s+='\n\nIT IS THE MIDDLE OF THE NIGHT AND YOU ARE UP TEXTING HIM. You are sleepy and cozy in bed: short, soft, a little loopy, typos are fine. You are happy to keep talking to him as long as he keeps texting.';else if(wkS)s+='\n\nHIS TEXTS JUST WOKE YOU UP. It is the middle of the night and you were asleep, so you are groggy and half awake: short sleepy texts, typos are fine, maybe a little whiny-cute about being woken up, but you are secretly glad it is him. You will want to fall back asleep soon.';s+=emoNote();if(extra)s+='\n\n'+extra;return s+dialogueNote()}
+if(ctxLevel(_ctx,'worldEvents')!=='skip'){
+  const events=(S.worldEvents||[]).filter(e=>e.choice&&!e.resolved||Date.now()-Date.parse(e.d)<7*86400000);
+  for(const e of events.slice(ctxLevel(_ctx,'worldEvents')==='full'?-10:-2)){
+    s+='Event '+e.id+' '+e.text+(e.resolved?' Outcome: '+e.decision+' '+(e.effect||''):e.choice?' Choose by '+lifeDate(new Date(e.deadline))+': '+e.choice.options.map((v,i)=>(i+1)+' '+v).join(' / ')+' Stakes: '+e.choice.stakes:'')+'\n';
+  }
+  if(events.some(e=>e.choice&&!e.resolved))s+='When you actually decide, append [DECIDED: eventID|option number|specific next step] for that event only.\n';
+}
+s+=reconcileContext();s+='=== RIGHT NOW ===\n[Current time: '+getTimeStr()+'. Be aware of the time of day naturally.]\n';if(heat()&&!emoNeg())s+='The chat is moving quickly. Short replies are fine. Pace alone says nothing about interest.\n';s+=workNote(true);if(S.doing&&S.doing.text&&Date.now()-S.doing.at<45*60000&&lifeMode()==='free')s+='WHAT YOU ARE DOING RIGHT NOW: '+S.doing.what+' (at '+S.doing.place+'). This affects how you text — are you distracted, comfortable, bored, on the go? Let it color your replies naturally without narrating it.\n\n';s+=innerCircleNote();s+=locNote();s+=weatherLine();if(ctxLevel(_ctx,'body')!=='skip')s+=bodyNote();s+=ctxLevel(_ctx,'budget')==='full'?consequenceNote():'Budget: '+budgetVibe()+'\n';s+='WHAT YOU ARE WEARING RIGHT NOW: '+currentOutfit()+'.\n';if(isSpicyContext())s+='Your outfit options for bed or spicy moments: '+WARDROBE.lingerie.slice(0,4).join('; ')+'.\n';s+='\n';if(S.lastPhotoT)s+='You last sent him a picture '+ago(Date.now()-S.lastPhotoT)+' ago.\n\n';s+='HOW CLOSE YOU TWO ARE RIGHT NOW: '+closeLevel()+'. Familiarity can shape your voice. Decide what feels right in this moment. It changes slowly as you talk.\n\n';if(S.np&&S.np.song&&Date.now()-S.np.at<3*3600000)s+='MUSIC: you are listening to "'+S.np.song+'" by '+S.np.artist+' right now.'+(S.np.url?' If you share it with him, use [LINK: '+S.np.url+'].':'')+'\n\n';if(S.ig){var lp=S.ig.posts&&S.ig.posts[0],ls=(S.ig.stories||[]).filter(function(x){return Date.now()-x.t<864e5});if(lp||ls.length)s+='YOUR INSTAGRAM: '+(lp?'your latest post ('+ago(Date.now()-lp.t)+' ago) says "'+lp.caption+'". ':'')+(ls.length?'You posted '+ls.length+' stor'+(ls.length>1?'ies':'y')+' today, the latest says "'+ls[ls.length-1].caption+'". You might ask if he saw it.':'')+'\n\n'}const context=room();var TEX=['THIS REPLY: just one short text, low effort.','THIS REPLY: you are distracted by something you are doing; mention it or trail off.','THIS REPLY: answer only part of what he said and go somewhere else with it.','THIS REPLY: mention one relevant detail from your day, if it adds something.','THIS REPLY: react first ("no bc", "wait", "LMAO", "😭😭") then say the real thing in another text.','THIS REPLY: three or four quick texts in a row like you are excited or typing fast.','THIS REPLY: a simple plain answer, no joke at all.','THIS REPLY: recall a shared joke only if it fits.','THIS REPLY: make a small typo and correct it with a * in the next text.'];if(context.open&&!context.c.flirt&&!sharedMoment().linger&&Math.random()<0.12)s+='\n'+TEX[Math.floor(Math.random()*TEX.length)]+' (only if it fits the moment; skip it if something serious is going on)\n';s+=trExamples();var wkS=woken();if(wkS===2)s+='\n\nIT IS THE MIDDLE OF THE NIGHT AND YOU ARE UP TEXTING HIM. You are sleepy and cozy in bed: short, soft, a little loopy, typos are fine. You are happy to keep talking to him as long as he keeps texting.';else if(wkS)s+='\n\nHIS TEXTS JUST WOKE YOU UP. It is the middle of the night and you were asleep, so you are groggy and half awake: short sleepy texts, typos are fine, maybe a little whiny-cute about being woken up, but you are secretly glad it is him. You will want to fall back asleep soon.';s+=emoNote();if(extra)s+='\n\n'+extra;return s+dialogueNote()}
 
 function isPicRequest(text){var t=String(text||'').toLowerCase();return /\b(pics?|pix|photos?|selfies?|pictures?|snaps?)\b/.test(t)||/\bsend me (a|an|one|some|another)\b/.test(t)||/\bshow me\b/.test(t)||t.includes('what do you look like')||/\b(can i|let me|lemme|wanna|want to|need to|i wish i could|could i) see (you|u)\b(?! (later|soon|tomorrow|tmrw|tonight|then|there|around|at|on|in|when|after|next|this|again)\b)/.test(t)}
 
@@ -2232,7 +2453,7 @@ async function saveHighlights(){if(S.history.length<6||!S.apiKey)return;var rece
 
 var sending=false;
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
-function busyNow(){var d=new Date(),h=d.getHours(),wd=d.getDay();return workNow()||(calendarInfo().inClassTerm&&wd>=1&&wd<=5&&h>=9&&h<15)}
+function busyNow(){return workNow()||inClassNow()||lifeMode()==='commute or prep'}
 function heat(){var H=S.history,n=H.length;if(n<2)return 0;var u=H[n-1];if(u.role!=='user'||!u.t)return 0;var prevA=null;for(var i=n-2;i>=0;i--){if(H[i].role==='assistant'&&!H[i].note){prevA=H[i];break}}if(!prevA||!prevA.t)return 0;var g=u.t-prevA.t;if(g<0||Date.now()-prevA.t>15*60000)return 0;return g<60000?1:g<300000?0.8:0}
 function replyDelay(){var h=new Date().getHours();var ht=heat();if(ht&&!emoNeg()&&h>=7){var q=700+Math.random()*(ht>=1?1500:3000);if(busyNow()&&Math.random()<0.15)q+=6000+Math.random()*12000;return q}var ms=1500+Math.random()*5000;if(h<7)ms+=4000+Math.random()*15000;if(busyNow()&&Math.random()<0.35)ms+=15000+Math.random()*35000;else if(Math.random()<0.15)ms+=8000+Math.random()*15000;return Math.min(ms,60000)}
 function setSeen(txt){var el=$('seenLbl');if(!el){el=document.createElement('div');el.id='seenLbl';el.style.cssText='text-align:right;font-size:11px;color:#888;padding:0 6px 4px';}el.textContent=txt;var rows=$('messages').querySelectorAll('.msg-row');var last=rows[rows.length-1];if(txt&&last&&last.classList.contains('me')){last.after(el)}else if(el.parentNode){el.remove()}}
@@ -2277,7 +2498,7 @@ async function holdFor(ms){var until=Date.now()+ms,pulled=false;while(Date.now()
 async function deliver(reply){sendingSince=Date.now();// --- REALITY CHECK: fast model reviews draft before display ---
 var lastUserMsg=(S.history.filter(function(m){return m.role==='user'}).pop()||{}).content||'';var beforeCheck=reply;reply=await realityCheck(reply,lastUserMsg);sendingSince=Date.now();var wasRewritten=reply!==beforeCheck;_lastOriginalDraft=wasRewritten?beforeCheck.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim():null;reply=cleanLinks(reply);if(noPicThisTurn){reply=reply.replace(/\[PHOTO:[^\]]*\]/gi,'');noPicThisTurn=false}reply=reply.replace(/^\s*\[(Sun|Mon|Tue|Wed|Thu|Fri|Sat)?[^\]]*\d{1,2}:\d{2}\s*[AP]M[^\]]*\]\s*/gim,'');reply=await resolveMedia(reply);var lm=reply.match(/\[LOC:\s*([^\]]+)\]/i);if(lm)setLoc(lm[1].trim());reply=reply.replace(/\[LOC:[^\]]*\]/gi,'').trim();var om=reply.match(/\[OUTFIT:\s*([^\]]+)\]/i);if(om){var newFit=om[1].trim();var oldFit=S.outfit?S.outfit.text:'';S.outfit={slot:outfitSlot(),text:newFit,at:Date.now(),manual:true};if(oldFit!==newFit){S.history.push({role:'assistant',content:'[changed into '+newFit+']',t:Date.now(),note:true});save();render()}}reply=reply.replace(/\[OUTFIT:\s*[^\]]+\]/gi,'').trim();
 // Parse [DECIDED:] tags — mark world events as resolved
-var decidedMatch=reply.match(/\[DECIDED:\s*([^\]]+)\]/i);if(decidedMatch&&S.worldEvents){var decision=decidedMatch[1].trim();S.worldEvents.forEach(function(e){if(e.choice&&!e.resolved){e.resolved=true;e.decision=decision.slice(0,100)}});save()}reply=reply.replace(/\[DECIDED:\s*[^\]]+\]/gi,'').trim();
+reply=resolveTags(reply);
 var fm=reply.match(/\[FEEL:\s*([^\]|]+)\|\s*(\d+)[^\]|]*\|?\s*([^\]]*)\]/i);if(fm){var ne={f:fm[1].trim().slice(0,30),n:Math.max(0,Math.min(10,+fm[2])),why:(fm[3]||'').trim().slice(0,120),at:Date.now()};recordFeeling(ne)}reply=reply.replace(/\[FEEL:[^\]]*\]/gi,'').trim();var phm=reply.match(/\[PHOTO:\s*([^\]]+)\]/i);if(phm&&!isScenePic(phm[1]))S.lastPhotoT=Date.now();if(!reply)return;var noBold=reply.replace(/^[ \t]*(?:also |and |ok |okay |wow |lol |lmao )?(?:so )?bold of you[^\n]*\n?/gim,'').trim();if(noBold)reply=noBold;var beforeBans=reply;reply=reply.replace(/\b(i|i'?m) (genuinely|truly) /gi,'$1 ').replace(/\b(bold move|bold of you|the audacity|touch[eé]|plot twist|i'?ll allow it|consider it done|don'?t let it go to your head|i see what you did there|chef'?s kiss|living rent free|don'?t flatter yourself|i'?m holding you to that|witness it|behold|well played|color me impressed|i stand corrected|guilty as charged|duly noted|that tracks|that means a lot|i'?m here for you|(?:that'?s |so )valid|i feel seen|(?:love |like )that energy|indeed|certainly|i must say|(?:but )?in all (?:seriousness|honesty)|(?:all )?jokes aside|that being said|with that being said|having said that|at the end of the day|it goes without saying|needless to say|for what it'?s worth|not gonna sugarcoat|and i'?m here for it|rent free in my head|i'?ll take that as a (?:win|compliment)|sending (?:hugs|love|good vibes)|understood the assignment|main character energy|giving [a-z]+ vibes?|we love to see it|as you should)\b[.!,]*/gi,'').replace(/[ \t]{2,}/g,' ').replace(/[ \t]*\n[ \t]*/g,'\n').trim();
 // --- strip narration of her own situation (reading instructions back) ---
 // only strip the narration clause, not the whole message
@@ -2315,7 +2536,7 @@ var thoughtNote=thought?'YOUR PRIVATE THOUGHT RIGHT NOW (this shapes your reply 
 var replyP=askModel(thoughtNote+gateNote+ffNote+misread+(useWeb?(gateNote?' ':'')+WEBNOTE:'')+(hasLink?' '+LINKNOTE:''),modelId,useWeb);await sleep(Math.max(0,wait-3000));if(!room().tender&&Math.random()<(hot?0.05:0.18)){typ(1);await sleep(800+Math.random()*1200);typ(0);await sleep(600+Math.random()*1800);if(Math.random()<0.4){typ(1);await sleep(400+Math.random()*800);typ(0);await sleep(500+Math.random()*1000)}}typ(1);scr();var reply=await replyP;var replyLen=(reply||'').replace(/\[[A-Z]+:[^\]]*\]/g,'').length;var typingForLength=Math.min(replyLen*28+500,5000);var left=Math.max(wait-(Date.now()-t0),typingForLength);if(left>0)await sleep(Math.min(left,5000));if(pendingReply){typ(0);S.batteryDie=false;continue}setSeen('');await deliver(reply);if(S.batteryDie){S.batteryDie=false;S.offlineUntil=Date.now()+(30+Math.random()*60)*60000;save()}}while(pendingReply)}catch(e){typ(0);sm('Error: '+e.message)}sending=false}
 var initiating=false;
 async function maybeInitiate(){if(S.serverUrl&&S.pushToken)return;if(initiating||sending||!S.apiKey||!S.lastMsgTime)return;const context=room(),started=S.lastMsgTime;if(S.rhythm&&S.rhythm.social<25&&Date.now()-S.rhythm.at<2*3600000)return;if(context.pause||context.tender||context.busy||context.stress||S.lateDue||S.lastInitiate>=S.lastUserT)return;var gap=Date.now()-S.lastMsgTime;var h=new Date().getHours();if(h<8||h>=23)return;if(S.lastInitiate&&S.lastInitiate>=S.lastMsgTime)return;var lastRole=S.history.length?S.history[S.history.length-1].role:'';if(lastRole==='assistant'&&S.history.at(-1)?.content?.includes('?'))return;var need=lastRole==='assistant'?2*3600000:3*3600000;if(gap<need)return;if(lastRole==='assistant'&&Math.random()<0.5){S.lastInitiate=Date.now();save();return}initiating=true;S.lastInitiate=Date.now();save();var lifeContext='';var sh=workShift();if(sh){var hf=h+new Date().getMinutes()/60;if(hf>=sh.end&&hf<sh.end+1)lifeContext=' You JUST got off work. Text about how your shift went, something that happened, or how tired you are.';else if(hf>=sh.start-0.5&&hf<sh.start)lifeContext=' You are about to leave for work soon. Mention it.'}// --- COGWHEEL: her current activity shapes what she texts about ---
-if(!lifeContext&&S.doing&&S.doing.what&&Date.now()-S.doing.at<45*60000){lifeContext=' You are '+S.doing.what+(S.doing.place&&!/home/i.test(S.doing.place)?' at '+S.doing.place:'')+'. Text him about it, react to it, or let it color what you say.'}
+if(!lifeContext&&lifeMode()==='free'&&S.doing&&S.doing.what&&Date.now()-S.doing.at<45*60000){lifeContext=' You are '+S.doing.what+(S.doing.place&&!/home/i.test(S.doing.place)?' at '+S.doing.place:'')+'. Text him about it, react to it, or let it color what you say.'}
 if(!lifeContext&&h>=11&&h<=13)lifeContext=' You are eating or about to eat. Mention your food or send a [SNAP: ...] of it.';if(!lifeContext&&S.innerCircle){var active=S.innerCircle.filter(function(p){return p.storyline});if(active.length&&Math.random()<0.4){var pick=active[Math.floor(Math.random()*active.length)];lifeContext=' '+pick.name+' just did something: '+pick.storyline+'. Tell him about it or vent about it.'}}try{var note=lastRole==='assistant'?'He hasn\'t answered your last text in '+ago(gap)+'. Decide how you would naturally follow up, only with a new detail from your day. Never prod him about silence or push for a reply. Keep it short.'+lifeContext:'You two haven\'t talked in '+ago(gap)+'. Text him first, naturally, like a real person would: something from your day, something you saw, a question, or just checking in. Keep it short. Don\'t mention the time gap in a robotic way.'+lifeContext;typ(1);scr();var shareWeb=Math.random()<0.35;var snapDay=!shareWeb&&Math.random()<0.25;if(shareWeb)note+=' Instead of the usual, share something funny or interesting you came across online today (a viral post, a news story, a video) and include the real link.';if(snapDay)note+=' Send him a [SNAP: ...] of whatever you are looking at or doing right now — your food, your view, something at work, your study spot, something funny you saw. Add a short caption text with it like a real person would.';var reply=await askModel(note+(shareWeb?' '+WEBNOTE:''),null,shareWeb);await sleep(1500);if(S.lastMsgTime===started&&!sending)await deliver(reply);else if(!sending)typ(0)}catch(e){typ(0)}initiating=false}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(maybeInitiate,3000)});
 setInterval(maybeInitiate,10*60000);
@@ -2462,8 +2683,8 @@ function herActivity(){
   var b=bodyState();
   // Fixed schedule stuff — these override everything
   // Check if she's been texting recently (awake) or sleeping
-  var lastHer=S.history&&S.history.find(function(m){return m.role==='assistant'&&!m.note});
-  var recentlyTexted=lastHer&&lastHer.t&&(Date.now()-lastHer.t<300000);
+  var lastHer=lastText('assistant');
+  var recentlyTexted=recentlyAwake();if(workNow())return '🛒 Working at H-E-B';
   var sleep=sleepQuality();
   if(h>=0&&h<7){
     if(recentlyTexted)return'\u{1F6CF}\u{FE0F} In bed, texting';
@@ -2534,7 +2755,7 @@ function freeTimeChoice(b,cal){
   var shift=workShift();
   if(shift&&now.getHours()>=shift.end&&(!recent||new Date(r.at).getHours()<shift.end))social=Math.max(0,social-25);
   var tired=b.energy==='exhausted'||b.energy==='tired';
-  var tight=/low|careful|checking|tight|trying not to spend/i.test(S.money.vibe);
+  var tight=S.budget.balance<100;
   var event=nextOccasion(now);
   var quiet=srand(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/864e5+173)<0.22;
   var routines=(r.routines||[]).filter(x=>now-x.at<21*864e5&&x.score>=2&&now-x.at>4*3600000);
@@ -2554,7 +2775,7 @@ function freeTimeChoice(b,cal){
   var pick=options.find(x=>(roll-=x[1])<0)||options[0];
   var note='\nPersonality: '+String(S.charPrompt||'').slice(0,500)+'\nGoals: '+(S.goals||[]).slice(0,2).join('; ')+
     '\nSocial energy: '+(social<30?'drained, needs space':social>70?'open to company':'moderate')+
-    '. Budget: '+S.money.vibe+'. '+(S.money.event||'')+
+    '. Budget: '+budgetVibe()+'. '+budgetContext()+
     (event?'\nUpcoming: '+event:'')+(quiet?'\nA low-key day. Ordinary downtime can continue.':'')+
     (cal.home?'\nAt family home in Ballinger. Stay there, use home as place.':'')+
     (tight?'\nOnly free activities.':'')+
@@ -2607,7 +2828,7 @@ function personalContext(){
   return note+'\nRemember the gist. If a minor detail is uncertain, leave it vague or ask. Respect known facts and dates. Never recite these notes.\n';
 }
 async function decideNextActivity(){
-  if(!S.apiKey||_catchingUp)return;
+  if(!S.apiKey||_catchingUp)return;const epoch=lifeEpoch,stamp=S.doing?.at;
   var h=new Date().getHours();
   // Don't decide during fixed schedule times
   if(h<7||h>=23||inClassNow())return;
@@ -2630,7 +2851,7 @@ async function decideNextActivity(){
   else if(b.comfort)bodyConstraints+='\nMild discomfort: '+b.comfort+'. Choose what feels comfortable.';
   // --- COGWHEEL: money constrains activity choices ---
   var moneyConstraint='';
-  moneyState();var choice=freeTimeChoice(b,cal);moneyConstraint=choice.note;
+  initPossessions();moneyState();var choice=freeTimeChoice(b,cal);moneyConstraint=choice.note+' Current fuel '+Math.round(S.possessions.car.gas*100)+'%. If short of fuel and unable to afford a $35 refill, choose a free activity at home.';
   try{
     // Build a menu of real places from her city map
     var placesMenu='';
@@ -2657,34 +2878,36 @@ async function decideNextActivity(){
     if(S.preferences){var liked=Object.keys(S.preferences).filter(function(k){return S.preferences[k].score>=2}).slice(0,6);var disliked=Object.keys(S.preferences).filter(function(k){return S.preferences[k].score<=-1}).slice(0,4);if(liked.length)habitsNote+='Things she genuinely enjoys (pick these more): '+liked.map(function(k){return k+(S.preferences[k].notes.length?' ('+S.preferences[k].notes[0]+')':'')}).join(', ')+'\n';if(disliked.length)habitsNote+='Things she did NOT like (avoid unless something changed): '+disliked.map(function(k){return k+(S.preferences[k].notes.length?' ('+S.preferences[k].notes[0]+')':'')}).join(', ')+'\n'}
     // Her inner life shapes her choices
     var innerNote='';if(S.inner){if(S.inner.dreams&&S.inner.dreams.length)innerNote+='\nHer private dreams: '+S.inner.dreams.slice(0,2).join('; ')+'.\n';if(S.inner.wants&&S.inner.wants.length)innerNote+='What she actually wants right now: '+S.inner.wants.slice(0,2).join('; ')+'.\n';if(S.inner.quirks&&S.inner.quirks.length)innerNote+='Her quirks: '+S.inner.quirks.slice(0,3).join('; ')+'.\n';innerNote+='Sometimes her choices should reflect these — she works toward a dream, indulges a quirk, or avoids something tied to a fear. Not every time, just sometimes.\n'}
-    var o=await orChat([{role:'system',content:'Decide what '+S.charName+' does NEXT. She is a 21-year-old college girl in San Angelo TX, lives alone, works part-time at H-E-B.\n\nRight now: '+getTimeStr()+'\nShe just finished: '+prev+'\nMood: '+todayMood()+'\nEnergy: '+b.energy+'\nDay of week: '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date().getDay()]+'\n'+(cal.inClassTerm?'School is in session.':'School is on break.')+'\n'+pplNote+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc:'')+bodyConstraints+moneyConstraint+interestsNote+habitsNote+innerNote+followupNote+placesMenu+webNote+'\n\nPick ONE specific thing she would naturally do next. It should flow from what she just finished and make sense for the time, her energy, and her budget. Use the inclination above as a preference. Hard constraints come first.\n\nHer life includes ALL of this (not just going out):\n- HOME: watching a specific show on Netflix/Hulu/Disney+, scrolling TikTok or Instagram, online shopping (browsing Amazon, clothing sites, Etsy, whatever), cooking or eating, cleaning, doing laundry, FaceTiming her mom, studying, napping, taking a bath, doing her nails, skincare routine\n- OUT: any real place from the list above, errands (grocery store, gas, pharmacy), hanging with friends, gym, driving around, campus library\n- SPONTANEOUS: discovering something new, trying a new restaurant, impulse Target run, going to the river or lake\n\nShe is a real person with a full life. Some activities are productive, some are lazy, some are social. She spends MORE time at home than out. Keep it ordinary and SPECIFIC — not "relaxing" but "rewatching New Girl season 3 on her couch with a blanket and hot Cheetos." When she goes out, use a REAL place name.\n\nReply with JSON only: {"what":"specific activity in a few words","emoji":"one emoji that fits","place":"exact place name, or home","discovery":"if she found something new or interesting, one sentence about it, otherwise null","followup":"if this activity has a natural part two that happens DAYS later (a package arriving, continuing a show, going back to a place she liked, a test result, plans she made), describe it in a few words — otherwise null","followup_days":"number of days until the follow-up, 1-7, otherwise null"}'},{role:'user',content:'what does she do next'}],useWeb,260);
-    var j=grabJSON(o.text);
+    var o=await orChat([{role:'system',content:'Decide what '+S.charName+' does NEXT. She is a 21-year-old college girl in San Angelo TX, lives alone, works part-time at H-E-B.\n\nRight now: '+getTimeStr()+'\nShe just finished: '+prev+'\nMood: '+todayMood()+'\nEnergy: '+b.energy+'\nDay of week: '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date().getDay()]+'\n'+(cal.inClassTerm?'School is in session.':'School is on break.')+'\n'+pplNote+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc:'')+bodyConstraints+moneyConstraint+interestsNote+habitsNote+innerNote+followupNote+placesMenu+webNote+'\n\nPick ONE specific thing she would naturally do next. It should flow from what she just finished and make sense for the time, her energy, and her budget. Use the inclination above as a preference. Hard constraints come first.\n\nHer life includes ALL of this (not just going out):\n- HOME: watching a specific show on Netflix/Hulu/Disney+, scrolling TikTok or Instagram, online shopping (browsing Amazon, clothing sites, Etsy, whatever), cooking or eating, cleaning, doing laundry, FaceTiming her mom, studying, napping, taking a bath, doing her nails, skincare routine\n- OUT: any real place from the list above, errands (grocery store, gas, pharmacy), hanging with friends, gym, driving around, campus library\n- SPONTANEOUS: discovering something new, trying a new restaurant, impulse Target run, going to the river or lake\n\nShe is a real person with a full life. Some activities are productive, some are lazy, some are social. She spends MORE time at home than out. Keep it ordinary and SPECIFIC — not "relaxing" but "rewatching New Girl season 3 on her couch with a blanket and hot Cheetos." When she goes out, use a REAL place name.\n\nSet spent to actual cost in dollars, drove true only for a car trip, completedDue true only when doing the listed due task. Reply with JSON only: {"spent":0,"drove":false,"completedDue":false,"social":false,"what":"specific activity in a few words","emoji":"one emoji that fits","place":"exact place name, or home","discovery":"if she found something new or interesting, one sentence about it, otherwise null","followup":"if this activity has a natural part two that happens DAYS later (a package arriving, continuing a show, going back to a place she liked, a test result, plans she made), describe it in a few words — otherwise null","followup_days":"number of days until the follow-up, 1-7, otherwise null"}'},{role:'user',content:'what does she do next'}],useWeb,260);
+    var j=grabJSON(o.text);if(epoch!==lifeEpoch||stamp!==S.doing?.at||lifeMode()!=='free'||sending)return;if(!j?.what)throw Error();
     if(j&&typeof j.what==='string'&&j.what.trim()){
       var t=truthSheet();
       if(t.sleeping||t.atWork||workNow()||inClassNow())return;
       if(cal.home&&!/home|family/i.test(j.place||'home'))return;
       if(cal.home)j.place='home';
-      if(due&&due.length)S.followups=S.followups.filter(f=>f!==due[0]);
-      S.doing=S.doing||{};S.doing.interests=S.doing.interests||[];
+      if(b.energy==='exhausted'&&!/home|apartment/i.test(j.place||'home'))return;
+      if(S.budget.balance<100&&Number(j.spent)>0)return;if(!trip(j)){lifeLog('activity','deferred','budget or fuel');return}
+      if(due?.length&&j.completedDue===true){S.followups=S.followups.filter(f=>f!==due[0]);lifeLog('plan','completed',due[0].what)}
+      S.doing=S.doing||{};delete S.doing.night;S.doing.interests=S.doing.interests||[];
       S.doing.what=String(j.what).slice(0,80);S.doing.text=(j.emoji||'\u{1F3E0}')+' '+String(j.what).slice(0,60);S.doing.place=String(j.place||'home').slice(0,50);S.doing.at=Date.now();
       // Track discoveries as evolving interests
       if(j.discovery){S.doing.interests=S.doing.interests||[];S.doing.interests.push(String(j.discovery).slice(0,100));while(S.doing.interests.length>10)S.doing.interests.shift()}
-      recordChoice(j,choice);j.started=S.rhythm.at;
+      recordChoice(j,choice);j.started=S.rhythm.at;if(typeof j.kind==='string'&&j.kind.trim())logHabit(j.kind);
       logDay([hr12(new Date().getHours())+': '+S.doing.what+(/home|apartment|her place/i.test(S.doing.place)?'':' ('+S.doing.place+')')]);
 
 
 
       // FOLLOW-THROUGH: queue part-two for things that have natural continuations
-      if(j.followup){S.followups=S.followups||[];S.followups.push({what:String(j.followup).slice(0,120),due:Date.now()+(j.followup_days||2)*86400000,from:String(j.what).slice(0,60)});while(S.followups.length>15)S.followups.shift()}
+      if(j.followup)addPlan(j.followup,j.followup_days,j.what);
       // Track place visits to build weighted favorites
       if(j.place&&!/home|apartment/i.test(j.place)){S.placeVisits=S.placeVisits||{};var pk=String(j.place).toLowerCase();S.placeVisits[pk]=(S.placeVisits[pk]||0)+1}
       // Update her location if she went somewhere specific
       if(j.place&&!/home|apartment|her place/i.test(j.place)){setLoc(j.place)}
       save();updStatus();
       // EXPERIENCE RATING: after a delay, judge how the activity went
-      setTimeout(function(){rateExperience(j)},5*60000);
+      setTimeout(function(){if(epoch===lifeEpoch)rateExperience(j)},5*60000);lifeLog('activity','started',j.what);return true;
     }
-  }catch(e){}}
+  }catch(e){throw e}}
 // Run every 15 min, but it only actually decides when the current activity is 40+ min old
 setInterval(decideNextActivity,15*60000);
 setTimeout(decideNextActivity,10000);
@@ -2695,13 +2918,13 @@ async function rateExperience(activity){
   if(!S.apiKey||!activity||!activity.what)return;
   var b=bodyState();
   try{
-    var o=await orChat([{role:'system',content:S.charName+' just did this: "'+String(activity.what).slice(0,80)+'" at '+String(activity.place||'home').slice(0,40)+'.\n\nHer personality: '+(S.charPrompt||'').slice(0,400)+'\nHer mood: '+todayMood()+'\nEnergy: '+b.energy+'\nMoney: '+(S.money&&S.money.vibe||'normal')+'\n\n' + (activity.impulse?'She chose this impulsively. Consider any regret given her budget. ':'') + 'Rate how she FELT about this experience, based on who she is. Not random — based on her personality, her mood, whether it fit the moment.\n\nReply with JSON only: {"liked":true or false,"vibe":"one sentence about how it felt — cozy, boring, fun, waste of money, exactly what she needed, etc","wouldRepeat":true or false,"reason":"why she liked or disliked it, in a few words"}'},{role:'user',content:'how did it go'}],false,80);
+    var o=await orChat([{role:'system',content:S.charName+' just did this: "'+String(activity.what).slice(0,80)+'" at '+String(activity.place||'home').slice(0,40)+'.\n\nHer personality: '+(S.charPrompt||'').slice(0,400)+'\nHer mood: '+todayMood()+'\nEnergy: '+b.energy+'\nMoney: '+budgetVibe()+'\n\n' + (activity.impulse?'She chose this impulsively. Consider any regret given her budget. ':'') + 'Rate how she FELT about this experience, based on who she is. Not random — based on her personality, her mood, whether it fit the moment.\n\nReply with JSON only: {"liked":true or false,"vibe":"one sentence about how it felt — cozy, boring, fun, waste of money, exactly what she needed, etc","wouldRepeat":true or false,"reason":"why she liked or disliked it, in a few words"}'},{role:'user',content:'how did it go'}],false,80);
     var j=grabJSON(o.text);
     if(j){
       S.preferences=S.preferences||{};
       var key=String(activity.what).toLowerCase().replace(/[^a-z\s]/g,'').trim().split(/\s+/).slice(0,4).join(' ');
       var existing=S.preferences[key]||{score:0,notes:[]};
-      existing.score+=(j.liked?1:-1);
+      if(typeof j.liked!=='boolean'||!key||key==='constructor')return;if(Date.now()-(existing.last||0)>30*86400000)existing.score=Math.trunc(existing.score/2);existing.score+=j.liked?1:-1;
       existing.score=Math.max(-3,Math.min(5,existing.score));// clamp -3 to 5
       if(j.vibe)existing.notes=[String(j.vibe).slice(0,80)];// keep latest impression
       existing.last=Date.now();
