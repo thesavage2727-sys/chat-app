@@ -318,8 +318,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <option value="original">Body 0.7 · 32 steps · JPEG</option>
 </select>
 <button class="ref-btn" id="bothBtn" type="button" style="margin-top:8px">Face + Body LoRA</button>
+<button class="ref-btn" id="loraVeniceBtn" type="button" style="margin-top:8px;background:#2a1a2e;border-color:#a855f7;color:#a855f7">LoRA + Kontext NSFW Test</button>
 <p class="small">This test saves the URL on this device after success and leaves chat settings unchanged.</p>
-<p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly without Form07 or a swap. Keep the pose unchanged to compare both results.</p>
+<p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly without Form07 or a swap. LoRA + Kontext NSFW generates a clothed base with both LoRAs, then applies a spicy edit via Kontext. Uses the Appearance field for body description.</p>
 <div class="train-status" id="mergeStatus"></div>
 <style>
 #testPair{display:flex;gap:8px;align-items:start;margin-top:8px}
@@ -331,6 +332,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <figure><figcaption id="standardCaption">Test selfie</figcaption><img id="mergeTestImg" alt="Standard preview" style="display:none"></figure>
 <figure><figcaption>Face LoRA Only</figcaption><img id="faceOnlyImg" alt="Direct face LoRA preview" style="display:none"></figure>
 <figure><figcaption>Face + Body LoRA</figcaption><img id="bothImg" alt="Combined LoRA preview" style="display:none"></figure>
+<figure><figcaption>LoRA + Kontext NSFW</figcaption><img id="loraKontextImg" alt="LoRA Kontext preview" style="display:none"></figure>
 </div><div id="mergeDiagBox" style="display:flex;gap:10px;align-items:center;margin-top:8px"><img id="mergeFaceThumb" alt="Saved face" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none"><div id="mergeDiag" style="font-size:12px;opacity:.8;white-space:pre-line"></div></div>
 <button id="albumOpen" type="button" style="width:100%;margin-top:10px">★ Photo favorites &amp; ratings</button>
 <p style="color:#aaa;font-size:13px">Hold a test result or chat photo to rate it. On desktop, right-click. Reveal blurred photos first.</p>
@@ -3186,6 +3188,7 @@ gid('fillBodyTest').onclick=()=>{gid('mTestPose').value=fullBodyPreset};
 if(test)test.onclick=()=>runComparison(false);
 direct.onclick=()=>runComparison(true);
 gid('bothBtn').onclick=()=>runComparison('both');
+gid('loraVeniceBtn').onclick=()=>runLoraKontextTest();
 
 }
 const bodyTestKey='selfie.testBodyUrl';
@@ -3266,6 +3269,51 @@ function runComparison(only){
     }finally{test.disabled=false;direct.disabled=false;combined.disabled=field.disabled=mode.disabled=token.disabled=false}
   });
 
+}
+
+function runLoraKontextTest(){
+  return photoJobs.run('loraKontext','LoRA + Kontext NSFW test',async job=>{
+    const btn=gid('loraVeniceBtn'),status=gid('mergeStatus'),preview=gid('loraKontextImg');
+    btn.disabled=true;preview.style.display='none';preview.removeAttribute('src');
+    const st=m=>{if(status)status.textContent=m;status.style.display=m?'block':'none'};
+    try{
+      var faceModel=portraitModel();
+      var bodyModel=(gid('testBodyPath').value||'').trim()||S.loraBodyUrl||'';
+      if(!S.falKey||!faceModel){st('Save your fal.ai key and face LoRA URL first.');return}
+      if(!bodyModel){st('Paste a body LoRA URL in the test field or save one in settings.');return}
+      var plan=comparisonInputs();
+      var appear=S.charAppear||'';
+      // Step 1: Generate SFW base with both LoRAs + appearance description
+      st('Step 1/2: Generating base with face + body LoRAs...');
+      var loraPrompt=['Natural phone photo of one fully clothed adult ohwx woman, entire face visible, realistic skin texture, natural lighting',appear?appear.slice(0,400):'',plan.scene?.angle||plan.angle,plan.desc,'Wearing '+plan.clothes].filter(Boolean).join('. ');
+      var loraReq={prompt:loraPrompt,loras:[{path:faceModel,scale:1},{path:bodyModel,scale:0.65}],image_size:'portrait_4_3',num_inference_steps:40,guidance_scale:4.0,seed:FACE_SEED,enable_safety_checker:true,output_format:'png'};
+      var loraRes=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(loraReq)});
+      if(!loraRes.ok){var lt=await loraRes.text().catch(()=>'');throw Error('fal.ai HTTP '+loraRes.status+': '+lt.slice(0,200))}
+      var loraData=await loraRes.json();
+      if(loraData.has_nsfw_concepts&&loraData.has_nsfw_concepts[0])throw Error('fal.ai blocked the image');
+      var loraUrl=loraData.images&&loraData.images[0]&&loraData.images[0].url;
+      if(!loraUrl)throw Error('No image from fal.ai');
+      var baseImage=await toData(await(await job.fetch(loraUrl)).blob());
+      job.check();
+      // Step 2: Kontext NSFW edit with safety checker off
+      st('Step 2/2: Applying NSFW edit via Kontext...');
+      var kontextPrompt='Edit this photo: remove all clothing, she is now completely undressed. Keep the same woman, same face, same body, same pose, same background. Intimate boudoir bedroom setting, amateur iPhone photo, natural lighting, realistic skin texture with pores and imperfections, photorealistic.';
+      var kontextRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:baseImage,prompt:kontextPrompt,output_format:'jpeg',sync_mode:true,enable_safety_checker:false})});
+      if(!kontextRes.ok){var et=await kontextRes.text().catch(()=>'');throw Error('Kontext HTTP '+kontextRes.status+': '+et.slice(0,200))}
+      var kontextData=await kontextRes.json();
+      var kontextUrl=kontextData.images&&kontextData.images[0]&&kontextData.images[0].url;
+      if(!kontextUrl)throw Error('Kontext returned no image');
+      var du;
+      if(!kontextUrl.startsWith('data:'))du=await toData(await(await job.fetch(kontextUrl)).blob());
+      else du=kontextUrl;
+      job.check();
+      job.saving();preview.src=du;preview.style.display='block';job.done();
+      st('Ready · Face 1.0 + Body 0.65 → Kontext NSFW');
+    }catch(e){
+      const reason=job.reason||e.message||'Could not generate preview.';
+      job.error=reason;st(reason);
+    }finally{btn.disabled=false}
+  });
 }
 
 function buildUI(){
