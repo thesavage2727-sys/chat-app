@@ -709,7 +709,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='173';
+const APP_VERSION='174';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION&&!document.querySelector('#ratePhoto[open],#ratingShelf[open]')&&!['mergeTestImg','testImg','regularPreview'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth)){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -1310,8 +1310,8 @@ function ledger(day,amount,what,cat){
 }
 // Real numbers, checked Dec 2026: H-E-B cashiers make about $14 to $15 an hour and are paid weekly.
 // $650 is a budget studio near campus (they start around $600, the city average is about $775).
-// Class-season hours alone do not cover living by herself, so a student aid refund lands at the start of each semester, like most students.
-const WAGE=14.5,TAKE_HOME=0.91,AID=1000,BILLS={rent:650,utilities:100,phone:50,insurance:80};
+// No outside help on purpose: class-season hours barely cover living alone, so she struggles then and catches up in summer.
+const WAGE=14.5,TAKE_HOME=0.91,BILLS={rent:650,utilities:100,phone:50,insurance:80};
 function paidHours(d){const s=workShift(d);if(!s)return 0;const n=s.end-s.start;return n>=6?n-.5:n}
 function paycheck(thursday){
   let hours=0;
@@ -1325,7 +1325,7 @@ function moneyOutlook(){
   const b=S.budget,now=new Date(),used=recentSpending(7),key=todayKey()+b.balance+'|'+used;
   if(_outlook.key===key)return _outlook.v;
   const bills=Object.values(b.monthlyBills).reduce((a,v)=>a+v,0),d=new Date();d.setHours(12,0,0,0);
-  // Walk three rent days ahead, so summer money and the aid refund are not all spent in one month.
+  // Walk three rent days ahead, so summer money is not all spent in one month.
   let left=b.balance,days=0,toRent=0,first=null,weekly=Infinity;
   for(let rents=0;rents<3&&days<100;){
     d.setDate(d.getDate()+1);days++;
@@ -1355,10 +1355,6 @@ function budgetTick(){
       if(pay.net>0){b.lastCheckAmt=pay.net;ledger(day,pay.net,'H-E-B paycheck ('+pay.hours+' hours)','income');b.lastPay=+d}
       b.lastPayDay=day;
     }
-    // Aid refund: one week into each semester.
-    const aid=calendarInfo(d),before=new Date(d);before.setDate(before.getDate()-7);
-    const start=(aid.term==='fall semester'&&/summer/.test(calendarInfo(new Date(+before-864e5)).term)&&calendarInfo(before).term==='fall semester')||(aid.term==='spring semester'&&/winter/.test(calendarInfo(new Date(+before-864e5)).term)&&calendarInfo(before).term==='spring semester');
-    if(start&&b.lastAid!==day){ledger(day,AID,'student aid refund','income');b.lastAid=day}
     // Groceries every Sunday, less when money is short.
     if(d.getDay()===0&&(!b.lastGroceries||b.lastGroceries<day)){
       const cost=Math.min(Math.max(0,Math.floor(b.balance)),b.balance<120?28:42+Math.floor(srand(+d/864e5)*16));
