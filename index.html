@@ -2496,9 +2496,18 @@ try{
   baseImage=null;
 }
 
-// ── STEP 2: Apply spicy changes via Venice image editor ──
+// ── STEP 2: Face merge on clean Kontext output (before Venice edit) ──
+if(baseImage&&mg){
+  st('Step 2: Merging saved face onto clean body...');
+  try{
+    var mergedBase=await mergeFace(baseImage,true,job);
+    if(mergedBase)baseImage=mergedBase;
+  }catch(e){job.check()}
+}
+
+// ── STEP 3: Apply spicy changes via Venice image editor ──
 if(baseImage&&S.veniceKey){
-  st('Step 2: Applying scene via Venice editor...');
+  st('Step 3: Applying scene via Venice editor...');
   try{
     var base64Data=baseImage.split(',')[1];
     var editPrompt=[
@@ -2546,15 +2555,7 @@ if(baseImage&&S.veniceKey){
     var verifyImg=new Image();verifyImg.src=du;await verifyImg.decode();
     job.check();
 
-    // Face merge if enabled
-    if(mg){
-      st('Merging face...');
-      var merged=await mergeFace(du,false,job);
-      if(merged)du=merged;
-      else if(faceless)du=await cropTop(du,0.33);
-    }else if(faceless){
-      du=await cropTop(du,0.33);
-    }
+    if(faceless)du=await cropTop(du,0.33);
 
     job.saving();
     await storeChatPhoto(job,du);
@@ -2959,7 +2960,15 @@ if(!kontextUrl)throw Error('No Kontext image returned');
 var baseImage;
 if(!kontextUrl.startsWith('data:image/')){baseImage=await toData(await(await job.fetch(kontextUrl)).blob())}else{baseImage=kontextUrl}
 var testBase=new Image();testBase.src=baseImage;await testBase.decode();
-message('Step 2/3: Applying scene via Venice editor ('+pickedPose.id+')...');
+// Step 2: Face merge on the CLEAN Kontext output (clear face, easy for inswapper)
+if(mergeOn()){
+message('Step 2/3: Merging saved face onto clean body...');
+var merged=await mergeFace(baseImage,true,job);
+if(merged){baseImage=merged;message('Face merged.')}
+else{message('Face merge failed — continuing with Form07 face.')}
+}
+// Step 3: Venice uncensored edit on the face-swapped image
+message((mergeOn()?'Step 3/3':'Step 2/2')+': Applying scene via Venice editor ('+pickedPose.id+')...');
 var base64Data=baseImage.split(',')[1];
 var editPrompt=[pickedPose.p,S.charAppear?S.charAppear.slice(0,300):'',desc.slice(0,300),'amateur iPhone photo, natural lighting, intimate framing'].filter(Boolean).join(', ');
 var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen-edit-uncensored',prompt:editPrompt,image:base64Data,safe_mode:false})});
@@ -2968,12 +2977,7 @@ var du;
 var editCT=editRes.headers.get('content-type')||'';
 if(editCT.includes('image')){du=await toData(await editRes.blob())}else{var ed=await editRes.json();if(ed.images&&ed.images[0])du='data:image/png;base64,'+ed.images[0];else if(ed.image)du=ed.image.startsWith('data:')?ed.image:'data:image/png;base64,'+ed.image;else throw Error('No image in Venice response')}
 var verImg=new Image();verImg.src=du;await verImg.decode();
-if(mergeOn()){
-message('Step 3/3: Merging saved face...');
-var merged=await mergeFace(du,false,job);
-if(merged){du=merged;message('Done! Pose: '+pickedPose.id)}
-else{message('Face merge failed — showing without merge. Pose: '+pickedPose.id)}
-}else{message('Done (no face merge). Pose: '+pickedPose.id)}
+message('Done! Pose: '+pickedPose.id)
 job.saving();if(output){output.src=du;output.style.display='block'}job.done();
 }catch(e){message('Error: '+(job.reason||job.error||e.message))}
 }
