@@ -1853,8 +1853,11 @@ function herActivity(){
   var h=new Date().getHours(),cal=calendarInfo(),sh=workShift(),hf=h+new Date().getMinutes()/60;
   var b=bodyState();
   // Fixed schedule stuff — these override everything
-  if(h>=0&&h<7)return'\u{1F4A4} Sleeping';
-  if(h>=7&&h<8)return b.energy==='exhausted'?'\u{1F634} Oversleeping (barely slept)':'\u2615 Just woke up';
+  // If she just texted (last message <5 min ago), she's awake even at night
+  var lastHer=S.history&&S.history.find(function(m){return m.role==='assistant'&&!m.note});
+  var recentlyTexted=lastHer&&lastHer.t&&(Date.now()-lastHer.t<300000);
+  if(h>=0&&h<7){if(recentlyTexted)return'\u{1F6CF}\u{FE0F} In bed, texting';return'\u{1F4A4} Sleeping'}
+  if(h>=7&&h<8)return recentlyTexted?'\u{1F6CF}\u{FE0F} In bed, texting':b.energy==='exhausted'?'\u{1F634} Oversleeping (barely slept)':'\u2615 Just woke up';
   if(sh&&hf>=sh.start-0.5&&hf<sh.start)return'\u{1F45F} Getting ready for work';
   if(sh&&hf>=sh.start&&hf<sh.end){var mins=Math.round((hf-sh.start)*60);return mins<10?'\u{1F6D2} Clocking in at H-E-B':'\u{1F6D2} Working at H-E-B'}
   if(sh&&hf>=sh.end&&hf<sh.end+0.5)return'\u{1F3E0} Just got off work';
@@ -2526,6 +2529,7 @@ job.done();st('');return;
 }
 st('Replicate failed, falling back to Venice...');
 }catch(e){job.check();st('Replicate error: '+e.message+', trying Venice...')}
+}
 }
 
 // ── Venice text-to-image (last resort) ──
