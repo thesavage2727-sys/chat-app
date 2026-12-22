@@ -2533,8 +2533,9 @@ if(loraBase&&S.falKey){
   // LoRA path: generate a SFW clothed base using both face + body LoRAs
   st('Step 1: Building base with face + body LoRAs...');
   try{
-    var loraBasePrompt='raw photorealistic iPhone photo of ohwx woman, '+BODY_SFW+', face visible, looking at camera, '+sfwPosition+', wearing '+sfwOutfit+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,200)+', '+(scene?.angle||'')+', amateur iPhone photo, natural head size, realistic skin texture, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting, not anime';
-    var loraBaseRes=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:loraBasePrompt,loras:[{path:S.loraUrl,scale:1.0},{path:S.loraBodyUrl,scale:0.85}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'})});
+    var loraBasePrompt=['Natural phone photo of one fully clothed adult ohwx woman, entire face visible, realistic skin texture, natural lighting',sfwPosition,'Wearing '+sfwOutfit,S.charAppear?S.charAppear.slice(0,300):'',desc.slice(0,200),scene?.angle||''].filter(Boolean).join('. ');
+    var loraBaseRes=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:loraBasePrompt,loras:[{path:S.loraUrl,scale:1},{path:S.loraBodyUrl,scale:0.85}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'})});
+    if(!loraBaseRes.ok){st('LoRA base HTTP '+loraBaseRes.status+', falling back to Form07...');throw Error('skip')}
     var loraBaseData=await loraBaseRes.json();
     if(loraBaseData.images&&loraBaseData.images[0]&&loraBaseData.images[0].url&&!(loraBaseData.has_nsfw_concepts&&loraBaseData.has_nsfw_concepts[0])){
       var loraBaseBlob=await(await job.fetch(loraBaseData.images[0].url)).blob();
@@ -3309,24 +3310,32 @@ function runLoraVeniceTest(){
     btn.disabled=true;preview.style.display='none';preview.removeAttribute('src');
     const st=m=>{if(status)status.textContent=m;status.style.display=m?'block':'none'};
     try{
-      if(!S.falKey||!S.loraUrl){st('Save your fal.ai key and face LoRA URL first.');return}
-      if(!S.loraBodyUrl){st('Save a body LoRA URL in settings first.');return}
+      var faceModel=portraitModel();
+      var bodyModel=(gid('testBodyPath').value||'').trim()||S.loraBodyUrl||'';
+      if(!S.falKey||!faceModel){st('Save your fal.ai key and face LoRA URL first.');return}
+      if(!bodyModel){st('Paste a body LoRA URL in the test field or save one in settings.');return}
       if(!S.veniceKey){st('Save a Venice key first (needed for uncensored edit).');return}
-      const plan=comparisonInputs();
+      var plan=comparisonInputs();
       // Step 1: Generate SFW clothed base with both LoRAs
       st('Step 1/2: Generating clothed base with face + body LoRAs...');
-      var sfwOutfit=plan.clothes;
-      var loraPrompt='raw photorealistic iPhone photo of ohwx woman, '+BODY_SFW+', face visible, looking at camera, '+plan.desc+', wearing '+sfwOutfit+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+', amateur iPhone photo, natural head size, realistic skin texture, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting, not anime';
-      var baseImage=await falPhoto(FAL_GEN,{prompt:loraPrompt,loras:[{path:S.loraUrl,scale:1.0},{path:S.loraBodyUrl,scale:0.85}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'},job);
+      var loraPrompt=['Natural phone photo of one fully clothed adult ohwx woman, entire face visible, realistic skin texture, natural lighting',plan.scene?.angle||plan.angle,plan.desc,'Wearing '+plan.clothes].filter(Boolean).join('. ');
+      var loraReq={prompt:loraPrompt,loras:[{path:faceModel,scale:1},{path:bodyModel,scale:0.85}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'};
+      var loraRes=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(loraReq)});
+      if(!loraRes.ok){var lt=await loraRes.text().catch(()=>'');throw Error('fal.ai HTTP '+loraRes.status+': '+lt.slice(0,200))}
+      var loraData=await loraRes.json();
+      if(loraData.has_nsfw_concepts&&loraData.has_nsfw_concepts[0])throw Error('fal.ai blocked the image');
+      var loraUrl=loraData.images&&loraData.images[0]&&loraData.images[0].url;
+      if(!loraUrl)throw Error('No image from fal.ai');
+      var baseImage=await toData(await(await job.fetch(loraUrl)).blob());
       job.check();
-      // Step 2: Venice uncensored edit to make it spicy
+      // Step 2: Venice uncensored edit
       st('Step 2/2: Applying NSFW edit via Venice...');
       var base64Data=baseImage.split(',')[1];
       var spicyPoses=POSES_SPICY.filter(function(p){return p.t<=2});
       var pose=spicyPoses[Math.floor(Math.random()*spicyPoses.length)];
       var editPrompt=[pose.p,S.charAppear?S.charAppear.slice(0,300):'',plan.desc,'amateur iPhone photo, natural lighting, intimate framing'].filter(Boolean).join(', ');
       var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen-edit-uncensored',prompt:editPrompt,image:base64Data,safe_mode:false})});
-      if(!editRes.ok){var errTxt=await editRes.text().catch(()=>'');throw Error('Venice edit HTTP '+editRes.status+': '+errTxt.slice(0,120))}
+      if(!editRes.ok){var et=await editRes.text().catch(()=>'');throw Error('Venice HTTP '+editRes.status+': '+et.slice(0,200))}
       var du;
       var editCT=editRes.headers.get('content-type')||'';
       if(editCT.includes('image')){du=await toData(await editRes.blob())}
