@@ -5003,9 +5003,10 @@ function runNsfwTest(){
       if(!S.repKey||!S.loraUrl){st('Save your Replicate key and face LoRA URL first.');return}
       const poseInput=gid('nsfwPoseInput');
       const poseDesc=poseInput&&poseInput.value.trim()?poseInput.value.trim():'nude selfie, looking at camera';
-      const prompt='photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+poseDesc+', ohwx woman face, face in focus, natural lighting';
+      const bare=/\b(nude|naked|topless|no clothes|bare)\b/i.test(poseDesc)?', completely naked, no clothing, bare skin':'';
+      const prompt=poseDesc+bare+', photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', ohwx woman face, face in focus, natural lighting';
       st('Generating NSFW with Replicate flux-nsfw...');
-      var inp={prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.3,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:40,guidance_scale:3.5,megapixels:'1'};
+      var inp={prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.2,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:40,guidance_scale:3.5,seed:FACE_SEED,megapixels:'1'};
       var r=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'8625175575af3df665d665d2108a9e4e06cacf5c98295297502b52cc9c820b1c',input:inp})});
       if(!r.ok){var err=await r.text().catch(()=>'');throw Error('HTTP '+r.status+': '+err.slice(0,120))}
       var d=await r.json();
