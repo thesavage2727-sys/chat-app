@@ -318,9 +318,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <option value="original">Body 0.7 · 32 steps · JPEG</option>
 </select>
 <button class="ref-btn" id="bothBtn" type="button" style="margin-top:8px">Face + Body LoRA</button>
-<button class="ref-btn" id="repNsfwBtn" type="button" style="margin-top:8px;background:#2a1a2e;border-color:#a855f7;color:#a855f7">Replicate NSFW Test</button>
+<button class="ref-btn" id="repNsfwBtn" type="button" style="margin-top:8px;background:#2a1a2e;border-color:#a855f7;color:#a855f7">NSFW Pipeline Test</button>
 <p class="small">This test saves the URL on this device after success and leaves chat settings unchanged.</p>
-<p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly without Form07 or a swap. Replicate NSFW uses flux-nsfw on Replicate with your face LoRA + Appearance — fully uncensored, no face swap needed.</p>
+<p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly without Form07 or a swap. NSFW Pipeline Test runs the same 3-step chat pipeline: Form07 body → Easel face swap → Venice uncensored edit.</p>
 <div class="train-status" id="mergeStatus"></div>
 <style>
 #testPair{display:flex;gap:8px;align-items:start;margin-top:8px}
@@ -332,7 +332,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <figure><figcaption id="standardCaption">Test selfie</figcaption><img id="mergeTestImg" alt="Standard preview" style="display:none"></figure>
 <figure><figcaption>Face LoRA Only</figcaption><img id="faceOnlyImg" alt="Direct face LoRA preview" style="display:none"></figure>
 <figure><figcaption>Face + Body LoRA</figcaption><img id="bothImg" alt="Combined LoRA preview" style="display:none"></figure>
-<figure><figcaption>Replicate NSFW</figcaption><img id="repNsfwImg" alt="Replicate NSFW preview" style="display:none"></figure>
+<figure><figcaption>NSFW Pipeline</figcaption><img id="repNsfwImg" alt="NSFW pipeline preview" style="display:none"></figure>
 </div><div id="mergeDiagBox" style="display:flex;gap:10px;align-items:center;margin-top:8px"><img id="mergeFaceThumb" alt="Saved face" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none"><div id="mergeDiag" style="font-size:12px;opacity:.8;white-space:pre-line"></div></div>
 <button id="albumOpen" type="button" style="width:100%;margin-top:10px">★ Photo favorites &amp; ratings</button>
 <p style="color:#aaa;font-size:13px">Hold a test result or chat photo to rate it. On desktop, right-click. Reveal blurred photos first.</p>
@@ -3272,44 +3272,69 @@ function runComparison(only){
 }
 
 function runRepNsfwTest(){
-  return photoJobs.run('repNsfw','Replicate NSFW test',async job=>{
+  return photoJobs.run('repNsfw','NSFW pipeline test',async job=>{
     const btn=gid('repNsfwBtn'),status=gid('mergeStatus'),preview=gid('repNsfwImg');
     btn.disabled=true;preview.style.display='none';preview.removeAttribute('src');
     const st=m=>{if(status)status.textContent=m;status.style.display=m?'block':'none'};
     try{
+      if(!S.falKey){st('Save a fal.ai key first.');return}
       if(!S.veniceKey){st('Save a Venice key first.');return}
-      if(!S.repKey){st('Save a Replicate key first.');return}
-      if(!S.loraUrl){st('Save a face LoRA URL first.');return}
+      var savedFace=localStorage.getItem('merge_face');
       var plan=comparisonInputs();
-      var appear=S.charAppear||'';
-      // Step 1: Venice lustify generates the NSFW body (fast, uncensored)
-      st('Step 1/2: Generating body via Venice lustify...');
-      var bodyPrompt='nsfw, nude, photo of one woman, face visible, looking at camera, head fully in frame, beautiful face with clear features, eye contact, massively oversized extremely heavy natural breasts on a tiny petite frame, disproportionately huge round chest, each breast larger than her head, narrow waist, flat stomach, slim hips, small shoulders, petite body with enormous bust, warm golden tan skin with freckles, '+(appear?appear.slice(0,400)+', ':'')+plan.desc+', amateur iPhone selfie, close-up portrait, face and upper body, natural lighting, slightly blurry phone camera, imperfect framing, realistic skin texture, photorealistic';
-      var veniceBody={model:S.imgModel||'lustify-sdxl',prompt:bodyPrompt,seed:FACE_SEED,height:1024,width:768};
-      var vr=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify(veniceBody)});
-      var vd=await vr.json();
-      if(!(vd.images&&vd.images[0]))throw Error('Venice returned no image: '+JSON.stringify(vd).slice(0,140));
-      var veniceImage='data:image/jpeg;base64,'+vd.images[0];
+      var scene=photoScene(plan.desc);
+      var sfwOutfit=plan.clothes;
+      if(WARDROBE.lingerie&&WARDROBE.lingerie.includes(sfwOutfit))sfwOutfit='casual shirt and jeans';
+      // Pick a spicy pose
+      var spicyPoses=POSES_SPICY.filter(function(p){return p.t<=2});
+      var pose=spicyPoses[Math.floor(Math.random()*spicyPoses.length)];
+      var sfwPosition=/sit|chair/i.test(pose.p)?'sitting on a chair':
+        /lying|lay|bed/i.test(pose.p)?'lying on a bed':
+        /kneel/i.test(pose.p)?'kneeling on the floor':
+        /lean|wall|door/i.test(pose.p)?'leaning against a doorway':
+        /shower|bath/i.test(pose.p)?'standing in a bathroom':
+        /mirror/i.test(pose.p)?'standing in front of a mirror taking a selfie':
+        'standing naturally';
+      // Step 1: Form07 Kontext — SFW body base from reference
+      st('Step 1/3: Building body from Form07...');
+      var kontextPrompt=['Edit the reference photo of the same adult woman.','Preserve her proportions, tan skin and freckles.','Keep her fully clothed, face visible.','Natural phone photograph.',scene?.angle||'',sfwPosition+'.','Fully dressed in '+sfwOutfit].filter(Boolean).join(' ');
+      var kontextRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:formViews[0],prompt:kontextPrompt,output_format:'jpeg',sync_mode:true,enable_safety_checker:false})});
+      if(!kontextRes.ok)throw Error('Kontext HTTP '+kontextRes.status);
+      var kontextData=await kontextRes.json();
+      var kontextUrl=kontextData.images&&kontextData.images[0]&&kontextData.images[0].url;
+      if(!kontextUrl)throw Error('No Kontext image returned');
+      var baseImage;
+      if(!kontextUrl.startsWith('data:'))baseImage=await toData(await(await job.fetch(kontextUrl)).blob());
+      else baseImage=kontextUrl;
       job.check();
-      // Step 2: Replicate flux-nsfw img2img with face LoRA to stamp the trained face on
-      st('Step 2/2: Merging face LoRA via Replicate...');
-      var facePrompt='photo of ohwx woman, same body same pose same scene, face visible, looking at camera, ohwx woman face, realistic skin texture, photorealistic, not anime';
-      var r=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'8625175575af3df665d665d2108a9e4e06cacf5c98295297502b52cc9c820b1c',input:{prompt:facePrompt,image:veniceImage,prompt_strength:0.35,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:true,num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:28,guidance_scale:3.5}})});
-      if(!r.ok){var err=await r.text().catch(()=>'');throw Error('Replicate HTTP '+r.status+': '+err.slice(0,200))}
-      var d=await r.json();
-      var du=null;
-      if(d.output){
-        var outUrl=Array.isArray(d.output)?d.output[0]:(typeof d.output==='string'?d.output:null);
-        if(outUrl){st('Downloading...');du=await toData(await(await job.fetch(outUrl)).blob())}
+      // Step 2: Easel face swap (if saved face exists)
+      if(savedFace&&S.falKey){
+        st('Step 2/3: Swapping face via Easel...');
+        try{
+          var swapRes=await job.fetch('https://fal.run/easel-ai/advanced-face-swap',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({face_image_0:savedFace,gender_0:'female',target_image:baseImage,workflow_type:'target_hair',upscale:false})});
+          if(swapRes.ok){
+            var swapData=await swapRes.json();
+            var swapUrl=swapData.image&&(swapData.image.url||swapData.image);
+            if(swapUrl){
+              if(typeof swapUrl==='string'&&!swapUrl.startsWith('data:'))baseImage=await toData(await(await job.fetch(swapUrl)).blob());
+              else baseImage=typeof swapUrl==='string'?swapUrl:await toData(await(await job.fetch(swapUrl.url||swapUrl)).blob());
+            }
+          }
+        }catch(e){job.check();st('Face swap failed: '+e.message+', continuing...')}
       }
-      if(!du&&d.urls&&d.urls.get){
-        st('Merging face (polling)...');
-        du=await repPoll(d.urls.get,d.id,job);
-      }
-      if(!du)throw Error('No image returned from Replicate');
+      job.check();
+      // Step 3: Venice uncensored edit — make it NSFW
+      st('Step 3/3: Applying NSFW via Venice editor...');
+      var base64Data=baseImage.split(',')[1];
+      var editPrompt=[pose.p,S.charAppear?S.charAppear.slice(0,300):'',plan.desc,'amateur iPhone photo, natural lighting, intimate framing'].filter(Boolean).join(', ');
+      var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen-edit-uncensored',prompt:editPrompt,image:base64Data,safe_mode:false})});
+      if(!editRes.ok){var errTxt=await editRes.text().catch(()=>'');throw Error('Venice edit HTTP '+editRes.status+': '+errTxt.slice(0,200))}
+      var du;
+      var editCT=editRes.headers.get('content-type')||'';
+      if(editCT.includes('image')){du=await toData(await editRes.blob())}
+      else{var editData=await editRes.json();if(editData.images&&editData.images[0])du='data:image/png;base64,'+editData.images[0];else if(editData.image)du=editData.image.startsWith('data:')?editData.image:'data:image/png;base64,'+editData.image;else throw Error('No image in Venice response')}
       job.check();
       job.saving();preview.src=du;preview.style.display='block';job.done();
-      st('Ready · Venice body → Replicate face LoRA merge');
+      st('Ready · Form07 → face swap → Venice NSFW · pose: '+pose.id);
     }catch(e){
       const reason=job.reason||e.message||'Could not generate preview.';
       job.error=reason;st(reason);
