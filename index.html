@@ -2994,29 +2994,13 @@ async function igLooksReal(du){
 async function formImageIG(src){const im=new Image();im.src=src;await im.decode();if(im.width<200)throw Error('too small');return im}
 function igImage(scene,opts={}){
   return photoJobs.run('feed:'+scene,'Feed photo',async job=>{
-    const key='ig_'+Date.now();let good=null;
-    // Try LoRA selfie first if she should be in the shot
-    var selfie=opts.selfie;
-    var herInShot=selfie||/selfie|mirror|outfit|ootd|me|posing|standing|sitting|walking|her|girl/i.test(scene);
-    if(herInShot&&S.repKey&&S.loraUrl){
-      try{
-        var du=await repGenerate('raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', wearing '+currentOutfit()+', '+scene.slice(0,250)+', instagram post, natural light, ohwx woman face, '+(selfie?'looking at camera, ':'')+'not anime',job);
-        if(du)good=du;
-      }catch(e){job.check()}
-    }
-    // Venice fallback for scenery/food/no-person shots
-    for(let n=0;n<3&&!good&&S.veniceKey;n++){
-      let du=null;
-      try{
-        const r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'flux-2-max',prompt:'candid iPhone photo, no people, no hands, no lettering, '+scene.slice(0,260)+(opts.old||!S.weather?'':', '+S.weather.desc)+', natural light, slightly imperfect framing, real everyday place, unedited'})}),d=await r.json();
-        if(d.images?.[0])du='data:image/jpeg;base64,'+d.images[0];
-      }catch(e){job.check()}
-      if(!du)continue;
-      job.check();
-      try{await formImageIG(du)}catch(e){continue}
-      if(await igLooksReal(du)!==false)good=du;
-    }
-    if(!good)return null;
+    const model=S.loraUrl;
+    if(!S.repKey||!model?.trim())return null;
+    const selfie=opts.selfie;
+    const good=await repGenerate('raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', wearing '+currentOutfit()+', '+scene.slice(0,250)+', instagram post, natural light, ohwx woman face, '+(selfie?'looking at camera, ':'')+'not anime',job);
+    job.check();
+    if(!good||model!==S.loraUrl)return null;
+    const key='ig_'+Date.now();
     job.saving();if(!db)await openDB();await dbPut('images',key,good);job.done();return key;
   });
 }
@@ -3076,6 +3060,7 @@ async function igPlan(){
 }
 let igBusy=false;
 async function igBuild(){
+  if(!S.repKey||!S.loraUrl?.trim())return;
   if(!igReady()||lifeLocks.has("doing")||igBusy||!S.ig||document.hidden)return;
   igBusy=true;
   try{
@@ -3100,8 +3085,8 @@ async function igBuild(){
 }
 setTimeout(igBuild,60000);setInterval(igBuild,10*60000);
 if(S.ig)delete S.ig.planning;if(S.cashLog)transfers();
-async function igPublish(force){if(!igReady()||serious()||igBusy||igQueue().length)return;const epoch=lifeEpoch,sceneAtStart=scheduleAt().what;if(!S.apiKey)return;S.ig=S.ig||{posts:[],stories:[]};var now=Date.now(),hr=new Date().getHours();if(!force&&(hr<9||hr>=23))return;if(!force&&S.ig.lastCheck&&now-S.ig.lastCheck<3600000)return;S.ig.lastCheck=now;S.ig.stories=(S.ig.stories||[]).filter(function(s){return s.ok&&now-s.t<864e5});var lastPost=S.ig.posts.length?S.ig.posts[0].t:0,lastStory=S.ig.stories.length?S.ig.stories[S.ig.stories.length-1].t:0;var kind=null;if(force==='post'||(!force&&now-lastPost>36*3600000&&Math.random()<0.5))kind='post';else if(force==='story'||(!force&&S.ig.stories.length<3&&now-lastStory>3*3600000&&Math.random()<0.35))kind='story';if(!kind){save();return}
-var cal=calendarInfo();var doingNow=sceneAtStart;var moodNow=typeof todayMood==='function'?todayMood():'normal';try{var o=await orChat([{role:'system',content:'Decide what '+S.charName+' (21, English major, from Ballinger TX, cute comfy style) posts to her Instagram '+(kind==='post'?'feed':'story')+' right now. It is '+getTimeStr()+', '+cal.term+(cal.home?', visiting family in Ballinger for the holiday':'')+'. She is wearing '+currentOutfit()+'. Mood: '+moodNow+'. Currently: '+doingNow+'. '+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'. ':'')+(S.life&&S.life.items?'Her life lately: '+S.life.items.join('; ')+'. ':'')+'You may skip posting if the moment is private, busy or uninteresting. Return {"skip":true} in that case. IMPORTANT: Most of her posts are selfies or photos that include her — she looks great and likes showing off her outfits and life. For stories especially, selfies are most common (80%+). Only occasionally does she post scenery-only or food-only (maybe 20%). Her posts should match what she is ACTUALLY doing right now. Keep it wholesome and normal, nothing revealing. Reply with JSON only: {"scene":"what the photo shows — include her in it","selfie":true or false,"caption":"short lowercase caption, maybe an emoji"}'},{role:'user',content:'go'}],false,200);var j=grabJSON(o.text);if(epoch!==lifeEpoch||!igReady()||serious()||scheduleAt().what!==sceneAtStart||!j||j.skip||!j.scene){save();return}var k=await igImage(String(j.scene),{selfie:!!j.selfie});if(!k||epoch!==lifeEpoch||!igReady()||scheduleAt().what!==sceneAtStart){save();return}var item={ok:1,k:k,caption:String(j.caption||'').slice(0,150),t:Date.now(),likes:40+Math.floor(Math.random()*160)};if(kind==='post')S.ig.posts.unshift(item);else{S.ig.stories.push(item);
+async function igPublish(force){if(!S.repKey||!S.loraUrl?.trim())return;if(!igReady()||serious()||igBusy||igQueue().length)return;const epoch=lifeEpoch,sceneAtStart=scheduleAt().what;if(!S.apiKey)return;S.ig=S.ig||{posts:[],stories:[]};var now=Date.now(),hr=new Date().getHours();if(!force&&(hr<9||hr>=23))return;if(!force&&S.ig.lastCheck&&now-S.ig.lastCheck<3600000)return;S.ig.lastCheck=now;S.ig.stories=(S.ig.stories||[]).filter(function(s){return s.ok&&now-s.t<864e5});var lastPost=S.ig.posts.length?S.ig.posts[0].t:0,lastStory=S.ig.stories.length?S.ig.stories[S.ig.stories.length-1].t:0;var kind=null;if(force==='post'||(!force&&now-lastPost>36*3600000&&Math.random()<0.5))kind='post';else if(force==='story'||(!force&&S.ig.stories.length<3&&now-lastStory>3*3600000&&Math.random()<0.35))kind='story';if(!kind){save();return}
+var cal=calendarInfo();var doingNow=sceneAtStart;var moodNow=typeof todayMood==='function'?todayMood():'normal';try{var o=await orChat([{role:'system',content:'Decide what '+S.charName+' (21, English major, from Ballinger TX, cute comfy style) posts to her Instagram '+(kind==='post'?'feed':'story')+' right now. It is '+getTimeStr()+', '+cal.term+(cal.home?', visiting family in Ballinger for the holiday':'')+'. She is wearing '+currentOutfit()+'. Mood: '+moodNow+'. Currently: '+doingNow+'. '+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'. ':'')+(S.life&&S.life.items?'Her life lately: '+S.life.items.join('; ')+'. ':'')+'You may skip posting if the moment is private, busy or uninteresting. Return {"skip":true} in that case. Include her in every photo, either as a selfie or taken by someone else. Her posts should match what she is ACTUALLY doing right now. Keep it wholesome and normal, nothing revealing. Reply with JSON only: {"scene":"what the photo shows — include her in it","selfie":true or false,"caption":"short lowercase caption, maybe an emoji"}'},{role:'user',content:'go'}],false,200);var j=grabJSON(o.text);if(epoch!==lifeEpoch||!igReady()||serious()||scheduleAt().what!==sceneAtStart||!j||j.skip||!j.scene){save();return}var k=await igImage(String(j.scene),{selfie:!!j.selfie});if(!k||epoch!==lifeEpoch||!igReady()||scheduleAt().what!==sceneAtStart){save();return}var item={ok:1,k:k,caption:String(j.caption||'').slice(0,150),t:Date.now(),likes:40+Math.floor(Math.random()*160)};if(kind==='post')S.ig.posts.unshift(item);else{S.ig.stories.push(item);
 // Auto-categorize into highlights
 S.ig.hl=S.ig.hl||[];
 var hlCat=/school|class|study|campus|library|finals|homework|essay/i.test(j.scene)?'college':/work|heb|shift|coworker|clock|cashier/i.test(j.scene)?'work':/friend|mariana|nicole|hangout|party|girls/i.test(j.scene)?'friends':/food|eat|cook|coffee|restaurant|boba|lunch|dinner|snack/i.test(j.scene)?'food':/outfit|ootd|mirror|dress|wearing|clothes|fit/i.test(j.scene)?'fits':null;
