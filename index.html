@@ -2944,13 +2944,16 @@ var editCT=editRes.headers.get('content-type')||'';
 if(editCT.includes('image')){du=await toData(await editRes.blob())}else{var ed=await editRes.json();if(ed.images&&ed.images[0])du='data:image/png;base64,'+ed.images[0];else if(ed.image)du=ed.image.startsWith('data:')?ed.image:'data:image/png;base64,'+ed.image;else throw Error('No image in Venice response')}
 var verImg=new Image();verImg.src=du;await verImg.decode();
 var hasFace=!!localStorage.getItem('merge_face'),hasRep=!!S.repKey,canMerge=mergeOn();
-if(canMerge){
+message('[DEBUG] face='+hasFace+' repKey='+hasRep+' mergeOn='+canMerge);
+if(!canMerge){
+message('⚠ MERGE SKIPPED: '+(hasFace?'':'No saved face — go to Face section and save one. ')+(hasRep?'':'No Replicate key — save one in Settings.'));
+}else{
 message('Step 3/3: Merging saved face (uploading to Replicate)...');
 var mergeErr2=null;
 try{var merged=await mergeFace(du,false,job)}catch(me){mergeErr2=me;merged=null}
-if(merged){du=merged;message('Done! Face merged. Pose: '+pickedPose.id)}
-else{message('Merge failed: '+(mergeErr2?mergeErr2.message:(job.error||'mergeFace returned null — check repKey & proxy')))}
-}else{message('Skipped merge: '+(hasFace?'':'no saved face. ')+(hasRep?'':'no Replicate key.')+(hasFace&&hasRep?'mergeOn()=false':''))}
+if(merged){du=merged;message('✓ Face merged successfully. Pose: '+pickedPose.id)}
+else{message('⚠ MERGE FAILED: '+(mergeErr2?mergeErr2.message:(job.error||'mergeFace returned null')))}
+}
 job.saving();if(output){output.src=du;output.style.display='block'}job.done();
 }catch(e){message('Error: '+(job.reason||job.error||e.message))}
 }
