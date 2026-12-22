@@ -3236,7 +3236,7 @@ function igSpicyPhoto(){
     var moods=['shy and blushing','confident and bold','playful and teasing','sleepy and cozy','caught off guard, candid'];
     var angle=angles[Math.floor(Math.random()*angles.length)];
     var mood=moods[Math.floor(Math.random()*moods.length)];
-    var nsfwTag=pose.t>=3?'nude, naked, no clothing, ':pose.t>=2?'topless, bare breasts, ':'';
+    var nsfwTag=nudeTag(pose.p);
     var prompt=nsfwTag+'photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+pose.p+', '+angle+', '+mood+', ohwx woman face, face in focus, natural lighting';
     var du=await repGenerate(prompt,job,pose.t>=2?{noSeed:true,scale:1.3}:undefined);
     if(!du)return null;
@@ -3773,6 +3773,9 @@ function maybeVoiceNote(reply){if(!S.elKey||!S.elVoice)return reply;var h=new Da
 function friendForwardNote(){if(Math.random()>0.06)return '';var active=getInnerCircle().filter(function(p){return p.storyline&&/Mari|Nicole/.test(p.name)});if(!active.length)return '';var pick=active[Math.floor(Math.random()*active.length)];return '\nOptional: if it fits the conversation, you can forward something '+pick.name+' just texted you, like "omg look what '+pick.nick+' just sent me" followed by a quote of what she said (make it up based on her storyline: '+pick.storyline+'). Only do this if the moment feels natural, not forced.\n'}
 
 var BODY_DESC='petite adult build, slender arms and legs, narrow waist, full naturally low-set bust, rounded hips, warm golden tan with freckles on exposed arms, extremely large heavy natural breasts, oversized round chest, tiny waist, flat stomach, slim hips, small frame with disproportionately huge breasts';
+// Adult photos are nude by default. Clothing appears only when the description names it.
+var CLOTHING_WORDS=/\b(wearing|dressed|clothed|shirt|t-shirt|tee|top|tank|sweater|hoodie|jeans|shorts|skirt|dress|bra|panties|underwear|undies|thong|lingerie|bikini|swimsuit|bodysuit|robe|towel|apron|socks|stockings|fishnets?|heels|pajamas|leggings|jacket|outfit)\b/i;
+function nudeTag(text){return CLOTHING_WORDS.test(String(text||''))?'':'completely naked, no clothing, bare skin, '}
 var BODY_SFW='Petite adult build, slender arms and legs, narrow waist, full naturally low-set bust, rounded hips, warm golden tan with freckles on exposed arms';
 function buildLoras(){return [{path:S.loraUrl,scale:1.0}]}
 function isScenePic(desc){return !/\b(selfie|me|my face|myself|mirror|wearing|outfit|pose|posing|face|smile|smiling|hair|makeup|in bed|lying|laying|sitting|standing|holding up|cheesing|pout)\b/i.test(desc)&&/\b(food|plate|container|bowl|cup|drink|coffee|boba|pizza|burger|fries|chicken|tacos?|sushi|dessert|view|sunset|sky|car|street|store|shelf|cat|dog|pet|room|desk|table|book|screen|tv|parking|campus|class|work)\b/i.test(desc)}
@@ -3868,7 +3871,7 @@ job.photo.active=sceneActive;
 const regular=window.standardChatPhoto;
 if(isScenePic(desc))return generateSnap(desc,mi2,job);
 if(!sceneActive&&regular?.enabled())return regular(desc,mi2,job);
-desc=desc+', '+t.outfit+', '+(t.place==='home'?'at home':'at '+t.place);
+desc=desc+(sceneActive?'':', '+t.outfit)+', '+(t.place==='home'?'at home':'at '+t.place);
 var p=desc;if(S.charAppear){p=S.charAppear.slice(0,500)+', '+desc.slice(0,300)+', selfie, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting'}else{p='photo of person, '+desc.slice(0,500)+', selfie'}p=p.slice(0,1400);if(sceneActive&&S.veniceKey){var chatCtx=await recentPhotoContext(mi2);var sp=BODY_DESC+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+chatCtx+', setting matches: '+currentOutfit()+', amateur iPhone photo, faceless, cropped at the chin, head out of frame, no face visible, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting';if(S.madeFace!==false){var mf=MADE_FACE+', '+BODY_DESC+', '+desc.slice(0,300)+chatCtx+', setting matches: '+currentOutfit()+', amateur iPhone photo, face visible, natural head size, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting';return gpV(desc,mi2,mf.slice(0,1400),false,job)}return gpV(desc,mi2,sp.slice(0,1400),true,job)}
 
 if(S.repKey&&S.loraUrl){try{var chatState=await selfieDetails(mi2,desc);if(chatState)chatState=', '+chatState;var sceneInfo=photoScene(desc,mi2);var bodyTxt=', wearing '+(sceneInfo?sceneInfo.outfit:currentOutfit());var SELFIE_FRAMES=['arm\'s-length selfie, phone held out at arm\'s length, head, shoulders and upper body in frame','high-angle selfie, phone held slightly above her, looking up into the lens, head and shoulders in frame','casual selfie from a little further back, head to waist in frame','mirror selfie, phone in hand, waist up in frame'];var frame=/mirror/i.test(desc)?SELFIE_FRAMES[3]:SELFIE_FRAMES[Math.floor(Math.random()*3)];var pose=everydayPose(desc);var fp='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+frame+', looking directly into the camera lens, eye contact with the viewer, face fully visible, '+pose+desc.slice(0,300)+chatState+bodyTxt+(sceneInfo?', '+sceneInfo.angle:'')+', casual, ohwx woman face, not a close-up, natural head size, natural camera distance, realistic skin texture, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting, not anime, not illustration';var du=await repGenerate(fp,job);if(du){job.saving();photoRatings.tag(du,pose);await storeChatPhoto(job,du);job.done()}else{photoFailed(job,'Replicate generation failed')}}catch(e){job.check();photoFailed(job,e.message)}}else{return gpV(desc,mi2,p,false,job)}}
@@ -4607,8 +4610,8 @@ if(S._lastPoses.length>4)S._lastPoses.shift();
 // ── Primary path: LoRA text-to-image ──
 var mirrorHint=pickedPose?pickedPose.p:'selfie, looking at camera';
 var poseTier=pickedPose?pickedPose.t:1;
-var nsfwTag=poseTier>=3?'nude, naked, no clothing, ':poseTier>=2?'topless, bare breasts, ':'';
-var outfitTag=poseTier>=2?'':(',  wearing '+sfwOutfit);
+var nsfwTag=nudeTag(mirrorHint+' '+desc);
+var outfitTag='';
 var lp=nsfwTag+'photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', ohwx woman face, face in focus, looking at camera, head in frame, '+mirrorHint+', '+desc.slice(0,300)+outfitTag+', natural lighting';
 
 if(S.repKey){
@@ -5003,8 +5006,7 @@ function runNsfwTest(){
       if(!S.repKey||!S.loraUrl){st('Save your Replicate key and face LoRA URL first.');return}
       const poseInput=gid('nsfwPoseInput');
       const poseDesc=poseInput&&poseInput.value.trim()?poseInput.value.trim():'nude selfie, looking at camera';
-      const bare=/\b(nude|naked|topless|no clothes|bare)\b/i.test(poseDesc)?', completely naked, no clothing, bare skin':'';
-      const prompt=poseDesc+bare+', photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', ohwx woman face, face in focus, natural lighting';
+      const prompt=nudeTag(poseDesc)+poseDesc+', photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', ohwx woman face, face in focus, natural lighting';
       st('Generating NSFW with Replicate flux-nsfw...');
       var inp={prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.2,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:40,guidance_scale:3.5,seed:FACE_SEED,megapixels:'1'};
       var r=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'8625175575af3df665d665d2108a9e4e06cacf5c98295297502b52cc9c820b1c',input:inp})});
