@@ -317,7 +317,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <label><input type="checkbox" id="regularMerge" checked style="width:auto"> Merge saved face after generation (on by default)</label>
 <label><input type="checkbox" id="regularVenice" style="width:auto"> Venice multi-edit (experimental): Form07 image + saved face in one Venice call, no Replicate</label><label>Venice multi-edit model<select id="regularVeniceModel"><option value="firered-image-edit">firered-image-edit</option><option value="qwen-image-2-edit">qwen-image-2-edit</option><option value="seedream-v5-lite-edit">seedream-v5-lite-edit</option><option value="flux-2-max-edit">flux-2-max-edit</option></select></label><button type="button" id="regularTest" class="ref-btn">Test standard photo</button>
 <output id="regularReport" aria-live="polite" style="display:block;white-space:pre-line;margin-top:8px"></output>
-<img id="regularPreview" alt="Standard photo test" style="display:none;max-width:100%;border-radius:12px">
+<div id="regularFaceBox" style="display:none;gap:10px;align-items:center;margin:8px 0"><img id="regularFaceSent" alt="Face picture sent" style="width:96px;height:96px;object-fit:cover;border-radius:10px;flex:none"><span style="font-size:12px;opacity:.8">This is the saved face picture that was sent as the face. If it is not the face you want, replace it in Face Merge.</span></div><img id="regularPreview" alt="Standard photo test" style="display:none;max-width:100%;border-radius:12px">
 </details>
 </div>
 <label style="margin-top:14px;border-top:1px solid #333;padding-top:10px">Face LoRA URL</label><input type="text" id="mLoraUrl" autocomplete="off">
@@ -2817,10 +2817,15 @@ async function standardPhoto(desc,index,job){
       const outfit=scene?.outfit||currentOutfit();
       const outfitText=WARDROBE.lingerie.includes(outfit)?'casual shirt and jeans':outfit;
       var where='';try{var ts=truthSheet();if(ts&&ts.place)where=ts.place==='home'?'at home':'at '+ts.place}catch(e){}
-      const mPrompt=['Image 1 is the body reference: keep that adult woman\'s build, proportions, skin tone and freckles.','Image 2 is the face reference: give her the face from image 2 and keep its features and likeness.','Make one natural phone photo of this single woman, fully clothed, face clearly visible.',scene?.angle||angle,desc,'Fully dressed in '+outfitText+'.',where?'Setting: '+where+'.':''].filter(Boolean).join(' ');
+      const mPrompt=['Image 1 is the body reference. Its face is covered by a gray oval on purpose: keep that adult woman\'s build, proportions, skin tone, freckles and hair, and ignore the gray oval.','Image 2 shows her face: draw the face from image 2 on her, keeping its features and likeness exactly. Do not invent a different face.','Make one natural phone photo of this single woman, fully clothed, face clearly visible.',scene?.angle||angle,desc,'Fully dressed in '+outfitText+'.',where?'Setting: '+where+'.':''].filter(Boolean).join(' ');
       face='Saved face image sent as reference';shape='Form07 image via Venice multi-edit';provider='Venice multi-edit · '+((gid('regularVeniceModel')||{}).value||'firered-image-edit');
       phase='Generation';show('Generating via Venice multi-edit');
-      du=await veniceMulti([formViews[0],await down(faceRef,1024)],mPrompt,job);
+      /* Blank the reference face so the model cannot reuse it and has to take the face from image 2. */
+      const refIm=await formImage(formViews[0]),refC=formCanvas(refIm.width,refIm.height),refX=refC.getContext('2d');
+      refX.drawImage(refIm,0,0);refX.fillStyle='#808080';refX.beginPath();refX.ellipse(324,104,48,62,0,0,Math.PI*2);refX.fill();
+      const faceSent=await down(faceRef,1024);
+      try{gid('regularFaceSent').src=faceSent;gid('regularFaceBox').style.display='flex'}catch(e){}
+      du=await veniceMulti([refC.toDataURL('image/jpeg',.92),faceSent],mPrompt,job);
     }else if(useVeniceEdit){
       /* Venice image-edit path: send form07 body + scene prompt */
       const outfit=scene?.outfit||currentOutfit();
