@@ -2655,10 +2655,11 @@ function standardOptions(){
 var regular=standardOptions();
 
 function standardPrompt(desc,body,angle,scene){
-  var shape=body?'Petite adult build, slender arms and legs, narrow waist, full naturally low-set bust, rounded hips, warm golden tan with freckles on exposed arms.':BODY_SFW;
   var outfit=scene?.outfit||currentOutfit();if(WARDROBE.lingerie.includes(outfit))outfit='casual shirt and jeans';
-  return ['Natural fully clothed iPhone photo of ohwx woman','ohwx body proportions',shape,S.charAppear,
-    (scene?.angle||angle)+desc,'wearing '+outfit,'face visible, realistic fabric weave, natural skin texture, subtle phone sensor grain, true-to-life exposure, no beauty filter'].filter(Boolean).join(', ');
+  return ['raw photorealistic iPhone photo of ohwx woman, ohwx body proportions',BODY_SFW,
+    (S.charAppear?S.charAppear.slice(0,200):''),
+    (scene?.angle||angle),desc,'wearing '+outfit,
+    'face visible, looking at camera, natural lighting, amateur photo'].filter(Boolean).join(', ');
 }
 /* Venice image-edit helper: sends a reference image + prompt, returns a data URL.
    Used for clothed-only edits. */
