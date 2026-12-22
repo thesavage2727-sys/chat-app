@@ -306,8 +306,19 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <label style="display:none">Test method<select id="mergeMode"><option value="fixed">Photo · fixed reference</option><option value="wardrobe">Photo · wardrobe and pose</option><option value="venice">Form07 + Venice edit</option><option value="original">Original test</option></select></label><label style="display:none">Photo framing<select id="mergeFrame"><option value="auto">Mix · full body first</option><option value="full">Full body</option><option value="half">Waist up</option></select></label><p style="display:none">Fixed uses the original photo and outfit and ignores prompts. Wardrobe uses your prompt and her outfit, and may change proportions. Venice builds a consistent body from Form07, then applies your prompt via Venice uncensored editor. All three use your saved face and paid Replicate merge. Original keeps previous behavior.</p>
 <button type="button" id="fillBodyTest" style="background:none;border:0;color:#64b5ff;padding:10px 0;font-size:14px">Use full-body test pose</button>
 <button class="ref-btn" id="mFaceTest" type="button" style="margin-top:8px">Test selfie</button>
+<button class="ref-btn" id="faceOnlyBtn" type="button" style="margin-top:8px">Face LoRA Only</button>
+<p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly without Form07 or a swap. Keep the pose unchanged to compare both results.</p>
 <div class="train-status" id="mergeStatus"></div>
-<img id="mergeTestImg" style="display:none;width:100%;border-radius:12px;margin-top:8px"><div id="mergeDiagBox" style="display:flex;gap:10px;align-items:center;margin-top:8px"><img id="mergeFaceThumb" alt="Saved face" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none"><div id="mergeDiag" style="font-size:12px;opacity:.8;white-space:pre-line"></div></div>
+<style>
+#testPair{display:flex;gap:8px;align-items:start;margin-top:8px}
+#testPair figure{min-width:0;flex:1;margin:0;text-align:center;color:#ccc;font-size:13px}
+#testPair figure:has(img:not([src])){display:none}
+#testPair img{width:100%;border-radius:12px;margin-top:6px}
+</style>
+<div id="testPair">
+<figure><figcaption id="standardCaption">Test selfie</figcaption><img id="mergeTestImg" alt="Standard preview" style="display:none"></figure>
+<figure><figcaption>Face LoRA Only</figcaption><img id="faceOnlyImg" alt="Direct face LoRA preview" style="display:none"></figure>
+</div><div id="mergeDiagBox" style="display:flex;gap:10px;align-items:center;margin-top:8px"><img id="mergeFaceThumb" alt="Saved face" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none"><div id="mergeDiag" style="font-size:12px;opacity:.8;white-space:pre-line"></div></div>
 <button id="albumOpen" type="button" style="width:100%;margin-top:10px">★ Photo favorites &amp; ratings</button>
 <p style="color:#aaa;font-size:13px">Hold a test result or chat photo to rate it. On desktop, right-click. Reveal blurred photos first.</p>
 <details style="display:none">
@@ -381,7 +392,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 #photoLog{max-height:25dvh;overflow:auto;margin:8px 0}
 #photoLog div{border-top:1px solid #393941;padding:7px 0;white-space:pre-line}
 #photoBadge{position:fixed;right:12px;top:calc(65px + env(safe-area-inset-top));z-index:2147483645;background:#302146;font-size:13px;max-width:90vw}
-html.maskPhotos :is(.msg.them img,#mergeTestImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPostImg,#ctPhotos img,#ratingGrid img,#ratingPreview,#ratingReferenceImage):not(.photoShown){filter:blur(22px) brightness(.52)!important;clip-path:inset(0 round 12px);cursor:pointer}
+html.maskPhotos :is(.msg.them img,#mergeTestImg,#faceOnlyImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPostImg,#ctPhotos img,#ratingGrid img,#ratingPreview,#ratingReferenceImage):not(.photoShown){filter:blur(22px) brightness(.52)!important;clip-path:inset(0 round 12px);cursor:pointer}
 </style>
 <button type="button" hidden id="photoBadge" aria-haspopup="dialog"></button>
 <dialog id="photoDialog" aria-labelledby="photoTitle">
@@ -451,7 +462,7 @@ const photoJobs=(()=>{
   document.addEventListener('visibilitychange',()=>{if(document.hidden)hide()});
   window.addEventListener('pagehide',hide);
   document.addEventListener('click',e=>{
-    if(!mask.checked||!e.target.matches('.msg.them img,#mergeTestImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPostImg,#ctPhotos img,#ratingGrid img,#ratingPreview,#ratingReferenceImage')||e.target.classList.contains('photoShown'))return;
+    if(!mask.checked||!e.target.matches('.msg.them img,#mergeTestImg,#faceOnlyImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPostImg,#ctPhotos img,#ratingGrid img,#ratingPreview,#ratingReferenceImage')||e.target.classList.contains('photoShown'))return;
     e.preventDefault();e.stopImmediatePropagation();e.target.classList.add('photoShown');
   },true);
   new MutationObserver(records=>records.forEach(r=>r.target.classList.remove('photoShown')))
@@ -696,7 +707,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='166';
+const APP_VERSION='167';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION&&!document.querySelector('#ratePhoto[open],#ratingShelf[open]')&&!['mergeTestImg','testImg','regularPreview'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth)){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -2969,7 +2980,7 @@ async function standardPhoto(desc,index,job,ui){
     if(reference&&!S.falKey&&!S.veniceKey)throw Error('Save a fal.ai key or Venice key first.');
     if(!reference)throw Error('Save a face LoRA URL and fal.ai key first.');
     const fullTest=test&&desc===fullBodyPreset;
-    const angle=fullTest?'':everydayPose(desc),scene=fullTest?null:photoScene(desc,index);
+    const angle=ui?.plan?ui.plan.angle:fullTest?'':everydayPose(desc),scene=ui?.plan?ui.plan.scene:fullTest?null:photoScene(desc,index);
     const details=await selfieDetails(index,desc),fullDesc=details?desc+', '+details:desc;
     let request;
     let endpoint=FAL_GEN;
@@ -2978,7 +2989,7 @@ async function standardPhoto(desc,index,job,ui){
       if(model!==portraitModel())throw Error('Face model changed. Try again.');
       endpoint='fal-ai/flux-2/edit';
       const outfit=scene?.outfit||currentOutfit();
-      const clothes=fullTest?'a fitted navy crew-neck T-shirt, straight-leg jeans and sneakers':
+      const clothes=ui?.plan?ui.plan.clothes:fullTest?'a fitted navy crew-neck T-shirt, straight-leg jeans and sneakers':
         WARDROBE.lingerie.includes(outfit)?'casual shirt and jeans':outfit;
       phase='Portrait detail';
       const detail=await portraitDetail(portrait);
@@ -3076,7 +3087,7 @@ job.saving();
 localStorage.setItem('merge_face',du);mergeDiag();
 st('LoRA face saved for merging. Tap Test selfie.');
 job.done();
-var prev=gid('mergeTestImg');if(prev){prev.src=du;prev.style.display='block'}
+comparisonPlan=null;gid('standardCaption').textContent='Face portrait';gid('faceOnlyImg').removeAttribute('src');var prev=gid('mergeTestImg');if(prev){prev.src=du;prev.style.display='block'}
 
 }catch(e){st('Error: '+e.message)}
 });
@@ -3157,13 +3168,57 @@ message('Done! Pose: '+pickedPose.id)
 job.saving();if(output){output.src=du;output.style.display='block'}job.done();
 }catch(e){message('Error: '+(job.reason||job.error||e.message))}
 }
-// One test button. It runs the exact function that makes her regular selfies in chat, so what shows here is what she sends.
+const direct=gid('faceOnlyBtn');
 gid('fillBodyTest').onclick=()=>{gid('mTestPose').value=fullBodyPreset};
-if(test)test.onclick=()=>photoJobs.run('merge','Test selfie',job=>{
-var desc=gid('mTestPose').value.trim();
-if(!desc){var scenes=['smiling selfie at a coffee shop with a latte','selfie walking through a park','mirror selfie at home','selfie on the couch at home','selfie outside on campus','selfie in the kitchen','selfie in the car before driving'];desc=scenes[Math.floor(Math.random()*scenes.length)]}
-return standardPhoto(desc,undefined,job,{button:test,preview:gid('mergeTestImg'),status:gid('mergeStatus')});
-});
+if(test)test.onclick=()=>runComparison(false);
+direct.onclick=()=>runComparison(true);
+}
+let comparisonPlan=null;
+function comparisonInputs(){
+  const field=gid('mTestPose'),model=portraitModel();
+  let desc=field.value.trim();
+  if(!desc){var scenes=['smiling selfie at a coffee shop with a latte','selfie walking through a park','mirror selfie at home','selfie on the couch at home','selfie outside on campus','selfie in the kitchen','selfie in the car before driving'];desc=scenes[Math.floor(Math.random()*scenes.length)]}
+  field.value=desc;
+  if(comparisonPlan?.desc===desc&&comparisonPlan.model===model)return comparisonPlan;
+  for(const id of ['mergeTestImg','faceOnlyImg']){
+    const im=gid(id);im.style.display='none';im.removeAttribute('src');
+  }
+  const full=desc===fullBodyPreset;
+  const scene=full?null:photoScene(desc),angle=full?'':everydayPose(desc);
+  const outfit=scene?.outfit||currentOutfit();
+  const clothes=full?'a fitted navy crew-neck T-shirt, straight-leg jeans and sneakers':
+    WARDROBE.lingerie.includes(outfit)?'casual shirt and jeans':outfit;
+  return comparisonPlan={desc,model,angle,scene,clothes};
+}
+function runComparison(only){
+  return photoJobs.run('merge',only?'Face LoRA Only':'Test selfie',async job=>{
+    const test=gid('mFaceTest'),direct=gid('faceOnlyBtn'),status=gid('mergeStatus');
+    const peer=only?test:direct;
+    peer.disabled=true;
+    try{
+      if(only&&(!S.falKey||!portraitModel())){st('Save your fal.ai key and face LoRA URL first.');return}
+      const plan=comparisonInputs();
+      gid('standardCaption').textContent='Test selfie';
+      if(!only)return await standardPhoto(plan.desc,undefined,job,{button:test,preview:gid('mergeTestImg'),status,plan});
+      direct.disabled=true;
+      const preview=gid('faceOnlyImg');
+      preview.style.display='none';preview.removeAttribute('src');
+      st('Generating with the face LoRA only…');
+      const prompt=['Natural phone photo of one fully clothed adult ohwx woman, entire face visible, realistic skin texture, natural lighting',
+        plan.scene?.angle||plan.angle,plan.desc,'Wearing '+plan.clothes].filter(Boolean).join('. ');
+      const src=await falPhoto(FAL_GEN,{prompt,loras:[{path:plan.model,scale:1}],
+        image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,
+        enable_safety_checker:true,output_format:'jpeg'},job);
+      await formImage(src);job.check();
+      if(plan.model!==portraitModel())throw Error('Face model changed. Try again.');
+      job.saving();preview.src=src;preview.style.display='block';job.done();
+      st('Ready · Face LoRA only');
+    }catch(e){
+      const reason=job.reason||(/^(HTTP |Provider declined|Face model changed|No image returned)/.test(e.message)?e.message:'Could not generate or load the preview.');
+      job.error=reason;st(reason);
+    }finally{test.disabled=false;direct.disabled=false}
+  });
+
 }
 
 function buildUI(){
@@ -3198,7 +3253,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #scoreList button[aria-pressed=true]{background:#007aff;color:white}
 #ratingShelf p,#ratePhoto p{font-size:13px;line-height:1.45;color:#c7c7cc}
 #ratingShelf output,#ratePhoto output{display:block;font-size:14px;margin:10px 0}
-:is(#mergeTestImg,#regularPreview,#testImg,.msg.them img){-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+:is(#mergeTestImg,#faceOnlyImg,#regularPreview,#testImg,.msg.them img){-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 #ratePhoto .comparePair{display:flex;gap:10px;margin:8px 0}
 .comparePair figure{flex:1;min-width:0;margin:0;text-align:center;font-size:12px;color:#aaa}
 #ratePhoto .comparePair img{width:100%;height:clamp(130px,28dvh,275px);object-fit:contain;background:#101012;border-radius:12px}
@@ -3234,7 +3289,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script>
 const photoRatings=(()=>{
  const id=x=>document.getElementById(x),shelf=id('ratingShelf'),sheet=id('ratePhoto'),grid=id('ratingGrid');
- const ratings=['Bad','Okay','Good','Amazing'],weights=[-2,0,1,3],selector='#mergeTestImg,#regularPreview,#testImg,.msg.them img';
+ const ratings=['Bad','Okay','Good','Amazing'],weights=[-2,0,1,3],selector='#mergeTestImg,#faceOnlyImg,#regularPreview,#testImg,.msg.them img';
  const info=new Map(),scores=new Map();
  let current,opening,version=0,busy=false;
  function database(){
@@ -3449,7 +3504,7 @@ const photoRatings=(()=>{
  }
  function show(img){
    cancel();suppress=Date.now()+800;
-   start(img.src,({mergeTestImg:'Merge test',regularPreview:'Standard photo',testImg:'Portrait test'})[img.id]||'Chat image')
+   start(img.src,({mergeTestImg:'Merge test',faceOnlyImg:'Face LoRA Only',regularPreview:'Standard photo',testImg:'Portrait test'})[img.id]||'Chat image')
  }
  document.addEventListener('pointerdown',e=>{
    cancel();const img=target(e);if(!img||!e.isPrimary||e.button!==0)return;
