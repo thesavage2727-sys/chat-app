@@ -297,6 +297,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <button class="ref-btn" type="button" id="photoOpen" style="margin-bottom:12px">Photo activity &amp; privacy</button>
 <div id="mergeBox">
 <button class="ref-btn" id="mGenFace" type="button">Generate face from LoRA model</button>
+<p class="small">Standard selfies use a Form07 body edit and a separate portrait from your saved face LoRA. The first selfie generates that portrait on fal.ai and caches it on this device. Face placement and editing are paid requests. Generate a new portrait above to replace it.</p>
+<div id="trainedPreview" hidden><img id="trainedThumb" alt="Face LoRA portrait" style="width:68px;border-radius:12px;vertical-align:middle"> Selfie face reference</div>
 <input type="file" id="mFaceFile" accept="image/*" style="display:none">
 <button class="ref-btn" id="mFaceBtn" type="button" style="margin-top:8px;opacity:0.6;font-size:12px">Or upload a photo instead</button>
 <label style="margin-top:8px;display:block;font-size:13px;opacity:0.7">Test pose (optional)</label>
@@ -693,7 +695,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='162';
+const APP_VERSION='163';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION&&!document.querySelector('#ratePhoto[open],#ratingShelf[open]')&&!['mergeTestImg','testImg','regularPreview'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth)){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -2821,9 +2823,7 @@ async function falPhoto(endpoint,request,job){
   if(!file.ok)throw Error('HTTP '+file.status);
   return await toData(await file.blob());
 }
-/* ── Form07 body + trained face ──
-   1. find the head in the Form07 photo  2. zoom in on it  3. the trained face model repaints only the head  4. paste it back.
-   Everything outside the head keeps its original pixels, so the body stays Form07. */
+// Detect the head to check for a missed face swap, independently of the provider's success status.
 async function falJSON(endpoint,request,job){
   var r=await job.fetch('https://fal.run/'+endpoint,{method:'POST',headers:{Authorization:'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(request)});
   if(!r.ok)throw Error('HTTP '+r.status);
@@ -2856,25 +2856,68 @@ async function findHead(src,im,job){
     return x1>=0&&good(b)?b:null;
   }catch(e){job.check();console.warn('head finder 2',e);return null}
 }
-async function trainedHead(src,look,job){
-  var im=await formImage(src),W=im.width,H=im.height,b=await findHead(src,im,job);
-  if(!b)throw Error('Could not find the head');
-  var side=Math.round(Math.min(W,H,Math.max(b.w,b.h)*2.2)),cx=b.x+b.w/2,cy=b.y+b.h/2;
-  var x=Math.round(Math.min(W-side,Math.max(0,cx-side/2))),y=Math.round(Math.min(H-side,Math.max(0,cy-side/2))),k=1024/side;
-  var crop=formCanvas(1024,1024);crop.getContext('2d').drawImage(im,x,y,side,side,0,0,1024,1024);
-  // Oval over face and hair, stopping just under the chin.
-  function oval(ctx,grow){ctx.beginPath();ctx.ellipse((cx-x)*k,(cy-y)*k+b.h*k*.03,b.w*k*.68*grow,b.h*k*.6*grow,0,0,Math.PI*2);ctx.fill()}
-  var mask=formCanvas(1024,1024),mc=mask.getContext('2d');mc.fillStyle='#000';mc.fillRect(0,0,1024,1024);mc.fillStyle='#fff';oval(mc,1);
-  var out=await falPhoto('fal-ai/flux-lora/inpainting',{image_url:crop.toDataURL('image/jpeg',.95),mask_url:mask.toDataURL('image/png'),
-    prompt:'natural iPhone photo of ohwx woman, head and shoulders, face clearly visible, '+look+', skin tone and lighting matching her neck and arms, realistic skin texture, no beauty filter',
-    loras:[{path:S.loraUrl,scale:1}],strength:.92,image_size:{width:1024,height:1024},num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'},job);
-  var head=await formImage(out);
-  // Soft edge without canvas filters (iPhone Safari does not support them): stack shrinking ovals.
-  var layer=formCanvas(1024,1024),lc=layer.getContext('2d'),edge=formCanvas(1024,1024),ec=edge.getContext('2d');
-  ec.fillStyle='rgba(0,0,0,.16)';for(var g=0;g<24;g++)oval(ec,1-g*.006);
-  lc.drawImage(head,0,0,1024,1024);lc.globalCompositeOperation='destination-in';lc.drawImage(edge,0,0);
-  var c=formCanvas(W,H),ctx=c.getContext('2d');ctx.drawImage(im,0,0);ctx.drawImage(layer,x,y,side,side);
-  return c.toDataURL('image/jpeg',.94);
+const portraitSlot='selfie-trained-portrait-v1';
+let portraitMemory=null;
+function portraitModel(){return String(S.loraUrl||'').trim()}
+function showPortrait(entry){
+  const box=gid('trainedPreview'),thumb=gid('trainedThumb');
+  box.hidden=!entry||entry.model!==portraitModel();
+  if(box.hidden)thumb.removeAttribute('src');else thumb.src=entry.src;
+}
+async function readPortrait(model){
+  let entry=portraitMemory;
+  if(!entry&&db)try{entry=await dbGet('images',portraitSlot)}catch{}
+  if(entry?.model!==model||!entry.src?.startsWith('data:image/'))return null;
+  try{await formImage(entry.src);return entry}catch{return null}
+}
+async function facePortrait(model,job,refresh=false){
+  const cached=!refresh&&await readPortrait(model);
+  job.check();
+  if(cached){showPortrait(cached);return cached.src}
+  showPortrait(null);
+  const src=await falPhoto(FAL_GEN,{
+    prompt:'Natural photo of ohwx woman, one adult, front facing headshot, centered unobstructed face, neutral expression, soft even lighting, plain background, crew neck shirt',
+    loras:[{path:model,scale:1}],image_size:'square_hd',num_inference_steps:32,
+    guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'
+  },job);
+  await formImage(src);job.check();
+  if(model!==portraitModel())throw Error('Face model changed. Try again.');
+  const entry={model,src};
+  portraitMemory=entry;
+  if(db)try{await dbPut('images',portraitSlot,entry)}catch{}
+  showPortrait(entry);return src;
+}
+async function placePortrait(base,portrait,job){
+  const data=await falJSON('easel-ai/advanced-face-swap',{
+    face_image_0:portrait,gender_0:'female',target_image:base,workflow_type:'target_hair',upscale:false
+  },job);
+  if(data.has_nsfw_concepts?.[0])throw Error('Provider declined this image.');
+  const url=typeof data.image==='string'?data.image:data.image?.url||data.images?.[0]?.url;
+  if(!url)throw Error('No merged image returned.');
+  if(url.startsWith('data:image/'))return url;
+  const r=await job.fetch(url);
+  if(!r.ok)throw Error('HTTP '+r.status);
+  return toData(await r.blob());
+}
+async function checkPlacement(base,result,job){
+  if(!result||result===base)throw Error('Face unchanged. No selfie saved.');
+  const before=await formImage(base),after=await formImage(result);
+  const box=await findHead(base,before,job);
+  if(!box)throw Error('No head located. Try a front-facing selfie.');
+  const {x,y,w,h}=box;
+  if(![x,y,w,h].every(Number.isFinite)||x+w*.25<0||y+h*.25<0||
+     x+w*.75>before.width||y+h*.8>before.height)throw Error('No head located. Try a front-facing selfie.');
+  function sample(im){
+    const ctx=formCanvas(48,48).getContext('2d');
+    const sx=im.width/before.width,sy=im.height/before.height;
+    ctx.drawImage(im,(x+w*.25)*sx,(y+h*.25)*sy,w*.5*sx,h*.55*sy,0,0,48,48);
+    return ctx.getImageData(0,0,48,48).data;
+  }
+  const a=sample(before),b=sample(after);
+  let sum=0;
+  for(let i=0;i<a.length;i++)if(i%4!==3)sum+=Math.abs(a[i]-b[i]);
+  // A pixel difference can reject a no-op. It cannot authenticate a likeness.
+  if(sum/(48*48*3)<6)throw Error('Face unchanged. No selfie saved.');
 }
 async function standardPhoto(desc,index,job,ui){
   var test=index===undefined, origin=test?null:S.history[index], started=Date.now();
@@ -2887,22 +2930,26 @@ async function standardPhoto(desc,index,job,ui){
   report.dataset.run=run;
   function show(message){
     if(report.dataset.run!==run)return;
-    if(ui){ui.status.style.display='block';ui.status.textContent=message+(message==='Ready'?' · '+(merge==='Trained face on Form07'?'Form07 body + your trained face':merge==='Succeeded'?'Form07 body + your saved face':face==='Requested'?'trained face only, not Form07 body ('+merge.replace('Not placed · ','')+')':'face was not merged'):'')}
+    if(ui){ui.status.style.display='block';ui.status.textContent=message+(message==='Ready'?' · '+merge+' · Check likeness':'')}
     report.textContent=(test?'Test':'Chat')+' · '+message+' · '+((Date.now()-started)/1000).toFixed(1)+'s\nProvider: '+provider+'\nFace LoRA: '+face+'\nBody: '+shape+'\nFace merge: '+merge;
   }
   var phase='Setup';
   try{
-    const trained=!!(S.falKey&&S.loraUrl);
-    // Form07 is always the body. With a trained face model, that model repaints the head, so no face swap is needed.
+    const model=portraitModel(),trained=!!model;
+    if(trained&&!S.falKey)throw Error('Save the fal.ai key for your trained face first.');
     const reference=trained||regular.regularReference.checked;
-    if(trained){want=false;merge='Pending'}
+    if(!trained&&asked&&!want)throw Error('Save your face LoRA and fal.ai key, or a face and Replicate key.');
+    let portrait;
+    if(trained){
+      phase='Face portrait';merge='Pending';face='Face LoRA only';show('Preparing trained portrait');
+      portrait=await facePortrait(model,job);
+      job.check();
+    }
     var useVeniceEdit=reference&&!S.falKey&&S.veniceKey;
     if(reference&&!S.falKey&&!S.veniceKey)throw Error('Save a fal.ai key or Venice key first.');
-    if(!reference&&(!S.loraUrl||!S.falKey))throw Error('Save a face LoRA URL and fal.ai key first.');
+    if(!reference)throw Error('Save a face LoRA URL and fal.ai key first.');
     const angle=everydayPose(desc),scene=photoScene(desc,index);
     const details=await selfieDetails(index,desc),fullDesc=details?desc+', '+details:desc;
-    const trainedRequest=()=>({prompt:standardPrompt(fullDesc,body,angle,scene),loras:buildLoras(),image_size:'portrait_4_3',
-      num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'});
     let request;
     let endpoint=FAL_GEN;
     var du;
@@ -2920,10 +2967,7 @@ async function standardPhoto(desc,index,job,ui){
       const outfit=scene?.outfit||currentOutfit();
       const outfitText=WARDROBE.lingerie.includes(outfit)?'casual shirt and jeans':outfit;
       request={image_url:formViews[0],prompt:['Edit the reference photo of the same adult woman. Preserve her proportions, tan skin and freckles. Keep her fully clothed, face visible. Natural phone photograph.',scene?.angle||angle,fullDesc+'.','Fully dressed in '+(/hair|bun|braid|ponytail/i.test(details)?outfitText.replace(/,?\s*(?:and )?hair [^,]*/i,''):outfitText)].filter(Boolean).join(' '),output_format:'jpeg',sync_mode:true};
-      face='Not used';shape='Form07 image requested';provider='fal.ai Kontext';
-    }else{
-      request=trainedRequest();
-      provider='fal.ai';face='Requested';shape=(body?'Form07 text':'Default text')+(request.loras.length>1?' + LoRA requested':'')+' · no image input';
+      face=trained?'LoRA portrait':'Not used';shape='Form07 image requested';provider='fal.ai Kontext';
     }
     if(!useVeniceEdit){
     phase='Generation';show('Generating');
@@ -2933,24 +2977,16 @@ async function standardPhoto(desc,index,job,ui){
       var image=new Image();image.src=src;await image.decode();return image;
     }
     await verify(du);
-    if(trained){
-      phase='Trained face';merge='Running';face='Requested';show('Adding your trained face');
-      try{du=await trainedHead(du,(angle+' '+details).trim()||'relaxed smile',job);await verify(du);merge='Trained face on Form07'}
-      catch(headErr){
-        job.check();console.warn('trained head failed',headErr);
-        // Never show Form07's own face: use the trained model for the whole photo.
-        phase='Generation';show('Could not place the face. Using the trained model');
-        du=await falPhoto(FAL_GEN,trainedRequest(),job);await verify(du);
-        shape='Trained model';merge='Not placed · '+headErr.message;
-      }
-    }else if(want||useVeniceEdit){
-      phase='Merge';merge='Running';show('Merging');
-      var mergedDu=await mergeFaceRegular(du,true,job);
-      if(mergedDu){
-        try{await verify(mergedDu);du=mergedDu;merge='Succeeded'}
-        catch(badMerge){job.check();job.partial=true;merge='Failed · original kept'}
-      }else{job.partial=true;merge='Failed · original kept'}
-    }
+    if(trained||want){
+      phase='Face placement';merge='Running';show('Placing face on Form07');
+      const result=trained?await placePortrait(du,portrait,job):await mergeFaceRegular(du,true,job);
+      if(!result)throw Error('No merged image returned.');
+      phase='Face check';show('Checking for an unchanged face');
+      await checkPlacement(du,result,job);
+      job.check();
+      if(model!==portraitModel())throw Error('Face model changed. Try again.');
+      du=result;merge=trained?'Form07 + LoRA portrait applied':'Form07 + saved face applied';
+    }else merge='Reference only';
     job.saving();photoRatings.tag(du,angle);
     if(test){preview.src=du;preview.style.display='block';job.done();show('Ready');return}
     if(!origin||!S.history.includes(origin)){show('Message changed. Result discarded.');return}
@@ -2960,8 +2996,8 @@ async function standardPhoto(desc,index,job,ui){
   }catch(e){
     if(job.reason){show(job.reason);return}
     if(merge==='Running')merge='Failed';else if(merge==='Pending')merge='Skipped';
-    var msg=phase+': '+(phase==='Setup'||/^(HTTP \d+|Provider declined|No image returned|No merged image)/.test(e.message)?e.message:'Request failed or image invalid.');
-    show(msg);
+    var msg=phase+': '+(phase==='Setup'||/^(HTTP \d+|Provider declined|No image returned|No merged image|No head located|Face unchanged|Face model changed)/.test(e.message)?e.message:'Request failed or image invalid.');
+    job.error=msg;show(msg);
     if(!test&&origin&&S.history[index]===origin)photoFailed(job,msg);
   }finally{if(test)button.disabled=false}
 }
@@ -2970,7 +3006,7 @@ gid('regularTest').onclick=function(){
   return photoJobs.run('standard','Standard test',job=>standardPhoto(gid('mTestPose').value.trim()||'Standing, looking at the camera',undefined,job));
 };
 window.standardChatPhoto=standardPhoto;
-window.standardChatPhoto.enabled=()=>!!(S.falKey&&S.loraUrl)||regular.regularChat.checked||regular.regularReference.checked;
+window.standardChatPhoto.enabled=()=>!!portraitModel()||regular.regularChat.checked||regular.regularReference.checked;
 
 
 
@@ -2978,23 +3014,19 @@ window.standardChatPhoto.enabled=()=>!!(S.falKey&&S.loraUrl)||regular.regularCha
 function bindUI2(){
 var file=gid('mFaceFile'),btn=gid('mFaceBtn'),test=gid('mFaceTest');
 if(!file)return;
+  readPortrait(portraitModel()).then(showPortrait).catch(()=>{});
 var genFace=gid('mGenFace');
 if(genFace)genFace.onclick=()=>photoJobs.run('face','Face preview',async job=>{
 if(!S.falKey||!S.loraUrl){st('Need fal.ai key and LoRA URL first');return}
 st('Generating face from LoRA model...');
 try{
-var fp='raw photorealistic close-up portrait photo of ohwx woman, face clearly visible, looking at camera, neutral expression, good lighting, sharp focus, head and shoulders, plain background, not anime';
-var r=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:fp,loras:buildLoras(),image_size:'square_hd',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});
-var d=await r.json();
-if(d.images&&d.images[0]&&d.images[0].url){
-var bl=await (await job.fetch(d.images[0].url)).blob();
-var du=await toData(bl);
+var du=await facePortrait(portraitModel(),job,true);
 job.saving();
 localStorage.setItem('merge_face',du);mergeDiag();
 st('LoRA face saved for merging. Tap Test selfie.');
 job.done();
 var prev=gid('mergeTestImg');if(prev){prev.src=du;prev.style.display='block'}
-}else{st('Error: '+errText(d.detail||d).slice(0,200))}
+
 }catch(e){st('Error: '+e.message)}
 });
 if(btn)btn.onclick=function(){file.click()};
