@@ -3236,7 +3236,7 @@ function igSpicyPhoto(){
     var moods=['shy and blushing','confident and bold','playful and teasing','sleepy and cozy','caught off guard, candid'];
     var angle=angles[Math.floor(Math.random()*angles.length)];
     var mood=moods[Math.floor(Math.random()*moods.length)];
-    var prompt='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+pose.p+', '+angle+', '+mood+', intimate selfie, natural lighting, amateur phone photo, soft warm tones';
+    var prompt='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+pose.p+', '+angle+', '+mood+', ohwx woman face, intimate selfie, natural lighting, amateur phone photo, soft warm tones';
     var du=await repGenerate(prompt,job);
     if(!du)return null;
     job.saving();if(!db)await openDB();await dbPut('images',key,du);job.done();return key;
@@ -4377,15 +4377,20 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
 
 // Use the shared buildLoras() declared in the main script.
 var POSES_SPICY=[
-{id:'arms',t:1,p:'arms length selfie, head shoulders and upper body visible, holding phone in one hand'},
-{id:'high',t:1,p:'high angle selfie, phone held above looking up at camera, shot from above, foreshortened body'},
-{id:'back',t:1,p:'selfie from a bit further back, head to waist visible, one arm extended holding phone'},
-{id:'mirror',t:1,p:'mirror selfie, full body reflected in bedroom mirror, phone covering part of face'},
-{id:'lying',t:1,p:'lying down selfie, phone held above face looking up, hair spread out on pillow, shot from above'},
-{id:'shoulder',t:1,p:'over the shoulder selfie, looking back at camera, body turned away'},
-{id:'sitting',t:1,p:'sitting selfie, sitting on edge of bed, phone in hand, looking at camera'},
-{id:'kneeling',t:1,p:'kneeling on bed selfie, phone held at chest level, looking down at camera'},
-{id:'leaning',t:1,p:'leaning against wall or doorframe, phone in one hand, casual pose, hip cocked'},
+// Tier 1 — flirty / teasing (bras, underwear, suggestive but clothed)
+{id:'lacybra',t:1,p:'mirror selfie in lacy bra and jeans, bedroom, warm lighting, biting lip, hand on hip'},
+{id:'sportsbra',t:1,p:'post-workout selfie in sports bra and shorts, sweaty skin, gym mirror or bedroom, hair in ponytail, toned stomach visible'},
+{id:'thongpeek',t:1,p:'looking over shoulder, thong waistband peeking above low-rise jeans, crop top, bedroom mirror selfie'},
+{id:'brastraps',t:1,p:'off-shoulder sweater slipping down revealing bra straps and bare shoulder, cozy bedroom, soft smile'},
+{id:'bikini',t:1,p:'trying on a new bikini, full body mirror selfie, bedroom, hands adjusting bottoms, checking herself out'},
+{id:'lingset',t:1,p:'mirror selfie in matching lingerie set, lace bra and panties, bedroom, warm lamp light, shy smile'},
+{id:'shirtlift',t:1,p:'lifting shirt hem to show stomach and bottom of bra, teasing, looking at camera, bedroom'},
+{id:'braless',t:1,p:'braless in thin white tank top, nipples slightly visible through fabric, arms crossed under chest, cozy morning light'},
+{id:'undies',t:1,p:'sitting on bed in just underwear and oversized t-shirt riding up, legs crossed, messy hair, lazy morning'},
+{id:'bodycon',t:1,p:'tight bodycon dress selfie showing curves, mirror, hand on waist, turning to show backside'},
+{id:'cleavage',t:1,p:'looking down at camera from above showing deep cleavage in a low-cut top, cozy bedroom, biting lip'},
+{id:'backless',t:1,p:'turned around showing backless dress or top, bare back visible, looking over shoulder at camera, hair swept to one side'},
+// Tier 2 — suggestive / topless
 {id:'biting',t:2,p:'selfie biting lip, looking at camera, chest prominent in frame, one hand near collarbone, intimate close-up'},
 {id:'closeup',t:2,p:'close-up selfie of chest and face, one hand on breast, looking at camera with a smirk, intimate framing'},
 {id:'shirtup',t:2,p:'selfie pulling shirt up with one hand, one breast exposed, other hand holding phone, playful expression'},
@@ -4522,8 +4527,14 @@ var cl=S.close||0;
 var maxTier=cl<25?1:cl<60?2:cl<80?3:4;
 var allowed=POSES_SPICY.filter(function(p){return p.t<=maxTier});
 var KEYWORDS=[
-[/mirror/i,'mirror'],[/lying|laying|bed.*down|on.*(back|stomach)/i,'lying'],[/sitting|sat|edge/i,'sitting'],
-[/kneeling|knees/i,'kneeling'],[/leaning|standing|doorway/i,'leaning'],[/behind|shoulder|back.*camera|from behind/i,'shoulder'],
+// Tier 1 flirty keywords
+[/lacy.*bra|lace.*bra|bra.*mirror/i,'lacybra'],[/sports.*bra|workout.*bra|gym.*bra/i,'sportsbra'],
+[/thong.*peek|waistband|low.*rise/i,'thongpeek'],[/bra.*strap|off.*shoulder.*bra/i,'brastraps'],
+[/bikini|swimsuit|bathing.*suit/i,'bikini'],[/lingerie.*set|matching.*lingerie|bra.*panties/i,'lingset'],
+[/lift.*shirt|show.*stomach|show.*bra/i,'shirtlift'],[/braless|no.*bra|nipples.*through/i,'braless'],
+[/undies|underwear.*shirt|panties.*shirt/i,'undies'],[/bodycon|tight.*dress|curves/i,'bodycon'],
+[/cleavage|low.*cut|looking.*down.*chest/i,'cleavage'],[/backless|bare.*back/i,'backless'],
+// Tier 2+ keywords
 [/biting|bite.*lip/i,'biting'],[/close.?up|holding.*breast|grabbing/i,'closeup'],[/pull.*up|lift.*shirt|flash/i,'shirtup'],
 [/shower|bath|soapy/i,'shower'],[/messy.*bed|tangled/i,'bedmessy'],[/towel|fresh out|just got out/i,'towel'],
 [/boobs.*glass|tits.*glass|breast.*glass/i,'boobsglass'],[/ass.*glass|butt.*glass/i,'assglass'],
