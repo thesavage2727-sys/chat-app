@@ -976,29 +976,59 @@ $('callBtn').onclick=startCall;$('callEnd').onclick=endCall;$('callMute').onclic
 var ASU={n:'Angelo State University',lat:31.4410,lon:-100.4612},HOME={n:'her apartment',lat:31.4352,lon:-100.4558};
 function fakeNum(){var x=Math.abs(hc(S.charName||'her'))%100;return '(325) 555-01'+('0'+x).slice(-2)}
 async function geoFind(q){S.geo=S.geo||{};var k=q.toLowerCase();if(S.geo[k])return S.geo[k];try{var r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=us&viewbox=-100.56,31.56,-100.33,31.36&bounded=1&q='+encodeURIComponent(q));var d=await r.json();if(d&&d.length){var best=d.map(function(x){return{lat:+x.lat,lon:+x.lon}}).sort(function(a,b){return Math.hypot(a.lat-ASU.lat,a.lon-ASU.lon)-Math.hypot(b.lat-ASU.lat,b.lon-ASU.lon)})[0];S.geo[k]=best;save();return best}}catch(e){}return null}
-// Haversine distance in miles between two {lat,lon} points
-function haversineMiles(a,b){
-  var R=3959,dLat=(b.lat-a.lat)*Math.PI/180,dLon=(b.lon-a.lon)*Math.PI/180;
-  var x=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
-  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+// Real drive time via OSRM (OpenStreetMap routing) — actual roads, speed limits, turns
+// Returns {minutes, miles} or null. Cached in S.routes.
+async function osrmDrive(from,to){
+  if(!from||!to||!from.lat||!to.lat)return null;
+  // Cache key: rounded coords
+  S.routes=S.routes||{};
+  var key=from.lat.toFixed(4)+','+from.lon.toFixed(4)+'>'+to.lat.toFixed(4)+','+to.lon.toFixed(4);
+  if(S.routes[key])return S.routes[key];
+  try{
+    var url='https://router.project-osrm.org/route/v1/driving/'+from.lon+','+from.lat+';'+to.lon+','+to.lat+'?overview=false';
+    var r=await fetch(url);var d=await r.json();
+    if(d.code==='Ok'&&d.routes&&d.routes[0]){
+      var route={minutes:Math.round(d.routes[0].duration/60),miles:+(d.routes[0].distance/1609.34).toFixed(1)};
+      S.routes[key]=route;save();return route;
+    }
+  }catch(e){}
+  return null;
 }
-// Estimated drive time in minutes from her apartment to a {lat,lon} point
-// San Angelo: small city, avg 25-30mph on surface streets, 1.3x road winding factor
-function driveMinutes(dest){
-  if(!dest||!dest.lat)return null;
-  var miles=haversineMiles(HOME,dest)*1.3; // road winding factor
-  return Math.max(3,Math.round(miles/0.5)); // ~30mph avg = 0.5 miles/min
+// Sync drive time (from cache only, no network). Returns minutes or fallback.
+function driveMinutesCached(dest,fallback){
+  if(!dest||!dest.lat)return fallback||null;
+  S.routes=S.routes||{};
+  var key=HOME.lat.toFixed(4)+','+HOME.lon.toFixed(4)+'>'+dest.lat.toFixed(4)+','+dest.lon.toFixed(4);
+  var cached=S.routes[key];
+  return cached?cached.minutes:(fallback||null);
 }
-// Get drive time to a named place (uses cached geo or looks it up)
+// Async drive time — tries cache first, then OSRM
 async function driveTimeTo(name){
   var coords=await placeCoords(name);
-  return coords?driveMinutes(coords):null;
+  if(!coords)return null;
+  var cached=driveMinutesCached(coords);
+  if(cached)return cached;
+  var route=await osrmDrive(HOME,coords);
+  return route?route.minutes:null;
 }
-// Get drive time to H-E-B (her work)
+// Drive time to H-E-B (her work) — sync, from cache
 function driveToWork(){
-  if(S.hebLoc)return driveMinutes(S.hebLoc);
-  return 10; // fallback only until hebLoc is geocoded
+  if(S.hebLoc){var mins=driveMinutesCached(S.hebLoc);if(mins)return mins;}
+  return 10; // fallback only until OSRM route is cached
 }
+// Background: cache OSRM routes for H-E-B and favorite places
+async function cacheRoutes(){
+  await ensureHeb();
+  if(S.hebLoc)await osrmDrive(HOME,S.hebLoc);
+  // Cache routes to favorite spots
+  var m=S.cityMap;if(!m||!m.fav)return;
+  for(var k of Object.keys(m.fav)){
+    if(!m.fav[k])continue;
+    var coords=await placeCoords(m.fav[k]);
+    if(coords)await osrmDrive(HOME,coords);
+  }
+}
+setTimeout(cacheRoutes,15000); // run 15s after load
 async function placeCoords(name){var m=S.cityMap&&S.cityMap.list?S.cityMap.list.filter(function(x){return x.name.toLowerCase()===String(name).toLowerCase()})[0]:null;var c=null;if(m)c=await geoFind(m.name+' '+m.street+' San Angelo TX');if(!c)c=await geoFind(name+' San Angelo TX');if(!c&&m)c=await geoFind(m.name+' San Angelo');return c}
 function inClassNow(){var d=new Date(),h=d.getHours(),wd=d.getDay();return calendarInfo().inClassTerm&&wd>=1&&wd<=5&&h>=9&&h<15}
 function herPlace(){var now=Date.now(),h=new Date().getHours();if(calendarInfo().home)return{n:'her family\u2019s house in Ballinger',lat:31.7382,lon:-99.9473};if(workNow())return{n:'H-E-B (at work)',lat:(S.hebLoc||{}).lat||31.4417,lon:(S.hebLoc||{}).lon||-100.4683,key:'work'};var o=S.locOverride;if(o&&now<o.until&&o.lat)return o;if(inClassNow())return ASU;if(h<7||h>=23)return HOME;return HOME}
@@ -1641,12 +1671,12 @@ async function refreshPlaces(){if(!S.apiKey||S.mapLoading)return;if(S.cityMap&&S
 function mapNote(){var m=S.cityMap;if(!m||!m.list||!m.list.length){return S.places&&S.places.length&&S.places[0]!=='(loading)'?'REAL PLACES YOU GO (mention them by name when it fits, like a local would): '+S.places.join('; ')+'\n\n':''}var find=function(n){return m.list.filter(function(x){return x.name===n})[0]};var favs=Object.keys(m.fav||{}).filter(function(k){return m.fav[k]&&find(m.fav[k])}).map(function(k){var x=find(m.fav[k]);
   var driveNote='';var coords=S.geo&&S.geo[(x.name+' '+x.street+' San Angelo TX').toLowerCase()];
   if(!coords)coords=S.geo&&S.geo[(x.name+' San Angelo TX').toLowerCase()];
-  if(coords){var mins=driveMinutes(coords);if(mins)driveNote=' (~'+mins+' min drive)'}
+  if(coords){var mins=driveMinutesCached(coords);if(mins)driveNote=' (~'+mins+' min drive)'}
   return k+': '+x.name+' on '+x.street+driveNote});var seed=Math.floor(Date.now()/864e5),pool=m.list.slice(),pick=[];for(var i=0;i<14&&pool.length;i++){var ix=Math.floor(srand(seed*31+i)*pool.length);pick.push(pool.splice(ix,1)[0])}var s='YOUR CITY (San Angelo, you know it like a local; only name real places from here, with the street or area when it fits; never invent a business or an address):\n';if(favs.length)s+='Your regular spots: '+favs.join(' | ')+'\n';s+='Other places around town: '+pick.map(function(x){
   var driveNote='';
   var coords=S.geo&&S.geo[(x.name+' '+x.street+' San Angelo TX').toLowerCase()];
   if(!coords)coords=S.geo&&S.geo[(x.name+' San Angelo TX').toLowerCase()];
-  if(coords){var mins=driveMinutes(coords);if(mins)driveNote=', ~'+mins+' min drive'}
+  if(coords){var mins=driveMinutesCached(coords);if(mins)driveNote=', ~'+mins+' min drive'}
   return x.name+' ('+x.type+', '+x.street+(x.area?', '+x.area:'')+driveNote+')'}).join('; ')+'\n';s+='\n\n';return s}
 // --- instagram
 function igUser(){return '@'+(S.charName||'her').toLowerCase().replace(/[^a-z]/g,'')+'.k'}
