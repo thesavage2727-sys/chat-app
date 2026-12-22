@@ -693,7 +693,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='161';
+const APP_VERSION='162';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION&&!document.querySelector('#ratePhoto[open],#ratingShelf[open]')&&!['mergeTestImg','testImg','regularPreview'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth)){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -2821,6 +2821,61 @@ async function falPhoto(endpoint,request,job){
   if(!file.ok)throw Error('HTTP '+file.status);
   return await toData(await file.blob());
 }
+/* ── Form07 body + trained face ──
+   1. find the head in the Form07 photo  2. zoom in on it  3. the trained face model repaints only the head  4. paste it back.
+   Everything outside the head keeps its original pixels, so the body stays Form07. */
+async function falJSON(endpoint,request,job){
+  var r=await job.fetch('https://fal.run/'+endpoint,{method:'POST',headers:{Authorization:'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(request)});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  return r.json();
+}
+/* Returns the head box in pixels {x,y,w,h}, or null. */
+async function findHead(src,im,job){
+  var W=im.width,H=im.height;
+  function good(b){return b&&b.w>W*.03&&b.h>H*.03&&b.w<W*.95&&b.h<H*.9}
+  try{
+    var d=await falJSON('fal-ai/sam-3/image',{image_url:src,prompt:'head',apply_mask:false,include_boxes:true,return_multiple_masks:true,max_masks:3,sync_mode:true},job);
+    var raw=(d.boxes&&d.boxes.length?d.boxes:(d.metadata||[]).map(function(m){return m.box}))||[];
+    if(typeof raw[0]==='number')raw=[raw];
+    var boxes=raw.map(function(b){
+      while(b&&Array.isArray(b[0]))b=b[0];
+      if(!b||b.length!==4)return null;
+      var px=Math.max.apply(null,b)>1.5,sx=px?1:W,sy=px?1:H;
+      return {x:(b[0]-b[2]/2)*sx,y:(b[1]-b[3]/2)*sy,w:b[2]*sx,h:b[3]*sy};
+    }).filter(good).sort(function(a,b){return b.w*b.h-a.w*a.h});
+    if(boxes[0])return boxes[0];
+  }catch(e){job.check();console.warn('head finder 1',e)}
+  try{
+    var m=await falJSON('fal-ai/evf-sam',{image_url:src,prompt:'the head and hair of the woman in front',mask_only:true},job);
+    var mu=m.image&&m.image.url;if(!mu)return null;
+    var mask=await formImage(mu.startsWith('data:')?mu:await toData(await (await job.fetch(mu)).blob()));
+    var c=formCanvas(128,128),x=c.getContext('2d');x.drawImage(mask,0,0,128,128);
+    var p=x.getImageData(0,0,128,128).data,x0=128,y0=128,x1=-1,y1=-1;
+    for(var i=0;i<128*128;i++)if(p[i*4]>127&&p[i*4+3]>127){var cx=i%128,cy=i>>7;x0=Math.min(x0,cx);x1=Math.max(x1,cx);y0=Math.min(y0,cy);y1=Math.max(y1,cy)}
+    var b={x:x0*W/128,y:y0*H/128,w:(x1-x0+1)*W/128,h:(y1-y0+1)*H/128};
+    return x1>=0&&good(b)?b:null;
+  }catch(e){job.check();console.warn('head finder 2',e);return null}
+}
+async function trainedHead(src,look,job){
+  var im=await formImage(src),W=im.width,H=im.height,b=await findHead(src,im,job);
+  if(!b)throw Error('Could not find the head');
+  var side=Math.round(Math.min(W,H,Math.max(b.w,b.h)*2.2)),cx=b.x+b.w/2,cy=b.y+b.h/2;
+  var x=Math.round(Math.min(W-side,Math.max(0,cx-side/2))),y=Math.round(Math.min(H-side,Math.max(0,cy-side/2))),k=1024/side;
+  var crop=formCanvas(1024,1024);crop.getContext('2d').drawImage(im,x,y,side,side,0,0,1024,1024);
+  // Oval over face and hair, stopping just under the chin.
+  function oval(ctx,grow){ctx.beginPath();ctx.ellipse((cx-x)*k,(cy-y)*k+b.h*k*.03,b.w*k*.68*grow,b.h*k*.6*grow,0,0,Math.PI*2);ctx.fill()}
+  var mask=formCanvas(1024,1024),mc=mask.getContext('2d');mc.fillStyle='#000';mc.fillRect(0,0,1024,1024);mc.fillStyle='#fff';oval(mc,1);
+  var out=await falPhoto('fal-ai/flux-lora/inpainting',{image_url:crop.toDataURL('image/jpeg',.95),mask_url:mask.toDataURL('image/png'),
+    prompt:'natural iPhone photo of ohwx woman, head and shoulders, face clearly visible, '+look+', skin tone and lighting matching her neck and arms, realistic skin texture, no beauty filter',
+    loras:[{path:S.loraUrl,scale:1}],strength:.92,image_size:{width:1024,height:1024},num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'},job);
+  var head=await formImage(out);
+  // Soft edge without canvas filters (iPhone Safari does not support them): stack shrinking ovals.
+  var layer=formCanvas(1024,1024),lc=layer.getContext('2d'),edge=formCanvas(1024,1024),ec=edge.getContext('2d');
+  ec.fillStyle='rgba(0,0,0,.16)';for(var g=0;g<24;g++)oval(ec,1-g*.006);
+  lc.drawImage(head,0,0,1024,1024);lc.globalCompositeOperation='destination-in';lc.drawImage(edge,0,0);
+  var c=formCanvas(W,H),ctx=c.getContext('2d');ctx.drawImage(im,0,0);ctx.drawImage(layer,x,y,side,side);
+  return c.toDataURL('image/jpeg',.94);
+}
 async function standardPhoto(desc,index,job,ui){
   var test=index===undefined, origin=test?null:S.history[index], started=Date.now();
   var button=ui?.button||gid('regularTest'),preview=ui?.preview||gid('regularPreview'),report=gid('regularReport');
@@ -2832,15 +2887,15 @@ async function standardPhoto(desc,index,job,ui){
   report.dataset.run=run;
   function show(message){
     if(report.dataset.run!==run)return;
-    if(ui){ui.status.style.display='block';ui.status.textContent=message+(message==='Ready'?' · '+(merge==='Succeeded'?'Form07 body + your saved face':face==='Requested'?'made with your trained face model':'face was not merged'):'')}
+    if(ui){ui.status.style.display='block';ui.status.textContent=message+(message==='Ready'?' · '+(merge==='Trained face on Form07'?'Form07 body + your trained face':merge==='Succeeded'?'Form07 body + your saved face':face==='Requested'?'trained face only, not Form07 body ('+merge.replace('Not placed · ','')+')':'face was not merged'):'')}
     report.textContent=(test?'Test':'Chat')+' · '+message+' · '+((Date.now()-started)/1000).toFixed(1)+'s\nProvider: '+provider+'\nFace LoRA: '+face+'\nBody: '+shape+'\nFace merge: '+merge;
   }
   var phase='Setup';
   try{
     const trained=!!(S.falKey&&S.loraUrl);
-    // The trained face model makes the whole selfie. A face swap onto Form07 keeps too much of Form07's own face, so that is only for when no model is trained.
-    const reference=regular.regularReference.checked&&!trained;
-    if(trained){want=false;merge='Not needed'}
+    // Form07 is always the body. With a trained face model, that model repaints the head, so no face swap is needed.
+    const reference=trained||regular.regularReference.checked;
+    if(trained){want=false;merge='Pending'}
     var useVeniceEdit=reference&&!S.falKey&&S.veniceKey;
     if(reference&&!S.falKey&&!S.veniceKey)throw Error('Save a fal.ai key or Venice key first.');
     if(!reference&&(!S.loraUrl||!S.falKey))throw Error('Save a face LoRA URL and fal.ai key first.');
@@ -2878,7 +2933,17 @@ async function standardPhoto(desc,index,job,ui){
       var image=new Image();image.src=src;await image.decode();return image;
     }
     await verify(du);
-    if(want||useVeniceEdit){
+    if(trained){
+      phase='Trained face';merge='Running';face='Requested';show('Adding your trained face');
+      try{du=await trainedHead(du,(angle+' '+details).trim()||'relaxed smile',job);await verify(du);merge='Trained face on Form07'}
+      catch(headErr){
+        job.check();console.warn('trained head failed',headErr);
+        // Never show Form07's own face: use the trained model for the whole photo.
+        phase='Generation';show('Could not place the face. Using the trained model');
+        du=await falPhoto(FAL_GEN,trainedRequest(),job);await verify(du);
+        shape='Trained model';merge='Not placed · '+headErr.message;
+      }
+    }else if(want||useVeniceEdit){
       phase='Merge';merge='Running';show('Merging');
       var mergedDu=await mergeFaceRegular(du,true,job);
       if(mergedDu){
