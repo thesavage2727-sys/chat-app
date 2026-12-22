@@ -3296,7 +3296,7 @@ function runRepNsfwTest(){
         'standing naturally';
       // Step 1: Form07 Kontext — SFW body base from reference
       st('Step 1/3: Building body from Form07...');
-      var kontextPrompt=['Edit the reference photo of the same adult woman.','Preserve her proportions, tan skin and freckles.','Keep her fully clothed, face visible.','Natural phone photograph.',scene?.angle||'',sfwPosition+'.','Fully dressed in '+sfwOutfit].filter(Boolean).join(' ');
+      var kontextPrompt=['Edit the reference photo of the same adult woman. Solo, one person only, no other people in the image.','Preserve her proportions, tan skin and freckles.','Keep her fully clothed, face visible.','Natural phone photograph.',scene?.angle||'',sfwPosition+'.','Fully dressed in '+sfwOutfit].filter(Boolean).join(' ');
       var kontextRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:formViews[0],prompt:kontextPrompt,output_format:'jpeg',sync_mode:true,enable_safety_checker:false})});
       if(!kontextRes.ok)throw Error('Kontext HTTP '+kontextRes.status);
       var kontextData=await kontextRes.json();
