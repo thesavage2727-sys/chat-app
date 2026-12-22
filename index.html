@@ -734,7 +734,7 @@ const FAL_GEN='fal-ai/flux-lora';
 
 let S={apiKey:'',veniceKey:'',falKey:'',repKey:'',loraUrl:'',loraBodyUrl:'',imgModel:'lustify-sdxl',elKey:'',elVoice:'',charName:'',charPrompt:'',charAppear:'',charRef:'',chatBg:'',model:'deepseek',history:[],memory:'',msgCount:0};
 
-function loadKeys(){try{var k=localStorage.getItem(KEYS_STORAGE);if(k){var keys=JSON.parse(k);if(keys.apiKey)S.apiKey=keys.apiKey;if(keys.veniceKey)S.veniceKey=keys.veniceKey;if(keys.falKey)S.falKey=keys.falKey;if(keys.loraUrl)S.loraUrl=keys.loraUrl;if(keys.elKey)S.elKey=keys.elKey;if(keys.elVoice)S.elVoice=keys.elVoice;if(keys.repKey)S.repKey=keys.repKey;if(keys.loraBodyUrl)S.loraBodyUrl=keys.loraBodyUrl;if(keys.giphyKey)S.giphyKey=keys.giphyKey;if(!S.elVoice||S.elVoice.trim()==='wDLC27KqHKaIUVFUNm4X'){S.elVoice='L4ILeZ6hcjuPhXi29GJ6';try{keys.elVoice=S.elVoice;localStorage.setItem(KEYS_STORAGE,JSON.stringify(keys))}catch(x){}}if(keys.serverUrl)S.serverUrl=keys.serverUrl;if(keys.pushToken)S.pushToken=keys.pushToken}}catch(e){}}
+function loadKeys(){try{var k=localStorage.getItem(KEYS_STORAGE);if(k){var keys=JSON.parse(k);if(keys.apiKey)S.apiKey=keys.apiKey;if(keys.veniceKey)S.veniceKey=keys.veniceKey;if(keys.falKey)S.falKey=keys.falKey;if(keys.loraUrl)S.loraUrl=keys.loraUrl;if(keys.elKey)S.elKey=keys.elKey;if(keys.elVoice)S.elVoice=keys.elVoice;if(keys.repKey)S.repKey=keys.repKey;if(keys.loraBodyUrl)S.loraBodyUrl=keys.loraBodyUrl;if(!S.loraUrl)S.loraUrl='https://v3b.fal.media/files/b/0ab75fc8/itLoRG3UoI37-CPVy5PEm_pytorch_lora_weights.safetensors';if(!S.loraBodyUrl)S.loraBodyUrl='https://v3b.fal.media/files/b/0ab76470/oGoFGqFC9gvX--S6QWPfQ_pytorch_lora_weights.safetensors';if(keys.giphyKey)S.giphyKey=keys.giphyKey;if(!S.elVoice||S.elVoice.trim()==='wDLC27KqHKaIUVFUNm4X'){S.elVoice='L4ILeZ6hcjuPhXi29GJ6';try{keys.elVoice=S.elVoice;localStorage.setItem(KEYS_STORAGE,JSON.stringify(keys))}catch(x){}}if(keys.serverUrl)S.serverUrl=keys.serverUrl;if(keys.pushToken)S.pushToken=keys.pushToken}}catch(e){}}
 function saveKeys(){try{localStorage.setItem(KEYS_STORAGE,JSON.stringify({apiKey:S.apiKey,veniceKey:S.veniceKey,falKey:S.falKey,repKey:S.repKey,loraUrl:S.loraUrl,loraBodyUrl:S.loraBodyUrl,elKey:S.elKey,elVoice:S.elVoice,giphyKey:S.giphyKey,serverUrl:S.serverUrl,pushToken:S.pushToken}))}catch(e){}}
 function loadChar(){try{var c=localStorage.getItem(CHAR_STORAGE);if(c){var ch=JSON.parse(c);if(ch.charName)S.charName=ch.charName;if(ch.charPrompt)S.charPrompt=ch.charPrompt;if(ch.charAppear)S.charAppear=ch.charAppear;if(ch.charRef)S.charRef=ch.charRef;if(ch.chatBg)S.chatBg=ch.chatBg}}catch(e){}}
 function saveChar(){try{localStorage.setItem(CHAR_STORAGE,JSON.stringify({charName:S.charName,charPrompt:S.charPrompt,charAppear:S.charAppear,charRef:S.charRef,chatBg:S.chatBg}))}catch(e){}}
@@ -2489,6 +2489,35 @@ if(!avail.length){S._lastPoses=[];avail=allowed}
 pickedPose=avail[Math.floor(Math.random()*avail.length)];
 S._lastPoses.push(pickedPose.id);
 if(S._lastPoses.length>4)S._lastPoses.shift();
+}
+
+// ── DIRECT LORA PATH: Use face + body LoRAs directly for NSFW ──
+// When both LoRAs are available, generate directly with safety checker off
+// This produces better results than the multi-step Form07 pipeline
+if(S.loraUrl&&S.loraBodyUrl&&S.falKey){
+  st('Generating with face + body LoRAs...');
+  try{
+    var chatCtxLora=await recentPhotoContext(mi2);
+    var sceneLora=photoScene(desc);
+    var loraPrompt='raw photorealistic iPhone photo of ohwx woman, '+BODY_DESC+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+pickedPose.p+', '+desc.slice(0,300)+chatCtxLora+(sceneLora?', '+sceneLora.angle:'')+', amateur iPhone photo, face visible, natural head size, realistic skin texture, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting, not anime, not illustration';
+    var loraBody={prompt:loraPrompt,loras:[{path:S.loraUrl,scale:1.0},{path:S.loraBodyUrl,scale:0.85}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:false,output_format:'jpeg'};
+    var loraRes=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(loraBody)});
+    var loraData=await loraRes.json();
+    if(loraData.images&&loraData.images[0]&&loraData.images[0].url){
+      var loraBlob=await(await job.fetch(loraData.images[0].url)).blob();
+      var loraDu=await toData(loraBlob);
+      job.check();
+      if(faceless)loraDu=await cropTop(loraDu,0.33);
+      job.saving();
+      await storeChatPhoto(job,loraDu);
+      job.done();st('');
+      return;
+    }
+    st('Direct LoRA failed, falling back to Form07 pipeline...');
+  }catch(e){
+    job.check();
+    st('Direct LoRA error: '+e.message+'. Falling back to Form07 pipeline...');
+  }
 }
 
 // ── STEP 1: Generate clothed base body using Form07 reference ──
