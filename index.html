@@ -297,7 +297,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <button class="ref-btn" type="button" id="photoOpen" style="margin-bottom:12px">Photo activity &amp; privacy</button>
 <div id="mergeBox">
 <button class="ref-btn" id="mGenFace" type="button">Generate face from LoRA model</button>
-<p class="small">Standard selfies use a Form07 body edit and a separate portrait from your saved face LoRA. The first selfie generates that portrait on fal.ai and caches it on this device. Face placement and editing are paid requests. Generate a new portrait above to replace it.</p>
+<p class="small">Standard selfies use a Form07 body edit and a separate portrait from your saved face LoRA. The first selfie generates that portrait on fal.ai and caches it on this device. The portrait and body image go through your existing Replicate proxy for face placement. Both fal.ai and Replicate charge for requests. Generate a new portrait above to replace it.</p>
 <div id="trainedPreview" hidden><img id="trainedThumb" alt="Face LoRA portrait" style="width:68px;border-radius:12px;vertical-align:middle"> Selfie face reference</div>
 <input type="file" id="mFaceFile" accept="image/*" style="display:none">
 <button class="ref-btn" id="mFaceBtn" type="button" style="margin-top:8px;opacity:0.6;font-size:12px">Or upload a photo instead</button>
@@ -695,7 +695,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='163';
+const APP_VERSION='164';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION&&!document.querySelector('#ratePhoto[open],#ratingShelf[open]')&&!['mergeTestImg','testImg','regularPreview'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth)){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -2092,7 +2092,7 @@ var ok=!!(f&&f.indexOf('data:image')===0);
 if(t){if(ok){t.src=f;t.style.display='block'}else{t.style.display='none'}}
 if(!box)return;
 var lines=[ok?'Saved face: shown at left ('+Math.round(f.length/1024)+' KB)':'Saved face: none'];
-if(info)lines.push('Last swap: '+info.model+' \u00b7 change '+info.delta+(info.delta<6?'\nResult looks UNCHANGED. The swapper probably found no face in the saved face photo.':'\nPhoto changed after the swap.'));
+if(info)lines.push('Last completed swap'+(info.at?' ('+new Date(info.at).toLocaleString()+')':'')+': '+info.model+' \u00b7 change '+info.delta+(info.delta<6?'\nResult looks UNCHANGED. The swapper probably found no face in the saved face photo.':'\nPhoto changed after the swap.'));
 box.textContent=lines.join('\n');
 }
 window.mergeInfoText=function(){try{var i=JSON.parse(localStorage.getItem('merge_lastInfo')||'null');return i?(i.model+' \u00b7 change '+i.delta+(i.delta<6?' \u00b7 looks UNCHANGED':' \u00b7 photo changed')):''}catch(e){return ''}};
@@ -2113,9 +2113,9 @@ if(job.error==='Rate limited (429)')job.error='';
 var j=await r.json();
 return j.urls&&j.urls.get?j.urls.get:j.url;
 }
-var mergeFace=async function(d,standardQuality,job,plain){
+var mergeFace=async function(d,standardQuality,job,plain,portrait){
 job.check();job.merging=true;
-var f=localStorage.getItem('merge_face');if(!f||!S.repKey)return null;
+var f=portrait===undefined?localStorage.getItem('merge_face'):portrait;if(!f||!S.repKey)return null;
 try{
 var faceData=await down(f,standardQuality?1000:512),bodyData=await down(d,standardQuality?1536:800);
 st('Uploading images...');
@@ -2133,7 +2133,7 @@ var tm=tryModels[mi],sub=null;
 for(var rt=0;rt<3;rt++){
 sub=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:tm.version,input:tm.input})});
 if(sub.status===429){st('Rate limited, waiting '+(12*(rt+1))+'s...');await job.wait(12000*(rt+1));continue}
-if(sub.status===404||sub.status===422){sub=null;break}
+if(sub.status===404||sub.status===422){if(portrait&&mi===tryModels.length-1)throw Error('HTTP '+sub.status);sub=null;break}
 if(sub.ok)break;
 var se=await sub.json().catch(function(){return{}});if(mi<tryModels.length-1){sub=null;break}
 throw new Error(tm.name+': '+JSON.stringify(se).slice(0,200));
@@ -2147,6 +2147,7 @@ var got=false;
 for(var i=0;i<90;i++){
 await job.wait(2000);
 var pr=await job.fetch(proxyGet,{headers:{'Authorization':'Bearer '+S.repKey}});
+if(portrait&&!pr.ok)throw Error('HTTP '+pr.status);
 var pj=await pr.json();
 if(pj.status==='succeeded'){
 var out=pj.output;
@@ -2154,7 +2155,9 @@ if(!out){if(mi<tryModels.length-1){st(tm.name+' returned empty, trying '+tryMode
 throw new Error('No output from '+tm.name+': '+JSON.stringify(pj).slice(0,200))}
 var outUrl=typeof out==='string'?out:(Array.isArray(out)?out[0]:(out.url||out));
 if(typeof outUrl!=='string'){if(mi<tryModels.length-1){break}throw new Error('Bad output format: '+JSON.stringify(out).slice(0,200))}
-var outData=await toData(await (await job.fetch(outUrl)).blob());
+var outputFile=await job.fetch(outUrl);
+if(!outputFile.ok)throw Error('HTTP '+outputFile.status);
+var outData=await toData(await outputFile.blob());
 try{var dl=await mergeDelta(bodyData,outData);localStorage.setItem('merge_lastInfo',JSON.stringify({model:tm.name,delta:Math.round(dl*10)/10,at:Date.now()}))}catch(de){}
 mergeDiag();
 return outData;
@@ -2887,18 +2890,6 @@ async function facePortrait(model,job,refresh=false){
   if(db)try{await dbPut('images',portraitSlot,entry)}catch{}
   showPortrait(entry);return src;
 }
-async function placePortrait(base,portrait,job){
-  const data=await falJSON('easel-ai/advanced-face-swap',{
-    face_image_0:portrait,gender_0:'female',target_image:base,workflow_type:'target_hair',upscale:false
-  },job);
-  if(data.has_nsfw_concepts?.[0])throw Error('Provider declined this image.');
-  const url=typeof data.image==='string'?data.image:data.image?.url||data.images?.[0]?.url;
-  if(!url)throw Error('No merged image returned.');
-  if(url.startsWith('data:image/'))return url;
-  const r=await job.fetch(url);
-  if(!r.ok)throw Error('HTTP '+r.status);
-  return toData(await r.blob());
-}
 async function checkPlacement(base,result,job){
   if(!result||result===base)throw Error('Face unchanged. No selfie saved.');
   const before=await formImage(base),after=await formImage(result);
@@ -2936,6 +2927,7 @@ async function standardPhoto(desc,index,job,ui){
   var phase='Setup';
   try{
     const model=portraitModel(),trained=!!model;
+    if(trained&&!S.repKey)throw Error('Save your Replicate key before generating a selfie.');
     if(trained&&!S.falKey)throw Error('Save the fal.ai key for your trained face first.');
     const reference=trained||regular.regularReference.checked;
     if(!trained&&asked&&!want)throw Error('Save your face LoRA and fal.ai key, or a face and Replicate key.');
@@ -2978,9 +2970,12 @@ async function standardPhoto(desc,index,job,ui){
     }
     await verify(du);
     if(trained||want){
-      phase='Face placement';merge='Running';show('Placing face on Form07');
-      const result=trained?await placePortrait(du,portrait,job):await mergeFaceRegular(du,true,job);
-      if(!result)throw Error('No merged image returned.');
+      phase='Replicate face placement';merge='Running';show('Placing face on Form07 via Replicate');
+      const result=trained?await mergeFace(du,true,job,true,portrait):await mergeFaceRegular(du,true,job);
+      if(!result){
+        const reason=job.error?.match(/HTTP \d{3}|Upload failed: \d{3}|Timed out/i)?.[0];
+        throw Error('No merged image returned.'+(reason?' '+reason:''));
+      }
       phase='Face check';show('Checking for an unchanged face');
       await checkPlacement(du,result,job);
       job.check();
