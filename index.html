@@ -3283,7 +3283,7 @@ function runVeniceNsfwTest(){
       var mg=mergeOn();
       // Step 1: Venice text-to-image with lustify (same as chat NSFW)
       st(mg?'Step 1/2: Generating via Venice lustify...':'Generating via Venice lustify...');
-      var prompt=BODY_DESC+', '+(appear?appear.slice(0,400)+', ':'')+plan.desc+', amateur iPhone photo, selfie, natural lighting, slightly blurry, grainy phone camera, imperfect framing, intimate, realistic skin texture, photorealistic';
+      var prompt='photo of one woman, face visible, looking at camera, head fully in frame, beautiful face with clear features, eye contact, '+BODY_DESC+', '+(appear?appear.slice(0,400)+', ':'')+plan.desc+', amateur iPhone selfie, close-up portrait, face and upper body, natural lighting, slightly blurry phone camera, imperfect framing, realistic skin texture, photorealistic';
       var veniceBody={model:S.imgModel||'lustify-sdxl',prompt:prompt,seed:FACE_SEED,height:1024,width:768};
       var r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify(veniceBody)});
       var d=await r.json();
