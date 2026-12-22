@@ -318,8 +318,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <option value="original">Body 0.7 · 32 steps · JPEG</option>
 </select>
 <button class="ref-btn" id="bothBtn" type="button" style="margin-top:8px">Face + Body LoRA</button>
+<button class="ref-btn" id="veniceNsfwBtn" type="button" style="margin-top:8px;background:#2a1a2e;border-color:#a855f7;color:#a855f7">Venice NSFW Test</button>
 <p class="small">This test saves the URL on this device after success and leaves chat settings unchanged.</p>
-<p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly without Form07 or a swap. Keep the pose unchanged to compare both results.</p>
+<p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly without Form07 or a swap. Venice NSFW uses Venice text-to-image with lustify + your Appearance, then merges the trained face via Replicate (same pipeline as chat).</p>
 <div class="train-status" id="mergeStatus"></div>
 <style>
 #testPair{display:flex;gap:8px;align-items:start;margin-top:8px}
@@ -331,6 +332,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <figure><figcaption id="standardCaption">Test selfie</figcaption><img id="mergeTestImg" alt="Standard preview" style="display:none"></figure>
 <figure><figcaption>Face LoRA Only</figcaption><img id="faceOnlyImg" alt="Direct face LoRA preview" style="display:none"></figure>
 <figure><figcaption>Face + Body LoRA</figcaption><img id="bothImg" alt="Combined LoRA preview" style="display:none"></figure>
+<figure><figcaption>Venice NSFW</figcaption><img id="veniceNsfwImg" alt="Venice NSFW preview" style="display:none"></figure>
 </div><div id="mergeDiagBox" style="display:flex;gap:10px;align-items:center;margin-top:8px"><img id="mergeFaceThumb" alt="Saved face" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none"><div id="mergeDiag" style="font-size:12px;opacity:.8;white-space:pre-line"></div></div>
 <button id="albumOpen" type="button" style="width:100%;margin-top:10px">★ Photo favorites &amp; ratings</button>
 <p style="color:#aaa;font-size:13px">Hold a test result or chat photo to rate it. On desktop, right-click. Reveal blurred photos first.</p>
@@ -3186,6 +3188,7 @@ gid('fillBodyTest').onclick=()=>{gid('mTestPose').value=fullBodyPreset};
 if(test)test.onclick=()=>runComparison(false);
 direct.onclick=()=>runComparison(true);
 gid('bothBtn').onclick=()=>runComparison('both');
+gid('veniceNsfwBtn').onclick=()=>runVeniceNsfwTest();
 
 }
 const bodyTestKey='selfie.testBodyUrl';
@@ -3266,6 +3269,42 @@ function runComparison(only){
     }finally{test.disabled=false;direct.disabled=false;combined.disabled=field.disabled=mode.disabled=token.disabled=false}
   });
 
+}
+
+function runVeniceNsfwTest(){
+  return photoJobs.run('veniceNsfw','Venice NSFW test',async job=>{
+    const btn=gid('veniceNsfwBtn'),status=gid('mergeStatus'),preview=gid('veniceNsfwImg');
+    btn.disabled=true;preview.style.display='none';preview.removeAttribute('src');
+    const st=m=>{if(status)status.textContent=m;status.style.display=m?'block':'none'};
+    try{
+      if(!S.veniceKey){st('Save a Venice key first.');return}
+      var plan=comparisonInputs();
+      var appear=S.charAppear||'';
+      var mg=mergeOn();
+      // Step 1: Venice text-to-image with lustify (same as chat NSFW)
+      st(mg?'Step 1/2: Generating via Venice lustify...':'Generating via Venice lustify...');
+      var prompt=BODY_DESC+', '+(appear?appear.slice(0,400)+', ':'')+plan.desc+', amateur iPhone photo, selfie, natural lighting, slightly blurry, grainy phone camera, imperfect framing, intimate, realistic skin texture, photorealistic';
+      var veniceBody={model:S.imgModel||'lustify-sdxl',prompt:prompt,seed:FACE_SEED,height:1024,width:768};
+      var r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify(veniceBody)});
+      var d=await r.json();
+      if(!(d.images&&d.images[0]))throw Error('Venice returned no image: '+JSON.stringify(d).slice(0,140));
+      var du='data:image/jpeg;base64,'+d.images[0];
+      job.check();
+      // Step 2: Merge trained face via Replicate (if available)
+      if(mg){
+        st('Step 2/2: Merging trained face via Replicate...');
+        var merged=await mergeFace(du,false,job);
+        if(merged)du=merged;
+        else st('Face merge failed, showing without face.');
+      }
+      job.check();
+      job.saving();preview.src=du;preview.style.display='block';job.done();
+      st('Ready · Venice '+S.imgModel+(mg?' + face merge':''));
+    }catch(e){
+      const reason=job.reason||e.message||'Could not generate preview.';
+      job.error=reason;st(reason);
+    }finally{btn.disabled=false}
+  });
 }
 
 function buildUI(){
