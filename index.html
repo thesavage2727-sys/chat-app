@@ -307,6 +307,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <button type="button" id="fillBodyTest" style="background:none;border:0;color:#64b5ff;padding:10px 0;font-size:14px">Use full-body test pose</button>
 <button class="ref-btn" id="mFaceTest" type="button" style="margin-top:8px">Test selfie</button>
 <button class="ref-btn" id="faceOnlyBtn" type="button" style="margin-top:8px">Face LoRA Only</button>
+<label for="nsfwPoseSelect">NSFW pose</label>
+<select id="nsfwPoseSelect" style="width:100%;padding:10px;border-radius:10px;font-size:16px"></select>
 <button class="ref-btn" id="nsfwTestBtn" type="button" style="margin-top:8px;background:#2a1a2e;border-color:#a855f7;color:#a855f7">NSFW Test</button>
 <p class="small">This test saves the URL on this device after success and leaves chat settings unchanged.</p>
 <p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly. NSFW Test uses Replicate flux-nsfw with your trained model.</p>
@@ -1591,7 +1593,7 @@ function mapNote(){var m=S.cityMap;if(!m||!m.list||!m.list.length){return S.plac
 function igUser(){return '@'+(S.charName||'her').toLowerCase().replace(/[^a-z]/g,'')+'.k'}
 function igImage(scene,selfie){
   return photoJobs.run('feed:'+selfie+':'+scene,'Feed photo',async job=>{
-var key='ig_'+Date.now();var du=null;if(selfie&&S.falKey&&S.loraUrl){try{var r=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:'raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, fully clothed, wearing '+currentOutfit()+', '+scene.slice(0,250)+', instagram post, natural light, non-sexual, ohwx woman face, not anime',loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});var d=await r.json();if(d.images&&d.images[0]&&!(d.has_nsfw_concepts&&d.has_nsfw_concepts[0])){var b=await (await job.fetch(d.images[0].url)).blob();du=await new Promise(function(res){var fr=new FileReader();fr.onload=function(e){res(e.target.result)};fr.readAsDataURL(b)})}}catch(e){}}if(!du&&S.veniceKey){try{var r2=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'flux-2-max',prompt:'aesthetic instagram photo, no people, '+scene.slice(0,300)+(S.weather?', '+S.weather.desc:'')+', natural light, iPhone photo'})});var d2=await r2.json();if(d2.images&&d2.images[0])du='data:image/jpeg;base64,'+d2.images[0]}catch(e){}}if(!du)return null;job.saving();if(!db)await openDB();await dbPut('images',key,du);job.done();return key;
+var key='ig_'+Date.now();var du=null;if(selfie&&S.repKey&&S.loraUrl){try{du=await repGenerate('raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, fully clothed, wearing '+currentOutfit()+', '+scene.slice(0,250)+', instagram post, natural light, non-sexual, ohwx woman face, not anime',job)}catch(e){}}if(!du&&S.veniceKey){try{var r2=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'flux-2-max',prompt:'aesthetic instagram photo, no people, '+scene.slice(0,300)+(S.weather?', '+S.weather.desc:'')+', natural light, iPhone photo'})});var d2=await r2.json();if(d2.images&&d2.images[0])du='data:image/jpeg;base64,'+d2.images[0]}catch(e){}}if(!du)return null;job.saving();if(!db)await openDB();await dbPut('images',key,du);job.done();return key;
   });
 }
 async function igTick(force){if(!S.apiKey)return;S.ig=S.ig||{posts:[],stories:[]};var now=Date.now(),hr=new Date().getHours();if(!force&&(hr<9||hr>=23))return;if(!force&&S.ig.lastCheck&&now-S.ig.lastCheck<3600000)return;S.ig.lastCheck=now;S.ig.stories=(S.ig.stories||[]).filter(function(s){return now-s.t<864e5});var lastPost=S.ig.posts.length?S.ig.posts[0].t:0,lastStory=S.ig.stories.length?S.ig.stories[S.ig.stories.length-1].t:0;var kind=null;if(force==='post'||(!force&&now-lastPost>36*3600000&&Math.random()<0.5))kind='post';else if(force==='story'||(!force&&S.ig.stories.length<3&&now-lastStory>3*3600000&&Math.random()<0.35))kind='story';if(!kind){save();return}
@@ -1819,7 +1821,7 @@ if(!sceneActive&&regular?.enabled())return regular(desc,mi2,job);
 desc=desc+', '+t.outfit+', '+(t.place==='home'?'at home':'at '+t.place);
 var p=desc;if(S.charAppear){p=S.charAppear.slice(0,500)+', '+desc.slice(0,300)+', selfie, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting'}else{p='photo of person, '+desc.slice(0,500)+', selfie'}p=p.slice(0,1400);if(sceneActive&&S.veniceKey){var chatCtx=await recentPhotoContext(mi2);var sp=BODY_DESC+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+chatCtx+', setting matches: '+currentOutfit()+', amateur iPhone photo, faceless, cropped at the chin, head out of frame, no face visible, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting';if(S.madeFace!==false){var mf=MADE_FACE+', '+BODY_DESC+', '+desc.slice(0,300)+chatCtx+', setting matches: '+currentOutfit()+', amateur iPhone photo, face visible, natural head size, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting';return gpV(desc,mi2,mf.slice(0,1400),false,job)}return gpV(desc,mi2,sp.slice(0,1400),true,job)}
 
-if(S.falKey&&S.loraUrl){try{var chatState=await selfieDetails(mi2,desc);if(chatState)chatState=', '+chatState;var sceneInfo=photoScene(desc,mi2);var bodyTxt=', wearing '+(sceneInfo?sceneInfo.outfit:currentOutfit());var SELFIE_FRAMES=['arm\'s-length selfie, phone held out at arm\'s length, head, shoulders and upper body in frame','high-angle selfie, phone held slightly above her, looking up into the lens, head and shoulders in frame','casual selfie from a little further back, head to waist in frame','mirror selfie, phone in hand, waist up in frame'];var frame=/mirror/i.test(desc)?SELFIE_FRAMES[3]:SELFIE_FRAMES[Math.floor(Math.random()*3)];var pose=everydayPose(desc);var fp='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+frame+', looking directly into the camera lens, eye contact with the viewer, face fully visible, '+pose+desc.slice(0,300)+chatState+bodyTxt+(sceneInfo?', '+sceneInfo.angle:'')+', casual, ohwx woman face, not a close-up, natural head size, natural camera distance, realistic skin texture, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting, not anime, not illustration';var body={prompt:fp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'};var r=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(body)});var d=await r.json();if(d.has_nsfw_concepts&&d.has_nsfw_concepts[0]){job.error='Provider declined image';return}if(d.images&&d.images[0]&&d.images[0].url){var ir=await job.fetch(d.images[0].url);var ib=await ir.blob();var du=await new Promise(function(resolve,reject){var fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=reject;fr.readAsDataURL(ib)});job.saving();photoRatings.tag(du,pose);await storeChatPhoto(job,du);job.done();}else if(!(d.has_nsfw_concepts&&d.has_nsfw_concepts[0])){photoFailed(job,errText(d.detail||d.error||d).slice(0,140))}}catch(e){job.check();photoFailed(job,e.message)}}else{return gpV(desc,mi2,p,false,job)}}
+if(S.repKey&&S.loraUrl){try{var chatState=await selfieDetails(mi2,desc);if(chatState)chatState=', '+chatState;var sceneInfo=photoScene(desc,mi2);var bodyTxt=', wearing '+(sceneInfo?sceneInfo.outfit:currentOutfit());var SELFIE_FRAMES=['arm\'s-length selfie, phone held out at arm\'s length, head, shoulders and upper body in frame','high-angle selfie, phone held slightly above her, looking up into the lens, head and shoulders in frame','casual selfie from a little further back, head to waist in frame','mirror selfie, phone in hand, waist up in frame'];var frame=/mirror/i.test(desc)?SELFIE_FRAMES[3]:SELFIE_FRAMES[Math.floor(Math.random()*3)];var pose=everydayPose(desc);var fp='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+frame+', looking directly into the camera lens, eye contact with the viewer, face fully visible, '+pose+desc.slice(0,300)+chatState+bodyTxt+(sceneInfo?', '+sceneInfo.angle:'')+', casual, ohwx woman face, not a close-up, natural head size, natural camera distance, realistic skin texture, slightly blurry, grainy phone camera, imperfect framing, slightly messy background, uneven indoor lighting, not anime, not illustration';var du=await repGenerate(fp,job);if(du){job.saving();photoRatings.tag(du,pose);await storeChatPhoto(job,du);job.done()}else{photoFailed(job,'Replicate generation failed')}}catch(e){job.check();photoFailed(job,e.message)}}else{return gpV(desc,mi2,p,false,job)}}
 
 function cropTop(src,frac){return new Promise(function(res){var im=new Image();im.onload=function(){var c=document.createElement('canvas'),top=Math.round(im.height*frac);c.width=im.width;c.height=im.height-top;c.getContext('2d').drawImage(im,0,top,im.width,c.height,0,0,im.width,c.height);res(c.toDataURL('image/jpeg',0.9))};im.onerror=function(){res(src)};im.src=src})}
 var gpV; // Assigned by the provider setup below.
@@ -2240,6 +2242,26 @@ return result;
 }catch(e){job.check();st('Replicate LoRA error: '+e.message);return null}
 }
 
+/* Shared Replicate generation: uses juergengunz/flux-nsfw with the trained LoRA.
+   Returns a data URL or null. */
+async function repGenerate(prompt,job){
+if(!S.repKey||!S.loraUrl)return null;
+try{
+var r=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'8625175575af3df665d665d2108a9e4e06cacf5c98295297502b52cc9c820b1c',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:28,guidance_scale:3.5,megapixels:'1'}})});
+if(!r.ok){var err=await r.text().catch(function(){return''});return null}
+var d=await r.json();
+if(d.output){
+var outUrl=Array.isArray(d.output)?d.output[0]:(typeof d.output==='string'?d.output:null);
+if(outUrl)return await toData(await(await job.fetch(outUrl)).blob());
+}
+var getUrl=d.urls&&d.urls.get;
+if(!getUrl)return null;
+job.check();
+saveTicket({id:d.id,pollUrl:getUrl,at:Date.now()});
+return await repPoll(getUrl,d.id,job);
+}catch(e){job.check();return null}
+}
+
 async function resumeTickets(){
 try{var all=JSON.parse(localStorage.getItem(REP_TICKETS)||'[]');if(!all.length)return;
 var fresh=all.filter(function(t){return Date.now()-t.at<3600000});
@@ -2389,9 +2411,21 @@ var POSES_SPICY=[
 {id:'scissors',t:4,p:'lying on bed with legs in scissors position, one leg up high, nude, flexible pose showing everything, looking at camera playfully'}
 ];
 
+// Populate NSFW pose picker
+(function(){
+  var sel=gid('nsfwPoseSelect');
+  if(!sel)return;
+  POSES_SPICY.forEach(function(pose){
+    var opt=document.createElement('option');
+    opt.value=pose.p;
+    opt.textContent=pose.id+(pose.t>1?' (t:'+pose.t+')':'');
+    sel.appendChild(opt);
+  });
+})();
+
 gpV=async function(desc,mi2,p,faceless,job){
-if(!S.veniceKey&&!S.falKey)return;var mg=mergeOn();
-if(job.photo.active&&S.falKey){
+if(!S.veniceKey&&!S.repKey&&!S.falKey)return;var mg=mergeOn();
+if(job.photo.active&&(S.repKey||S.falKey)){
 var dl=job.photo.desc.toLowerCase();
 var cl=S.close||0;
 var maxTier=cl<25?1:cl<60?2:cl<80?3:4;
@@ -2481,30 +2515,17 @@ if(S._lastPoses.length>4)S._lastPoses.shift();
 var mirrorHint=pickedPose?pickedPose.p:'selfie, looking at camera';
 var lp='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', face visible, looking at camera, head in frame, '+mirrorHint+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', wearing '+sfwOutfit+', amateur iPhone photo, slightly blurry, grainy phone camera, imperfect framing, uneven indoor lighting';
 
-if(S.falKey){
-try{
-st('Generating with LoRA...');
-var lr=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:lp,loras:buildLoras(),image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});
-var ld=await lr.json();
-if(ld.images&&ld.images[0]&&ld.images[0].url&&!(ld.has_nsfw_concepts&&ld.has_nsfw_concepts[0])){
-var bl=await (await job.fetch(ld.images[0].url)).blob();
-var du2=await toData(bl);
-job.saving();
-await storeChatPhoto(job,du2);
-job.done();st('');return;
-}
-st('fal.ai blocked, trying Replicate...');
-}catch(e){job.check();st('fal error: '+e.message+', trying Replicate...')}
-}
 if(S.repKey){
-var du3=await repLoRA(lp,job);
+try{
+st('Generating with Replicate...');
+var du3=await repGenerate(lp,job);
 if(du3){
 job.saving();
 await storeChatPhoto(job,du3);
 job.done();st('');return;
 }
-st('Replicate LoRA failed, falling back to Venice...');
-}
+st('Replicate failed, falling back to Venice...');
+}catch(e){job.check();st('Replicate error: '+e.message+', trying Venice...')}
 }
 
 // ── Venice text-to-image (last resort) ──
@@ -2672,11 +2693,8 @@ async function facePortrait(model,job,refresh=false){
   job.check();
   if(cached){showPortrait(cached);return cached.src}
   showPortrait(null);
-  const src=await falPhoto(FAL_GEN,{
-    prompt:'Natural photo of ohwx woman, ohwx body proportions, one adult, front facing headshot, centered unobstructed face, neutral expression, soft even lighting, plain background, crew neck shirt',
-    loras:[{path:model,scale:1}],image_size:'square_hd',num_inference_steps:32,
-    guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'
-  },job);
+  const src=await repGenerate('Natural photo of ohwx woman, ohwx body proportions, one adult, front facing headshot, centered unobstructed face, neutral expression, soft even lighting, plain background, crew neck shirt',job);
+  if(!src)throw Error('Portrait generation failed. Check Replicate key.');
   await formImage(src);job.check();
   if(model!==portraitModel())throw Error('Face model changed. Try again.');
   const entry={model,src};
@@ -2734,50 +2752,24 @@ async function standardPhoto(desc,index,job,ui){
   var phase='Setup';
   try{
     const model=portraitModel(),trained=!!model;
-    if(trained&&!S.falKey)throw Error('Save the fal.ai key for your trained face first.');
-    const reference=trained;
-    if(!trained&&asked&&!want)throw Error('Save your face LoRA and fal.ai key, or a face and Replicate key.');
-    let portrait,bodyCrop;
-    if(trained){
-      phase='Face portrait';merge='Pending';face='Face LoRA only';show('Preparing trained portrait');
-      portrait=await facePortrait(model,job);
-      job.check();
-    }
-    var useVeniceEdit=false;
-    if(!trained)throw Error('Save a face LoRA URL and fal.ai key first.');
+    if(trained&&!S.repKey)throw Error('Save your Replicate key for your trained model first.');
+    if(!trained&&asked&&!want)throw Error('Save your face LoRA URL and Replicate key.');
+    if(!trained)throw Error('Save a face LoRA URL and Replicate key first.');
     const fullTest=test&&desc===fullBodyPreset;
     const angle=ui?.plan?ui.plan.angle:fullTest?'':everydayPose(desc),scene=ui?.plan?ui.plan.scene:fullTest?null:photoScene(desc,index);
     const details=await selfieDetails(index,desc),fullDesc=details?desc+', '+details:desc;
-    let request;
-    let endpoint=FAL_GEN;
     var du;
     if(trained){
       if(model!==portraitModel())throw Error('Face model changed. Try again.');
-      endpoint='fal-ai/flux-2/edit';
       const outfit=scene?.outfit||currentOutfit();
       const clothes=ui?.plan?ui.plan.clothes:fullTest?'a fitted navy crew-neck T-shirt, straight-leg jeans and sneakers':
         WARDROBE.lingerie.includes(outfit)?'casual shirt and jeans':outfit;
-      phase='Portrait detail';
-      const detail=await portraitDetail(portrait);
-      job.check();
-      request={
-        image_urls:[portrait,detail],
-        prompt:[
-          'Create one natural phone photograph of one fully clothed adult woman with her entire head visible. No panels or collage.',
-          'Image 1 is the identity portrait. Image 2 is a detail crop of that exact same face. Preserve the person in image 1 above all other details.',
-          'Keep her eye shape and spacing, brow arcs, nose bridge and tip, lip contours, smile asymmetry, cheeks, jawline, chin and hairline. Retain the skin tone, subtle freckles and real skin texture visible in the portrait. Avoid added spots, exaggerated redness, smoothing or beauty filters.',
-          'Keep shoulder width, bust, waist, hips and limb proportions from the identity in image 1. Match neck and body lighting to the face with realistic head size.',
-          scene?.angle||angle,fullDesc,'Fully dressed in '+clothes,
-          'Preserve the identity from image 1 across changes in expression, hairstyle, pose and lighting.'
-        ].filter(Boolean).join(' '),
-        image_size:'portrait_4_3',output_format:'jpeg',sync_mode:true,enable_prompt_expansion:false,enable_safety_checker:true
-      };
-      provider='fal.ai FLUX.2';face='LoRA portrait';shape='LoRA proportions';merge='No face swap';
+      phase='Generation';show('Generating via Replicate');
+      const prompt=standardPrompt(fullDesc,false,angle,scene);
+      du=await repGenerate(prompt,job);
+      if(!du)throw Error('No image returned.');
+      provider='Replicate flux-nsfw';face='Trained LoRA';shape='LoRA proportions';merge='No face swap';
     }
-    if(!useVeniceEdit){
-    phase='Generation';show('Generating');
-    du=await falPhoto(endpoint,request,job);
-    } /* end if(!useVeniceEdit) */
     async function verify(src){
       var image=new Image();image.src=src;await image.decode();return image;
     }
@@ -2785,8 +2777,7 @@ async function standardPhoto(desc,index,job,ui){
     if(trained){
       job.check();
       if(model!==portraitModel())throw Error('Face model changed. Try again.');
-      if(request.image_urls.includes(du))throw Error('No image returned beyond the reference.');
-      merge='Portrait + face detail';
+      merge='Trained model';
     }else if(want){
       phase='Replicate face placement';merge='Running';show('Placing face via Replicate');
       const result=await mergeFaceRegular(du,true,job);
@@ -2879,20 +2870,18 @@ function runComparison(only){
     const peer=only?test:direct;
     peer.disabled=true;
     try{
-      if(only&&(!S.falKey||!portraitModel())){st('Save your fal.ai key and face LoRA URL first.');return}
+      if(only&&(!S.repKey||!portraitModel())){st('Save your Replicate key and face LoRA URL first.');return}
       const plan=comparisonInputs();
       gid('standardCaption').textContent='Test selfie';
       if(!only)return await standardPhoto(plan.desc,undefined,job,{button:test,preview:gid('mergeTestImg'),status,plan});
       direct.disabled=true;
       const preview=gid('faceOnlyImg');
       preview.style.display='none';preview.removeAttribute('src');
-      st('Generating with trained model…');
+      st('Generating with trained model via Replicate…');
       const prompt=['Natural phone photo of one fully clothed adult ohwx woman, ohwx body proportions, entire face visible, realistic skin texture, natural lighting',
         plan.scene?.angle||plan.angle,plan.desc,'Wearing '+plan.clothes].filter(Boolean).join('. ');
-      const loras=[{path:plan.model,scale:1}];
-      const src=await falPhoto(FAL_GEN,{prompt:prompt,loras,
-        image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,
-        enable_safety_checker:true,output_format:'jpeg'},job);
+      const src=await repGenerate(prompt,job);
+      if(!src)throw Error('No image returned.');
       await formImage(src);job.check();
       if(plan.model!==portraitModel())throw Error('Face model changed. Try again.');
       job.saving();preview.src=src;preview.style.display='block';job.done();
@@ -2913,8 +2902,9 @@ function runNsfwTest(){
     preview.style.display='none';preview.removeAttribute('src');
     try{
       if(!S.repKey||!S.loraUrl){st('Save your Replicate key and face LoRA URL first.');return}
-      const plan=comparisonInputs();
-      const prompt='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+plan.desc+', wearing '+plan.clothes+', face visible, looking at camera, natural lighting, amateur photo';
+      const poseSelect=gid('nsfwPoseSelect');
+      const poseDesc=poseSelect&&poseSelect.value?poseSelect.value:'selfie, looking at camera';
+      const prompt='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+poseDesc+', natural lighting, amateur photo';
       st('Generating NSFW with Replicate flux-nsfw...');
       var r=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'8625175575af3df665d665d2108a9e4e06cacf5c98295297502b52cc9c820b1c',input:{prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.0,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:28,guidance_scale:3.5,megapixels:'1'}})});
       if(!r.ok){var err=await r.text().catch(()=>'');throw Error('HTTP '+r.status+': '+err.slice(0,120))}
@@ -2932,7 +2922,8 @@ function runNsfwTest(){
       }
       if(!src)throw Error('No image returned');
       job.check();job.saving();preview.src=src;preview.style.display='block';job.done();
-      st('Ready · NSFW test · Replicate flux-nsfw · 28 steps');
+      var poseName=poseSelect?poseSelect.options[poseSelect.selectedIndex].textContent:'unknown';
+      st('Ready · NSFW test · pose: '+poseName);
     }catch(e){
       const reason=job.reason||(/^(HTTP |No image)/.test(e.message)?e.message:'NSFW test failed.');
       job.error=reason;st(reason);
