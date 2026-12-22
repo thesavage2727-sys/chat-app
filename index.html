@@ -2535,7 +2535,7 @@ if(loraBase&&S.falKey&&S.loraBodyUrl){
   // LoRA path: body-only base → Venice NSFW → face swap after
   st('Step 1: Generating body with body LoRA...');
   try{
-    var loraBasePrompt=['Photo of one adult woman, faceless, head cropped out of frame, body from neck down, realistic skin texture, natural lighting',sfwPosition,'Wearing '+sfwOutfit,S.charAppear?S.charAppear.slice(0,300):'',desc.slice(0,200),scene?.angle||'',BODY_DESC].filter(Boolean).join('. ');
+    var loraBasePrompt=['Photo of one adult woman, faceless, head cropped out of frame, body from neck down, realistic skin texture, natural lighting',sfwPosition,'Wearing '+sfwOutfit,S.charAppear?S.charAppear.slice(0,300):'',desc.slice(0,200),scene?.angle||'',BODY_SFW].filter(Boolean).join('. ');
     var loraBaseRes=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:loraBasePrompt,loras:[{path:S.loraBodyUrl,scale:0.9}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});
     if(!loraBaseRes.ok){st('LoRA body HTTP '+loraBaseRes.status+', falling back to Form07...');throw Error('skip')}
     var loraBaseData=await loraBaseRes.json();
@@ -3338,7 +3338,7 @@ function runLoraVeniceTest(){
       var plan=comparisonInputs();
       // Step 1: Generate body-only base with body LoRA (no face needed)
       st('Step 1/3: Generating body with body LoRA (no face)...');
-      var bodyPrompt=['Photo of one adult woman, faceless, head cropped out of frame, body from neck down, realistic skin texture, natural lighting',plan.scene?.angle||plan.angle,plan.desc,'Wearing '+plan.clothes,BODY_DESC].filter(Boolean).join('. ');
+      var bodyPrompt=['Photo of one adult woman, faceless, head cropped out of frame, body from neck down, realistic skin texture, natural lighting',plan.scene?.angle||plan.angle,plan.desc,'Wearing '+plan.clothes,BODY_SFW].filter(Boolean).join('. ');
       var bodyReq={prompt:bodyPrompt,loras:[{path:bodyModel,scale:0.9}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'};
       var bodyRes=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(bodyReq)});
       if(!bodyRes.ok){var lt=await bodyRes.text().catch(()=>'');throw Error('fal.ai HTTP '+bodyRes.status+': '+lt.slice(0,200))}
