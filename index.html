@@ -3107,6 +3107,8 @@ const IG_PAST=[
  ['post','',52,'standing on a river walk path with yellow fall trees, soft evening light','fall looks good on san angelo',1]];
 async function igPlan(){
   S.ig=S.ig||{posts:[],stories:[]};
+  // One time only: if her starter highlights and posts were deleted and the profile is nearly empty, build them again.
+  if(S.ig.seeded&&S.ig.reseed!==1&&(S.ig.posts||[]).length<3&&!(S.ig.hl||[]).some(h=>h.items&&h.items.length)&&!(S.ig.queue||[]).length){delete S.ig.seeded;delete S.ig.pauseUntil;S.ig.reseed=1}
   if(S.ig.seeded||S.ig.planning||!S.apiKey||(!S.veniceKey&&!S.repKey))return;
   S.ig.planning=true;
   const slots=IG_PAST.map(([kind,title,days,scene,caption,selfie],n)=>{
