@@ -307,9 +307,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <img id="mergeTestImg" style="display:none;width:100%;border-radius:12px;margin-top:8px"><div id="mergeDiagBox" style="display:flex;gap:10px;align-items:center;margin-top:8px"><img id="mergeFaceThumb" alt="Saved face" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none"><div id="mergeDiag" style="font-size:12px;opacity:.8;white-space:pre-line"></div></div>
 <button id="albumOpen" type="button" style="width:100%;margin-top:10px">★ Photo favorites &amp; ratings</button>
 <p style="color:#aaa;font-size:13px">Hold a test result or chat photo to rate it. On desktop, right-click. Reveal blurred photos first.</p>
-<details style="margin-top:12px;font-size:13px;line-height:1.5">
+<details style="display:none">
 <summary>Standard photos &amp; diagnostics</summary>
-<p>Test selfie above uses these same settings. Save settings first. Tests use paid fal.ai generation. Face merging sends the saved face and photo to fal.ai (Easel swap), with Replicate as backup, and costs extra.</p>
+<p>Test selfie above uses these same settings. Save settings first. Tests use paid fal.ai generation. Face merging sends the saved face and photo to Replicate, and costs extra.</p>
 <label><input type="checkbox" id="regularChat" style="width:auto"> Use this workflow for standard chat photos</label>
 <label><input type="checkbox" id="regularBody" style="width:auto"> Form07 body guidance (text only)</label>
 <label><input type="checkbox" id="regularReference" checked style="width:auto"> Use the Form07 image for fully clothed selfies, outfit photos and standard tests (on by default)</label>
@@ -693,7 +693,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='160';
+const APP_VERSION='161';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION&&!document.querySelector('#ratePhoto[open],#ratingShelf[open]')&&!['mergeTestImg','testImg','regularPreview'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth)){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -2167,33 +2167,9 @@ throw new Error('Timed out');
 }catch(e){console.error('[mergeFace] error:',e);job.check();job.partial=true;job.error=job.error||(/timed out/i.test(e.message)?'Timed out':'Merge failed: '+e.message);st('merge: '+job.error);return null}
 };
 
-/* Regular (fully clothed) selfies and Form07 tests: fal.ai Easel swap first, Replicate as backup. */
-var canMergeRegular=function(){try{return !!(localStorage.getItem('merge_face')&&(S.falKey||S.repKey))}catch(e){return false}};
-async function easelSwap(d,job){
-var f=localStorage.getItem('merge_face');if(!f||!S.falKey)return null;
-st('Swapping face (Easel)...');
-var body=await down(d,1536),face=await down(f,1024);
-var r=await job.fetch('https://fal.run/easel-ai/advanced-face-swap',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({face_image_0:face,gender_0:'female',target_image:body,workflow_type:'target_hair',upscale:false})});
-if(!r.ok){var t=await r.text().catch(function(){return''});throw new Error('Easel HTTP '+r.status+' '+t.slice(0,160))}
-var j=await r.json();
-var u=j.image&&(typeof j.image==='string'?j.image:j.image.url);
-if(!u)throw new Error('Easel returned no image');
-var out=u.indexOf('data:')===0?u:await toData(await (await job.fetch(u)).blob());
-try{var dl=await mergeDelta(body,out);localStorage.setItem('merge_lastInfo',JSON.stringify({model:'easel',delta:Math.round(dl*10)/10,at:Date.now()}))}catch(e){}
-mergeDiag();
-return out;
-}
-var mergeFaceRegular=async function(d,standardQuality,job){
-job.check();job.merging=true;
-var why='';
-if(S.falKey){
-try{var o=await easelSwap(d,job);if(o)return o}
-catch(e){console.error('[easelSwap]',e);job.check();why=e.message;st('Easel swap failed: '+why+(S.repKey?'. Trying Replicate...':''))}
-}
-if(!S.repKey){job.partial=true;job.error='Merge failed: '+(why||'no swap service available');return null}
-job.error='';
-return mergeFace(d,standardQuality,job,true);
-};
+/* Face swap for regular photos when there is no trained face model. Runs on Replicate. */
+var canMergeRegular=function(){try{return !!(localStorage.getItem('merge_face')&&S.repKey)}catch(e){return false}};
+var mergeFaceRegular=function(d,standardQuality,job){return mergeFace(d,standardQuality,job,true)};
 
 var REP_TICKETS='rep_pending_pics';
 function saveTicket(t){try{var all=JSON.parse(localStorage.getItem(REP_TICKETS)||'[]');all.push(t);localStorage.setItem(REP_TICKETS,JSON.stringify(all))}catch(e){}}
@@ -2725,7 +2701,7 @@ async function formTest(job,portrait){
   const message=t=>{status.style.display='block';status.textContent=t};
   output.style.display='none';output.removeAttribute('src');
   try{
-    if(!canMergeRegular())throw Error('Generate or upload a saved face first, and save a fal.ai or Replicate key.');
+    if(!canMergeRegular())throw Error('Generate or upload a saved face first, and save a Replicate key.');
     const guided=mode==='wardrobe';
     var desc=gid(portrait?'testPrompt':'mTestPose').value.trim();
     /* Auto-pick a scene and outfit when the prompt is empty */
@@ -2817,8 +2793,9 @@ var regular=standardOptions();
 
 function standardPrompt(desc,body,angle,scene){
   var shape=body?'Petite adult build, slender arms and legs, narrow waist, full naturally low-set bust, rounded hips, warm golden tan with freckles on exposed arms.':BODY_SFW;
+  var outfit=scene?.outfit||currentOutfit();if(WARDROBE.lingerie.includes(outfit))outfit='casual shirt and jeans';
   return ['Natural fully clothed iPhone photo of ohwx woman',shape,S.charAppear,
-    (scene?.angle||angle)+desc,'wearing '+(scene?.outfit||currentOutfit()),'face visible, realistic fabric weave, natural skin texture, subtle phone sensor grain, true-to-life exposure, no beauty filter'].filter(Boolean).join(', ');
+    (scene?.angle||angle)+desc,'wearing '+outfit,'face visible, realistic fabric weave, natural skin texture, subtle phone sensor grain, true-to-life exposure, no beauty filter'].filter(Boolean).join(', ');
 }
 /* Venice image-edit helper: sends a reference image + prompt, returns a data URL.
    Used for clothed-only edits with the form07 body as the base. */
@@ -2844,11 +2821,6 @@ async function falPhoto(endpoint,request,job){
   if(!file.ok)throw Error('HTTP '+file.status);
   return await toData(await file.blob());
 }
-/* No saved face yet: make one from the trained face model, so the merge always has her face to use. */
-async function trainedFace(job){
-  var du=await falPhoto(FAL_GEN,{prompt:'raw photorealistic close-up portrait photo of ohwx woman, face clearly visible, looking at camera, neutral expression, good lighting, sharp focus, head and shoulders, plain background, not anime',loras:buildLoras(),image_size:'square_hd',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'},job);
-  localStorage.setItem('merge_face',du);mergeDiag();
-}
 async function standardPhoto(desc,index,job,ui){
   var test=index===undefined, origin=test?null:S.history[index], started=Date.now();
   var button=ui?.button||gid('regularTest'),preview=ui?.preview||gid('regularPreview'),report=gid('regularReport');
@@ -2860,19 +2832,15 @@ async function standardPhoto(desc,index,job,ui){
   report.dataset.run=run;
   function show(message){
     if(report.dataset.run!==run)return;
-    if(ui){ui.status.style.display='block';ui.status.textContent=message+(message==='Ready'?' · '+(merge==='Succeeded'?'Form07 body + your saved face':shape==='Trained model'||face==='Requested'?'made with your trained face model':'face was not merged'):'')}
+    if(ui){ui.status.style.display='block';ui.status.textContent=message+(message==='Ready'?' · '+(merge==='Succeeded'?'Form07 body + your saved face':face==='Requested'?'made with your trained face model':'face was not merged'):'')}
     report.textContent=(test?'Test':'Chat')+' · '+message+' · '+((Date.now()-started)/1000).toFixed(1)+'s\nProvider: '+provider+'\nFace LoRA: '+face+'\nBody: '+shape+'\nFace merge: '+merge;
   }
   var phase='Setup';
   try{
     const trained=!!(S.falKey&&S.loraUrl);
-    if(asked&&!want&&trained){
-      show('Making her face from the trained model');
-      try{await trainedFace(job);want=canMergeRegular();merge=want?'Pending':merge}
-      catch(faceErr){job.check();console.warn('trained face failed',faceErr)}
-    }
-    // Form07 is only the body. If her face cannot be merged onto it, use the trained model for the whole photo instead.
-    const reference=regular.regularReference.checked&&(want||!trained);
+    // The trained face model makes the whole selfie. A face swap onto Form07 keeps too much of Form07's own face, so that is only for when no model is trained.
+    const reference=regular.regularReference.checked&&!trained;
+    if(trained){want=false;merge='Not needed'}
     var useVeniceEdit=reference&&!S.falKey&&S.veniceKey;
     if(reference&&!S.falKey&&!S.veniceKey)throw Error('Save a fal.ai key or Venice key first.');
     if(!reference&&(!S.loraUrl||!S.falKey))throw Error('Save a face LoRA URL and fal.ai key first.');
@@ -2917,12 +2885,6 @@ async function standardPhoto(desc,index,job,ui){
         try{await verify(mergedDu);du=mergedDu;merge='Succeeded'}
         catch(badMerge){job.check();job.partial=true;merge='Failed · original kept'}
       }else{job.partial=true;merge='Failed · original kept'}
-      if(merge!=='Succeeded'&&reference&&trained){
-        // Never show Form07's own face: redo the photo with the trained model.
-        phase='Generation';show('Merge failed. Using the trained face model');
-        du=await falPhoto(FAL_GEN,trainedRequest(),job);await verify(du);
-        job.partial=false;job.error='';provider='fal.ai';face='Requested';shape='Trained model';merge='Failed · trained model used instead';
-      }
     }
     job.saving();photoRatings.tag(du,angle);
     if(test){preview.src=du;preview.style.display='block';job.done();show('Ready');return}
@@ -2943,7 +2905,7 @@ gid('regularTest').onclick=function(){
   return photoJobs.run('standard','Standard test',job=>standardPhoto(gid('mTestPose').value.trim()||'Standing, looking at the camera',undefined,job));
 };
 window.standardChatPhoto=standardPhoto;
-window.standardChatPhoto.enabled=()=>regular.regularChat.checked||regular.regularReference.checked;
+window.standardChatPhoto.enabled=()=>!!(S.falKey&&S.loraUrl)||regular.regularChat.checked||regular.regularReference.checked;
 
 
 
