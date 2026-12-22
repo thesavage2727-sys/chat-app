@@ -2923,7 +2923,8 @@ try{var du=await shrink(f);if(!du)throw Error('could not read that image');local
 };
 async function veniceFormTest(job){
 var status=gid('mergeStatus'),output=gid('mergeTestImg');
-var message=function(t){status.style.display='block';status.textContent=t};
+var _msgs=[];
+var message=function(t){_msgs.push(t);status.style.display='block';status.textContent=_msgs.join('\n')};
 if(output){output.style.display='none';output.removeAttribute('src')}
 try{
 if(!S.falKey)throw Error('Save a fal.ai key first (needed for Form07 body).');
@@ -2980,7 +2981,8 @@ if(merged){du=merged;message('✓ Face merged successfully. Pose: '+pickedPose.i
 else{message('⚠ MERGE FAILED: '+(mergeErr2?mergeErr2.message:(job.error||'mergeFace returned null')))}
 }
 job.saving();if(output){output.src=du;output.style.display='block'}job.done();
-}catch(e){message('Error: '+(job.reason||job.error||e.message))}
+alert('Test done.\n\n'+_msgs.join('\n'));
+}catch(e){message('Error: '+(job.reason||job.error||e.message));alert('Test error:\n'+e.message)}
 }
 if(test)test.onclick=()=>photoJobs.run('merge','Test merge',async job=>{
 if(S.falKey&&S.veniceKey)return veniceFormTest(job);
