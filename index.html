@@ -3066,9 +3066,16 @@ function igImage(scene,opts={}){
       const wide=/\b(group|friends|with (her |my )?(mom|dad|parents|family|brother|mariana|mari|nicole|nic)|graduat|cap and gown|prom|team|everyone|together|full outfit|ootd|standing|walking)\b/i.test(what);
       const frame=isSelfie?(/mirror/i.test(what)?'mirror selfie, phone in hand, waist up in frame':frames[hc(what)%frames.length]):wide?'photo taken by someone else, medium-wide shot framed from about the knees up, she is the person closest to the camera':'candid photo taken by a friend standing close, framed from the waist up';
       const place=typeof window.photoScene==='function'?window.photoScene(what):null;
-      const angle=frame+', ohwx woman face, full head in frame, face clearly visible and in sharp focus, natural head size, head in proportion to body, natural camera distance, no wide-angle distortion, '+(place&&place.angle||'')+(isSelfie?everydayPose(what):'');
-      // older posts were not all taken today, so they do not all wear today's outfit
-      const look={outfit:opts.old&&WARDROBE.class?WARDROBE.class[hc(what)%WARDROBE.class.length]:(place&&place.outfit)||currentOutfit()};
+      const oldFit=opts.old&&WARDROBE.class?WARDROBE.class[hc(what)%WARDROBE.class.length]:'';
+      let angle,look;
+      if(isSelfie){
+        // A selfie takes exactly the chat selfie steps: the same pose pick, the same place step, the same prompt builder, nothing added.
+        angle=everydayPose(what);look=place?{angle:place.angle,outfit:oldFit||place.outfit}:oldFit?{outfit:oldFit}:null;
+      }else{
+        // Chat has no step for photos someone else took, so these get their own framing and face cues.
+        angle=frame+', ohwx woman face, full head in frame, face clearly visible and in sharp focus, natural head size, head in proportion to body, natural camera distance, no wide-angle distortion, '+(place&&place.angle||'');
+        look={outfit:oldFit||(place&&place.outfit)||currentOutfit()};
+      }
       if(typeof window.igSelfiePhoto!=='function')throw Error('Selfie generator not loaded');
       good=await window.igSelfiePhoto(what,angle,job,look);
       job.check();
