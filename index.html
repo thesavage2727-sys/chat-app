@@ -3221,39 +3221,22 @@ function igDeleteTick(){
 function igSpicyPhoto(){
   return photoJobs.run('spicy-ig','Private story photo',async job=>{
     var key='ig_spicy_'+Date.now();
-    var scenes=[
-      // Lingerie & teasing
-      'mirror selfie in matching lace lingerie set, bedroom, warm lighting, shy smile',
-      'looking down at camera showing cleavage in a low-cut top, cozy bedroom, biting lip',
-      'in a silk robe falling off one shoulder, bathroom mirror selfie, steamy',
-      'wearing just a cropped tank and thong, kitchen counter, coffee in hand, candid',
-      'back view looking over shoulder, thong visible, crop top, bedroom mirror',
-      'trying on a new bikini, full body mirror selfie, bedroom',
-      // Topless & nude
-      'topless mirror selfie, hand barely covering one breast, bedroom, natural morning light',
-      'lying in bed completely nude, sheets tangled around legs, one arm across chest, messy hair, lazy morning',
-      'nude in the bathroom after a shower, towel in hand not wrapped, steamy mirror, wet hair',
-      'topless on the bed, looking up at camera, bare breasts visible, soft bedroom lighting',
-      'standing nude in front of bedroom mirror, full body, natural pose, warm lighting',
-      'lying on stomach on bed, nude, looking back at camera over shoulder, playful expression',
-      'sitting on bed topless, knees pulled up, bare chest visible, cozy blankets, intimate',
-      'nude selfie from above, lying in bed, hair spread on pillow, body fully visible',
-      // Suggestive
-      'wearing only an oversized button-up shirt fully unbuttoned, nothing underneath, morning light',
-      'in the shower, water running down body, glass door slightly steamed, looking at camera',
-      'bent over bathroom counter in just underwear, no top, doing makeup, mirror reflection shows everything'];
-    // Track used scenes so she never repeats until all are used
+    // Use full POSES_SPICY array gated by closeness tier
+    var cl=S.close||0;
+    var maxTier=cl<25?1:cl<60?2:cl<80?3:4;
+    var allowed=POSES_SPICY.filter(function(p){return p.t<=maxTier});
+    // Track used pose IDs so she cycles through all before repeating
     S.ig=S.ig||{};S.ig.usedSpicy=S.ig.usedSpicy||[];
-    var available=scenes.filter(function(s){return S.ig.usedSpicy.indexOf(s)<0});
-    if(!available.length){S.ig.usedSpicy=[];available=scenes} // reset when all used
-    var scene=available[Math.floor(Math.random()*available.length)];
-    S.ig.usedSpicy.push(scene);save();
-    // Add random variation so even the same scene type looks different
+    var available=allowed.filter(function(p){return S.ig.usedSpicy.indexOf(p.id)<0});
+    if(!available.length){S.ig.usedSpicy=[];available=allowed} // reset when all used
+    var pose=available[Math.floor(Math.random()*available.length)];
+    S.ig.usedSpicy.push(pose.id);save();
+    // Add random variation so even the same pose looks different each time
     var angles=['from slightly above','at eye level','from below looking up','angled to the side','straight on'];
     var moods=['shy and blushing','confident and bold','playful and teasing','sleepy and cozy','caught off guard, candid'];
     var angle=angles[Math.floor(Math.random()*angles.length)];
     var mood=moods[Math.floor(Math.random()*moods.length)];
-    var prompt='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+scene+', '+angle+', '+mood+', intimate selfie, natural lighting, amateur phone photo, soft warm tones';
+    var prompt='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+pose.p+', '+angle+', '+mood+', intimate selfie, natural lighting, amateur phone photo, soft warm tones';
     var du=await repGenerate(prompt,job);
     if(!du)return null;
     job.saving();if(!db)await openDB();await dbPut('images',key,du);job.done();return key;
