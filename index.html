@@ -3060,9 +3060,13 @@ function igImage(scene,opts={}){
       // framed from the waist up or closer, the same framing the chat selfies use.
       const what=scene.slice(0,250);
       const frames=["arm's-length selfie, phone held out at arm's length, head, shoulders and upper body in frame","high-angle selfie, phone held slightly above her, looking up into the lens, head and shoulders in frame","casual selfie from a little further back, head to waist in frame"];
-      const frame=selfie===false?'candid photo taken by a friend standing close, framed from the waist up, not full body':/mirror/i.test(what)?'mirror selfie, phone in hand, waist up in frame':frames[hc(what)%frames.length];
+      // Not every post is a selfie. The shot follows the scene: a selfie when she says selfie, a closer candid by default,
+      // and a wider shot for groups, family or a full outfit. Even wide, she stays nearest the camera so her face keeps detail.
+      const isSelfie=selfie!==false&&(/selfie/i.test(what)||!opts.old);
+      const wide=/\b(group|friends|with (her |my )?(mom|dad|parents|family|brother|mariana|mari|nicole|nic)|graduat|cap and gown|prom|team|everyone|together|full outfit|ootd|standing|walking)\b/i.test(what);
+      const frame=isSelfie?(/mirror/i.test(what)?'mirror selfie, phone in hand, waist up in frame':frames[hc(what)%frames.length]):wide?'photo taken by someone else, medium-wide shot framed from about the knees up, she is the person closest to the camera':'candid photo taken by a friend standing close, framed from the waist up';
       const place=typeof window.photoScene==='function'?window.photoScene(what):null;
-      const angle=frame+', looking into the camera lens, face fully visible and in sharp focus, natural head size, '+(place&&place.angle||'')+(selfie===false?'':everydayPose(what));
+      const angle=frame+', ohwx woman face, full head in frame, face clearly visible and in sharp focus, natural head size, head in proportion to body, natural camera distance, no wide-angle distortion, '+(place&&place.angle||'')+(isSelfie?everydayPose(what):'');
       // older posts were not all taken today, so they do not all wear today's outfit
       const look={outfit:opts.old&&WARDROBE.class?WARDROBE.class[hc(what)%WARDROBE.class.length]:(place&&place.outfit)||currentOutfit()};
       if(typeof window.igSelfiePhoto!=='function')throw Error('Selfie generator not loaded');
