@@ -582,6 +582,8 @@ const photoJobs=(()=>{
         if(!res.ok){
           let msg='';try{msg=await res.clone().text()}catch{}
           j.error=issue(res.status,msg);
+          // show the provider's own reason next to the code, so a refusal can be told apart from a bad setting
+          if(/^Provider HTTP/.test(j.error)){let why='';try{const d=JSON.parse(msg);why=d.detail||d.title||d.message||(d.error&&(d.error.message||d.error))||''}catch{why=msg}why=String(typeof why==='string'?why:JSON.stringify(why)).replace(/\s+/g,' ').trim().slice(0,160);if(why)j.error+=' · '+why}
           if(!post&&!poll)throw Error(j.error);
         }else if(post&&!upload){
           j.attempts.push({name,usd:rates[name]??null});render();
