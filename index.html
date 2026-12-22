@@ -2530,27 +2530,26 @@ var kontextPrompt=[
 
 var baseImage;
 var loraBodyDone=false;
-var loraFaceRef=loraBase?localStorage.getItem('merge_face'):null;
 if(loraBase&&S.falKey&&S.loraBodyUrl){
-  // LoRA path: body-only base → Venice NSFW → face swap after
-  st('Step 1: Generating body with body LoRA...');
+  // LoRA path: both face + body LoRAs, face at high scale so it survives Venice
+  st('Step 1: Generating base with face + body LoRAs...');
   try{
-    var loraBasePrompt=['Photo of one adult woman, faceless, head cropped out of frame, body from neck down, realistic skin texture, natural lighting',sfwPosition,'Wearing '+sfwOutfit,S.charAppear?S.charAppear.slice(0,300):'',desc.slice(0,200),scene?.angle||'',BODY_SFW].filter(Boolean).join('. ');
-    var loraBaseRes=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:loraBasePrompt,loras:[{path:S.loraBodyUrl,scale:0.9}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'})});
-    if(!loraBaseRes.ok){st('LoRA body HTTP '+loraBaseRes.status+', falling back to Form07...');throw Error('skip')}
+    var loraBasePrompt=['Natural phone photo of one fully clothed adult ohwx woman, ohwx woman face, entire face clearly visible, face in sharp focus, same face as trained model, realistic skin texture, natural lighting',sfwPosition,'Wearing '+sfwOutfit,S.charAppear?S.charAppear.slice(0,300):'',desc.slice(0,200),scene?.angle||'',BODY_SFW].filter(Boolean).join('. ');
+    var loraBaseRes=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:loraBasePrompt,loras:[{path:S.loraUrl,scale:1.3},{path:S.loraBodyUrl,scale:0.6}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'})});
+    if(!loraBaseRes.ok){st('LoRA base HTTP '+loraBaseRes.status+', falling back to Form07...');throw Error('skip')}
     var loraBaseData=await loraBaseRes.json();
     if(loraBaseData.images&&loraBaseData.images[0]&&loraBaseData.images[0].url&&!(loraBaseData.has_nsfw_concepts&&loraBaseData.has_nsfw_concepts[0])){
       var loraBaseBlob=await(await job.fetch(loraBaseData.images[0].url)).blob();
       baseImage=await toData(loraBaseBlob);
       var testImg=new Image();testImg.src=baseImage;await testImg.decode();
       loraBodyDone=true;
-      st('Step 1 done. Body LoRA base generated.');
+      st('Step 1 done. LoRA base generated.');
     }else{
-      st('LoRA body blocked or empty, falling back to Form07...');
+      st('LoRA base blocked or empty, falling back to Form07...');
     }
   }catch(e){
     job.check();
-    st('LoRA body failed: '+e.message+'. Falling back to Form07...');
+    st('LoRA base failed: '+e.message+'. Falling back to Form07...');
   }
 }
 if(!baseImage){
@@ -2588,7 +2587,7 @@ if(!baseImage){
 }
 
 // ── STEP 2: Face swap using fal.ai Easel (before Venice) ──
-// Skip when LoRA body path is active — face gets swapped AFTER Venice edit instead
+// Skip when LoRA path is active — face is already baked in from the face LoRA
 var savedFace=mg?localStorage.getItem('merge_face'):null;
 if(baseImage&&savedFace&&S.falKey&&!loraBodyDone){
   st('Step 2: Swapping face via fal.ai...');
@@ -2613,7 +2612,7 @@ if(baseImage&&S.veniceKey){
       pickedPose.p,
       S.charAppear?S.charAppear.slice(0,300):'',
       desc.slice(0,300),
-      'amateur iPhone photo, natural lighting, intimate framing, keep the face exactly the same, do not change or distort the face, preserve facial features and identity'
+      'amateur iPhone photo, natural lighting, intimate framing','IMPORTANT: do NOT change the face at all. The face must remain exactly as it is — same eyes, nose, lips, jawline, skin tone, expression. Only edit the body, clothing, and pose. Leave the face completely untouched.'
     ].filter(Boolean).join(', ');
 
     var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{
@@ -2653,22 +2652,6 @@ if(baseImage&&S.veniceKey){
     // Verify result
     var verifyImg=new Image();verifyImg.src=du;await verifyImg.decode();
     job.check();
-
-    // ── STEP 3b: If LoRA body path, add trained face via Kontext ──
-    if(loraBodyDone&&loraFaceRef&&S.falKey){
-      st('Adding trained face via Kontext...');
-      try{
-        var kontextFaceRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:du,prompt:'Replace the face in this image with the face from the reference photo. Keep the exact same face as the reference: same eyes, nose, mouth, jawline, skin tone. Keep the body, pose, clothing and background exactly the same. Only change the face.',reference_image_url:loraFaceRef,output_format:'jpeg',sync_mode:true,enable_safety_checker:false})});
-        if(kontextFaceRes.ok){
-          var kontextFaceData=await kontextFaceRes.json();
-          var kontextFaceUrl=kontextFaceData.images&&kontextFaceData.images[0]&&kontextFaceData.images[0].url;
-          if(kontextFaceUrl){
-            if(!kontextFaceUrl.startsWith('data:'))du=await toData(await(await job.fetch(kontextFaceUrl)).blob());
-            else du=kontextFaceUrl;
-          }
-        }
-      }catch(e){job.check()}
-    }
 
     if(faceless&&!loraBodyDone)du=await cropTop(du,0.33);
 
@@ -3329,59 +3312,39 @@ function runLoraVeniceTest(){
     btn.disabled=true;preview.style.display='none';preview.removeAttribute('src');
     const st=m=>{if(status)status.textContent=m;status.style.display=m?'block':'none'};
     try{
+      var faceModel=portraitModel();
       var bodyModel=(gid('testBodyPath').value||'').trim()||S.loraBodyUrl||'';
-      var savedFace=localStorage.getItem('merge_face');
-      if(!S.falKey){st('Save your fal.ai key first.');return}
+      if(!S.falKey||!faceModel){st('Save your fal.ai key and face LoRA URL first.');return}
       if(!bodyModel){st('Paste a body LoRA URL in the test field or save one in settings.');return}
       if(!S.veniceKey){st('Save a Venice key first (needed for uncensored edit).');return}
-      if(!savedFace){st('Generate or upload a face portrait first (at the top of this section).');return}
       var plan=comparisonInputs();
-      // Step 1: Generate body-only base with body LoRA (no face needed)
-      st('Step 1/3: Generating body with body LoRA (no face)...');
-      var bodyPrompt=['Photo of one adult woman, faceless, head cropped out of frame, body from neck down, realistic skin texture, natural lighting',plan.scene?.angle||plan.angle,plan.desc,'Wearing '+plan.clothes,BODY_SFW].filter(Boolean).join('. ');
-      var bodyReq={prompt:bodyPrompt,loras:[{path:bodyModel,scale:0.9}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,enable_safety_checker:true,output_format:'jpeg'};
-      var bodyRes=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(bodyReq)});
-      if(!bodyRes.ok){var lt=await bodyRes.text().catch(()=>'');throw Error('fal.ai HTTP '+bodyRes.status+': '+lt.slice(0,200))}
-      var bodyData=await bodyRes.json();
-      if(bodyData.has_nsfw_concepts&&bodyData.has_nsfw_concepts[0])throw Error('fal.ai blocked the image');
-      var bodyUrl=bodyData.images&&bodyData.images[0]&&bodyData.images[0].url;
-      if(!bodyUrl)throw Error('No image from fal.ai');
-      var bodyImage=await toData(await(await job.fetch(bodyUrl)).blob());
+      // Step 1: Generate SFW base with BOTH LoRAs (face baked in at high scale)
+      st('Step 1/2: Generating base with face + body LoRAs...');
+      var loraPrompt=['Natural phone photo of one fully clothed adult ohwx woman, ohwx woman face, entire face clearly visible, face in sharp focus, same face as trained model, realistic skin texture, natural lighting',plan.scene?.angle||plan.angle,plan.desc,'Wearing '+plan.clothes,BODY_SFW].filter(Boolean).join('. ');
+      var loraReq={prompt:loraPrompt,loras:[{path:faceModel,scale:1.3},{path:bodyModel,scale:0.6}],image_size:'portrait_4_3',num_inference_steps:32,guidance_scale:3.5,seed:FACE_SEED,enable_safety_checker:true,output_format:'jpeg'};
+      var loraRes=await job.fetch('https://fal.run/'+FAL_GEN,{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify(loraReq)});
+      if(!loraRes.ok){var lt=await loraRes.text().catch(()=>'');throw Error('fal.ai HTTP '+loraRes.status+': '+lt.slice(0,200))}
+      var loraData=await loraRes.json();
+      if(loraData.has_nsfw_concepts&&loraData.has_nsfw_concepts[0])throw Error('fal.ai blocked the image');
+      var loraUrl=loraData.images&&loraData.images[0]&&loraData.images[0].url;
+      if(!loraUrl)throw Error('No image from fal.ai');
+      var baseImage=await toData(await(await job.fetch(loraUrl)).blob());
       job.check();
-      // Step 2: Venice uncensored edit (face isn't there so it can't be ruined)
-      st('Step 2/3: Applying NSFW edit via Venice...');
-      var base64Body=bodyImage.split(',')[1];
+      // Step 2: Venice uncensored edit — only change clothing/body, NOT the face
+      st('Step 2/2: Applying NSFW edit via Venice (preserving face)...');
+      var base64Data=baseImage.split(',')[1];
       var spicyPoses=POSES_SPICY.filter(function(p){return p.t<=2});
       var pose=spicyPoses[Math.floor(Math.random()*spicyPoses.length)];
-      var editPrompt=[pose.p,S.charAppear?S.charAppear.slice(0,300):'',plan.desc,'amateur iPhone photo, natural lighting, intimate framing'].filter(Boolean).join(', ');
-      var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen-edit-uncensored',prompt:editPrompt,image:base64Body,safe_mode:false})});
+      var editPrompt=[pose.p,S.charAppear?S.charAppear.slice(0,300):'',plan.desc,'amateur iPhone photo, natural lighting, intimate framing','IMPORTANT: do NOT change the face at all. The face must remain exactly as it is — same eyes, nose, lips, jawline, skin tone, expression. Only edit the body, clothing, and pose. Leave the face completely untouched.'].filter(Boolean).join(', ');
+      var editRes=await job.fetch('https://api.venice.ai/api/v1/image/edit',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'qwen-edit-uncensored',prompt:editPrompt,image:base64Data,safe_mode:false})});
       if(!editRes.ok){var et=await editRes.text().catch(()=>'');throw Error('Venice HTTP '+editRes.status+': '+et.slice(0,200))}
-      var nsfwImage;
+      var du;
       var editCT=editRes.headers.get('content-type')||'';
-      if(editCT.includes('image')){nsfwImage=await toData(await editRes.blob())}
-      else{var editData=await editRes.json();if(editData.images&&editData.images[0])nsfwImage='data:image/png;base64,'+editData.images[0];else if(editData.image)nsfwImage=editData.image.startsWith('data:')?editData.image:'data:image/png;base64,'+editData.image;else throw Error('No image in Venice response')}
-      job.check();
-      // Step 3: Add trained face via Kontext edit
-      // Face swap models reject NSFW images, so use Kontext to edit the face onto the body
-      st('Step 3/3: Adding trained face via Kontext...');
-      var du=nsfwImage;
-      try{
-        var kontextFaceRes=await job.fetch('https://fal.run/fal-ai/flux-pro/kontext',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({image_url:nsfwImage,prompt:'Replace the face in this image with the face from the reference photo. Keep the exact same face as the reference: same eyes, nose, mouth, jawline, skin tone. Keep the body, pose, clothing and background exactly the same. Only change the face.',reference_image_url:savedFace,output_format:'jpeg',sync_mode:true,enable_safety_checker:false})});
-        if(kontextFaceRes.ok){
-          var kontextFaceData=await kontextFaceRes.json();
-          var kontextFaceUrl=kontextFaceData.images&&kontextFaceData.images[0]&&kontextFaceData.images[0].url;
-          if(kontextFaceUrl){
-            if(!kontextFaceUrl.startsWith('data:'))du=await toData(await(await job.fetch(kontextFaceUrl)).blob());
-            else du=kontextFaceUrl;
-          }
-        }else{
-          var kErr=await kontextFaceRes.text().catch(()=>'');
-          st('Kontext face failed (HTTP '+kontextFaceRes.status+'), showing without face. '+kErr.slice(0,100));
-        }
-      }catch(e){st('Kontext face error: '+e.message+', showing without face.')}
+      if(editCT.includes('image')){du=await toData(await editRes.blob())}
+      else{var editData=await editRes.json();if(editData.images&&editData.images[0])du='data:image/png;base64,'+editData.images[0];else if(editData.image)du=editData.image.startsWith('data:')?editData.image:'data:image/png;base64,'+editData.image;else throw Error('No image in Venice response')}
       job.check();
       job.saving();preview.src=du;preview.style.display='block';job.done();
-      st('Ready · Body LoRA → Venice NSFW → face swap · pose: '+pose.id);
+      st('Ready · Face 1.3 + Body 0.6 → Venice NSFW (face preserved) · pose: '+pose.id);
     }catch(e){
       const reason=job.reason||e.message||'Could not generate preview.';
       job.error=reason;st(reason);
