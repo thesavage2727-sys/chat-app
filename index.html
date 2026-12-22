@@ -3056,9 +3056,17 @@ function igImage(scene,opts={}){
       const selfie=opts.selfie;
       // Same steps as a selfie she sends in chat: the same prompt builder (her look, a pose, what she is doing,
       // her current outfit), the same photo model, then a check that the picture opens.
-      const what=scene.slice(0,250),angle=selfie===false?'candid photo taken by a friend, not a selfie, head to knees in frame':everydayPose(what);
+      // Keep her close to the camera. When she is small in the frame the model smears her face, so every shot is
+      // framed from the waist up or closer, the same framing the chat selfies use.
+      const what=scene.slice(0,250);
+      const frames=["arm's-length selfie, phone held out at arm's length, head, shoulders and upper body in frame","high-angle selfie, phone held slightly above her, looking up into the lens, head and shoulders in frame","casual selfie from a little further back, head to waist in frame"];
+      const frame=selfie===false?'candid photo taken by a friend standing close, framed from the waist up, not full body':/mirror/i.test(what)?'mirror selfie, phone in hand, waist up in frame':frames[hc(what)%frames.length];
+      const place=typeof window.photoScene==='function'?window.photoScene(what):null;
+      const angle=frame+', looking into the camera lens, face fully visible and in sharp focus, natural head size, '+(place&&place.angle||'')+(selfie===false?'':everydayPose(what));
+      // older posts were not all taken today, so they do not all wear today's outfit
+      const look={outfit:opts.old&&WARDROBE.class?WARDROBE.class[hc(what)%WARDROBE.class.length]:(place&&place.outfit)||currentOutfit()};
       if(typeof window.igSelfiePhoto!=='function')throw Error('Selfie generator not loaded');
-      good=await window.igSelfiePhoto(what,angle,job);
+      good=await window.igSelfiePhoto(what,angle,job,look);
       job.check();
       if(!good||model!==S.loraUrl)return null;
       await formImageIG(good);
@@ -4900,7 +4908,7 @@ gid('regularTest').onclick=function(){
 };
 window.standardChatPhoto=standardPhoto;
 // Lets her Instagram use the same selfie prompt builder and generator as chat. Nothing in this block changes.
-window.igSelfiePhoto=function(desc,angle,job){return repGenerate(standardPrompt(desc,false,angle,null),job)};
+window.igSelfiePhoto=function(desc,angle,job,scene){return repGenerate(standardPrompt(desc,false,angle,scene||null),job)};
 window.standardChatPhoto.enabled=()=>!!portraitModel()||regular.regularChat?.checked;
 
 
