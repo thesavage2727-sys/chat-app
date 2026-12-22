@@ -297,13 +297,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 <button class="ref-btn" type="button" id="photoOpen" style="margin-bottom:12px">Photo activity &amp; privacy</button>
 <div id="mergeBox">
 <button class="ref-btn" id="mGenFace" type="button">Generate face from LoRA model</button>
-<p class="small">With a face LoRA, fal.ai receives your trained portrait and a neck-down Form07 crop. The first selfie creates a portrait and saves it on this device. Each selfie uses a paid edit. Compare the result with the portrait below.</p>
+<p class="small">With a face LoRA, fal.ai receives your trained portrait, a close crop of that same portrait and Form07 from the neck down. The first selfie creates a portrait and saves it on this device. Each selfie uses a paid edit. Compare the result with the portrait below.</p>
 <div id="trainedPreview" hidden><img id="trainedThumb" alt="Face LoRA portrait" style="width:68px;border-radius:12px;vertical-align:middle"> Selfie face reference</div>
 <input type="file" id="mFaceFile" accept="image/*" style="display:none">
 <button class="ref-btn" id="mFaceBtn" type="button" style="margin-top:8px;opacity:0.6;font-size:12px">Or upload a photo instead</button>
 <label style="margin-top:8px;display:block;font-size:13px;opacity:0.7">Test pose (optional)</label>
 <input type="text" id="mTestPose" placeholder="e.g. sitting on a couch, at a coffee shop" autocomplete="off" style="margin-top:4px">
 <label style="display:none">Test method<select id="mergeMode"><option value="fixed">Photo · fixed reference</option><option value="wardrobe">Photo · wardrobe and pose</option><option value="venice">Form07 + Venice edit</option><option value="original">Original test</option></select></label><label style="display:none">Photo framing<select id="mergeFrame"><option value="auto">Mix · full body first</option><option value="full">Full body</option><option value="half">Waist up</option></select></label><p style="display:none">Fixed uses the original photo and outfit and ignores prompts. Wardrobe uses your prompt and her outfit, and may change proportions. Venice builds a consistent body from Form07, then applies your prompt via Venice uncensored editor. All three use your saved face and paid Replicate merge. Original keeps previous behavior.</p>
+<button type="button" id="fillBodyTest" style="background:none;border:0;color:#64b5ff;padding:10px 0;font-size:14px">Use full-body test pose</button>
 <button class="ref-btn" id="mFaceTest" type="button" style="margin-top:8px">Test selfie</button>
 <div class="train-status" id="mergeStatus"></div>
 <img id="mergeTestImg" style="display:none;width:100%;border-radius:12px;margin-top:8px"><div id="mergeDiagBox" style="display:flex;gap:10px;align-items:center;margin-top:8px"><img id="mergeFaceThumb" alt="Saved face" style="display:none;width:72px;height:72px;object-fit:cover;border-radius:10px;flex:none"><div id="mergeDiag" style="font-size:12px;opacity:.8;white-space:pre-line"></div></div>
@@ -695,7 +696,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='165';
+const APP_VERSION='166';
 async function checkUpdate(){try{var r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});var t=await r.text();var m=t.match(/const APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION&&!document.querySelector('#ratePhoto[open],#ratingShelf[open]')&&!['mergeTestImg','testImg','regularPreview'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth)){location.replace(location.pathname+'?v='+m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -2924,6 +2925,19 @@ async function form07NeckDown(){
   neckDownCache=crop;
   return crop;
 }
+// Keep the entire original portrait as well as a tighter, lossless detail view.
+async function portraitDetail(src){
+  const im=await formImage(src);
+  const side=Math.floor(Math.min(im.width,im.height)*.78);
+  if(side<128)throw Error('Face portrait too small. Generate a new portrait.');
+  const left=Math.floor((im.width-side)/2),top=Math.floor((im.height-side)/2);
+  const canvas=formCanvas(side,side);
+  canvas.getContext('2d').drawImage(im,left,top,side,side,0,0,side,side);
+  const crop=canvas.toDataURL('image/png');
+  if(!crop.startsWith('data:image/png;base64,'))throw Error('Face portrait crop failed.');
+  return crop;
+}
+const fullBodyPreset='Standing facing the camera, head to shoes visible, arms relaxed at sides, wearing a fitted navy crew-neck T-shirt, straight-leg jeans and sneakers, plain background, soft daylight, eye-level camera, natural expression';
 async function standardPhoto(desc,index,job,ui){
   var test=index===undefined, origin=test?null:S.history[index], started=Date.now();
   var button=ui?.button||gid('regularTest'),preview=ui?.preview||gid('regularPreview'),report=gid('regularReport');
@@ -2954,7 +2968,8 @@ async function standardPhoto(desc,index,job,ui){
     var useVeniceEdit=reference&&!S.falKey&&S.veniceKey;
     if(reference&&!S.falKey&&!S.veniceKey)throw Error('Save a fal.ai key or Venice key first.');
     if(!reference)throw Error('Save a face LoRA URL and fal.ai key first.');
-    const angle=everydayPose(desc),scene=photoScene(desc,index);
+    const fullTest=test&&desc===fullBodyPreset;
+    const angle=fullTest?'':everydayPose(desc),scene=fullTest?null:photoScene(desc,index);
     const details=await selfieDetails(index,desc),fullDesc=details?desc+', '+details:desc;
     let request;
     let endpoint=FAL_GEN;
@@ -2963,17 +2978,22 @@ async function standardPhoto(desc,index,job,ui){
       if(model!==portraitModel())throw Error('Face model changed. Try again.');
       endpoint='fal-ai/flux-2/edit';
       const outfit=scene?.outfit||currentOutfit();
-      const clothes=WARDROBE.lingerie.includes(outfit)?'casual shirt and jeans':outfit;
+      const clothes=fullTest?'a fitted navy crew-neck T-shirt, straight-leg jeans and sneakers':
+        WARDROBE.lingerie.includes(outfit)?'casual shirt and jeans':outfit;
+      phase='Portrait detail';
+      const detail=await portraitDetail(portrait);
+      job.check();
       request={
-        image_urls:[portrait,bodyCrop],
+        image_urls:[portrait,detail,bodyCrop],
         prompt:[
           'Create one natural phone photograph of one fully clothed adult woman with her entire head visible. No panels or collage.',
-          'Image 1 is the only source of identity. Match her full head shape, hairline, eyes, nose, cheeks, mouth, chin and jaw. Keep her skin texture and natural asymmetry.',
-          'Use image 2 only for neck-down proportions, silhouette and freckles. Keep the same shoulder width, bust, waist, hips and limb proportions. Fit her head naturally to her neck with consistent lighting and realistic head size.',
+          'Image 1 is the identity portrait. Image 2 is a detail crop of that exact same face. Preserve the person in image 1 above all other details.',
+          'Keep her eye shape and spacing, brow arcs, nose bridge and tip, lip contours, smile asymmetry, cheeks, jawline, chin and hairline. Retain the skin tone, subtle freckles and real skin texture visible in the portrait. Avoid added spots, exaggerated redness, smoothing or beauty filters.',
+          'Use image 3 exclusively for neck-down proportions. Keep shoulder width, bust, waist, hips and limb proportions. Match neck and body lighting to the face with realistic head size.',
           scene?.angle||angle,fullDesc,'Fully dressed in '+clothes,
           'Preserve the identity from image 1 across changes in expression, hairstyle, pose and lighting.'
         ].filter(Boolean).join(' '),
-        image_size:'portrait_4_3',output_format:'jpeg',sync_mode:true,enable_safety_checker:true
+        image_size:'portrait_4_3',output_format:'jpeg',sync_mode:true,enable_prompt_expansion:false,enable_safety_checker:true
       };
       provider='fal.ai FLUX.2';face='LoRA portrait';shape='Form07 neck down';merge='No face swap';
     }else if(useVeniceEdit){
@@ -3003,8 +3023,8 @@ async function standardPhoto(desc,index,job,ui){
     if(trained){
       job.check();
       if(model!==portraitModel())throw Error('Face model changed. Try again.');
-      if(du===portrait||du===bodyCrop)throw Error('No image returned beyond the reference.');
-      merge='LoRA portrait + neck-down Form07';
+      if(request.image_urls.includes(du))throw Error('No image returned beyond the reference.');
+      merge='Portrait + face detail + neck-down Form07';
     }else if(want){
       phase='Replicate face placement';merge='Running';show('Placing face on Form07 via Replicate');
       const result=await mergeFaceRegular(du,true,job);
@@ -3027,7 +3047,7 @@ async function standardPhoto(desc,index,job,ui){
   }catch(e){
     if(job.reason){show(job.reason);return}
     if(merge==='Running')merge='Failed';else if(merge==='Pending')merge='Skipped';
-    var msg=phase+': '+(phase==='Setup'||/^(HTTP \d+|Provider declined|No image returned|No merged image|Form07|No head located|Face unchanged|Face model changed)/.test(e.message)?e.message:'Request failed or image invalid.');
+    var msg=phase+': '+(phase==='Setup'||/^(HTTP \d+|Provider declined|No image returned|No merged image|Form07|Face portrait|No head located|Face unchanged|Face model changed)/.test(e.message)?e.message:'Request failed or image invalid.');
     job.error=msg;show(msg);
     if(!test&&origin&&S.history[index]===origin)photoFailed(job,msg);
   }finally{if(test)button.disabled=false}
@@ -3138,6 +3158,7 @@ job.saving();if(output){output.src=du;output.style.display='block'}job.done();
 }catch(e){message('Error: '+(job.reason||job.error||e.message))}
 }
 // One test button. It runs the exact function that makes her regular selfies in chat, so what shows here is what she sends.
+gid('fillBodyTest').onclick=()=>{gid('mTestPose').value=fullBodyPreset};
 if(test)test.onclick=()=>photoJobs.run('merge','Test selfie',job=>{
 var desc=gid('mTestPose').value.trim();
 if(!desc){var scenes=['smiling selfie at a coffee shop with a latte','selfie walking through a park','mirror selfie at home','selfie on the couch at home','selfie outside on campus','selfie in the kitchen','selfie in the car before driving'];desc=scenes[Math.floor(Math.random()*scenes.length)]}
