@@ -70,6 +70,7 @@ ok('never more than 3 a day',run(`fresh();for(let i=0;i<50;i++)growCloser(3);Mat
 for(const [a,b] of [['its giving grandma vibes','its giving grandma'],['that tracks bc he never texts back','makes sense bc he never texts back'],['girl that is so valid lol','girl that is so fair lol'],
   ['The audacity of this man omg','The nerve of this man omg'],['nah the plot twist at the end got me','nah the plot twist at the end got me'],['we should do that as you should know','we should do that as you should know'],
   ['ok that means a lot actually','ok thats really sweet actually'],['Plot twist: he was home','he was home'],['kinda bold of you to assume','kinda crazy of you to assume'],['i was so touched','i was so touched']])ok('phrase: '+a,run(`plainTalk(${JSON.stringify(a)})`)===b,run(`plainTalk(${JSON.stringify(a)})`));
+const feel=(f,n,why,cause)=>`recordFeeling({f:'${f}',n:${n},why:'${why}',cause:'${cause}',at:Date.now()});`;
 // Reading the room. The AI's answer is a stand-in here; the real one is tested with the button in the Debug panel.
 const asRead=(room,means='he is messing with you',sure=9)=>`S.read={room:'${room}',means:'${means}',sure:${sure},clue:'x',thought:'x',t:lastText('user').t,at:Date.now()};settleRoom();`;
 const heard=(text,room,before='',sure=9)=>run(`fresh();${before};S.history.push({role:'user',content:${JSON.stringify(text)},t:Date.now()});bumpCloseness(${JSON.stringify(text)});${room?asRead(room,'he is messing with you',sure):'settleRoom();'}dialogueNote().split('intimacy').pop()`);
@@ -84,6 +85,12 @@ ok('after flirting a limit is a limit',/just set a limit/.test(heard('slow down'
 ok('plain words about hurting himself are never a joke',/988/.test(heard('ive been hurting myself','joking')));
 ok('kms goes by the room',/joking around/.test(heard('yeah ima kill myself','joking',peed))&&/988/.test(heard('yeah ima kill myself','danger',low)));
 ok('a joke limit still closes the adult side',run(`fresh();him('kiss me');her('i want you');him('leave me alone');${asRead('joking')}him('kiss me');her('i want you');!isSpicyContext()||S.bond.strict===undefined`)&&run(`fresh();him('i want you');her('kiss me');him('stop');${asRead('joking')}!isSpicyContext()`));
+const hurt=feel('hurt',7,'he forgot our plans','him');
+ok('upset with him, but someone died: she shows up',(x=>/that can wait/.test(x)&&!/Be short/.test(x))(heard('my grandpa died','serious',hurt)));
+ok('upset with him and he jokes: she does not have to play',/still upset with him/.test(heard('you should cut them off','joking',hurt)));
+ok('both upset: she hears his side too',/upset with each other/.test(heard('wow. ok','upset',hurt)));
+ok('at work, big things are not rushed',(x=>/matters more than being quick/.test(x))(run(`var keepS=scheduleAt;scheduleAt=()=>({mode:'work',driving:false,what:'Working at H-E-B',place:'x',minutes:60,next:''});1`)&&heard('my grandpa died','serious')));run('scheduleAt=keepS');
+ok('when his words overrule the read, everything agrees',(heard('slow down','joking',`him('kiss me');her('come closer then')`),run('reaction().mood')==='sensitive'));
 ok('an old read never counts for a new text',run(`fresh();him('hey');${asRead('serious')}S.history.push({role:'user',content:'ok',t:Date.now()+1});const keep=Date.now;Date.now=()=>keep()+2;const v=theRead()===null;Date.now=keep;v`));
 ok('marks what she has not answered',run(`fresh();him('hey');her('Hey');him('one');him('two');roomLines(S.history)`)==='him: hey\nher: Hey\n>> him: one\n>> him: two');
 ok('the built-in test chats are valid',run(`ROOM_TESTS.every(([w,l])=>w.split(' ').every(x=>ROOMS.includes(x))&&l.at(-1).startsWith('him: ')&&l.every(x=>/^(him|her): /.test(x)))`));
@@ -94,7 +101,7 @@ for(const t of ['just got back from the gym','i worked out today','went for a ru
 ok('junk food counts',did('i ate a whole pizza','ATE_JUNK',14));ok('craving it does not',!did('im craving pizza so bad','ATE_JUNK',14));
 ok('energy follows the day after 7am',run(`fresh();S.doing=null;S.dayTimeline={};S.body={d:new Date().toDateString(),sleepVersion:2,sleepFinal:true,sleep:{quality:'normal',hours:8,note:''},energy:'normal',swings:[]};her('just got back from the gym');_bodyStateInner().energy==='energized'`));
 // Nothing in the background is allowed to kill a bit
-const feel=(f,n,why,cause)=>`recordFeeling({f:'${f}',n:${n},why:'${why}',cause:'${cause}',at:Date.now()});`,last=()=>run(`dialogueNote().split('If he is playing, play. ').pop()`);
+const last=()=>run(`dialogueNote().split('If he is playing, play. ').pop()`);
 for(const [f,n] of [['amused',7],['happy',6],['excited',9]])ok('good feelings do not cool her off: '+f,run(`fresh();${feel(f,n,'he is funny','him')}emoResidue()===1&&!emoNeg()`));
 ok('being hurt by him still does',run(`fresh();${feel('hurt',7,'he forgot our plans','him')}emoNeg()&&emoResidue()<.9`)&&/got to you/.test(last()));
 ok('a rude customer is not his fault',run(`fresh();${feel('annoyed',7,'a customer yelled at me','a customer')}!emoNeg()&&emoResidue()===1`)&&/he did not cause it/.test(last()));
@@ -116,5 +123,9 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
   for(const start of [0,1]){run(`fresh();learned=0;S.msgCount=${start}`);for(let i=0;i<60;i++){run(`him('hey there ${i}')`);await run(`deliver('sup')`)}ok('she keeps learning, count starting at '+start,run('learned')>=11,run('learned'))}
   const twice=async old=>{run(`fresh();for(let i=0;i<30;i++)i%2?her('filler '+i):him('filler '+i);${old?`her('this customer literally argued about expired coupons yesterday');`:''}him('how was work');Math.random=()=>0.2;addTypos=t=>({text:t,correction:null})`);await run(`deliver('this customer literally argued about expired coupons yesterday')`);return /already|told you/i.test(run('S.history.at(-1).content'))};
   ok('new story, no "did i tell you this"',!await twice(false));ok('old story, she notices',await twice(true));
+  // The whole reply, start to finish: what goes along with the read
+  run(`var along='';askModel=async x=>{along=x;return 'ok'};readRoom=async()=>S.read;S.apiKey='x';npcTexts=async()=>{};Math.random=()=>0.99`);
+  for(const [room,cold] of [['serious',false],['coping',false],['joking',true]]){run(`fresh();${feel('hurt',7,'he forgot our plans','him')}S.history.push({role:'user',content:'ok so listen',t:Date.now()});${asRead(room)}S.read.thought='MINE'`);await run('replyCycle()');const x=run('along');ok('upset with him, he is '+room+': '+(cold?'still a little cool':'not cold'),/shorter and cooler/.test(x)===cold&&/MINE/.test(x),x)}
+  run(`fresh();S.history.push({role:'user',content:'ive been hurting myself',t:Date.now()});${asRead('joking')}S.read.thought='MINE'`);await run('replyCycle()');ok('an overruled read does not pass its thought along',!/MINE/.test(run('along')));
   console.log(bad?bad+' of '+n+' failed':'All '+n+' checks passed');process.exit(bad?1:0);
 })().catch(e=>{console.log('CRASH',e);process.exit(1)});
