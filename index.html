@@ -392,6 +392,10 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <button class="ref-btn" id="bkLoad" type="button" style="margin-top:8px">Restore from backup</button>
 <button class="ref-btn" id="ckSave" type="button" style="margin-top:8px">Back up to cloud</button>
 <button class="ref-btn" id="ckLoad" type="button" style="margin-top:8px">Restore from cloud</button>
+<button class="ref-btn" id="phSave" type="button" style="margin-top:8px">Save her photos</button>
+<button class="ref-btn" id="phLoad" type="button" style="margin-top:8px">Restore photos</button>
+<input type="file" id="phFile" accept=".zip,application/zip" multiple style="display:none">
+<p id="phInfo" style="font-size:12px;color:#8e8e93;margin-top:4px">The other backups hold no pictures. This one does.</p>
 <p id="ckInfo" style="font-size:11px;color:#555;margin-top:4px">Cloud backup runs by itself once a day once notifications are set up.</p>
 <p style="font-size:11px;color:#555;margin-top:8px">Cloud backup runs daily once notifications are set up. Backups contain your API keys — keep them private.</p>
 <button class="danger-btn" id="clearChat" style="margin-top:12px">Clear Chat</button>
@@ -1358,6 +1362,67 @@ async function refreshX(){if(!S.apiKey||S.xLoading)return;if(S.xfeed&&Date.now()
 function xNote(){var f=S.xfeed;if(!f||!f.items||!f.items.length)return '';return 'WHAT YOU HAVE SEEN ON X (TWITTER) LATELY (you scroll X like everyone; bring one up only when it fits, like "did you see the tweet about..."; if it has a link you can share it with [LINK: url]):\n- '+f.items.map(function(x){return x.what+(x.url?' ('+x.url+')':'')}).join('\n- ')+'\n\n'}
 setTimeout(refreshX,15000);setInterval(refreshX,3600000);
 $('bkLoad').onclick=function(){$('bkFile').click()};
+// --- PHOTO BACKUP: the other backups hold no pictures. This saves every picture on the phone into zip files he can keep, and puts them back. ---
+const PHOTO_PART=45e6;// about 45 MB per file, so the phone can handle it
+let phJob=null;
+function photoKeys(){return new Promise((res,rej)=>{const r=db.transaction('images','readonly').objectStore('images').getAllKeys();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function phInfo(){
+  try{if(!db)await openDB();const n=(await photoKeys()).length;$('phInfo').textContent=(S.lastPhotoBk?'Photos last saved: '+new Date(S.lastPhotoBk).toLocaleDateString()+'. ':'Photos never saved yet. ')+n+' picture'+(n===1?'':'s')+' on this phone. The other backups do not include them. The file holds all of them, private ones too, so keep it somewhere only you can open.'}catch(e){}
+}
+// The next file: as many pictures as fit, plus a list of where each one belongs.
+async function photoFile(job,progress){
+  const zip=new JSZip(),items=[];let size=0;
+  while(job.at<job.keys.length&&size<PHOTO_PART){
+    const key=job.keys[job.at++],v=await dbGet('images',key).catch(()=>null);if(v==null)continue;
+    const name='pictures/'+String(++job.n).padStart(4,'0'),d=typeof v==='string'&&v.match(/^data:([\w.+-]+\/[\w.+-]+);base64,/),ext=m=>'.'+((String(m).split('/')[1]||'bin').replace('jpeg','jpg').replace(/[^\w]/g,'')||'bin');
+    if(d){const body=v.slice(d[0].length);zip.file(name+ext(d[1]),body,{base64:true});items.push({key,file:name+ext(d[1]),as:'data',mime:d[1]});size+=body.length*.75}
+    else if(v instanceof Blob){zip.file(name+ext(v.type),v);items.push({key,file:name+ext(v.type),as:'blob',mime:v.type});size+=v.size}
+    else{const t=JSON.stringify(v);zip.file(name+'.json',t);items.push({key,file:name+'.json',as:'json'});size+=t.length}
+    if(job.at%10===0){progress(job.at+' of '+job.keys.length);await new Promise(r=>setTimeout(r))}
+  }
+  if(!items.length)return null;
+  zip.file('index.json',JSON.stringify({app:'chat-photos',saved:new Date().toISOString(),part:++job.part,items}));
+  const blob=await zip.generateAsync({type:'blob',compression:'STORE'});
+  return new File([blob],'her-photos-'+todayKey()+(job.part>1||job.at<job.keys.length?'-'+job.part:'')+'.zip',{type:'application/zip'});
+}
+$('phSave').onclick=async function(){
+  const b=this,label=t=>{b.textContent=t},mb=f=>Math.max(1,Math.round(f.size/1e6))+' MB';
+  if(phJob?.busy)return;
+  const next=async()=>{phJob.busy=true;label('Getting them ready...');try{phJob.file=await photoFile(phJob,t=>label('Getting them ready: '+t))}finally{phJob.busy=false}if(phJob.file)label('Tap to save '+(phJob.part>1||phJob.at<phJob.keys.length?'file '+phJob.part+' ':'the file ')+'('+mb(phJob.file)+')')};
+  try{
+    if(!phJob){if(!db)await openDB();const keys=await photoKeys();if(!keys.length){toast('There are no photos yet');return}phJob={keys,at:0,n:0,part:0};await next();if(phJob?.file)return}
+    else{
+      // Phones only open the share sheet right after a tap, so getting ready and saving are two taps.
+      const f=phJob.file;
+      if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f],title:f.name})}catch(e){if(e.name==='AbortError')return;throw e}}
+      else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+      if(phJob.at<phJob.keys.length){await next();if(phJob.file)return}
+      S.lastPhotoBk=Date.now();save();toast('Photos saved');
+    }
+    phJob=null;label('Save her photos');phInfo();
+  }catch(e){phJob=null;label('Save her photos');toast('Could not save the photos: '+(e.message||'error'))}
+};
+$('phLoad').onclick=()=>$('phFile').click();
+$('phFile').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';if(!files.length)return;let added=0,had=0,bad=0;const b=$('phLoad');b.disabled=true;
+  try{
+    if(!db)await openDB();
+    for(const f of files){
+      let zip,list;try{zip=await JSZip.loadAsync(f);list=JSON.parse(await zip.file('index.json').async('string'));if(list.app!=='chat-photos'||!Array.isArray(list.items))throw 0}catch(x){toast(f.name+' is not a photo backup');continue}
+      for(const it of list.items){
+        try{
+          if(await dbGet('images',it.key)!==undefined){had++;continue}// never replaces a picture that is already here
+          const z=zip.file(it.file);if(!z){bad++;continue}
+          await dbPut('images',it.key,it.as==='data'?'data:'+it.mime+';base64,'+await z.async('base64'):it.as==='blob'?new Blob([await z.async('arraybuffer')],{type:it.mime}):JSON.parse(await z.async('string')));added++;
+          if(added%10===0)b.textContent='Putting them back: '+added;
+        }catch(x){bad++}
+      }
+    }
+    if(added||had)toast('Put back '+added+' photo'+(added===1?'':'s')+(had?'. '+had+' were already here':'')+(bad?'. '+bad+' could not be read':''));
+    render(true);if(S.ig&&$('igView').style.display==='block')igRender();
+  }catch(x){toast('Could not restore the photos')}finally{b.disabled=false;b.textContent='Restore photos';phInfo()}
+};
+setTimeout(phInfo,9000);
 function ckInfo(){var el=$('ckInfo');if(!el)return;el.textContent=(S.lastCloudBk?'Last cloud backup: '+new Date(S.lastCloudBk).toLocaleString()+'. ':'No cloud backup yet. ')+(S.pushToken?'Your backup code (save it somewhere safe, you need it on a new phone): '+S.pushToken:'Set up notifications first to turn on cloud backup.')}
 $('ckSave').onclick=async function(){$('ckInfo').textContent='Backing up...';var ok=await cloudBackup(true);ckInfo();if(!ok)$('ckInfo').textContent='Cloud backup failed. Check your server URL and notifications setup.'};
 $('ckLoad').onclick=async function(){var url=srv()||prompt('Your server URL (like https://miranda....workers.dev):');if(!url)return;url=url.trim().replace(/\/+$/,'');var code=S.pushToken||prompt('Your backup code:');if(!code)return;try{var r=await fetch(url+'/backup?token='+encodeURIComponent(code.trim()));var d=await r.json();if(d.error)throw new Error(d.error);if(!confirm('Restore the cloud backup from '+(d.saved||'').slice(0,10)+'? It replaces what is on this phone.'))return;await applyBackup(d);alert('Restored. The app will reload.');location.reload()}catch(e){alert('Could not restore: '+e.message)}};
@@ -2170,7 +2235,7 @@ function uml(){updStatus()}
 
 document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.onclick=function(){document.querySelectorAll('#chatModelToggle button').forEach(function(x){x.classList.remove('active')});b.classList.add('active');S.model=b.dataset.model;uml();save()}});
 
-$('settingsBtn').onclick=function(){closeLevel();$('closeInfo').textContent=(S.facts?'She remembers '+S.facts.him.length+' things about you \u2022 ':'')+'Closeness: '+Math.round(S.close)+'/100 \u2022 '+closeLevel()+(S.life&&S.life.items?' \u2022 Her life today: '+S.life.items.join(' / '):'');$('mServer').value=S.serverUrl||'';$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mRepKey').value=S.repKey||'';$('mGiphyKey').value=S.giphyKey||'';$('mLoraUrl').value=S.loraUrl;$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mBackstory').value=S.charStory||'';$('mAppear').value=S.charAppear;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
+$('settingsBtn').onclick=function(){closeLevel();$('closeInfo').textContent=(S.facts?'She remembers '+S.facts.him.length+' things about you \u2022 ':'')+'Closeness: '+Math.round(S.close)+'/100 \u2022 '+closeLevel()+(S.life&&S.life.items?' \u2022 Her life today: '+S.life.items.join(' / '):'');$('mServer').value=S.serverUrl||'';$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mRepKey').value=S.repKey||'';$('mGiphyKey').value=S.giphyKey||'';$('mLoraUrl').value=S.loraUrl;$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mBackstory').value=S.charStory||'';phInfo();$('mAppear').value=S.charAppear;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
 $('mCancel').onclick=function(){$('settingsModal').classList.remove('show')};
 $('settingsModal').onclick=function(e){if(e.target===$('settingsModal'))$('settingsModal').classList.remove('show')};
 $('mSave').onclick=function(){S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');S.apiKey=$('mApiKey').value.trim();S.veniceKey=$('mVeniceKey').value.trim();S.falKey=$('mFalKey').value.trim();S.repKey=$('mRepKey').value.trim();S.giphyKey=$('mGiphyKey').value.trim();S.loraUrl=$('mLoraUrl').value.trim();S.imgModel=$('mImgModel').value;S.elKey=$('mElKey').value.trim();S.elVoice=$('mElVoice').value.trim();S.charName=$('mName').value.trim();S.charPrompt=$('mPrompt').value.trim();S.charStory=$('mBackstory').value.trim();S.charAppear=$('mAppear').value.trim();$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();save();$('settingsModal').classList.remove('show')};

@@ -178,6 +178,7 @@ ok('and none of it rolled dice',run('rolls')===0);
 ok('leaves him on seen only mid-something, once',run(`fresh();S.waitedFor='';S.history=[{role:'user',content:'k',t:Date.now()-41e5},{role:'assistant',content:'Ok',t:Date.now()-4e6},{role:'user',content:'wyd',t:Date.now()}];const s0=scheduleAt;scheduleAt=()=>({mode:'free',driving:false,what:'playing Terraria',place:'home',minutes:60,next:''});const a=makesHimWait();a&&a();const b=makesHimWait();scheduleAt=s0;const c=makesHimWait();!!a&&!b&&!c`));
 ok('a sweet text lands',run(`S.charPrompt='you get flustered and change the subject because you are not used to it.';delete S.sweetLine;sweetLine();S.charPrompt`)==='you get flustered, joke it off once, then let it land. You are just not used to it.');
 run(`Math.random=keepRandom;bodyState=()=>({energy:'normal',swings:[]});S.charPrompt='';S.mood={d:new Date().toDateString(),base:'in a good mood',m:'in a good mood',v:2};S.budget=null`);
+ok('photo backup is there',/function photoFile/.test(html)&&/id="phSave"/.test(html)&&/id="phFile"/.test(html));
 // Reality check only steps in when something is off
 for(const t of ['bahaha no way he did that','nothing im about to shower but now im on my phone'])ok('left alone: '+t,!run(`soundsOff(${JSON.stringify(t)})`));
 for(const t of ['this is me sneaking a reply between customers','i understand how you feel, your feelings are completely valid'])ok('checked: '+t,run(`soundsOff(${JSON.stringify(t)})`));
