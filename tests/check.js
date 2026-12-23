@@ -21,8 +21,8 @@ const run=c=>vm.runInContext(c,w);w.html_=()=>html;
 let bad=0,n=0;const ok=(name,pass,got)=>{n++;if(!pass){bad++;console.log('FAIL  '+name+(got===undefined?'':'  ->  '+JSON.stringify(got)))}};
 run(`S.charName='Test';S.apiKey='';scheduleAt=()=>({mode:'free',driving:false,what:'at home',place:'home',minutes:60,next:''});bodyState=()=>({energy:'normal',swings:[]});
 S.mood={d:new Date().toDateString(),base:'in a good mood',m:'in a good mood',v:2};
-function fresh(){S.close=50;S.bond={trust:50,comfort:50,play:0};S.history=[];S.msgCount=0;S.quirk=null;S.emo=null;S.emoLog=[];delete S.closeGrow;delete S.learnAt}
-function him(t){S.history.push({role:'user',content:t,t:Date.now()});S.msgCount++;bumpCloseness(t)}
+function fresh(){S.close=50;S.bond={trust:50,comfort:50,play:0};S.history=[];S.msgCount=0;S.quirk=null;S.read=null;S.emo=null;S.emoLog=[];delete S.closeGrow;delete S.learnAt}
+function him(t){S.history.push({role:'user',content:t,t:Date.now()});S.msgCount++;bumpCloseness(t);settleRoom()}
 function her(t){S.history.push({role:'assistant',content:t,t:Date.now()});S.msgCount++}`);
 const mode=(t,before='')=>run(`fresh();${before};him(${JSON.stringify(t)});(()=>{const r=room();return r.pause?'space':r.tender?'serious':'normal'})()`);
 
@@ -70,6 +70,23 @@ ok('never more than 3 a day',run(`fresh();for(let i=0;i<50;i++)growCloser(3);Mat
 for(const [a,b] of [['its giving grandma vibes','its giving grandma'],['that tracks bc he never texts back','makes sense bc he never texts back'],['girl that is so valid lol','girl that is so fair lol'],
   ['The audacity of this man omg','The nerve of this man omg'],['nah the plot twist at the end got me','nah the plot twist at the end got me'],['we should do that as you should know','we should do that as you should know'],
   ['ok that means a lot actually','ok thats really sweet actually'],['Plot twist: he was home','he was home'],['kinda bold of you to assume','kinda crazy of you to assume'],['i was so touched','i was so touched']])ok('phrase: '+a,run(`plainTalk(${JSON.stringify(a)})`)===b,run(`plainTalk(${JSON.stringify(a)})`));
+// Reading the room. The AI's answer is a stand-in here; the real one is tested with the button in the Debug panel.
+const asRead=(room,means='he is messing with you',sure=9)=>`S.read={room:'${room}',means:'${means}',sure:${sure},clue:'x',thought:'x',t:lastText('user').t,at:Date.now()};settleRoom();`;
+const heard=(text,room,before='',sure=9)=>run(`fresh();${before};S.history.push({role:'user',content:${JSON.stringify(text)},t:Date.now()});bumpCloseness(${JSON.stringify(text)});${room?asRead(room,'he is messing with you',sure):'settleRoom();'}dialogueNote().split('intimacy').pop()`);
+for(const t of ['i hate you','youre an idiot','leave me alone','stop','thoughts and prayers. funeral is at 5'])ok('straight-faced joke: '+t,/You two are joking around/.test(heard(t,'joking'))&&run('S.close===50&&S.bond.comfort===50&&!S.bond.pause'));
+ok('the same words when he means them',/really upset with you/.test(heard('i hate you','upset'))&&run('S.close<50'));
+ok('a limit no word list knows',/just set a limit/.test(heard('can we not talk about my dad rn','limit'))&&run('!!S.bond.pause'));
+ok('she is told what he means',/What he means: he is messing with you\./.test(heard('you should cut them off','joking')));
+ok('not sure: she asks',/cannot tell if he is joking/.test(heard('im done','joking','',3)));
+for(const r of run('ROOMS.join()').split(','))ok('there is a note for '+r,!/undefined|NaN/.test(heard('hey',r)));
+ok('no answer in time: his words decide',/just set a limit/.test(heard('leave me alone','')));
+ok('after flirting a limit is a limit',/just set a limit/.test(heard('slow down','joking',`him('kiss me');her('come closer then')`)));
+ok('plain words about hurting himself are never a joke',/988/.test(heard('ive been hurting myself','joking')));
+ok('kms goes by the room',/joking around/.test(heard('yeah ima kill myself','joking',peed))&&/988/.test(heard('yeah ima kill myself','danger',low)));
+ok('a joke limit still closes the adult side',run(`fresh();him('kiss me');her('i want you');him('leave me alone');${asRead('joking')}him('kiss me');her('i want you');!isSpicyContext()||S.bond.strict===undefined`)&&run(`fresh();him('i want you');her('kiss me');him('stop');${asRead('joking')}!isSpicyContext()`));
+ok('an old read never counts for a new text',run(`fresh();him('hey');${asRead('serious')}S.history.push({role:'user',content:'ok',t:Date.now()+1});const keep=Date.now;Date.now=()=>keep()+2;const v=theRead()===null;Date.now=keep;v`));
+ok('marks what she has not answered',run(`fresh();him('hey');her('Hey');him('one');him('two');roomLines(S.history)`)==='him: hey\nher: Hey\n>> him: one\n>> him: two');
+ok('the built-in test chats are valid',run(`ROOM_TESTS.every(([w,l])=>w.split(' ').every(x=>ROOMS.includes(x))&&l.at(-1).startsWith('him: ')&&l.every(x=>/^(him|her): /.test(x)))`));
 // 7. Body
 const did=(t,re,h)=>run(`fresh();S.doing=null;S.dayTimeline={};her(${JSON.stringify(t)});didLately(${re},${re},${h})`);
 for(const t of ['we ran out of milk again','i should go to the gym','its not working out with him','skipped the gym lol'])ok('not a workout: '+t,!did(t,'WORKED_OUT',20));
