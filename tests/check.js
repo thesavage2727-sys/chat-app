@@ -191,5 +191,15 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
   run(`var along='';askModel=async x=>{along=x;return 'ok'};readRoom=async()=>S.read;S.apiKey='x';npcTexts=async()=>{};Math.random=()=>0.99`);
   for(const [room,cold] of [['serious',false],['coping',false],['joking',true]]){run(`fresh();${feel('hurt',7,'he forgot our plans','him')}S.history.push({role:'user',content:'ok so listen',t:Date.now()});${asRead(room)}S.read.thought='MINE'`);await run('replyCycle()');const x=run('along');ok('upset with him, he is '+room+': '+(cold?'still a little cool':'not cold'),/shorter and cooler/.test(x)===cold&&/MINE/.test(x),x)}
   run(`fresh();S.history.push({role:'user',content:'ive been hurting myself',t:Date.now()});${asRead('joking')}S.read.thought='MINE'`);await run('replyCycle()');ok('an overruled read does not pass its thought along',!/MINE/.test(run('along')));
+  // Her life while the app is closed
+  run(`S.apiKey='x';S.repKey='r';S.loraUrl='u';S.veniceKey='v';scheduleAt=scheduleReal;pullPending=async()=>{};initNPCs();var asked='',N=+new Date(new Date().setHours(18,0,0,0)),dayKey=n=>lifeDate(new Date(N-n*864e5));
+    orChat=async m=>{asked=m[0].content;const d=[...asked.matchAll(/^(\\d{4}-\\d\\d-\\d\\d) /gm)].map(x=>x[1]);return {text:JSON.stringify({days:d.map(k=>({day:k,did:[{time:'4 PM',what:'tacos',spent:5}],tell:'x',night:'ok',score:7,why:'y'})),friends:[{name:'Mariana',now:'has a new crush'}],posts:d.flatMap(k=>[1,2,3,4].map(i=>({day:k,hour:9+i*2,kind:i===1?'post':'story',subject:'surroundings',scene:'s'+i+k,selfie:false,caption:'c'})))})}};
+    function away(h){fresh();S.ig={posts:[],stories:[],hl:[],dms:[]};S.lastSeenAt=N-h*36e5;S.caughtUntil=0;delete S.catchFrom;delete S.awayUntil;delete S.away;S.nightNotes={};S.dayGrades={};S.followups=[]}`);
+  run('away(80)');await run('liveAway(N-80*36e5,+dayStart(new Date(N)))');
+  ok('days away get filled in',run('S.away.days.length')>=3&&run('Object.keys(S.nightNotes).length')>=3&&/HER REAL SCHEDULE/.test(run('asked')),run('S.away&&S.away.days.length'));
+  ok('never more pictures than his limit',run(`S.ig.late.length`)>0&&run(`Math.max(...[0,1,2,3,4].map(n=>picturesOn(dayKey(n))))`)<=2,run('S.ig.late&&S.ig.late.length'));
+  ok('only at times she was really free',run(`S.ig.late.every(x=>!/work|class|sleep|drive|prepare/.test(scheduleAt(new Date(x.t),false).mode))`));
+  ok('limit 0 makes none',run(`away(80);S.ig.cap=0;1`)&&(await run('liveAway(N-80*36e5,+dayStart(new Date(N)))'),run('!S.ig.late?.length')));
+  ok('she can bring it up, and not forever',run(`S.history.push({role:'user',content:'hey',t:Date.now()+1});!!awayNote()`)&&run(`S.away.at=Date.now()-72*36e5;awayNote()`)==='');
   console.log(bad?bad+' of '+n+' failed':'All '+n+' checks passed');process.exit(bad?1:0);
 })().catch(e=>{console.log('CRASH',e);process.exit(1)});

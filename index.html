@@ -962,6 +962,8 @@ b+=lifeSec('Friends &amp; family',getInnerCircle().map(function(p){return '<b>'+
 b+=lifeSec('People at work',(S.workCast&&S.workCast.length)?S.workCast.map(function(p){return '<b>'+esc(p.name)+'</b>, '+esc(p.who)}).join('<br>'):'Nobody yet');
 b+=lifeSec('Work stories',(S.workLog&&S.workLog.length)?S.workLog.slice().reverse().map(function(e){return '<span style="color:#888">'+esc(e.d)+'</span> '+esc(e.t)}).join('<br>'):'None yet');
 b+=lifeSec('Her regular spots',(m&&m.fav)?Object.keys(m.fav).filter(function(k){return m.fav[k]}).map(function(k){var x=(m.list||[]).filter(function(y){return y.name===m.fav[k]})[0];return k+': <b>'+esc(m.fav[k])+'</b>'+(x?' ('+esc(x.street)+')':'')}).join('<br>')||'Not picked yet':'Her map is still loading');
+if(S.away?.days?.length)b+=lifeSec('While you were gone',S.away.days.slice(-7).reverse().map(d=>'<div style="margin-bottom:8px"><b>'+esc(d.name)+'</b><br>'+d.did.map(esc).join('<br>')+'</div>').join(''));
+b+=lifeSec('Photos while the app is closed','<div style="font-size:13px;color:#aaa;margin-bottom:6px">When you come back, she has posted like a normal day. This is the most pictures that may make for each day. Set it to 0 for none.</div><select id="lfCap" style="width:100%;font-size:16px;padding:10px;background:#111;color:#fff;border:1px solid #333;border-radius:10px">'+[0,1,2,3,4,5,6].map(n=>'<option value="'+n+'"'+(n===photoCap()?' selected':'')+'>'+n+' a day</option>').join('')+'</select>');
 b+=lifeSec('Her life today',(S.life&&S.life.items)?S.life.items.map(esc).join('<br>'):'Nothing yet');
 b+=lifeSec('Long-term memory',MEM.length?MEM.length.toLocaleString()+' texts remembered, back to '+new Date(MEM[0].t).toLocaleDateString()+'<br>'+((S.facts?.him||[]).length)+' things she knows about you':'Nothing yet');
 b+=lifeSec('Recent diary',S.journal?Object.keys(S.journal).sort().slice(-5).reverse().map(function(k){return '<span style="color:#888">'+k+'</span> '+esc(S.journal[k])}).join('<br>'):'Nothing yet');
@@ -1008,7 +1010,8 @@ b+=lifeSec('🔧 Debug panel',dbg);
 $('lifeBody').innerHTML=b;
 $('roomTest').onclick=async function(){this.disabled=true;try{await testRooms($('roomTestOut'))}finally{this.disabled=false}};
 if($('fixClear'))$('fixClear').onclick=function(){if(confirm('Forget how you meant those texts?')){S.readFix=[];save();lifeRender()}};$('trClear').onclick=function(){if(confirm('Clear all of her training (likes, fixes and dislikes)?')){S.train={good:[],bad:[],fix:[]};save();lifeRender()}};
-$('sysReset').onclick=function(){if(confirm('Reset all systems? This keeps your chat history and her memory, but resets:\n• Activity/doing state\n• Preferences & interests\n• Inner life (will re-seed)\n• Follow-ups\n• Day timeline\n• Money state\n• Reality check log\n\nAre you sure?')){lifeEpoch++;lifeWaiting.clear();_lastMonologue={};for(const key of ['lifeHealth','heartbeat','lifeLog','decisionLog','emotionalTrace','caughtUntil','evidence','catchFrom','intentions','factSources','lastIssues','reflectDay','locOverride'])delete S[key];delete S.rhythm;delete S.quirk;delete S.doing;delete S.preferences;delete S.inner;delete S.followups;delete S.dayTimeline;delete S.dayHighlight;delete S.dayHighlightAt;delete S.nightNotes;delete S.money;delete S.budget;delete S.worldEvents;delete S.worldDay;delete S.npcs;delete S.peopleVersion;delete S.outings;delete S.rcLog;delete S.reflectDay;delete S.possessions;delete S.habits;delete S.npcText;save();this.textContent='Reset done!';var t=this;setTimeout(function(){t.textContent='Reset systems (keeps chat & memory)';lifeRender()},1500)}};$('clashBtn').onclick=async function(){this.disabled=true;try{await showClashes($('clashOut'))}finally{this.disabled=false}};
+$('sysReset').onclick=function(){if(confirm('Reset all systems? This keeps your chat history and her memory, but resets:\n• Activity/doing state\n• Preferences & interests\n• Inner life (will re-seed)\n• Follow-ups\n• Day timeline\n• Money state\n• Reality check log\n\nAre you sure?')){lifeEpoch++;lifeWaiting.clear();_lastMonologue={};for(const key of ['lifeHealth','heartbeat','lifeLog','decisionLog','emotionalTrace','caughtUntil','evidence','catchFrom','intentions','factSources','lastIssues','reflectDay','locOverride'])delete S[key];delete S.rhythm;delete S.quirk;delete S.doing;delete S.preferences;delete S.inner;delete S.followups;delete S.dayTimeline;delete S.dayHighlight;delete S.dayHighlightAt;delete S.nightNotes;delete S.money;delete S.budget;delete S.worldEvents;delete S.worldDay;delete S.npcs;delete S.peopleVersion;delete S.outings;delete S.rcLog;delete S.reflectDay;delete S.possessions;delete S.habits;delete S.npcText;save();this.textContent='Reset done!';var t=this;setTimeout(function(){t.textContent='Reset systems (keeps chat & memory)';lifeRender()},1500)}};$('lfCap').onchange=function(){S.ig=S.ig||{posts:[],stories:[]};S.ig.cap=Number(this.value);save();toast('Saved')};
+$('clashBtn').onclick=async function(){this.disabled=true;try{await showClashes($('clashOut'))}finally{this.disabled=false}};
 $('lfSave').onclick=function(){saveCore($('lfCore').value);S.persona=$('lfPersona').value.trim()||null;S.goals=$('lfGoals').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts=S.facts||{him:[],her:[],dates:[]};S.facts.her=$('lfHer').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts.him=$('lfHim').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.factSources=S.factSources||{};for(const k of ['him','her'])for(const f of S.facts[k])S.factSources[k+f]={direct:true,at:Date.now()};/* he looked these over himself */save();this.textContent='Saved';var t=this;setTimeout(function(){t.textContent='Save changes'},1500)};
 lifeBalances()}
 async function lifeBalances(){var out=[];if(S.apiKey){try{var r=await fetch('https://openrouter.ai/api/v1/credits',{headers:{Authorization:'Bearer '+S.apiKey}});var d=await r.json();if(d.data)out.push('OpenRouter: $'+(d.data.total_credits-d.data.total_usage).toFixed(2)+' left ($'+(+d.data.total_usage).toFixed(2)+' used all time)')}catch(e){}}if(S.elKey){try{var r2=await fetch('https://api.elevenlabs.io/v1/user/subscription',{headers:{'xi-api-key':S.elKey}});var e2=await r2.json();if(e2.character_limit)out.push('ElevenLabs: '+(e2.character_limit-e2.character_count).toLocaleString()+' of '+e2.character_limit.toLocaleString()+' characters left this month')}catch(e){}}if(S.veniceKey){try{var r3=await fetch('https://api.venice.ai/api/v1/api_keys/rate_limits',{headers:{Authorization:'Bearer '+S.veniceKey}});var v=await r3.json();var bal=v&&v.data&&v.data.balances;if(bal)out.push('Venice: '+Object.keys(bal).map(function(k){return k+' '+(+bal[k]).toFixed(2)}).join(', '))}catch(e){}}var el=$('lfBal');if(el)el.innerHTML=out.length?out.map(esc).join('<br>'):'Could not load balances right now.'}
@@ -1709,6 +1712,7 @@ function lifeResume(){
   if(!S.charName||document.hidden)return;
   budgetTick();outingTick();normalizeEvents();reconcileState();
   if(!S.apiKey)return;
+  if(missedDays()&&!S.lifeHealth?.catchUp?.failures){catchUp();return}// her morning and tonight's thoughts build on those days
   if(S.life?.d!==new Date().toDateString())refreshLife();
   if(S.worldDay!==todayKey())worldTick();
   if(S.lifeHealth?.growth?.failures&&S.reflectDay===new Date().toDateString())evolveInnerLife();
@@ -1960,6 +1964,115 @@ rateExperience=lifeJob('rating','doing',rateExperience);
 setInterval(lifeResume,5*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(lifeResume,3500)});
 window.addEventListener('pageshow',()=>setTimeout(lifeResume,6000));
+// === HER LIFE WHILE THE APP IS CLOSED ===
+// When he comes back, the time in between gets filled in: her real schedule, what she did around it, her friends, her mood, and posts with the right times.
+// Earlier days take one AI call together. Today has its own (below). Pictures come after, one at a time, with a daily limit he can change.
+const AWAY_DAYS=7;
+function dayStart(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate())}
+// One day of her schedule as text, from its real start to its end. Null when there was hardly any waking time in it.
+function dayPlan(day,from,to){
+  const lines=[];let awake=0;
+  for(let h=8;h<24;h++){
+    const t=new Date(day.getFullYear(),day.getMonth(),day.getDate(),h);if(+t<from||+t>=to)continue;
+    const a=scheduleAt(t,false),what=a.mode==='free'?'free time':a.what,last=lines.at(-1);awake++;
+    if(last&&last.what===what)last.end=h+1;else lines.push({what,start:h,end:h+1});
+  }
+  if(awake<2)return null;
+  const eve=new Date(day.getFullYear(),day.getMonth(),day.getDate(),20),up=lateNight(eve),cal=calendarInfo(day),work=schoolNote(eve),notes=[cal.holiday,cal.home?'with her family in Ballinger':'',birthdayNote(eve),work&&'school: '+work,up&&'up until '+clockHour(up.until)+' '+(up.school?'finishing it':up.game?'playing '+up.game:'watching shows')].filter(Boolean);
+  return {key:lifeDate(day),name:day.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),text:lines.map(l=>hr12(l.start)+' to '+hr12(l.end%24)+': '+l.what).join('; ')+(notes.length?'. Also true: '+notes.join('. '):'')};
+}
+// What she texted him while the app was closed (her server does that). Her days have to match it.
+function saidMeanwhile(from,to){return S.history.filter(m=>m.role==='assistant'&&!m.note&&m.t>=from&&m.t<to).map(m=>new Date(m.t).toLocaleString('en-US',{weekday:'short',hour:'numeric'})+': '+plainText(m).slice(0,140)).slice(-12)}
+function postRules(when){return '"posts": what she put on her Instagram '+when+', at times she was awake and free. Up to '+photoCap()+' a day, often fewer, none on a day with nothing to show. "post" is her feed (at most one a day), "story" disappears after a day. Subject "character" when she is in it, "surroundings" for things and places with no people in them (selfie false). Say what she is wearing in the scene when she is in it. Keep it wholesome and normal, nothing revealing. Short lowercase captions.'}
+const POST_SHAPE='"posts":[{"day":"YYYY-MM-DD","hour":0-23,"kind":"post" or "story","subject":"character" or "surroundings","scene":"what the photo shows","selfie":true or false,"caption":""}]';
+// He was gone past midnight and those days are not filled in yet.
+function awayFrom(){return Math.max(S.catchFrom||S.lastSeenAt||(!S.caughtUntil&&S.lastMsgTime)||0,S.caughtUntil||0)}
+function missedDays(){const from=awayFrom(),t0=+dayStart(new Date());return !!S.apiKey&&from>0&&from<t0&&Date.now()-from>=72e5&&!(S.awayUntil>=t0)}
+let awayRun=null;
+function catchDays(){
+  if(!missedDays())return Promise.resolve();
+  return awayRun||(awayRun=(async()=>{
+    const from=awayFrom(),t0=+dayStart(new Date()),epoch=lifeEpoch;S.catchFrom=from;save();budgetTick();
+    await Promise.race([pullPending().catch(()=>{}),sleep(4000)]);// what her server texted him comes in first
+    await liveAway(from,t0);if(epoch!==lifeEpoch)return;S.awayUntil=t0;save();
+  })().finally(()=>{awayRun=null}));
+}
+async function liveAway(from,to){
+  const epoch=lifeEpoch,plans=[];
+  for(let d=dayStart(new Date(Math.max(from,to-AWAY_DAYS*864e5)));+d<to;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)){const p=dayPlan(d,from,to);if(p)plans.push(p)}
+  if(!plans.length)return;
+  const gone=Math.max(1,Math.round((dayStart(new Date(to))-dayStart(new Date(from)))/864e5)),texts=saidMeanwhile(from,to),due=(S.followups||[]).filter(f=>f.due<to).slice(0,4),money=moneyOutlook().canSpend,photos=photoCap()>0;
+  const o=await orChat([{role:'system',content:'You fill in the last days of '+S.charName+'\u2019s life. She is '+herAge()+', and she and the guy she likes have not talked for '+(gone>1?gone+' days':'a day')+'.\n\nWHO SHE IS: '+(S.charPrompt||'').slice(0,3200)+(S.persona?'\nLately: '+inWorld(S.persona).slice(0,500):'')+'\nHER PEOPLE: '+getInnerCircle().slice(0,8).map(p=>p.name+' ('+(p.role||'')+(p.storyline?', lately: '+p.storyline:'')+')').join('; ')+'\nGOALS: '+(S.goals||[]).slice(0,3).join('; ')+'\nMONEY: about $'+Math.max(0,Math.round(money))+' for extras in all of these days together\n'+(due.length?'THESE CAME DUE: '+due.map((f,i)=>(i+1)+') '+f.what).join(' ')+'\n':'')+(texts.length?'SHE TEXTED HIM THIS MEANWHILE, so it is true:\n'+texts.join('\n')+'\n':'')+'\nHER REAL SCHEDULE. It is fixed, never contradict it:\n'+plans.map(p=>p.key+' '+p.name+': '+p.text).join('\n')+'\n\nDecide what happened around it. Ordinary and specific, mostly boring everyday life, now and then something funny, annoying or nice. The days connect: something from one day can carry into the next. Do not repeat a day. Never invent school work, tests or grades. He was not part of any of it.\n"tell" is the one thing from that day she would want to tell him, in her own words, or empty. "night" is one honest line from her diary that night. "score" is how her day was, 1 to 10.\n'+(photos?postRules('on the last 3 of these days'):'"posts" stays empty.')+'\n\nReply with JSON only:\n{"days":[{"day":"YYYY-MM-DD","did":[{"time":"3 PM","what":"specific and short","spent":0}],"tell":"","night":"","score":5,"why":"a few words"}],"friends":[{"name":"","now":"what is going on with them now, one line"}],"done":[numbers of the due things she took care of],'+POST_SHAPE+'}\nGive the last 3 days 2 to 4 things each and earlier days 1 or 2. Update 1 to 3 friends.'},{role:'user',content:'what happened?'}],false,Math.min(2200,500+plans.length*260));
+  const j=grabJSON(o.text);if(epoch!==lifeEpoch)return;if(!Array.isArray(j?.days))throw Error('Invalid days');
+  const kept=[];let left=Math.min(money*1.2,S.budget?.balance*.4||0);
+  for(const p of plans){
+    const d=j.days.find(x=>x?.day===p.key);if(!d)continue;
+    const did=(Array.isArray(d.did)?d.did:[]).filter(x=>typeof x?.what==='string'&&x.what.trim()).slice(0,5);
+    for(const x of did){const c=Math.round(Number(x.spent)||0);if(c>0&&c<=left&&c<=80){ledger(p.key,-c,x.what.slice(0,60),'activity');left-=c}}
+    kept.push({key:p.key,name:p.name,did:did.map(x=>(x.time?String(x.time).slice(0,12)+': ':'')+x.what.slice(0,120)),tell:inWorld(d.tell).slice(0,200)});
+    const talked=p.key===lifeDate(new Date(to-36e5))&&S.history.some(m=>m.t&&!m.note&&lifeDate(new Date(m.t))===p.key);
+    if(talked){S.dayTimeline=S.dayTimeline||{};S.dayTimeline[p.key]=[...(S.dayTimeline[p.key]||[]),...kept.at(-1).did].slice(-14)}
+    if(d.night&&!talked){S.nightNotes=S.nightNotes||{};S.nightNotes[p.key]=S.nightNotes[p.key]||inWorld(d.night).slice(0,300)}
+    const n=Math.round(Number(d.score));if(!talked&&n>=1&&n<=10){S.dayGrades=S.dayGrades||{};S.dayGrades[p.key]=S.dayGrades[p.key]||{n,why:inWorld(String(d.why||'')).slice(0,140)}}
+  }
+  if(!kept.length)throw Error('Invalid days');
+  for(const f of (Array.isArray(j.friends)?j.friends:[]).slice(0,3)){const p=getInnerCircle().find(x=>x.name===f?.name);if(p&&f.now){p.storyline=inWorld(String(f.now)).slice(0,160);p.lastUpdate=Date.now();p.lastContact=kept.at(-1).key}}
+  const done=new Set((Array.isArray(j.done)?j.done:[]).map(n=>due[Number(n)-1]).filter(Boolean));if(done.size)S.followups=S.followups.filter(f=>!done.has(f));
+  const tell=kept.findLast(d=>d.tell)?.tell;if(tell){S.dayHighlight=tell;S.dayHighlightAt=Date.now()}
+  for(const k of ['nightNotes','dayGrades'])if(S[k]){const ks=Object.keys(S[k]).sort();while(ks.length>21)delete S[k][ks.shift()]}
+  S.away={at:Date.now(),from,gone,days:kept};queuePosts(j.posts,from,to);save();return true;
+}
+// Goes along for the first texts after he comes back, or when he asks what she has been up to.
+function awayNote(){
+  const a=S.away;if(!a?.days?.length||Date.now()-a.at>48*36e5)return '';
+  const asked=/\b(been up to|how have you been|how'?ve you been|what did (?:you|u) do|what have you been|catch me up|miss anything|yesterday|the other day|last (?:few days|night|week)|this week)\b/i.test(lately(3)),n=S.history.filter(m=>m.role==='user'&&!m.note&&m.t>a.at).length;
+  if(!asked&&(n>8||room().tender))return '';
+  return 'YOUR LAST '+(a.days.length>1?a.days.length+' DAYS':'DAY')+' (you two had not talked for '+(a.gone>1?a.gone+' days':'a day')+'. You lived this, so bring up a piece of it when it fits. Never list it, and never make him feel bad about being gone):\n'+a.days.slice(-4).map(d=>d.name+': '+d.did.join('; ')).join('\n')+'\n\n';
+}
+// --- posts from while the app was closed: he sets how many pictures a day that may make ---
+function photoCap(){const n=S.ig?.cap;return Number.isInteger(n)&&n>=0&&n<=6?n:2}
+function picturesOn(key){return S.ig?[...S.ig.posts,...(S.ig.archive||[]),...(S.ig.stories||[]),...(S.ig.late||[])].filter(p=>lifeDate(new Date(p.t))===key).reduce((n,p)=>n+(p.ks?.length||1),0):0}
+function queuePosts(list,from,to){
+  if(!Array.isArray(list)||!photoCap())return;S.ig=S.ig||{posts:[],stories:[]};
+  const now=Date.now(),late=S.ig.late=S.ig.late||[],ok=[];
+  for(const x of list){
+    if(!x?.scene||!['post','story'].includes(x.kind)||!['character','surroundings'].includes(x.subject)||!/^\d{4}-\d\d-\d\d$/.test(x.day))continue;
+    // the nearest hour that day when she really was awake and free
+    const hours=[...Array(16)].map((_,i)=>8+i).sort((a,b)=>Math.abs(a-x.hour)-Math.abs(b-x.hour)),at=h=>new Date(x.day+'T00:00:00').setHours(h,hc(String(x.scene))%55),h=hours.find(h=>{const t=at(h);return t>=from&&t<Math.min(to,now-5*60000)&&['free','campus','outing','homework','up'].includes(scheduleAt(new Date(t),false).mode)});
+    if(h===undefined)continue;const t=at(h);
+    if(x.kind==='story'&&now-t>22*36e5)continue;
+    ok.push({kind:x.kind,t,subject:x.subject,selfie:x.subject==='character'&&x.selfie===true,scene:String(x.scene).slice(0,250),caption:String(x.caption||'').slice(0,150)});
+  }
+  for(const x of ok.sort((a,b)=>(a.kind==='story')-(b.kind==='story')||b.t-a.t)){
+    if(picturesOn(lifeDate(new Date(x.t)))>=photoCap()||late.length>=photoCap()*3)continue;
+    if(x.kind==='post'&&[...S.ig.posts,...late.filter(y=>y.kind==='post')].some(p=>Math.abs(p.t-x.t)<12*36e5))continue;
+    late.push(x);
+  }
+  late.sort((a,b)=>a.t-b.t);save();setTimeout(postLate,3000);
+}
+let lateBusy=false;
+async function postLate(){
+  if(lateBusy||!S.ig?.late?.length||document.hidden||!(S.repKey&&S.loraUrl?.trim()||S.veniceKey)||S.ig.pauseUntil>Date.now())return;
+  lateBusy=true;let misses=0;
+  try{
+    while(S.ig.late?.length&&!document.hidden){
+      const x=S.ig.late[0];
+      if(!photoCap()||Date.now()-x.t>(x.kind==='story'?23:120)*36e5){S.ig.late.shift();save();continue}
+      if(x.subject==='surroundings'?!S.veniceKey:!(S.repKey&&S.loraUrl?.trim())){S.ig.late.shift();save();continue}
+      if(sending||igBusy||!(await netProbe()))break;// his texts and her live posts go first; it picks up again later
+      const k=await igImage(x.scene,{old:true,subject:x.subject,selfie:x.selfie}).catch(()=>null);
+      if(S.ig.late?.[0]!==x)break;S.ig.late.shift();
+      if(k){
+        misses=0;const item={ok:1,k,caption:x.caption,scene:x.scene.slice(0,200),subject:x.subject,t:x.t,late:1};
+        if(x.kind==='post'){item.likes=igLikeTarget(x);item.grow=1;S.ig.posts.push(item);S.ig.posts.sort((a,b)=>b.t-a.t)}
+        else{S.ig.stories.push(item);S.ig.stories.sort((a,b)=>a.t-b.t);igHighlight(item)}
+      }else{if((x.tries=(x.tries||0)+1)<3)S.ig.late.push(x);if(++misses>=3){S.ig.pauseUntil=Date.now()+6*36e5;save();break}}
+      save();if($('igView').style.display!=='none')igRender();await sleep(1500);
+    }
+    igAddComments();
+  }finally{lateBusy=false}
+}
+setInterval(postLate,60000);
 async function catchUp(){
   if(_catchingUp||!S.apiKey)return;budgetTick();const stamp=S.doing?.at,epoch=lifeEpoch,day=todayKey();
   var lastSeen=Math.max(S.catchFrom||S.lastSeenAt||(!S.caughtUntil&&S.lastMsgTime)||0,S.caughtUntil||0);
@@ -1969,6 +2082,7 @@ async function catchUp(){
   if(gapHrs<2)return;// only catch up if gone 2+ hours
   _catchingUp=true;S.catchFrom=lastSeen;save();
   try{
+    if(missedDays()){await catchDays();if(epoch!==lifeEpoch)return;setTimeout(lifeResume,1500)}
     // Build hour-by-hour timeline of what her schedule says she was doing
     var timeline=[];
     // Only fill in TODAY (since midnight, at most 18 hours) so "what you did today" never includes last night
@@ -2005,7 +2119,7 @@ async function catchUp(){
     }
     var prefCtx='';
     if(S.preferences){var liked=Object.keys(S.preferences).filter(function(k){return S.preferences[k].score>=2}).slice(0,4);if(liked.length)prefCtx='Activities she enjoys: '+liked.join(', ')+'\n'}
-    var o=await orChat([{role:'system',content:'You are filling in what '+S.charName+' (a '+herAge()+'-year-old girl in San Angelo, works at H-E-B, studies English at Angelo State) did while the guy she has been texting was away. Her schedule during this time:\n\n'+sched+'\n\nMood: '+todayMood()+'\n'+budgetContext()+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'\n':'')+innerCtx+prefCtx+(S.doing&&S.doing.interests?'Recent interests: '+S.doing.interests.slice(-4).join(', ')+'\n':'')+'\nFor each "free time" block, decide what she specifically did. Keep it ordinary and realistic — most of it is boring everyday stuff. Sometimes something small and interesting happens. Use real San Angelo places when she goes out. MONEY MATTERS: if she did something that costs money (eating out, gas, shopping, movies), include a realistic "spent" amount in that timeline entry.\n\nDO NOT invent activities during "working", "in class", "sleeping" or planned "with a friend" blocks — those are locked.\n\nReply with JSON only:\n{"timeline":[{"time":"time range","did":"what she did, specific and short","spent":0,"drove":false}],"highlight":"the one thing from her day she would most likely mention to him, in her voice, one sentence","currentActivity":"what she is doing RIGHT NOW as he opens the app","currentPlace":"where she is right now","social":false,"impulse":false,"changed":false}'},{role:'user',content:'what did she do while he was away?'}],false,650);
+    var o=await orChat([{role:'system',content:'You are filling in what '+S.charName+' (a '+herAge()+'-year-old girl in San Angelo, works at H-E-B, studies English at Angelo State) did while the guy she has been texting was away. Her schedule during this time:\n\n'+sched+'\n\nMood: '+todayMood()+'\n'+budgetContext()+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'\n':'')+innerCtx+prefCtx+(S.doing&&S.doing.interests?'Recent interests: '+S.doing.interests.slice(-4).join(', ')+'\n':'')+(saidMeanwhile(+startH,+endH).length?'She texted him this meanwhile, so it is true:\n'+saidMeanwhile(+startH,+endH).join('\n')+'\n':'')+'\nFor each "free time" block, decide what she specifically did. Keep it ordinary and realistic — most of it is boring everyday stuff. Sometimes something small and interesting happens. Use real San Angelo places when she goes out. MONEY MATTERS: if she did something that costs money (eating out, gas, shopping, movies), include a realistic "spent" amount in that timeline entry.\n\nDO NOT invent activities during "working", "in class", "sleeping" or planned "with a friend" blocks — those are locked.\n'+(photoCap()?'Today is '+todayKey()+'. '+postRules('today'):'"posts" stays empty.')+'\n\nReply with JSON only:\n{"timeline":[{"time":"time range","did":"what she did, specific and short","spent":0,"drove":false}],"highlight":"the one thing from her day she would most likely mention to him, in her voice, one sentence","currentActivity":"what she is doing RIGHT NOW as he opens the app","currentPlace":"where she is right now","social":false,"impulse":false,"changed":false,'+POST_SHAPE+'}'},{role:'user',content:'what did she do while he was away?'}],false,850);
     var j=grabJSON(o.text);
     if(epoch!==lifeEpoch||day!==todayKey())return;if(!Array.isArray(j?.timeline))throw Error('Invalid timeline');{
       // Store her day timeline and deduct any spending
@@ -2037,6 +2151,7 @@ async function catchUp(){
       }
       // Store the highlight so she can mention it naturally
       if(j.highlight){S.dayHighlight=String(j.highlight).slice(0,200);S.dayHighlightAt=Date.now()}
+      queuePosts(j.posts,+startH,+endH);
       save();updStatus();return true;
     }
   }finally{_catchingUp=false}
@@ -3767,6 +3882,11 @@ async function igBuild(){
 }
 setTimeout(igBuild,60000);setInterval(igBuild,10*60000);
 if(S.ig)delete S.ig.planning;if(S.cashLog)transfers();
+function igHighlight(item){
+  S.ig.hl=S.ig.hl||[];const x=item.scene||'';
+  const cat=/school|class|study|campus|library|finals|homework|essay/i.test(x)?'college':/work|heb|shift|coworker|clock|cashier/i.test(x)?'work':/friend|mariana|nicole|hangout|party|girls/i.test(x)?'friends':/food|eat|cook|coffee|restaurant|boba|lunch|dinner|snack/i.test(x)?'food':/outfit|ootd|mirror|dress|wearing|clothes|fit/i.test(x)?'fits':null;if(!cat)return;
+  let hl=S.ig.hl.find(h=>h.title===cat);if(!hl)S.ig.hl.push(hl={title:cat,items:[]});hl.items.push({k:item.k,caption:item.caption,scene:item.scene,t:item.t});while(hl.items.length>10)hl.items.shift();
+}
 // Why she would post right now: she is out, it is a special day, she is in a good mood, she made something, or it has just been a while. She can still decide not to.
 function postUrge(now,lastPost,lastStory){
   const a=scheduleAt(),v=S.mood?.v||0,out=!/home|in transit/i.test(a.place),special=a.mode==='outing'||!!calendarInfo().holiday||/TODAY IS YOUR BIRTHDAY/.test(birthdayNote()),made=/\b(draw|paint|sketch|art|bak|cook|nails|hair|outfit|decorat)\w*/i.test(a.what),since=(now-lastPost)/36e5,story=(now-lastStory)/36e5;
@@ -3774,12 +3894,9 @@ function postUrge(now,lastPost,lastStory){
   if(S.ig.stories.length<5&&story>2&&(special||out||made||S.doing?.at>lastStory&&v>=0||story>9))return 'story';
   return null;
 }
-async function igPublish(force){if(!S.veniceKey&&(!S.repKey||!S.loraUrl?.trim()))return;if(!igReady()||serious()||igBusy||igQueue().length)return;const epoch=lifeEpoch,sceneAtStart=scheduleAt().what;if(!S.apiKey)return;S.ig=S.ig||{posts:[],stories:[]};var now=Date.now(),hr=new Date().getHours();if(!force&&(hr<9||hr>=23))return;if(!force&&S.ig.lastCheck&&now-S.ig.lastCheck<3600000)return;S.ig.lastCheck=now;S.ig.stories=(S.ig.stories||[]).filter(function(s){return s.ok&&now-s.t<864e5});var lastPost=S.ig.posts.length?S.ig.posts[0].t:0,lastStory=S.ig.stories.length?S.ig.stories[S.ig.stories.length-1].t:0;var kind=force||postUrge(now,lastPost,lastStory);if(!kind){save();return}
+async function igPublish(force){if(!force&&(missedDays()||S.ig?.late?.length))return;/* what she posted while he was gone goes up first */if(!S.veniceKey&&(!S.repKey||!S.loraUrl?.trim()))return;if(!igReady()||serious()||igBusy||igQueue().length)return;const epoch=lifeEpoch,sceneAtStart=scheduleAt().what;if(!S.apiKey)return;S.ig=S.ig||{posts:[],stories:[]};var now=Date.now(),hr=new Date().getHours();if(!force&&(hr<9||hr>=23))return;if(!force&&S.ig.lastCheck&&now-S.ig.lastCheck<3600000)return;S.ig.lastCheck=now;S.ig.stories=(S.ig.stories||[]).filter(function(s){return s.ok&&now-s.t<864e5});var lastPost=S.ig.posts.length?S.ig.posts[0].t:0,lastStory=S.ig.stories.length?S.ig.stories[S.ig.stories.length-1].t:0;var kind=force||postUrge(now,lastPost,lastStory);if(!kind){save();return}
 var cal=calendarInfo();var doingNow=sceneAtStart;var moodNow=typeof todayMood==='function'?todayMood():'normal';try{var o=await orChat([{role:'system',content:'Decide what '+S.charName+' ('+herAge()+', English major, from Ballinger TX, cute comfy style) posts to her Instagram '+(kind==='post'?'feed':'story')+' right now. Who she is: '+(S.charPrompt||'').slice(0,3200)+'  It is '+getTimeStr()+', '+cal.term+(cal.home?', visiting family in Ballinger for the holiday':'')+'. She is wearing '+currentOutfit()+'. Mood: '+moodNow+'. Currently: '+doingNow+'. '+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc+'. ':'')+(S.life&&S.life.items?'Her life lately: '+S.life.items.join('; ')+'. ':'')+(kind==='story'&&S.ig.stories.length?'Stories she already posted today, in order: '+S.ig.stories.map(function(x){return '"'+(x.scene||x.caption)+'"'}).join(', ')+'. This one should feel like the next moment of the same day (same outfit and plans unless something changed), never a repeat of those. ':'')+'You may skip posting if the moment is private, busy or uninteresting. Return {"skip":true} in that case. Most posts and stories should feature her. Use subject "character" whenever she is visible, including selfies, outfits, reflections and photos taken by others. Occasionally choose "surroundings" only when intentionally photographing something relevant to her current activity, like her desk, a drawing, a game on her screen, a meal or a view. No people or body parts in surroundings photos. Set selfie false for those. Her posts should match what she is ACTUALLY doing right now. Keep it wholesome and normal, nothing revealing. '+(kind==='post'?'Most posts are one photo. About one in three, when there is more to show (food and the place, an outfit from two sides, friends, a little photo dump of the day), add 1 to 3 more in "more", each a clearly different shot from the same moment. ':'')+'Reply with JSON only: {"subject":"character" or "surroundings","scene":"what the photo shows","selfie":true or false,"caption":"short lowercase caption, maybe an emoji"'+(kind==='post'?',"more":[{"subject":"character" or "surroundings","scene":"what this photo shows","selfie":true or false}] or []':'')+'}'},{role:'user',content:'go'}],false,kind==='post'?380:200);var j=grabJSON(o.text);if(epoch!==lifeEpoch||!igReady()||serious()||scheduleAt().what!==sceneAtStart||!j||j.skip||!j.scene){save();return}if(!['character','surroundings'].includes(j.subject)||typeof j.selfie!=='boolean'){save();return}var k=await igImage(String(j.scene),{subject:j.subject,selfie:j.selfie});if(!k||epoch!==lifeEpoch||!igReady()||scheduleAt().what!==sceneAtStart){save();return}var item={ok:1,k:k,caption:String(j.caption||'').slice(0,150),scene:String(j.scene||'').slice(0,200),subject:j.subject,t:Date.now(),likes:igLikeTarget(j),grow:1};if(kind==='post'){S.ig.posts.unshift(item);igMore(item,j.more)}else{S.ig.stories.push(item);
-// Auto-categorize into highlights
-S.ig.hl=S.ig.hl||[];
-var hlCat=/school|class|study|campus|library|finals|homework|essay/i.test(j.scene)?'college':/work|heb|shift|coworker|clock|cashier/i.test(j.scene)?'work':/friend|mariana|nicole|hangout|party|girls/i.test(j.scene)?'friends':/food|eat|cook|coffee|restaurant|boba|lunch|dinner|snack/i.test(j.scene)?'food':/outfit|ootd|mirror|dress|wearing|clothes|fit/i.test(j.scene)?'fits':null;
-if(hlCat){var hl=S.ig.hl.find(function(h){return h.title===hlCat});if(!hl){hl={title:hlCat,items:[]};S.ig.hl.push(hl)}hl.items.push({k:item.k,caption:item.caption,scene:item.scene,t:item.t});while(hl.items.length>10){hl.items.shift()}}
+igHighlight(item);
 }save();igRender();igAddComments();if(!force&&!room().low)await spicyTick();return true}catch(e){save();throw e}}
 // The rest of a post's pictures, one at a time once the first one is up. If one does not work out, the post just has fewer.
 async function igMore(p,list){
@@ -4173,7 +4290,7 @@ async function igFriendComment(p,friend,vi,fallback){
   }
  }catch(e){}finally{igCommenting.delete(p)}
  if(epoch!==lifeEpoch||!social().posts.includes(p)||(p.comments||[]).some(c=>c.npc))return;
- (p.comments ||= []).push({id:nextLocalID('m'),me:false,user:friend.name,text,t:Date.now(),npc:true});
+ (p.comments ||= []).push({id:nextLocalID('m'),me:false,user:friend.name,text,t:p.late?Math.min(Date.now(),p.t+(9+hc(friend.name+p.k)%170)*60000):Date.now(),npc:true});
  save();if(_igActivePost===p)igShowComments(p);
 }
 function igAddComments(){
@@ -4380,7 +4497,7 @@ function datesNote(){var out=[];var n=new Date(),t=new Date(Date.now()+864e5);(S
 
 function ago(ms){var m=Math.round(ms/60000);if(m<60)return m+' minutes';var hr=Math.round(m/60);if(hr<48)return hr+' hours';return Math.round(hr/24)+' days'}
 function sysPersonality(){var s='You are '+S.charName+'. You are texting with the user. Stay in character.\n\n';if(S.charPrompt)s+=S.charPrompt+'\n\n';if(S.charAppear)s+='Your appearance: '+S.charAppear+'\n\n';s+=REALSELF+VOICE+emojiNote()+slangNote()+HER_TASTE+hiddenSideNote()+HUMANIZE+HEART;s+=innerLifeNote();s+='REAL NEWS, posts, trailers and releases: only ones written in your notes or in this chat. Never make one up.\n\nBEING HUMAN: you tell small white lies ("I ate" = granola bar, "I\'m fine" = not fine, "almost ready" = haven\'t started). Never about big things. Consequences are real: late nights make tomorrow harder, skipping meals makes you cranky, what happened last night lingers today. Your mood shifts naturally throughout the day.\n\n';s+='YOUR LIFE: you live alone in a small apartment in San Angelo and work part-time as a cashier at the H-E-B down the road from Angelo State, while studying English there. You have coworkers, a manager, regulars and annoying customers. Your phone shows the real time (under RIGHT NOW at the end); his messages may start with time stamps — use them, never write them yourself.\n\n';s+='HOW REAL TEXTING WITH YOU LOOKS (for the feel only, never reuse these lines):\nhim: how was work\nyou: Long\nyou: This man argued w me about a coupon for 5 min 😭\n---\nhim: you look cute today\nyou: STOPPP 😭\n---\nhim: my day was honestly rough\nyou: Wait what happened\nyou: Like bad bad or just annoying\n---\nhim: wyd\nyou: Nothing i was about to shower but now im on my phone\n---\nhim: did you miss me\nyou: Kinda yeah\nyou: Where did you go\n---\nhim: youre so weird\nyou: And??\n\n';s+='PHONE TAGS (put each on its own line; the app renders them):\n[PHOTO: what the selfie shows] [SNAP: what you see, no people] [VOICE: what you say] [OUTFIT: what you changed into] [LOC: place name] [MEME] [GIF: 2-4 words] [REACT: emoji]\nLines in brackets in the chat are app notes. No markdown.\n\n';s+='YOUR FIXED BACKGROUND (never contradict this): '+Object.entries(coreNow()).map(([k,v])=>k+': '+v).join(' | ')+'\n\n';return s}
-function sysDynamic(extra){var s='';reconcileState();var _ctx=priorityContext();s+=agentNote()+personalContext();s+=mapNote()+onlineNote();var cal=calendarInfo();s+='CALENDAR: it is '+cal.term+(cal.home?', and you are visiting your family in Ballinger for the holiday':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Your schedule follows this (no classes on breaks or weekends).\n\n';var dn=[birthdayNote(),datesNote()].filter(Boolean).join('; ');if(dn)s+='DATES: '+dn+'. Act on it in your own way.\n\n';if(S.life&&S.life.items&&S.life.items.length)s+='WHAT IS GOING ON IN YOUR LIFE RIGHT NOW (bring these up naturally over time, follow up on them, do not dump them all at once):\n- '+S.life.items.join('\n- ')+'\n\n';s+='YOUR MOOD TODAY: you are '+todayMood()+(S.morning&&S.morning.d===new Date().toDateString()?' (you woke up '+S.morning.mood+(S.morning.why?': '+S.morning.why:'')+'. That is only how the day started; it can turn)':S.mood&&S.mood.from&&S.mood.from!==S.mood.base?' (yesterday you were '+S.mood.from+', and some of that is still with you)':'')+'. Let it color your texts subtly all day; it can shift if something happens. Never announce it like a status.\n\n';if(S.memory)s+='MEMORY OF PAST CONVERSATIONS:\n'+inWorld(S.memory)+'\n\nUse this memory naturally. Don\'t repeat it back. Every so often bring up a small detail from it on your own, like a real person would.\n\n';if(S.highlights&&S.highlights.length)s+='KEY MOMENTS BETWEEN YOU TWO (these shaped your relationship; remember them and reference them when they come up naturally):\n- '+S.highlights.join('\n- ')+'\n\n';if(S.persona){s+='WHO YOU ARE LATELY (your own evolving self, it grows out of your life and your chats with him; live it naturally, never announce it): ' +inWorld(S.persona)+'\n\n'}if(S.facts&&S.facts.her&&S.facts.her.length)s+='THINGS YOU HAVE ALREADY SAID ABOUT YOURSELF (stay consistent): '+pickFacts(S.facts.her).map(f=>memoryLabel('her',inWorld(f))).filter(Boolean).join('; ')+'\n\n';if(S.facts&&S.facts.him&&S.facts.him.length)s+='WHAT YOU KNOW ABOUT HIM (use it naturally, like a friend who pays attention; if you know his work schedule, wish him a safe drive before work or ask if he is off yet after): '+pickFacts(S.facts.him).map(f=>{return memoryLabel('him',f)}).join('; ')+'\n\n';if(S.journal){var jk=Object.keys(S.journal).sort().slice(-14);if(jk.length)s+='YOUR PRIVATE DIARY ABOUT HIM (recent days):\n'+jk.map(function(k){return k+': '+S.journal[k]}).join('\n')+'\n\n'}// Follow-throughs she's waiting on or that just resolved
+function sysDynamic(extra){var s='';reconcileState();var _ctx=priorityContext();s+=agentNote()+personalContext();s+=mapNote()+onlineNote();var cal=calendarInfo();s+='CALENDAR: it is '+cal.term+(cal.home?', and you are visiting your family in Ballinger for the holiday':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Your schedule follows this (no classes on breaks or weekends).\n\n';var dn=[birthdayNote(),datesNote()].filter(Boolean).join('; ');if(dn)s+='DATES: '+dn+'. Act on it in your own way.\n\n';if(S.life&&S.life.items&&S.life.items.length)s+='WHAT IS GOING ON IN YOUR LIFE RIGHT NOW (bring these up naturally over time, follow up on them, do not dump them all at once):\n- '+S.life.items.join('\n- ')+'\n\n';s+=awayNote();s+='YOUR MOOD TODAY: you are '+todayMood()+(S.morning&&S.morning.d===new Date().toDateString()?' (you woke up '+S.morning.mood+(S.morning.why?': '+S.morning.why:'')+'. That is only how the day started; it can turn)':S.mood&&S.mood.from&&S.mood.from!==S.mood.base?' (yesterday you were '+S.mood.from+', and some of that is still with you)':'')+'. Let it color your texts subtly all day; it can shift if something happens. Never announce it like a status.\n\n';if(S.memory)s+='MEMORY OF PAST CONVERSATIONS:\n'+inWorld(S.memory)+'\n\nUse this memory naturally. Don\'t repeat it back. Every so often bring up a small detail from it on your own, like a real person would.\n\n';if(S.highlights&&S.highlights.length)s+='KEY MOMENTS BETWEEN YOU TWO (these shaped your relationship; remember them and reference them when they come up naturally):\n- '+S.highlights.join('\n- ')+'\n\n';if(S.persona){s+='WHO YOU ARE LATELY (your own evolving self, it grows out of your life and your chats with him; live it naturally, never announce it): ' +inWorld(S.persona)+'\n\n'}if(S.facts&&S.facts.her&&S.facts.her.length)s+='THINGS YOU HAVE ALREADY SAID ABOUT YOURSELF (stay consistent): '+pickFacts(S.facts.her).map(f=>memoryLabel('her',inWorld(f))).filter(Boolean).join('; ')+'\n\n';if(S.facts&&S.facts.him&&S.facts.him.length)s+='WHAT YOU KNOW ABOUT HIM (use it naturally, like a friend who pays attention; if you know his work schedule, wish him a safe drive before work or ask if he is off yet after): '+pickFacts(S.facts.him).map(f=>{return memoryLabel('him',f)}).join('; ')+'\n\n';if(S.journal){var jk=Object.keys(S.journal).sort().slice(-14);if(jk.length)s+='YOUR PRIVATE DIARY ABOUT HIM (recent days):\n'+jk.map(function(k){return k+': '+S.journal[k]}).join('\n')+'\n\n'}// Follow-throughs she's waiting on or that just resolved
 if(S.followups&&S.followups.length){var upcoming=S.followups.filter(function(f){return Date.now()<f.due});var dueNow=S.followups.filter(function(f){return Date.now()>=f.due});if(dueNow.length)s+='PENDING PLANS (not yet confirmed complete): '+dueNow.slice(0,4).map(function(f){return f.what+' (from: '+f.from+')'}).join('; ')+'\n\n';if(upcoming.length)s+='THINGS YOU ARE WAITING ON (mention if relevant): '+upcoming.slice(0,4).map(function(f){var days=Math.ceil((f.due-Date.now())/86400000);return f.what+' ('+days+'d)'}).join('; ')+'\n\n'}
 // What she did while he was away (catch-up timeline)
 if(S.nightNotes){var nk=Object.keys(S.nightNotes).sort().slice(-2);if(nk.length)s+='YOUR OWN END-OF-DAY THOUGHTS (private, about your life, not just him):\n'+nk.map(function(k){return k+': '+S.nightNotes[k]}).join('\n')+'\n\n'}
@@ -4554,7 +4671,7 @@ function netWait(){var n=netHold?netHold.n+1:1;if(netHold)clearTimeout(netHold.t
 async function netRetry(){if(!netHold||sending||netHold.probing)return;clearTimeout(netHold.timer);netHold.probing=true;var ok=await netProbe();if(!netHold)return;netHold.probing=false;if(!ok){netWait();return}var lm=lastTurn();if(lm&&lm.role==='user'){netHold.go=true;await replyCycle(true)}else netHold.go=true;if(netHold&&netHold.go){netHold=null;netLine(false)}}
 window.addEventListener('online',function(){if(netHold)setTimeout(netRetry,1500)});
 document.addEventListener('visibilitychange',function(){if(netHold&&document.visibilityState==='visible')netRetry()});
-async function replyCycle(late){if(sending)return;if(netHold&&!netHold.go){if(!late)netRetry();return}if(deferTravel()){traceEvent('Reply deferred · travel');return}const origin=late?'delayed reply':'incoming text';const epoch=lifeEpoch;sending=true;sendingSince=Date.now();try{do{pendingReply=false;if(epoch!==lifeEpoch||deferTravel())return;if(scheduleAt().mode==='sleep'){S.lateDue=+new Date().setHours(7,0,0,0);save();return}var last=S.history.filter(function(m){return m.role==='user'}).pop().content||'';const reading=readRoom();// starts right away, while his text still says Delivered
+async function replyCycle(late){if(sending)return;if(netHold&&!netHold.go){if(!late)netRetry();return}if(deferTravel()){traceEvent('Reply deferred · travel');return}const origin=late?'delayed reply':'incoming text';const epoch=lifeEpoch;sending=true;sendingSince=Date.now();try{do{pendingReply=false;if(epoch!==lifeEpoch||deferTravel())return;if(scheduleAt().mode==='sleep'){S.lateDue=+new Date().setHours(7,0,0,0);save();return}if(missedDays()&&!S.lifeHealth?.catchUp?.failures){await Promise.race([catchDays().catch(()=>{}),sleep(15000)]);if(epoch!==lifeEpoch)return}var last=S.history.filter(function(m){return m.role==='user'}).pop().content||'';const reading=readRoom();// starts right away, while his text still says Delivered
 var hot=heat()&&!emoNeg();// --- figure out how long she's been quiet ---
 var lastHerMsg=S.history.filter(function(m){return m.role==='assistant'&&!m.note}).pop();var firstWaiting=0,waiting=0;for(var gi=S.history.length-1;gi>=0;gi--){var gm=S.history[gi];if(gm.note)continue;if(gm.role!=='user')break;waiting++;if(gm.t)firstWaiting=gm.t}/* how long HE has been waiting on her, not how long since she last texted */var goneFor=lastHerMsg&&firstWaiting?Date.now()-firstWaiting:0;var sheWasGone=goneFor>5*60000;// more than 5 min
 var userDoubleTexted=sheWasGone&&waiting>=2,sheWasAsleep=sheWasGone&&scheduleAt(new Date(firstWaiting),false).mode==='sleep';if(!late){await sleep(hot?250+Math.random()*700:800+Math.random()*2500);setSeen('Seen')}late=false;var spicy=!ordinaryPhoto(last)&&isSpicyContext();var modelId=(isPicRequest(last)&&spicy&&S.model==='deepseek')?MODELS.venice.id:MODELS[S.model].id;var wait=replyDelay();var t0=Date.now();var gateNote='';noPicThisTurn=false;if(isPicRequest(last)){S.picAsks=(S.picAsks||[]);S.picAsks.push(Date.now());var asks=recentPicAsks();var recent=S.lastPhotoT&&Date.now()-S.lastPhotoT<20*60000;if(emoNeg()){noPicThisTurn=true;gateNote='You are '+S.emo.f+' with him right now ('+S.emo.why+'), so you are not in the mood to send pictures. Say so in your own way, briefly.'}else{var info=(recent?'You sent him a selfie '+ago(Date.now()-S.lastPhotoT)+' ago. ':'')+(asks>=3?'He has asked for pictures '+asks+' times this hour. ':'');gateNote=info+'He is asking for a picture. Read the room like a real person: a sweet or harmless ask (your food, your outfit, "can I see you", what you are up to) is totally normal, and you can send as many as you feel like, even right after another one. Only say no if it actually does not make sense right now (you are in class, at work, in the shower, you look rough, or he is being pushy or creepy). If you send one, include the [PHOTO: ...] tag in this reply.'}}// --- she was gone and needs to acknowledge it ---
