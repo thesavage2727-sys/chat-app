@@ -6634,7 +6634,7 @@ function test(){
       }
       say('Sending '+how+' with '+count(refs.length)+' to '+MODEL+' ('+cost(refs.length)+')...');
       const r=await job.fetch(API+'/image/multi-edit',{method:'POST',headers:{Authorization:'Bearer '+S.veniceKey,'Content-Type':'application/json'},
-        body:JSON.stringify({modelId:MODEL,prompt,images:refs.map(src=>src.slice(src.indexOf(',')+1)),resolution:'1K',output_format:'jpeg',safe_mode:true})});// no shape is set, so the result takes the shape of the first reference photo
+        body:JSON.stringify({modelId:MODEL,prompt,images:refs.map(src=>src.slice(src.indexOf(',')+1)),resolution:'1K',output_format:'jpeg',safe_mode:false})});// no shape is set, so the result takes the shape of the first reference photo
       if(!r.ok)throw Error(job.error||'HTTP '+r.status);
       const blob=await r.blob();job.check();
       if(!/^image\//.test(blob.type)||!blob.size)throw Error('No image returned');
