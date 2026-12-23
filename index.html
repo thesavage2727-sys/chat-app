@@ -5474,17 +5474,17 @@ var mergeFace=async function(d,standardQuality,job,plain,portrait){
 job.check();job.merging=true;
 var f=portrait===undefined?localStorage.getItem('merge_face'):portrait;if(!f||!S.repKey)return null;
 try{
-var faceData=await down(f,standardQuality?1000:512),bodyData=await down(d,standardQuality?1536:800);
+var faceData=await down(f,standardQuality?1000:1024),bodyData=await down(d,standardQuality?1536:1280);
 st('Uploading images...');
 var faceUrl=await repUpload(faceData,job);
 var bodyUrl=await repUpload(bodyData,job);
 st('Swapping face...');
 var tryModels=[
-{version:'25bdae46f2713138640b6e8c04dc4ca18625ce95b1863936b053eee42d9ba6db',input:{source_img:faceUrl,target_img:bodyUrl,face_restore:true,background_enhance:false,face_upsample:false,upscale:1},name:'inswapper'},
+{version:'25bdae46f2713138640b6e8c04dc4ca18625ce95b1863936b053eee42d9ba6db',input:{source_img:faceUrl,target_img:bodyUrl,face_restore:true,background_enhance:false,face_upsample:true,upscale:1},name:'inswapper'},
 {version:'278a81e7ebb22db98bcba54de985d22cc1abeead2754eb1f2af717247be69b34',input:{input_image:bodyUrl,swap_image:faceUrl},name:'codeplug'}
 ];
 /* Regular selfies: try codeplug first and never let face restore repaint the swapped face. */
-if(plain){tryModels.reverse();tryModels[1].input.face_restore=false}
+if(plain){tryModels.reverse()}
 for(var mi=0;mi<tryModels.length;mi++){
 var tm=tryModels[mi],sub=null;
 for(var rt=0;rt<3;rt++){
