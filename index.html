@@ -6421,7 +6421,7 @@ if(file)file.onchange=async function(e){
 var f=e.target.files[0];e.target.value='';if(!f)return;
 if(!S.falKey){st('Enter your fal.ai key first');return}
 st('Saving face...');
-try{var du=await shrink(f);if(!du)throw Error('could not read that image');localStorage.setItem('merge_face',du);mergeDiag();st('Face saved. Tap Test selfie.')}catch(err){st('Could not save face: '+err.message)}
+try{var du=await shrink(f);if(!du)throw Error('could not read that image');localStorage.setItem('merge_face',du);mergeDiag();var thumb=gid('trainedThumb'),box=gid('trainedPreview');if(thumb){thumb.src=du;if(box)box.hidden=false}st('Face saved. Tap Test selfie.')}catch(err){st('Could not save face: '+err.message)}
 };
 const direct=gid('faceOnlyBtn');
 gid('fillBodyTest').onclick=()=>{gid('mTestPose').value=fullBodyPreset};
