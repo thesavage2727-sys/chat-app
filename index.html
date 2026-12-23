@@ -1469,18 +1469,90 @@ function logDay(lines){S.dayTimeline=S.dayTimeline||{};var dk=todayKey();var cur
 // Life coordinator. Independent jobs may overlap. Jobs that own the same state serialize.
 var lifeLocks=new Set(),lifeWaiting=new Map(),lifeEpoch=0;
 function lastTurn(){return S.history.slice().reverse().find(m=>!m.note&&!m.call&&/^(user|assistant)$/.test(m.role))}
+// === SCHOOL WORK AND LATE NIGHTS ===
+// Worked out from the date and never stored, so it is the same every time the app looks and it can never get stuck.
+var COURSES={fall:'British Lit, Creative Writing, Intro to Teaching',spring:'Shakespeare, Young Adult Lit, Linguistics'};
+// week of the semester, weekday (1 = Monday), which class, what, hour it is due (24 = midnight), and whether it is a big one
+var SCHOOLWORK=[[2,4,0,'a 3 page essay',9,1],[3,2,2,'a quiz',13],[4,5,1,'a reading response',24],[5,3,0,'a discussion post',24],[6,4,1,'a 4 page paper',9,1],[7,3,2,'a midterm',13,1],[9,2,0,'a close reading paper',9,1],[10,4,2,'a quiz',13],[11,3,1,'a presentation',13,1],[12,5,2,'a reading response',24],[13,2,0,'an outline for the final paper',24],[14,4,1,'a 5 page paper',9,1]];
+var FINALS=[[0,0,'the final paper',24,1],[2,2,'the final exam',9,1],[3,1,'the final project',24,1]];
+var GAMES=['Terraria','Terraria','Terraria','Terraria','Borderlands','Fortnite','Apex','GTA'];
+var _school={},_late={};
+// The semester she is in, or the next one if she is on break.
+function schoolTerm(d=new Date()){
+  const y=d.getFullYear(),plus=(a,n)=>new Date(a.getFullYear(),a.getMonth(),a.getDate()+n),spring=n=>{const a=nthDow(n,0,1,3);return {name:'spring',key:n+'spring',start:a,finals:plus(a,112)}};
+  const a=spring(y),f=nthDow(y,7,1,4),b={name:'fall',key:y+'fall',start:f,finals:plus(f,105)};
+  return d<plus(a.finals,5)?a:d<plus(b.finals,5)?b:spring(y+1);
+}
+function courses(t=schoolTerm()){return (S.courses?.k===t.key&&S.courses.v||COURSES[t.name]).split(',').map(x=>x.trim()).filter(Boolean)}
+function schoolwork(d=new Date()){
+  const t=schoolTerm(d),names=courses(t),id=t.key+names.join();if(_school.id===id)return _school.list;
+  const make=(day,c,what,hr,big)=>{const due=new Date(day);due.setHours(hr===24?23:hr,hr===24?59:0,0,0);return {what,course:names[c%names.length],due,big:!!big,study:/quiz|midterm|exam/.test(what),k:Math.round(Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/864e5)}};
+  const list=SCHOOLWORK.map(([w,dow,c,what,hr,big])=>make(new Date(t.start.getFullYear(),t.start.getMonth(),t.start.getDate()+w*7+dow-1),c,what,hr,big)).filter(x=>calendarInfo(x.due).inClassTerm)
+    .concat(FINALS.map(([n,c,what,hr,big])=>make(new Date(t.finals.getFullYear(),t.finals.getMonth(),t.finals.getDate()+n),c,what,hr,big)));
+  _school={id,list};return list;
+}
+function doingIt(x){return x.study?'Cramming for '+x.what.replace(/^an? |^the /,'the ')+' in '+x.course:(/presentation|project|outline/.test(x.what)?'Finishing ':'Writing ')+x.what.replace(/^an? |^the /,'her ')+' for '+x.course+' last minute'}
+// The night of this date (after midnight it still counts as the evening before). Null when she goes to bed on time.
+function lateNight(d=new Date()){
+  const day=new Date(d);if(day.getHours()<7)day.setDate(day.getDate()-1);day.setHours(12,0,0,0);
+  const k=Math.round(Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/864e5),id=k+courses(schoolTerm(day)).join();
+  if(id in _late)return _late[id];
+  const cal=calendarInfo(day),next=new Date(day);next.setDate(next.getDate()+1);let out=null;
+  if(!cal.home&&!calendarInfo(next).home){
+    const due=schoolwork(day).find(x=>x.due.toDateString()===next.toDateString()&&x.due.getHours()<20),weekend=[5,6].includes(day.getDay());
+    // Rolls for tonight and the two nights before, so she never does this for a week straight.
+    const wants=n=>{const x=new Date(day);x.setDate(x.getDate()-n);const c=calendarInfo(x);return srand(k-n+411)<(/finals/.test(c.term)?.05:[5,6].includes(x.getDay())?.5:c.inClassTerm?.2:.35)};
+    if(due)out={until:(due.big?1.3:.3)+srand(k+97)*(due.big?1.7:1),what:doingIt(due),school:due};
+    else{
+      const early=workShift(next)?.start<10||cal.inClassTerm&&next.getDay()%6!==0;
+      if(wants(0)&&!(wants(1)&&(!weekend||wants(2)))){const g=GAMES[Math.floor(srand(k+53)*GAMES.length)];out={until:Math.min(early?2.3:3.5,.75+srand(k+97)*2.75),what:'Playing '+g,game:g}}
+    }
+  }
+  return _late[id]=out;
+}
+function stillUp(d=new Date()){const n=lateNight(d),h=d.getHours()+d.getMinutes()/60;return n&&(h>=23||h<7&&h<n.until)?n:null}
+// The evening she finally does it. Due at midnight: that evening. Due in the morning: the night before.
+function crunch(d=new Date()){
+  const tonight=schoolwork(d).find(x=>x.due.getHours()===23&&x.due.toDateString()===d.toDateString());if(tonight)return {from:20,to:23.75,item:tonight};
+  const n=d.getHours()>=7?lateNight(d):null;return n?.school?{from:21,to:23,item:n.school}:null;
+}
+function schoolNote(d=new Date(),all=false){
+  const now=scheduleAt(d,false),busy=/homework|up/.test(now.mode)&&(crunch(d)?.item||stillUp(d)?.school),out=[];
+  // Work due in the morning or at noon is finished the night before, some time after midnight.
+  const finished=x=>{if(x.due.getHours()===23)return '';const e=new Date(x.due);e.setDate(e.getDate()-1);e.setHours(20);const n=lateNight(e);if(!n?.school)return '';const at=new Date(x.due);at.setHours(Math.floor(n.until),n.until%1*60,0,0);return d>=at?clockHour(n.until):''};
+  for(const x of schoolwork(d)){
+    const h=(x.due-d)/3600000,it=x.what+' ('+x.course+')',when=x.due.toLocaleDateString('en-US',{weekday:'long'})+(x.due.getHours()>20?' by midnight':' at '+hr12(x.due.getHours()));
+    const done=h>0?finished(x):'';
+    if(busy&&+x.due===+busy.due)out.push('you are '+(x.study?'cramming for ':'doing ')+it+' RIGHT NOW, last minute like always, half panicking and half proud of it. It is due '+when);
+    else if(done)out.push(x.study?it+' is '+when+'. You crammed until '+done:'you finished '+it+' at '+done+'. It is due '+when)
+    else if(h>0&&h<=(all?168:48))out.push(it+', '+(x.study?'':'due ')+when+(h>72?'. You have not even looked at it':h>30?'. You keep saying you will start tonight':x.study?'. You have not studied':'. You have a title and nothing else'));
+    else if(h<=0&&h>-14)out.push(x.study?'you took '+it+'. You think it went fine, on almost no studying':'you turned in '+it+' with '+(2+x.k%17)+' minutes to spare. You swore you would never do that again. You will');
+    else if(h<=-96&&h>-120)out.push('you got '+it.replace(/^an? |^the /,'your ')+' back today: '+(82+x.k*7%16)+'. You did it at the last minute, so you learned nothing');
+  }
+  return out.join('; ');
+}
+// What a late night feels like, now and the morning after.
+function lateNote(d=new Date()){
+  const h=d.getHours(),up=stillUp(d);
+  if(up)return up.school?'\n\nIT IS LATE AND YOU ARE STILL DOING '+(up.school.study?'YOUR STUDYING':'YOUR SCHOOL WORK')+' ('+up.what.charAt(0).toLowerCase()+up.what.slice(1).replace(/\bher\b/,'your')+'). You did this to yourself. His texts are a welcome distraction.':h>=23||h<7?'\n\nIT IS LATE AND YOU ARE STILL UP '+up.what.toUpperCase()+'. You said one more hour a while ago. You are wide awake, a little loopy, and answer between things happening in the game. You know tomorrow is going to hurt.':'';
+  const y=new Date(d);y.setDate(y.getDate()-1);y.setHours(20);const n=h>=7&&h<14?lateNight(y):null;
+  return n&&n.until>=1?'\n\nLAST NIGHT you were up until about '+clockHour(n.until)+(n.school?' finishing '+n.school.what.replace(/^an? /,'your ')+' for '+n.school.course:' playing '+n.game)+'. You are feeling it and might complain about it, even though it is your own fault.':'';
+}
+function clockHour(h){const m=Math.round((h%1)*60/15)*15,H=Math.floor(h)+(m===60?1:0);return (H%12||12)+(m%60?':'+m:'')+' AM'}
 function scheduleAt(d=new Date(),live=true){
   const h=d.getHours()+d.getMinutes()/60, cal=calendarInfo(d), sh=workShift(d);
   const classes=cal.inClassTerm&&!cal.home&&d.getDay()%6!==0?[[9,11,'class'],[13,14,'class']]:[];
   const drive=driveToWork(), depart=sh&&sh.start-(drive+5)/60;
   const slots=sh?[[depart-35/60,depart,'prepare'],[depart,sh.start,'drive'],[sh.start,sh.end,'work'],[sh.end,sh.end+drive/60,'drive home']]:[];
-  slots.push(...classes,[23,24,'bedtime']);
+  const up=lateNight(d),due=crunch(d);
+  if(due)slots.push([Math.max(due.from,sh&&sh.end>12?sh.end+drive/60:0),due.to,'homework']);
+  slots.push(...classes,[23,24,up?'up':'bedtime']);
   const current=slots.find(x=>h>=x[0]&&h<x[1]), next=slots.filter(x=>x[0]>h).sort((a,b)=>a[0]-b[0])[0];
   const a=S.doing||{}, fresh=live&&Date.now()-a.at<45*60000&&!/^(sleeping|in class|working at H-E-B)$/i.test(a.what||'');
   const outing=!current&&h>=7?outingAt(d):null;
-  let mode=current?current[2]:outing?'outing':h<7?(live&&recentlyAwake()?'awake':'sleep'):classes.length&&h>=9&&h<15?'campus':'free';
+  let mode=current?current[2]:outing?'outing':h<7?(stillUp(d)?'up':live&&recentlyAwake()?'awake':'sleep'):classes.length&&h>=9&&h<15?'campus':'free';
   const home=cal.home?'family home in Ballinger':'home';
-  let place=home,what={prepare:'Getting ready for work',drive:'Driving to work','drive home':'Driving home',work:'Working at H-E-B',class:'In class at Angelo State',campus:'On campus between classes',bedtime:'Getting ready for bed',sleep:'Sleeping',awake:'In bed, texting',free:'At home',outing:outing?outing.what.charAt(0).toUpperCase()+outing.what.slice(1)+' with '+outing.with:''}[mode];
+  let place=home,what={prepare:'Getting ready for work',drive:'Driving to work','drive home':'Driving home',work:'Working at H-E-B',class:'In class at Angelo State',campus:'On campus between classes',bedtime:'Getting ready for bed',sleep:'Sleeping',awake:'In bed, texting',homework:due?doingIt(due.item):'',up:up?up.what:'',free:'At home',outing:outing?outing.what.charAt(0).toUpperCase()+outing.what.slice(1)+' with '+outing.with:''}[mode];
   if(outing)place=outing.place;
   if(mode==='work')place='H-E-B';
   if(['campus','class'].includes(mode))place='Angelo State campus';
@@ -1494,7 +1566,7 @@ function scheduleAt(d=new Date(),live=true){
   const driving=mode.startsWith('driv');
   if(driving)place='in transit';
   if(driving&&live&&S.budget?.repair&&!S.budget.repair.paid)what='Getting a ride while the tire is flat';
-  return {mode,place,what,driving,next:next?next[2]+' in '+Math.ceil((next[0]-h)*60)+' min':'sleep at midnight',minutes:next?Math.ceil((next[0]-h)*60):60};
+  return {mode,place,what,driving,next:next?next[2]+' in '+Math.ceil((next[0]-h)*60)+' min':up?'up late tonight':'sleep at midnight',minutes:next?Math.ceil((next[0]-h)*60):60};
 }
 // Waking up stressed is not on this list: her friends still text her and she still has a life that day.
 function serious(){const r=room();return !!(r.limited||r.tender||r.busy||feelingBad())}
@@ -2024,6 +2096,8 @@ function sleepQuality(){
     if(mh>=5&&mh<9){if(!wakeText||t<wakeText)wakeText=t;}
   }
   // Estimate sleep window
+  const eve=new Date(windowStart),late=lateNight(eve);let why='';
+  if(late){const end=new Date(eve);end.setHours(24+Math.floor(late.until),late.until%1*60,0,0);if(+end>lastNightText){lastNightText=+end;why=late.school?' doing her school work':' playing '+late.game}}
   var fellAsleep=lastNightText?new Date(lastNightText):null;
   var wokeUp=wakeText?new Date(wakeText):null;
   // If she was texting after midnight, she fell asleep ~15 min after last text
@@ -2034,9 +2108,9 @@ function sleepQuality(){
     var hoursSlept=(wakeTime.getTime()-sleepTime.getTime())/3600000;
     if(hoursSlept<0)hoursSlept=0;
     var bedtimeStr=hr12(fh);
-    if(hoursSlept<4)return {quality:'terrible',hours:hoursSlept,note:'she was up until '+bedtimeStr+' and got maybe '+Math.round(hoursSlept)+' hours of sleep'};
-    if(hoursSlept<5.5)return {quality:'bad',hours:hoursSlept,note:'she stayed up until '+bedtimeStr+' — only got about '+Math.round(hoursSlept)+' hours'};
-    if(hoursSlept<7)return {quality:'okay',hours:hoursSlept,note:'went to bed around '+bedtimeStr+', got about '+Math.round(hoursSlept)+' hours'};
+    if(hoursSlept<4)return {quality:'terrible',hours:hoursSlept,note:'she was up until '+bedtimeStr+why+' and got maybe '+Math.round(hoursSlept)+' hours of sleep'};
+    if(hoursSlept<5.5)return {quality:'bad',hours:hoursSlept,note:'she stayed up until '+bedtimeStr+why+' and only got about '+Math.round(hoursSlept)+' hours'};
+    if(hoursSlept<7)return {quality:'okay',hours:hoursSlept,note:'went to bed around '+bedtimeStr+(why?' after'+why.replace(/^ /,' '):'')+', got about '+Math.round(hoursSlept)+' hours'};
     return {quality:'normal',hours:hoursSlept,note:''};
   }
   // No overnight texts — assume she slept normally (11pm-7am = 8 hours)
@@ -2107,12 +2181,12 @@ function bodyNote(){var sleep=sleepQuality();
   if(sh&&hf>=sh.start&&hf<sh.end){var hoursIn=Math.round(hf-sh.start);if(hoursIn>=4)notes.push('BODY: your feet are sore from standing on the register for '+hoursIn+' hours. Your lower back aches. You keep shifting your weight.');else if(hoursIn>=2)notes.push('BODY: your feet are starting to hurt from standing.')}
   if(sh&&hf>=sh.end&&hf<sh.end+2)notes.push('BODY: your feet and back are sore from your shift. You want to sit down and take your work shoes off.');
   // Gym/workout awareness
-  if(/gym|workout|exercise|crunch|lifting|running|jog/i.test(doing)){notes.push('BODY: you are sweaty, your muscles are working, you can feel your heart rate. Your hair is in a messy bun or ponytail to keep it out of the way.')}
+  if(/gym|workout|exercise|crunch|lifting|jog|for a run/i.test(doing)){notes.push('BODY: you are sweaty, your muscles are working, you can feel your heart rate. Your hair is in a messy bun or ponytail to keep it out of the way.')}
   if(S.doing&&S.doing.what&&/gym|workout|crunch/i.test(S.doing.what)&&Date.now()-S.doing.at>30*60000&&Date.now()-S.doing.at<3*3600000){notes.push('BODY: you are sore from your workout earlier. Your arms or legs feel heavy depending on what you did.')}
   // Weather-related
   if(S.weather){if(S.weather.temp>95)notes.push('BODY: it is hot and you feel it. Sweaty, flushed, your hair is sticking to your neck.');else if(S.weather.temp>85&&!/home|apartment/i.test(place))notes.push('BODY: it is warm out and you can feel it on your skin.');else if(S.weather.temp<45)notes.push('BODY: it is cold. Your hands and nose are cold, you are bundled up.')}
   // Time-of-day physical awareness
-  if(hf>=22)notes.push('BODY: you are getting sleepy. Your eyes feel heavy, you keep yawning, you are cozy in bed or on the couch.');
+  if(hf>=22&&!lateNight())notes.push('BODY: you are getting sleepy. Your eyes feel heavy, you keep yawning, you are cozy in bed or on the couch.');
   if(hf>=12&&hf<13.5&&!/ate|eating|lunch|food/i.test(doing))notes.push('BODY: you are getting hungry. Your stomach growled a minute ago.');
   // General self-awareness (only every 5th message to save tokens)
   if(!notes.some(function(n){return n.startsWith('BODY:')})&&S.msgCount%5===0){notes.push('BODY: you are aware of your body the way any person is — how your clothes feel, if something is sore, if you are comfortable. You have a petite frame with a big chest which sometimes means back aches, bra straps digging in, or adjusting your top. These are just small physical realities you live with, not things you announce.')}
@@ -2645,7 +2719,7 @@ async function worldTick(){
   var aptNote=S.possessions.apartment.issues.length?'Apartment: '+S.possessions.apartment.issues.join(', '):'';
   var habitsNote=S.habits&&S.habits.formed&&S.habits.formed.length?'Habits: '+S.habits.formed.map(function(h){return h.action}).join(', '):'';
   try{
-    var o=await orChat([{role:'system',content:'You simulate daily life events for '+S.charName+', a '+herAge()+'-year-old H-E-B cashier and Angelo State English major living alone in San Angelo, TX.\n\nHer world right now:\n- Coworkers: '+coworkers+'\n- Friends: '+friends+'\n- Money: '+budgetNote+'\n- Recent events: '+(recentEvents||'nothing notable recently')+'\n'+(S.inner&&S.inner.fears?'- Worries: '+S.inner.fears.slice(0,2).join(', ')+'\n':'')+(S.goals?'- Goals: '+S.goals.slice(0,3).join(', ')+'\n':'')+(cal.term?'- School: '+cal.term+'\n':'')+(S.weather?'- Weather: '+S.weather.temp+'F '+S.weather.desc+'\n':'')+'- Semester: '+sem.note+' (stress '+sem.stress+'/10)\n- '+carNote+'\n- '+phoneNote+'\n'+(aptNote?'- '+aptNote+'\n':'')+(habitsNote?'- '+habitsNote+'\n':'')+'\nGenerate 0-2 small events that happened in her world today. RULES:\n- Most days have 0-1 events. Empty array is perfectly fine.\n- Keep it mundane and real — small-town Texas, not a soap opera.\n- If an event involves a CHOICE she has to make, include the options and what is at stake.\n- Rarely (once a week at most) something bigger: a coworker quits, she meets someone new, something breaks, an opportunity comes up, she fails a quiz, a friend has drama.\n- Events can involve: work (manager, coworkers, shifts), school (grades, professors, assignments), social (friends, parties, new people), personal (car trouble, apartment issues, health), money (unexpected expense, found money, sale).\n\nReply with JSON only:\n{"events":[{"text":"what happened, one sentence","type":"work|school|social|personal|money","choice":null}]}\nFor events with a choice:\n{"events":[{"text":"what happened","type":"work","choice":{"options":["option A","option B"],"stakes":"what is at risk"}}]}\nAlso include "npcUpdates" to evolve her social circle. For existing people, add a note about what happened and a numeric trustDelta from -5 to 5 based on their behavior. To introduce someone new, include name, role, met, and job. Most days no NPC updates. Max 1-2 updates.\n{"events":[],"npcUpdates":[{"name":"Mariana","note":"texted her about going out Friday"}]} or {"events":[],"npcUpdates":[{"name":"Alex","role":"new coworker","met":"just started at H-E-B","job":"stocker at H-E-B"}]}\nOnly if a rare flat tire actually happens include issue flat_tire and the words flat tire in that event, no choice. Never create hardships to prompt gifts. Empty array for quiet days: {"events":[],"npcUpdates":[]}'},{role:'user',content:'what happened in her world today?'}],false,500);
+    var o=await orChat([{role:'system',content:'You simulate daily life events for '+S.charName+', a '+herAge()+'-year-old H-E-B cashier and Angelo State English major living alone in San Angelo, TX.\n\nHer world right now:\n- Coworkers: '+coworkers+'\n- Friends: '+friends+'\n- Money: '+budgetNote+'\n- Recent events: '+(recentEvents||'nothing notable recently')+'\n'+(S.inner&&S.inner.fears?'- Worries: '+S.inner.fears.slice(0,2).join(', ')+'\n':'')+(S.goals?'- Goals: '+S.goals.slice(0,3).join(', ')+'\n':'')+(cal.term?'- School: '+cal.term+'. Work due this week: '+(schoolNote(new Date(),true)||'nothing')+'. Never invent other assignments, tests or grades.\n':'')+(S.weather?'- Weather: '+S.weather.temp+'F '+S.weather.desc+'\n':'')+'- Semester: '+sem.note+' (stress '+sem.stress+'/10)\n- '+carNote+'\n- '+phoneNote+'\n'+(aptNote?'- '+aptNote+'\n':'')+(habitsNote?'- '+habitsNote+'\n':'')+'\nGenerate 0-2 small events that happened in her world today. RULES:\n- Most days have 0-1 events. Empty array is perfectly fine.\n- Keep it mundane and real — small-town Texas, not a soap opera.\n- If an event involves a CHOICE she has to make, include the options and what is at stake.\n- Rarely (once a week at most) something bigger: a coworker quits, she meets someone new, something breaks, an opportunity comes up, she fails a quiz, a friend has drama.\n- Events can involve: work (manager, coworkers, shifts), school (grades, professors, assignments), social (friends, parties, new people), personal (car trouble, apartment issues, health), money (unexpected expense, found money, sale).\n\nReply with JSON only:\n{"events":[{"text":"what happened, one sentence","type":"work|school|social|personal|money","choice":null}]}\nFor events with a choice:\n{"events":[{"text":"what happened","type":"work","choice":{"options":["option A","option B"],"stakes":"what is at risk"}}]}\nAlso include "npcUpdates" to evolve her social circle. For existing people, add a note about what happened and a numeric trustDelta from -5 to 5 based on their behavior. To introduce someone new, include name, role, met, and job. Most days no NPC updates. Max 1-2 updates.\n{"events":[],"npcUpdates":[{"name":"Mariana","note":"texted her about going out Friday"}]} or {"events":[],"npcUpdates":[{"name":"Alex","role":"new coworker","met":"just started at H-E-B","job":"stocker at H-E-B"}]}\nOnly if a rare flat tire actually happens include issue flat_tire and the words flat tire in that event, no choice. Never create hardships to prompt gifts. Empty array for quiet days: {"events":[],"npcUpdates":[]}'},{role:'user',content:'what happened in her world today?'}],false,500);
     var j=grabJSON(o.text);if(epoch!==lifeEpoch||today!==todayKey())return;
     if(!Array.isArray(j?.events))throw Error('Invalid world events');
     initTrust();
@@ -2722,6 +2796,7 @@ function addInvite(friend,v){
 function conflict(at){
   const d=new Date(at),h=d.getHours(),sh=workShift(d),cal=calendarInfo(d);
   if(cal.home)return 'she is with family in Ballinger';
+  const c=crunch(d);if(c&&h+2>c.from)return 'she has '+c.item.what+' for '+c.item.course+(c.item.study?' tomorrow':' due');
   if(sh&&h+2>sh.start-1&&h<sh.end+.5)return 'she works '+hr12(sh.start)+' to '+hr12(sh.end);
   if(cal.inClassTerm&&d.getDay()%6!==0&&h<15&&h+2>9)return 'she has class';
   if((S.outings||[]).some(o=>!o.done&&!o.skipped&&at<o.until&&at+2*3600000>o.at))return 'she already has plans';
@@ -3075,7 +3150,7 @@ async function morningCheck(){
   var ahead=[...new Set([8,11,14,17,20].map(function(h){var t=new Date();t.setHours(h,0,0,0);try{return scheduleAt(t,false).what}catch(e){return ''}}).filter(Boolean))].join(', ');
   var due=(S.intentions||[]).filter(function(x){return x.due&&x.due-Date.now()<36*3600000}).slice(0,4);
   var body=[b.onPeriod?'on her period':'',b.pms?'PMS':'',b.comfort||'',b.gymRecent?'sore from working out':'',b.junkRecent?'been eating junk':''].filter(Boolean).join(', ')||'nothing unusual';
-  var o=await orChat([{role:'system',content:'You are '+S.charName+'. You just woke up. These are the facts of your morning. Decide for yourself how you feel about each one; nobody else decides it for you. You may shrug off something that looks bad, or be bothered by something small.\n\n1. SLEEP: '+String(sl.note||'a normal night').replace(/\bshe\b/g,'you')+' (about '+Math.round(sl.hours??8)+' hours).\n2. WHAT YOU WENT TO BED CARRYING: '+(g?'You graded yesterday '+g.n+'/10: '+g.why+'. ':'')+(S.nightNotes?.[yk]?'Your thoughts last night: '+S.nightNotes[yk]+' ':'')+feel+'.\n3. WHAT IS AHEAD TODAY: '+cal.term+'.'+workTodayNote()+' Plan: '+(ahead||'nothing fixed')+'.'+(due.length?' Things due soon: '+JSON.stringify(due).slice(0,400):'')+'\n4. YOUR BODY: '+body+'.\n\nWho you are: '+String(S.persona||S.charPrompt||'').slice(0,400)+'\n\nScore each of the four from 1 (weighing on you) to 10 (lifting you up), then say how you woke up in a few of your own words (like "groggy but kind of excited"), and one short line on why. Reply with JSON only: {"sleep":5,"carry":5,"ahead":5,"body":5,"mood":"","why":""}'},{role:'user',content:'good morning'}],false,160);
+  var o=await orChat([{role:'system',content:'You are '+S.charName+'. You just woke up. These are the facts of your morning. Decide for yourself how you feel about each one; nobody else decides it for you. You may shrug off something that looks bad, or be bothered by something small.\n\n1. SLEEP: '+String(sl.note||'a normal night').replace(/\bshe\b/g,'you')+' (about '+Math.round(sl.hours??8)+' hours).\n2. WHAT YOU WENT TO BED CARRYING: '+(g?'You graded yesterday '+g.n+'/10: '+g.why+'. ':'')+(S.nightNotes?.[yk]?'Your thoughts last night: '+S.nightNotes[yk]+' ':'')+feel+'.\n3. WHAT IS AHEAD TODAY: '+cal.term+'.'+workTodayNote()+' Plan: '+(ahead||'nothing fixed')+'.'+(schoolNote()?' School: '+schoolNote()+'.':'')+(due.length?' Things due soon: '+JSON.stringify(due).slice(0,400):'')+'\n4. YOUR BODY: '+body+'.\n\nWho you are: '+String(S.persona||S.charPrompt||'').slice(0,400)+'\n\nScore each of the four from 1 (weighing on you) to 10 (lifting you up), then say how you woke up in a few of your own words (like "groggy but kind of excited"), and one short line on why. Reply with JSON only: {"sleep":5,"carry":5,"ahead":5,"body":5,"mood":"","why":""}'},{role:'user',content:'good morning'}],false,160);
   var j=grabJSON(o.text);if(epoch!==lifeEpoch)return;
   var sc=function(x){x=Math.round(Number(x));return x>=1&&x<=10?x:null};
   var m={d:d,at:Date.now(),sleep:sc(j?.sleep),carry:sc(j?.carry),ahead:sc(j?.ahead),body:sc(j?.body),mood:String(j?.mood||'').replace(/[.\n]+$/,'').trim().slice(0,60),why:inWorld(String(j?.why||'')).slice(0,140)};
@@ -3087,15 +3162,29 @@ async function morningCheck(){
 var WARDROBE={
 sleep:['oversized band tee and cotton sleep shorts','matching satin pajama set, light pink','old hoodie and fuzzy pajama pants','tank top and plaid pajama pants','long sleep shirt and fuzzy socks','grey sweatshirt and boxer-style sleep shorts'],
 morning:['messy bun, oversized hoodie and leggings','sports bra under an open zip hoodie and joggers','towel-dried hair, robe over a tank top','baggy tee and bike shorts','crewneck sweatshirt and pajama shorts'],
-class:['Angelo State hoodie, black leggings and sneakers','light wash mom jeans, cropped white tee and a flannel','oversized sweater, straight-leg jeans and white sneakers','denim jacket over a sundress with sneakers','black joggers, fitted long-sleeve top and a claw clip','cardigan over a ribbed tank top and wide-leg jeans','graphic crewneck, biker shorts and high socks','zip-up fleece, cargo pants and a baseball cap'],
-afternoon:['ribbed tank top and cutoff denim shorts','oversized graphic tee and biker shorts','sundress and sandals','cropped hoodie and sweatpants','tube top and high-waisted jeans','baby tee and low-rise cargo pants'],
+class:['Angelo State hoodie, black leggings and sneakers','light wash mom jeans, cropped white tee and a flannel','oversized sweater, straight-leg jeans and white sneakers','denim jacket over a sundress with sneakers','black joggers, fitted long-sleeve top and a claw clip','cardigan over a ribbed tank top and wide-leg jeans','graphic crewneck, biker shorts and high socks','zip-up fleece, cargo pants and a baseball cap','sundress and white sneakers','baby tee and light wash jeans','graphic tee, bike shorts and sneakers','ribbed tank top and linen pants'],
+afternoon:['ribbed tank top and cutoff denim shorts','oversized graphic tee and biker shorts','sundress and sandals','cropped hoodie and sweatpants','tube top and high-waisted jeans','baby tee and low-rise cargo pants','oversized sweater, leggings and boots','puffer jacket over a hoodie and jeans'],
 evening:['comfy oversized tee and sleep shorts','cropped hoodie and matching sweatpants','spaghetti-strap top and pajama pants','soft lounge set, sage green','his-style flannel over a tank top and leggings'],
-out:['black bodycon dress and strappy heels','corset top, mini skirt and boots','satin slip dress with a cropped leather jacket','halter top, flared jeans and platform sandals','sparkly going-out top and black leather pants','little black dress and gold hoops','off-shoulder top, denim mini skirt and cowboy boots'],
+out:['black bodycon dress and strappy heels','corset top, mini skirt and boots','satin slip dress with a cropped leather jacket','halter top, flared jeans and platform sandals','sparkly going-out top and black leather pants','little black dress and gold hoops','off-shoulder top, denim mini skirt and cowboy boots','black turtleneck, leather jacket and straight-leg jeans','sweater dress, tights and knee-high boots','fitted long-sleeve top, dark jeans and a long coat'],
 lingerie:['black lace bralette and matching panties','red satin slip with lace trim','white lace teddy','sheer black babydoll set','pink satin cami and shorts set','strappy black lingerie set with garter belt','silk robe over a lace bra and panties'],
 work:['her H-E-B work polo with her name tag, jeans and comfortable sneakers, hair pulled back'],
 gym:['matching sports bra and leggings set','oversized tee knotted at the waist and bike shorts','tank top and running shorts']};
-function outfitSlot(){var d=new Date(),hr=d.getHours(),wd=d.getDay(),wkend=wd===0||wd===6,fri=wd===5;if(hr<7)return'sleep';if(workNow())return'work';if(hr<9)return'morning';if(hr<15)return(wkend||!calendarInfo().inClassTerm)?'afternoon':'class';if(hr<18)return'afternoon';if((fri||wd===6)&&hr>=20)return'out';if(hr>=23)return'sleep';return'evening'}
-function currentOutfit(){var slot=outfitSlot();if(!S.outfit||(S.outfit.slot!==slot&&!S.outfit.manual)||(S.outfit.manual&&Date.now()-S.outfit.at>4*3600000)){var list=WARDROBE[slot];var oldFit=S.outfit?S.outfit.text:null;var newFit=list[Math.floor(Math.random()*list.length)];S.outfit={slot:slot,text:newFit,at:Date.now(),manual:false};if(oldFit&&oldFit!==newFit&&S.history.length>0){S.history.push({role:'assistant',content:'[changed into '+newFit+']',t:Date.now(),note:true})}try{localStorage.setItem('chat_v16',JSON.stringify(S))}catch(e){}}return S.outfit.text}
+// Going-out clothes only when she is really going out. It used to be every Friday and Saturday night, even on her couch.
+function outfitSlot(){
+  const d=new Date(),hr=d.getHours(),now=scheduleAt(),out=!/home|in transit/i.test(now.place),about=now.what+' '+now.place;
+  if(hr<7||now.mode==='sleep')return 'sleep';if(workNow())return 'work';
+  if(/\b(gym|work(?:ing)? ?out|yoga|pilates|jog(?:ging)?|for a run)\b/i.test(about))return 'gym';
+  if(out&&hr>=17&&(now.mode==='outing'||/\b(bar|club|party|concert|dinner|movies?|theater|downtown|bowling|date|karaoke|live music)\b/i.test(about)))return 'out';
+  if(hr<9)return 'morning';if(hr<15)return d.getDay()%6===0||!calendarInfo().inClassTerm?'afternoon':'class';if(hr<18||out)return 'afternoon';
+  return hr>=23?'sleep':'evening';
+}
+// Nobody wears a sundress at 38 degrees. Only for clothes she wears outside.
+function fitsWeather(list,slot){
+  const w=S.weather,t=Number(w?.temp);if(!Number.isFinite(t)||!/^(class|afternoon|out)$/.test(slot))return list;
+  const wet=/rain|drizzle|shower|storm|snow/i.test(w.desc||''),keep=list.filter(x=>!(t<60&&/\b(?:shorts|sundress|sandals|tube top|mini skirt|slip dress|halter|bodycon|little black dress|tank top and|baby tee|graphic tee)\b/i.test(x)&&!/flannel/i.test(x))&&!(t>84&&/sweater|fleece|hoodie|cardigan|flannel|crewneck|jacket|coat|turtleneck|leather|long-sleeve|tights/i.test(x))&&!(wet&&/sandals|sundress|heels/i.test(x)));
+  return keep.length?keep:list;
+}
+function currentOutfit(){var slot=outfitSlot();if(!S.outfit||(S.outfit.slot!==slot&&!S.outfit.manual)||(S.outfit.manual&&Date.now()-S.outfit.at>4*3600000)){var list=fitsWeather(WARDROBE[slot],slot);var oldFit=S.outfit?S.outfit.text:null;var newFit=list[Math.floor(Math.random()*list.length)];S.outfit={slot:slot,text:newFit,at:Date.now(),manual:false};if(oldFit&&oldFit!==newFit&&S.history.length>0){S.history.push({role:'assistant',content:'[changed into '+newFit+']',t:Date.now(),note:true})}try{localStorage.setItem('chat_v16',JSON.stringify(S))}catch(e){}}return S.outfit.text}
 function recentPicAsks(){var now=Date.now();S.picAsks=(S.picAsks||[]).filter(function(t){return now-t<3600000});return S.picAsks.length}
 
 function nthDow(y,m,dow,n){var d=new Date(y,m,1),c=0;while(true){if(d.getDay()===dow){c++;if(c===n)return d}d.setDate(d.getDate()+1)}}
@@ -3116,7 +3205,7 @@ var inClassTerm=/semester/.test(term)&&!labor;return{weeksToFinals:weeksToFinals
 var WCODES={0:'clear sky',1:'mostly clear',2:'partly cloudy',3:'overcast',45:'foggy',48:'foggy',51:'light drizzle',53:'drizzle',55:'heavy drizzle',61:'light rain',63:'rain',65:'heavy rain',71:'light snow',73:'snow',75:'heavy snow',80:'rain showers',81:'rain showers',82:'heavy showers',95:'thunderstorms',96:'thunderstorms with hail',99:'thunderstorms with hail'};
 async function refreshWeather(){var cal=calendarInfo();var loc=cal.home?{n:'Ballinger, TX',lat:31.7382,lon:-99.9473}:{n:'San Angelo, TX',lat:31.4638,lon:-100.437};if(S.weather&&Date.now()-S.weather.at<3600000&&S.weather.place===loc.n)return;try{var r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+loc.lat+'&longitude='+loc.lon+'&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FChicago&forecast_days=1',{signal:AbortSignal.timeout(25000)});var d=await r.json();if(!Number.isFinite(d.current?.temperature_2m))throw Error();S.weather={at:Date.now(),place:loc.n,temp:Math.round(d.current.temperature_2m),desc:WCODES[d.current.weather_code]||'',wind:Math.round(d.current.wind_speed_10m),hi:Math.round(d.daily.temperature_2m_max[0]),lo:Math.round(d.daily.temperature_2m_min[0])};save();return true}catch(e){throw e}}
 function weatherLine(){var w=S.weather;if(!w)return'';return'WEATHER WHERE YOU ARE ('+w.place+'): '+w.temp+'°F and '+w.desc+', wind '+w.wind+' mph, today high '+w.hi+' / low '+w.lo+'. Dress for it and mention it when natural (cold, hot, rain).\n\n'}
-async function refreshLife(){const epoch=lifeEpoch;var today=new Date().toDateString();if(S.life&&S.life.d===today)return;if(!S.apiKey)return;const goals=(S.goals||[]).slice();var cal=calendarInfo();var prev=S.life&&S.life.items?S.life.items.join('\n'):'(none yet)';var pplNote=getInnerCircle().map(function(p){return p.name+': '+p.who+(p.storyline?' (lately: '+p.storyline+')':'')}).join('; ');var bs=bodyState();var bodyInfo=bs.swings.length?' Physical state today: '+bs.swings.join('; ')+'.':'';var msg=[{role:'system',content:'You write private notes about what is going on in the life of '+S.charName+', a '+herAge()+'-year-old English major at Angelo State University in San Angelo, Texas, from Ballinger, Texas. She lives by herself in a small apartment in San Angelo and works part-time as a cashier at the H-E-B down the road from campus.'+workTodayNote()+bodyInfo+' Today is '+getTimeStr()+'. School calendar: '+cal.term+(cal.home?' (she is visiting her family in Ballinger for the holiday)':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Her people: '+pplNote+'. Write 4 to 5 short, specific, ordinary things happening in her life right now, one per line, no numbering. Include at least one thing involving a friend or family member by name. Continue or resolve some threads from yesterday (say how they turned out), and add a new one or two. Mix small stuff (car trouble, a show she is watching, a craving, a friend drama, plans this weekend, a text from mom) with school or family. Keep it realistic and non-dramatic. Do not mention the user.'+lifePlan()},{role:'user',content:'Yesterday\'s notes:\n'+prev+(S.memory?'\n\nWhat she knows from chatting with him:\n'+S.memory.slice(0,800):'')}];try{var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:AbortSignal.timeout(75000),method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify({model:MODELS.deepseek.id,reasoning:{enabled:false,exclude:true},messages:msg,max_tokens:300,temperature:0.9})});var d=await r.json();var t=d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content;if(!t)throw Error();if(epoch!==lifeEpoch||today!==new Date().toDateString())return;recordLife(t,today,goals);if(S.life?.d!==today)throw Error();return true}catch(e){throw e}}
+async function refreshLife(){const epoch=lifeEpoch;var today=new Date().toDateString();if(S.life&&S.life.d===today)return;if(!S.apiKey)return;const goals=(S.goals||[]).slice();var cal=calendarInfo();var prev=S.life&&S.life.items?S.life.items.join('\n'):'(none yet)';var pplNote=getInnerCircle().map(function(p){return p.name+': '+p.who+(p.storyline?' (lately: '+p.storyline+')':'')}).join('; ');var bs=bodyState();var bodyInfo=bs.swings.length?' Physical state today: '+bs.swings.join('; ')+'.':'';var msg=[{role:'system',content:'You write private notes about what is going on in the life of '+S.charName+', a '+herAge()+'-year-old English major at Angelo State University in San Angelo, Texas, from Ballinger, Texas. She lives by herself in a small apartment in San Angelo and works part-time as a cashier at the H-E-B down the road from campus.'+workTodayNote()+bodyInfo+' Today is '+getTimeStr()+'. School calendar: '+cal.term+(cal.home?' (she is visiting her family in Ballinger for the holiday)':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Her school work this week: '+(schoolNote(new Date(),true)||'nothing due')+'. Never invent other assignments, tests or grades. Her people: '+pplNote+'. Write 4 to 5 short, specific, ordinary things happening in her life right now, one per line, no numbering. Include at least one thing involving a friend or family member by name. Continue or resolve some threads from yesterday (say how they turned out), and add a new one or two. Mix small stuff (car trouble, a show she is watching, a craving, a friend drama, plans this weekend, a text from mom) with school or family. Keep it realistic and non-dramatic. Do not mention the user.'+lifePlan()},{role:'user',content:'Yesterday\'s notes:\n'+prev+(S.memory?'\n\nWhat she knows from chatting with him:\n'+S.memory.slice(0,800):'')}];try{var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:AbortSignal.timeout(75000),method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify({model:MODELS.deepseek.id,reasoning:{enabled:false,exclude:true},messages:msg,max_tokens:300,temperature:0.9})});var d=await r.json();var t=d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content;if(!t)throw Error();if(epoch!==lifeEpoch||today!==new Date().toDateString())return;recordLife(t,today,goals);if(S.life?.d!==today)throw Error();return true}catch(e){throw e}}
 // --- NIGHTLY REFLECTION: she looks back on her day and grows ---
 async function nightlyReflect(){
   if(!S.apiKey)return;const epoch=lifeEpoch;
@@ -3179,7 +3268,7 @@ function parseFeel(text){
   const [why,cause]=m[3].split('|').map(x=>x.trim());
   return {f:m[1].trim().slice(0,30),n:Math.max(0,Math.min(10,+m[2])),why:(why||'').slice(0,120),cause:(cause||'').slice(0,40),at:Date.now()};
 }
-function woken(){if(S.wokenAt&&Date.now()-S.wokenAt<40*60000)return 1;var h=new Date().getHours();if(!(h>=1&&h<7))return false;var H=S.history,c=0,first=0,last=0,lastA=0;for(var i=H.length-1;i>=0;i--){var m=H[i];if(m.note||m.call)continue;if(m.role!=='user'){lastA=m.t||0;break}c++;if(!last)last=m.t||0;first=m.t||0}if(lastA&&Date.now()-lastA<30*60000)return 2;return c>=3&&last&&Date.now()-last<30*60000&&last-first<30*60000?1:false}// Recent feelings soften with elapsed time. A meaningful event can outlast the mood.
+function woken(){if(stillUp())return false;if(S.wokenAt&&Date.now()-S.wokenAt<40*60000)return 1;var h=new Date().getHours();if(!(h>=1&&h<7))return false;var H=S.history,c=0,first=0,last=0,lastA=0;for(var i=H.length-1;i>=0;i--){var m=H[i];if(m.note||m.call)continue;if(m.role!=='user'){lastA=m.t||0;break}c++;if(!last)last=m.t||0;first=m.t||0}if(lastA&&Date.now()-lastA<30*60000)return 2;return c>=3&&last&&Date.now()-last<30*60000&&last-first<30*60000?1:false}// Recent feelings soften with elapsed time. A meaningful event can outlast the mood.
 function feelingStrength(e=S.emo){
   if(!e||!Number.isFinite(e.at))return 0;
   const hours=Math.max(0,Date.now()-e.at)/3600000;
@@ -3271,7 +3360,7 @@ function lifePlan(){
   if(!S.goals?.length)return '';
   return '\nGoals in order: '+S.goals.map((g,i)=>(i+1)+'. '+g).join(' | ')+
     '\nRecent progress:\n'+progressNote()+
-    '\nIf something changed, end with one separate line [STEP: 1|specific small step, delay or setback]. Use the relevant goal number. Allow quiet days. Respect established family, school and work details. '+JSON.stringify(S.core||{})
+    '\nIf something changed, end with one separate line [STEP: 1|specific small step, delay or setback]. Use the relevant goal number. Allow quiet days. Respect established family, school and work details. '+JSON.stringify(coreNow())
 }
 function recordLife(t,day,goals){
   const items=[];
@@ -3765,7 +3854,7 @@ function social(){
 }
 function igReady(){
  const a=scheduleAt();
- return !document.hidden&&!sending&&!initiating&&!S.lateDue&&!a.driving&&['free','awake','campus'].includes(a.mode)&&!(typeof CALL!=='undefined'&&CALL.on);
+ return !document.hidden&&!sending&&!initiating&&!S.lateDue&&!a.driving&&['free','awake','campus','homework','up'].includes(a.mode)&&!(typeof CALL!=='undefined'&&CALL.on);
 }
 function igNode(tag,txt,style=''){
  const el=document.createElement(tag);el.textContent=txt;el.style.cssText=style;return el;
@@ -4093,12 +4182,13 @@ function oneLife(){
 async function ensureCore(){oneLife();if(!S.apiKey||S.core)return;S.core='(loading)';try{const o=await orChat([{role:'system',content:'Fill in the small everyday details of '+S.charName+'\u2019s life. Already true, never change or contradict it: '+(S.charPrompt||'')+'\n'+(S.charStory||'').slice(0,3000)+'\n'+Object.entries(fixedLife()).map(([k,v])=>k+': '+v).join('\n')+'\n\nReply with JSON only, every value one short string: {"pets":"none unless it is given above","favorites":"food, drink, movie, show, book, color, season","petPeeves":"","insecurities":"one or two small ones","proudOf":"","quirks":"two or three small habits","values":"what she cares about"}'},{role:'user',content:'make it'}],false,500);const j=grabJSON(o.text);S.core=j?{...Object.fromEntries(CORE_KEYS.map(k=>[k,flat(j[k])]).filter(x=>x[1])),fixed:1}:null;save()}catch(e){S.core=null}}
 // What he sees and edits: one "name: text" line each.
 const CORE_NAMES={pets:'pets',favorites:'favorites',petPeeves:'pet peeves',insecurities:'insecurities',proudOf:'proud of',quirks:'habits',values:'cares about'};
-function coreText(){const c=coreNow();return ['birthday: '+(S.bday?MONTHS[S.bday.m-1]+' '+S.bday.d:''),'car: '+c.car,...CORE_KEYS.map(k=>CORE_NAMES[k]+': '+(c[k]||''))].join('\n')}
+function coreText(){const c=coreNow();return ['classes: '+courses().join(', '),'birthday: '+(S.bday?MONTHS[S.bday.m-1]+' '+S.bday.d:''),'car: '+c.car,...CORE_KEYS.map(k=>CORE_NAMES[k]+': '+(c[k]||''))].join('\n')}
 function saveCore(text){
   const c={...(S.core&&typeof S.core==='object'?S.core:{}),fixed:1};
   for(const line of text.split('\n')){
     const i=line.indexOf(':');if(i<0)continue;const name=line.slice(0,i).trim().toLowerCase(),v=line.slice(i+1).trim().slice(0,300);
     if(name==='birthday'){const m=v.match(/([a-z]{3})[a-z]*\.?\s+(\d{1,2})/i),n=m?MONTHS.findIndex(x=>x.slice(0,3).toLowerCase()===m[1].toLowerCase())+1:0;if(!v)delete S.bday;else if(n&&+m[2]>=1&&+m[2]<=31){if(S.bday?.m!==n||S.bday?.d!==+m[2])S.bday={m:n,d:+m[2],since:S.bday?.since||Date.now()}}else toast('Write her birthday like "June 5"')}
+    else if(name==='classes'){const t=schoolTerm();if(v&&v!==COURSES[t.name])S.courses={k:t.key,v};else delete S.courses}
     else if(name==='car'){if(v){initPossessions();c.car=v;S.possessions.car.type=v.split(',')[0].slice(0,60)}}
     else{const k=CORE_KEYS.find(x=>CORE_NAMES[x]===name);if(k){if(v)c[k]=v;else delete c[k]}}
   }
@@ -4148,9 +4238,10 @@ var dk=todayKey();if(S.dayTimeline&&S.dayTimeline[dk]&&S.dayTimeline[dk].length)
 if(S.dayHighlight&&Date.now()-(S.dayHighlightAt||0)<10*3600000)s+='THE THING FROM YOUR DAY YOU MOST WANT TO TELL HIM ABOUT (bring it up naturally when the moment is right, not immediately): '+S.dayHighlight+'\n\n';
 // Semester awareness (priority-gated)
 var sem=semesterState();
-if(ctxLevel(_ctx,'semester')==='full'){s+='SEMESTER: '+sem.note+'. Academic stress: '+sem.stress+'/10.\n';
+if(ctxLevel(_ctx,'semester')==='full'){s+='SEMESTER: '+sem.note+'. Academic stress: '+sem.stress+'/10. Your classes: '+courses().join(', ')+'.\n';
 if(sem.stress>=7)s+='You are under heavy academic pressure right now. It affects your patience, energy, and availability.\n';
 s+='\n';}else if(ctxLevel(_ctx,'semester')==='summary'){s+='SEMESTER: '+sem.period+' (stress '+sem.stress+'/10).\n'}
+const work=schoolNote();if(work)s+='YOUR SCHOOL WORK: '+work+'. You put everything off and still pull it off.\n\n';s+=lateNote();
 // Friend texts
 if(ctxLevel(_ctx,"npcText")==="full"&&!quietNow()&&S.npcText&&Date.now()-S.npcText.at<1800000){s+=S.npcText.from+' JUST TEXTED YOU: "'+S.npcText.text+'" — you might mention this to him, react to it, or get distracted by it. Up to you.\n\n'}
 // Possessions (priority-gated)
@@ -4287,7 +4378,7 @@ var pendingReply=false,noPicThisTurn=false;
 async function snd(ot,already){if(!already){var text=ot||mi.value.trim();if(!text)return;pushMsg('user',text);bumpCloseness(text);if(replyQuote){S.history[S.history.length-1].quote=replyQuote;clearReply()}if(!ot){mi.value='';mi.style.height='auto';sb.disabled=true}}save();render();setSeen('Delivered');scr();if(sending){pendingReply=true;return}const loud=readHim(lastText('user')?.content);if((loud.danger||loud.grave)&&(S.lateDue||S.offlineUntil>Date.now()||scheduleAt().mode==='sleep'))reachHer();
 else if(S.offlineUntil>Date.now()||scheduleAt().mode==='sleep')readRoom().then(r=>{if(r?.room==='danger'&&!sending){reachHer();replyCycle(true)}});
 if(S.lateDue){var hS=new Date().getHours();if(hS>=1&&hS<7){if(woken()&&S.lateDue-Date.now()>20000){S.lateDue=Date.now()+(5+Math.random()*10)*1000;save();setTimeout(checkLate,S.lateDue-Date.now()+300)}return}readLater();// double text pulls her back faster — she sees the notification
-var timeLeft=S.lateDue-Date.now();if(timeLeft>3*60000){S.lateDue=Date.now()+Math.min(timeLeft,30000+Math.random()*60000);save();setTimeout(checkLate,S.lateDue-Date.now()+500)}else if(timeLeft>0){setTimeout(checkLate,timeLeft+500)}return}var hrNow=new Date().getHours();if(S.offlineUntil&&Date.now()<S.offlineUntil&&!(heat()&&!emoNeg())){S.lateDue=Math.min(S.offlineUntil+(1+Math.random()*4)*60000,Date.now()+(2+Math.random()*3)*60000);save();setTimeout(checkLate,S.lateDue-Date.now()+500);return}if(scheduleAt().mode==='sleep'){var wake=new Date();var upLate=new Date(lastText('assistant')?.t||0),upHr=Date.now()-upLate<8*3600000?upLate.getHours():23;var wakeHr=upHr>=2&&upHr<7?9:upHr<2?8:7;wake.setHours(wakeHr,Math.floor(Math.random()*50),0,0);S.lateDue=wake.getTime();save();setTimeout(checkLate,15000);return}if(!room().tender&&Math.random()<(emoNeg()&&feelingStrength()>=7?0.4:heat()||!quirkOK()?0:busyNow()?0.18:0.07)){
+var timeLeft=S.lateDue-Date.now();if(timeLeft>3*60000){S.lateDue=Date.now()+Math.min(timeLeft,30000+Math.random()*60000);save();setTimeout(checkLate,S.lateDue-Date.now()+500)}else if(timeLeft>0){setTimeout(checkLate,timeLeft+500)}return}var hrNow=new Date().getHours();if(S.offlineUntil&&Date.now()<S.offlineUntil&&!(heat()&&!emoNeg())){S.lateDue=Math.min(S.offlineUntil+(1+Math.random()*4)*60000,Date.now()+(2+Math.random()*3)*60000);save();setTimeout(checkLate,S.lateDue-Date.now()+500);return}if(scheduleAt().mode==='sleep'){var wake=new Date();var upLate=new Date(lastText('assistant')?.t||0),upHr=Date.now()-upLate<8*3600000?upLate.getHours():23;const ln=lateNight();if(ln)upHr=Math.max(upHr>=22?0:upHr,Math.floor(ln.until));var wakeHr=upHr>=2&&upHr<7?9:upHr<2?8:7;wake.setHours(wakeHr,Math.floor(Math.random()*50),0,0);S.lateDue=wake.getTime();save();setTimeout(checkLate,15000);return}if(!room().tender&&Math.random()<(emoNeg()&&feelingStrength()>=7?0.4:heat()||!quirkOK()?0:busyNow()?0.18:0.07)){
 // she looks at what he said before leaving him on seen, and does not if it matters
 await Promise.race([readRoom(),sleep(4000)]);if(sending||S.lateDue)return;if(needsHer()){await replyCycle();return}
 if(!emoNeg())quirkUsed('slow to reply');await sleep(1500+Math.random()*3000);setSeen('Seen');S.lateDue=Date.now()+(emoNeg()?3+Math.random()*2:1.5+Math.random()*3.5)*60000;save();setTimeout(checkLate,S.lateDue-Date.now()+500);return}await replyCycle()}
@@ -4553,7 +4644,11 @@ function freeTimeChoice(b,cal){
   var routines=(r.routines||[]).filter(x=>now-x.at<21*864e5&&x.score>=2&&now-x.at>4*3600000);
   var routine=routines.sort((x,y)=>y.score-x.score)[0];
   var homeOnly=cal.home||b.energy==='exhausted';
+  const putOff=schoolwork(now).some(x=>x.due>now&&x.due-now<5*864e5);
   var options=[
+    ['play a video game at home (Terraria is her favorite, also Borderlands, Fortnite, Apex and GTA)',b.energy==='exhausted'?2:4],
+    ['draw, or work on some art',b.energy==='exhausted'?1:2],
+    ['put off her school work with something more fun',putOff?2:0],
     ['quiet time at home, doing very little',4+(quiet?12:0)+(tired?6:0)+(social<30?4:0)+(b.comfort?2:0)],
     ['make progress on a goal or an ordinary chore',tired?1:3],
     ['catch up with someone, even by phone',social<30?0.3:quiet?1:social/17],
@@ -4671,7 +4766,7 @@ async function decideNextActivity(){
     // Her inner life shapes her choices
     var innerNote='';if(S.inner){if(S.inner.dreams&&S.inner.dreams.length)innerNote+='\nHer private dreams: '+S.inner.dreams.slice(0,2).join('; ')+'.\n';if(S.inner.wants&&S.inner.wants.length)innerNote+='What she actually wants right now: '+S.inner.wants.slice(0,2).join('; ')+'.\n';if(S.inner.quirks&&S.inner.quirks.length)innerNote+='Her quirks: '+S.inner.quirks.slice(0,3).join('; ')+'.\n';innerNote+='Sometimes her choices should reflect these — she works toward a dream, indulges a quirk, or avoids something tied to a fear. Not every time, just sometimes.\n'}
     var _yg=S.dayGrades&&S.dayGrades[lifeDate(new Date(Date.now()-864e5))],gradeNote=_yg?'\nShe graded yesterday '+_yg.n+'/10: '+_yg.why+'. If it still matters to her, what she does today can answer it, like making up for something or keeping a good run going. That is her call.\n':'';
-    var o=await orChat([{role:'system',content:'Available time: '+scheduleAt().next+'. Decide what '+S.charName+' does NEXT. She is a '+herAge()+'-year-old college girl in San Angelo TX, lives alone, works part-time at H-E-B.\n\nRight now: '+getTimeStr()+'\nShe just finished: '+prev+'\nMood: '+todayMood()+'\nEnergy: '+b.energy+'\nDay of week: '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date().getDay()]+'\n'+(cal.inClassTerm?'School is in session.':'School is on break.')+'\n'+pplNote+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc:'')+bodyConstraints+moneyConstraint+interestsNote+habitsNote+innerNote+followupNote+gradeNote+placesMenu+webNote+'\n\nPick ONE specific thing she would naturally do next. It should flow from what she just finished and make sense for the time, her energy, and her budget. Use the inclination above as a preference. Hard constraints come first.\n\nHer life includes ALL of this (not just going out):\n- HOME: watching a specific anime or show (Crunchyroll, Netflix, Hulu), reading manhwa on her phone, scrolling TikTok or Instagram, online shopping (browsing Amazon, clothing sites, Etsy, whatever), cooking or eating, cleaning, doing laundry, FaceTiming her mom, studying, napping, taking a bath, doing her nails, skincare routine\n- OUT: any real place from the list above, errands (grocery store, gas, pharmacy), hanging with friends, gym, driving around, campus library\n- SPONTANEOUS: discovering something new, trying a new restaurant, impulse Target run, going to the river or lake\n\nShe is a real person with a full life. Some activities are productive, some are lazy, some are social. She spends MORE time at home than out. Keep it ordinary and SPECIFIC — not "relaxing" but "on her couch with a blanket and hot Cheetos, reorganizing her nail polish by color." When she watches something it is usually anime: her favorites are Dragon Ball (any series), Hunter x Hunter, Demon Slayer and Jujutsu Kaisen, but she also keeps up with whatever is airing, and sometimes she is reading manhwa instead. Name the specific show and where she is in it, and vary it: do not have her watch the same thing she watched last time. When she goes out, use a REAL place name.\n\nSet spent to actual cost in dollars, drove true only for a car trip, completedDue true only when doing the listed due task. Reply with JSON only: {"spent":0,"drove":false,"completedDue":false,"social":false,"what":"specific activity in a few words","emoji":"one emoji that fits","place":"exact place name, or home","discovery":"if she found something new or interesting, one sentence about it, otherwise null","followup":"if this activity has a natural part two that happens DAYS later (a package arriving, continuing a show, going back to a place she liked, a test result, plans she made), describe it in a few words — otherwise null","followup_days":"number of days until the follow-up, 1-7, otherwise null"}'},{role:'user',content:'what does she do next'}],useWeb,260);
+    var o=await orChat([{role:'system',content:'Available time: '+scheduleAt().next+'. Decide what '+S.charName+' does NEXT. She is a '+herAge()+'-year-old college girl in San Angelo TX, lives alone, works part-time at H-E-B.\n\nRight now: '+getTimeStr()+'\nShe just finished: '+prev+'\nMood: '+todayMood()+'\nEnergy: '+b.energy+'\nDay of week: '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date().getDay()]+'\n'+(cal.inClassTerm?'School is in session.':'School is on break.')+(schoolNote(new Date(),true)?'\nSchool work: '+schoolNote(new Date(),true)+'. She is a procrastinator, so unless it is due within a day she does something else.':'')+'\n'+pplNote+'\n'+(S.weather?'Weather: '+S.weather.temp+'F '+S.weather.desc:'')+bodyConstraints+moneyConstraint+interestsNote+habitsNote+innerNote+followupNote+gradeNote+placesMenu+webNote+'\n\nPick ONE specific thing she would naturally do next. It should flow from what she just finished and make sense for the time, her energy, and her budget. Use the inclination above as a preference. Hard constraints come first.\n\nHer life includes ALL of this (not just going out):\n- GAMES: Terraria (her favorite: a specific boss, build or world), Borderlands, Fortnite, Apex, GTA\n- ART: sketching in her notebook, drawing people she knows as cartoons, working on a piece\n- MEMES: scrolling them and sending them to Tyler\n- HOME: watching a specific anime or show (Crunchyroll, Netflix, Hulu), reading manhwa on her phone, scrolling TikTok or Instagram, online shopping (browsing Amazon, clothing sites, Etsy, whatever), cooking or eating, cleaning, doing laundry, FaceTiming her mom, studying, napping, taking a bath, doing her nails, skincare routine\n- OUT: any real place from the list above, errands (grocery store, gas, pharmacy), hanging with friends, gym, driving around, campus library\n- SPONTANEOUS: discovering something new, trying a new restaurant, impulse Target run, going to the river or lake\n\nShe is a real person with a full life. Some activities are productive, some are lazy, some are social. She spends MORE time at home than out. Keep it ordinary and SPECIFIC — not "relaxing" but "on her couch with a blanket and hot Cheetos, reorganizing her nail polish by color." When she watches something it is usually anime: her favorites are Dragon Ball (any series), Hunter x Hunter, Demon Slayer and Jujutsu Kaisen, but she also keeps up with whatever is airing, and sometimes she is reading manhwa instead. Name the specific show and where she is in it, and vary it: do not have her watch the same thing she watched last time. When she goes out, use a REAL place name.\n\nSet spent to actual cost in dollars, drove true only for a car trip, completedDue true only when doing the listed due task. Reply with JSON only: {"spent":0,"drove":false,"completedDue":false,"social":false,"what":"specific activity in a few words","emoji":"one emoji that fits","place":"exact place name, or home","discovery":"if she found something new or interesting, one sentence about it, otherwise null","followup":"if this activity has a natural part two that happens DAYS later (a package arriving, continuing a show, going back to a place she liked, a test result, plans she made), describe it in a few words — otherwise null","followup_days":"number of days until the follow-up, 1-7, otherwise null"}'},{role:'user',content:'what does she do next'}],useWeb,260);
     var j=grabJSON(o.text);if(epoch!==lifeEpoch||stamp!==S.doing?.at||lifeMode()!=='free'||sending||turn!==lastTurn()||engaged()||scheduleAt().minutes<10)return;if(typeof j?.what!=='string'||!j.what.trim())throw Error();
     if(j&&typeof j.what==='string'&&j.what.trim()){
       var t=truthSheet();

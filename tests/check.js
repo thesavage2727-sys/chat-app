@@ -19,7 +19,7 @@ w.window=w.self=w.globalThis=w;vm.createContext(w);
 for(const s of scripts)vm.runInContext(s,w);
 const run=c=>vm.runInContext(c,w);w.html_=()=>html;
 let bad=0,n=0;const ok=(name,pass,got)=>{n++;if(!pass){bad++;console.log('FAIL  '+name+(got===undefined?'':'  ->  '+JSON.stringify(got)))}};
-run(`S.charName='Test';S.apiKey='';scheduleAt=()=>({mode:'free',driving:false,what:'at home',place:'home',minutes:60,next:''});bodyState=()=>({energy:'normal',swings:[]});
+run(`var scheduleReal=scheduleAt;S.charName='Test';S.apiKey='';scheduleAt=()=>({mode:'free',driving:false,what:'at home',place:'home',minutes:60,next:''});bodyState=()=>({energy:'normal',swings:[]});
 S.mood={d:new Date().toDateString(),base:'in a good mood',m:'in a good mood',v:2};
 function fresh(){S.close=50;S.bond={trust:50,comfort:50,play:0};S.history=[];S.msgCount=0;S.quirk=null;S.read=null;S.emo=null;S.emoLog=[];delete S.closeGrow;delete S.learnAt}
 function him(t){S.history.push({role:'user',content:t,t:Date.now()});S.msgCount++;bumpCloseness(t);settleRoom()}
@@ -140,6 +140,16 @@ ok('she gets older',run('herAge(new Date(2027,5,4))')===21&&run('herAge(new Date
 ok('Tyler turns 18 and graduates',/17, senior/.test(run('tylerWho(new Date(2026,11,22))'))&&/18, senior/.test(run('tylerWho(new Date(2027,3,10))'))&&/18, graduated/.test(run('tylerWho(new Date(2027,6,1))')));
 ok('birthdays come up on time',/TODAY IS YOUR BIRTHDAY, you turned 22/.test(run('birthdayNote(new Date(2027,5,5,9))'))&&run('birthdayNote(new Date(2027,0,15))')==='');
 ok('his edits stick',run(`saveCore('birthday: aug 3\\npets: a fish named Bob');coreNow().pets`)==='a fish named Bob'&&run('S.bday.m')===8);run(`S.core=null;delete S.bday;delete S.coreOld;S.facts=null;S.inner=null;S.possessions=null`);
+// Her days: school work, late nights, clothes
+run(`var stub=scheduleAt;scheduleAt=scheduleReal;var essay=schoolwork(new Date(2027,1,10)).find(x=>x.due.getHours()===9),eve=(h,m=0)=>{const d=new Date(essay.due);d.setDate(d.getDate()-1);d.setHours(h,m);return d}`);
+ok('the night before an essay she is writing it',run(`scheduleAt(eve(21,30),false).mode`)==='homework'&&/RIGHT NOW/.test(run(`schoolNote(eve(21,30))`))&&run(`scheduleAt(eve(23,30),false).mode`)==='up');
+ok('and it is done by morning',/you finished/.test(run(`schoolNote(eve(32))`))&&/turned in/.test(run(`schoolNote(eve(36))`))&&/LAST NIGHT you were up until/.test(run(`lateNote(eve(32))`)));
+ok('nothing is due on a break',run(`schoolNote(new Date(2026,11,22),true)`)===''&&run(`schoolwork(new Date(2027,1,10)).every(x=>/semester|finals/.test(calendarInfo(x.due).term))`));
+ok('late nights: some, never a week straight',run(`(()=>{let up=0,row=0,most=0;for(let i=0;i<365;i++){const n=lateNight(new Date(2027,0,1+i,21));up+=!!n;row=n?row+1:0;most=Math.max(most,row)}return up>50&&up<160&&most<=4})()`));
+ok('same night, same answer',run(`JSON.stringify(lateNight(new Date(2027,0,15,22)))===JSON.stringify(lateNight(new Date(2027,0,16,3)))`));
+ok('every hour of the year has something',run(`(()=>{for(let i=0;i<8760;i++){const a=scheduleAt(new Date(+new Date(2027,0,1,0,30)+i*36e5),false);if(!a.what||!a.place||!(a.minutes>0))return false}return true})()`));
+run(`S.weather={temp:38,desc:'clear sky'}`);ok('no sundress at 38 degrees',!run(`fitsWeather(WARDROBE.class.concat(WARDROBE.out),'class').join()`).match(/sundress|sandals|mini skirt/)&&run(`fitsWeather(WARDROBE.out,'out').length`)>=3);
+run(`S.weather={temp:98,desc:'clear sky'}`);ok('no hoodie at 98',!run(`fitsWeather(WARDROBE.class,'class').join()`).match(/hoodie|sweater|fleece/));run(`delete S.weather;scheduleAt=stub`);
 // Reality check only steps in when something is off
 for(const t of ['bahaha no way he did that','nothing im about to shower but now im on my phone'])ok('left alone: '+t,!run(`soundsOff(${JSON.stringify(t)})`));
 for(const t of ['this is me sneaking a reply between customers','i understand how you feel, your feelings are completely valid'])ok('checked: '+t,run(`soundsOff(${JSON.stringify(t)})`));
