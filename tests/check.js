@@ -19,7 +19,7 @@ w.window=w.self=w.globalThis=w;vm.createContext(w);
 for(const s of scripts)vm.runInContext(s,w);
 const run=c=>vm.runInContext(c,w);w.html_=()=>html;
 let bad=0,n=0;const ok=(name,pass,got)=>{n++;if(!pass){bad++;console.log('FAIL  '+name+(got===undefined?'':'  ->  '+JSON.stringify(got)))}};
-run(`var scheduleReal=scheduleAt;S.charName='Test';S.apiKey='';scheduleAt=()=>({mode:'free',driving:false,what:'at home',place:'home',minutes:60,next:''});bodyState=()=>({energy:'normal',swings:[]});
+run(`var scheduleReal=scheduleAt,bodyReal=bodyState,nextReal=nextOccasion;S.charName='Test';S.apiKey='';scheduleAt=()=>({mode:'free',driving:false,what:'at home',place:'home',minutes:60,next:''});bodyState=()=>({energy:'normal',swings:[]});
 S.mood={d:new Date().toDateString(),base:'in a good mood',m:'in a good mood',v:2};
 function fresh(){S.close=50;S.bond={trust:50,comfort:50,play:0};S.history=[];S.msgCount=0;S.quirk=null;S.read=null;S.emo=null;S.emoLog=[];delete S.closeGrow;delete S.learnAt}
 function him(t){S.history.push({role:'user',content:t,t:Date.now()});S.msgCount++;bumpCloseness(t);settleRoom()}
@@ -206,5 +206,45 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
   ok('only at times she was really free',run(`S.ig.late.every(x=>!/work|class|sleep|drive|prepare/.test(scheduleAt(new Date(x.t),false).mode))`));
   ok('limit 0 makes none',run(`away(80);S.ig.cap=0;1`)&&(await run('liveAway(N-80*36e5,+dayStart(new Date(N)))'),run('!S.ig.late?.length')));
   ok('she can bring it up, and not forever',run(`S.history.push({role:'user',content:'hey',t:Date.now()+1});!!awayNote()`)&&run(`S.away.at=Date.now()-72*36e5;awayNote()`)==='');
+  // Her day ends when she sleeps, and she knows how much time she has. From here on the clock is a pretend one.
+  run(`var RealDate=Date,NOW=0;Date=class extends RealDate{constructor(...a){a.length?super(...a):super(NOW)}static now(){return NOW}};scheduleAt=scheduleReal;bodyState=bodyReal;nextOccasion=nextReal;
+    S.facts={him:[],her:[],dates:[]};S.nights={};S.weather=null;S.outings=[];S.locOverride=null;S.wokenAt=0;S.emo=null;S.goals=['x'];S.charPrompt='You are 21.';
+    function clockAt(t){NOW=+new RealDate(t);_her.k=0;_free={};_bsCache={v:null,at:0};S.read=null;S.todo=[];S.history=[];S.body={};S.doing=null}
+    function texting(a,b){for(let t=+new RealDate(a);t<=+new RealDate(b);t+=6e5)S.history.push({role:S.history.length%2?'assistant':'user',content:'hey',t})}
+    function allNight(){clockAt('2026-12-23T05:12');texting('2026-12-22T21:30','2026-12-23T05:10')}`);
+  const when=run,day=s=>`S.life={d:'${s}',v:2,items:['LIFEITEM']};`;
+  run(`allNight();${day('Tue Dec 22 2026')}S.dayTimeline={'2026-12-22':['2pm: TUESDAYLOG']};S.nightNotes={};S.mood=null;S.worldEvents=[]`);
+  ok('up all night: it is still the night before to her',/Wednesday, December 23, 5:12 AM/.test(when('timeNote()'))&&/still Tuesday night/.test(when('timeNote()'))&&/nothing in it is late/.test(when('timeNote()')),when('timeNote()'));
+  ok('what she did that day is still there after midnight',/WHAT YOU DID TUESDAY[^]*TUESDAYLOG/.test(run(`sysDynamic('')`)));
+  ok('no "today" or "tomorrow" in the middle of the night',!/\b(today|tomorrow|yesterday)\b/i.test(run('plateNote()+workNote(true)')),run('plateNote()+workNote(true)'));
+  ok('a list for a day that has not started stays hidden',run(`S.life={d:'Wed Dec 23 2026',items:['OLDLIST']};!/OLDLIST/.test(sysDynamic(''))`));
+  ok('5 AM without sleep: she is exhausted',run('bodyState().energy')==='exhausted',run('bodyState().energy'));
+  ok('the draft check gets it in the third person',!/\byou\b/i.test(run('truthSheet().time')),run('truthSheet().time'));
+  ok('woken up after real sleep: the new day, but nothing happened in it',run(`clockAt('2026-12-23T05:12');texting('2026-12-22T21:30','2026-12-22T23:30');sleptTonight()>4&&lifeDate(herDay())==='2026-12-23'&&/has not really started/.test(timeNote())`));
+  const due=(t,f)=>run(`clockAt('${t}');${day('Tue Dec 22 2026')}S.worldDay='2026-12-22';${f}`);
+  ok('no new notes at midnight or at 5 AM, only once she is up',!due('2026-12-23T00:10','lifeDue()')&&!due('2026-12-23T05:00','lifeDue()')&&due('2026-12-23T07:05','lifeDue()'));
+  ok('nothing "happened today" before the afternoon',due('2026-12-23T00:10','worldDay()')===''&&due('2026-12-23T09:00','worldDay()')===''&&due('2026-12-23T16:05','worldDay()')==='2026-12-23');
+  ok('her mood does not change at midnight',run(`clockAt('2026-12-22T23:50');S.mood=null;var mood0=todayMood();clockAt('2026-12-23T00:10');mood0===todayMood()`));
+  ok('she is only in Ballinger after she slept',run(`clockAt('2026-12-24T01:00');!calendarInfo().home&&scheduleAt().place==='home'&&/It turned Christmas Eve/.test(timeNote())`)&&run(`clockAt('2026-12-24T09:00');calendarInfo().home`)&&run(`clockAt('2026-12-27T01:00');calendarInfo().home&&/Ballinger/.test(scheduleAt().place)`));
+  ok('she knows about the trip before it',/drive home to Ballinger tomorrow .* through Saturday/.test(run(`clockAt('2026-12-23T12:00');tripNote()`)),run('tripNote()'));
+  ok('the day before is not last minute, that evening is',/tomorrow \(about \d+ free hours before that, no rush\)/.test(run(`clockAt('2026-12-23T10:00');nextOccasion()`))&&/so it is close/.test(run(`clockAt('2026-12-23T21:00');nextOccasion()`)),run('nextOccasion()'));
+  ok('times are read right',run(`clockAt('2026-12-23T10:00');[readBy('Thursday 9 AM')-+new RealDate('2026-12-24T09:00'),readBy('tomorrow night')-+new RealDate('2026-12-24T21:00'),readBy('Friday')-+new RealDate('2026-12-25T21:00'),readBy('whenever'),readBy('Wednesday 9 AM')].join()`)==='0,0,0,0,0');
+  ok('her notes can add things to do, each with a time',run(`clockAt('2026-12-23T07:30');S.life=null;recordLife('one\\ntwo\\n[TODO: wrap the presents|Thursday 9 AM]\\n[TODO: wrap presents|Friday]\\n[TODO: no time]','Wed Dec 23 2026',[]);S.life.items.length+' '+S.todo.length`)==='2 1',run('JSON.stringify([S.life,S.todo])'));
+  const lean=t=>run(`clockAt('${t}');S.todo=[{id:'t1',what:'wash the work shirt',by:+new RealDate('2027-02-13T09:00'),at:0}];S.rhythm=null;S.mood={d:openDay().toDateString(),base:'in a good mood',v:1,lean:0};freeTimeChoice(bodyState(),calendarInfo()).lean`);
+  ok('she puts it off, then gets it done when it is close',!/get this done/.test(lean('2027-02-11T18:00'))&&run(`clockAt('2027-02-12T21:30');S.todo=[{id:'t1',what:'x y',by:+new RealDate('2027-02-13T07:30'),at:0}];S.rhythm=null;freeTimeChoice(bodyState(),calendarInfo()).lean`)==='get this done: x y');
+  ok('she always pulls it off in time',run(`clockAt('2026-12-23T12:00');S.todo=[{id:'t1',what:'gas',by:NOW-6e4,at:0}];/ALREADY DONE: gas \\(today, right before it was due\\)/.test(plateNote())`));
+  ok('she can say it is done herself',run(`clockAt('2026-12-23T12:00');S.todo=[{id:'t7',what:'gas',by:NOW+9e7,at:0}];commitPlans([['','DONE','t7']]);!todos().length`));
+  const slept=(a,b,t)=>run(`clockAt('${t}');texting('${a}','${b}');JSON.stringify(sleepQuality())`);
+  ok('texting past 5 AM: short sleep, not none',/"terrible"/.test(slept('2026-12-22T21:30','2026-12-23T05:20','2026-12-23T09:00'))&&run('sleepQuality().hours')>2);
+  ok('no sleep at all is called that',/not slept at all/.test(slept('2026-12-22T21:30','2026-12-23T07:00','2026-12-23T07:05')));
+  ok('a normal night stays normal',/"normal"/.test(slept('2026-12-22T20:30','2026-12-22T22:40','2026-12-23T09:00')));
+  // Emojis: often, mixed, and never in a serious moment
+  const emo=(l,last='ok')=>run(`clockAt('2026-12-23T14:00');${JSON.stringify(l)}.forEach((x,i)=>S.history.push({role:'user',content:'ok',t:NOW-(20-i)*6e4},{role:'assistant',content:x,t:NOW-(20-i)*6e4+1e3}));S.history.push({role:'user',content:'${last}',t:NOW-1e3});emojiNudge()`);
+  ok('hardly any emojis: she gets reminded',/fewer than you normally use/.test(emo(['a','b','c 💀','d','e','f','g'])));
+  ok('always the same one: she picks another',/keep using 😭/.test(emo(['a 😭','b 😭','c 😭','d 😭','e','f 😭','g 😭'])));
+  ok('plenty and mixed: nothing to say',emo(['a 😭','b 💀','c','d 🫠','e 😤','f','g 🤭'])==='');
+  ok('serious moment: no emoji reminder',emo(['a','b','c','d','e','f','g'],'my grandpa passed away')==='');
+  ok('she is allowed to be witty, never forced',/You are witty in how you say things[^]*never force a joke/.test(run('VOICE'))&&/witty way to say it/.test(run(`clockAt('2026-12-23T14:00');S.history.push({role:'user',content:'just got home',t:NOW-1e3});dialogueNote()`)));
+  ok('the line on top fits inside the header',/\.chat-header\{position:relative;flex-shrink:0;min-height:100px/.test(html)&&/\.model-label\{[^}]*text-transform:none/.test(html));
   console.log(bad?bad+' of '+n+' failed':'All '+n+' checks passed');process.exit(bad?1:0);
 })().catch(e=>{console.log('CRASH',e);process.exit(1)});

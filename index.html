@@ -1015,7 +1015,7 @@ b+=lifeSec('🔧 Debug panel',dbg);
 $('lifeBody').innerHTML=b;
 $('roomTest').onclick=async function(){this.disabled=true;try{await testRooms($('roomTestOut'))}finally{this.disabled=false}};
 if($('fixClear'))$('fixClear').onclick=function(){if(confirm('Forget how you meant those texts?')){S.readFix=[];save();lifeRender()}};$('trClear').onclick=function(){if(confirm('Clear all of her training (likes, fixes and dislikes)?')){S.train={good:[],bad:[],fix:[]};save();lifeRender()}};
-$('sysReset').onclick=function(){if(confirm('Reset all systems? This keeps your chat history and her memory, but resets:\n• Activity/doing state\n• Preferences & interests\n• Inner life (will re-seed)\n• Follow-ups\n• Day timeline\n• Money state\n• Reality check log\n\nAre you sure?')){lifeEpoch++;lifeWaiting.clear();_lastMonologue={};for(const key of ['lifeHealth','heartbeat','lifeLog','decisionLog','emotionalTrace','caughtUntil','evidence','catchFrom','intentions','factSources','lastIssues','reflectDay','locOverride'])delete S[key];delete S.rhythm;delete S.quirk;delete S.doing;delete S.preferences;delete S.inner;delete S.followups;delete S.dayTimeline;delete S.dayHighlight;delete S.dayHighlightAt;delete S.nightNotes;delete S.money;delete S.budget;delete S.worldEvents;delete S.worldDay;delete S.npcs;delete S.peopleVersion;delete S.outings;delete S.rcLog;delete S.reflectDay;delete S.possessions;delete S.habits;delete S.npcText;save();this.textContent='Reset done!';var t=this;setTimeout(function(){t.textContent='Reset systems (keeps chat & memory)';lifeRender()},1500)}};$('lfCap').onchange=function(){S.ig=S.ig||{posts:[],stories:[]};S.ig.cap=Number(this.value);save();toast('Saved')};
+$('sysReset').onclick=function(){if(confirm('Reset all systems? This keeps your chat history and her memory, but resets:\n• Activity/doing state\n• Preferences & interests\n• Inner life (will re-seed)\n• Follow-ups\n• Day timeline\n• Money state\n• Reality check log\n\nAre you sure?')){lifeEpoch++;lifeWaiting.clear();_lastMonologue={};for(const key of ['lifeHealth','heartbeat','lifeLog','decisionLog','emotionalTrace','caughtUntil','evidence','catchFrom','intentions','factSources','lastIssues','reflectDay','locOverride'])delete S[key];delete S.rhythm;delete S.quirk;delete S.doing;delete S.preferences;delete S.inner;delete S.followups;delete S.dayTimeline;delete S.dayHighlight;delete S.dayHighlightAt;delete S.dayHighlightOf;delete S.todo;delete S.nightNotes;delete S.money;delete S.budget;delete S.worldEvents;delete S.worldDay;delete S.npcs;delete S.peopleVersion;delete S.outings;delete S.rcLog;delete S.reflectDay;delete S.possessions;delete S.habits;delete S.npcText;save();this.textContent='Reset done!';var t=this;setTimeout(function(){t.textContent='Reset systems (keeps chat & memory)';lifeRender()},1500)}};$('lfCap').onchange=function(){S.ig=S.ig||{posts:[],stories:[]};S.ig.cap=Number(this.value);save();toast('Saved')};
 $('clashBtn').onclick=async function(){this.disabled=true;try{await showClashes($('clashOut'))}finally{this.disabled=false}};
 $('lfSave').onclick=function(){saveCore($('lfCore').value);S.persona=$('lfPersona').value.trim()||null;S.goals=$('lfGoals').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts=S.facts||{him:[],her:[],dates:[]};S.facts.her=$('lfHer').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts.him=$('lfHim').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.factSources=S.factSources||{};for(const k of ['him','her'])for(const f of S.facts[k])S.factSources[k+f]={direct:true,at:Date.now()};/* he looked these over himself */save();this.textContent='Saved';var t=this;setTimeout(function(){t.textContent='Save changes'},1500)};
 lifeBalances()}
@@ -1727,7 +1727,7 @@ function plateNote(){
     (list.length?'You know how much time you have. Something only weighs on you once it is close. Before that you are relaxed about it, and putting it off is normal for you. Never act like a day is over, or like you failed at something, while there is still time for it.\n':'');
 }
 // What comes next, in words instead of minutes.
-function nextUp(a){return isNight()?'sleep, whenever you two stop texting':a.next.replace(/^prepare/,'getting ready for work').replace(/(\d+) min$/,(_,n)=>n<90?n+' min':'about '+Math.round(n/60)+' hours')}
+function nextUp(a){const w=isNight()&&workShift(dayBack(new Date(),0));return isNight()?'sleep, whenever you two stop texting'+(w?'. Work starts at '+hr12(w.start)+', in about '+Math.round(w.start-new Date().getHours()-new Date().getMinutes()/60)+' hours':''):a.next.replace(/^prepare/,'getting ready for work').replace(/(\d+) min$/,(_,n)=>n<90?n+' min':'about '+Math.round(n/60)+' hours')}
 function scheduleAt(d=new Date(),live=true){
   const h=d.getHours()+d.getMinutes()/60, cal=calendarInfo(d), sh=workShift(d);
   if(h<UP_AT)cal.home=calendarInfo(dayBack(d)).home;// she wakes up where she went to bed
@@ -2038,7 +2038,9 @@ function trip(j){
 }
 function normalizeEvents(){
   let changed=false;
+  const latest=lifeDate(openDay());
   for(const e of S.worldEvents||[]){
+    if(e.d>latest){e.d=latest;changed=true}// nothing has happened yet in a day that has not started
     if(!e.id){do{S.eventSeq=(S.eventSeq||0)+1}while(S.worldEvents.some(x=>x.id==='ev'+S.eventSeq));e.id='ev'+S.eventSeq;changed=true}
     if(!e.choice||e.resolved)continue;
     if(!Array.isArray(e.choice.options)){e.choice=null;changed=true;continue}
@@ -2172,7 +2174,7 @@ async function liveAway(from,to){
   for(let d=dayStart(new Date(Math.max(from,to-AWAY_DAYS*864e5)));+d<to;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)){const p=dayPlan(d,from,to);if(p)plans.push(p)}
   if(!plans.length)return;
   const gone=Math.max(1,Math.round((dayStart(new Date(to))-dayStart(new Date(from)))/864e5)),texts=saidMeanwhile(from,to),due=(S.followups||[]).filter(f=>f.due<to).slice(0,4),money=moneyOutlook().canSpend,photos=photoCap()>0;
-  const o=await orChat([{role:'system',content:'You fill in the last days of '+S.charName+'\u2019s life. She is '+herAge()+', and she and the guy she likes have not talked for '+goneFor(Date.now()-from)+'.\n\nWHO SHE IS: '+(S.charPrompt||'').slice(0,3200)+(S.persona?'\nLately: '+inWorld(S.persona).slice(0,500):'')+'\nHER PEOPLE: '+getInnerCircle().slice(0,8).map(p=>p.name+' ('+(p.role||'')+(p.storyline?', lately: '+p.storyline:'')+')').join('; ')+'\nGOALS: '+(S.goals||[]).slice(0,3).join('; ')+'\nMONEY: about $'+Math.max(0,Math.round(money))+' for extras in all of these days together\n'+(due.length?'THESE CAME DUE: '+due.map((f,i)=>(i+1)+') '+f.what).join(' ')+'\n':'')+(texts.length?'SHE TEXTED HIM THIS MEANWHILE, so it is true:\n'+texts.join('\n')+'\n':'')+'\nHER REAL SCHEDULE. It is fixed, never contradict it:\n'+plans.map(p=>p.key+' '+p.name+': '+p.text).join('\n')+'\n\nDecide what happened around it. Ordinary and specific, mostly boring everyday life, now and then something funny, annoying or nice. The days connect: something from one day can carry into the next. Do not repeat a day. Never invent school work, tests or grades. He was not part of any of it.\n"tell" is the one thing from that day she would want to tell him, in her own words, or empty. "night" is one honest line from her diary that night. "score" is how her day was, 1 to 10.\n'+(photos?postRules('on the last 3 of these days'):'"posts" stays empty.')+'\n\nReply with JSON only:\n{"days":[{"day":"YYYY-MM-DD","did":[{"time":"3 PM","what":"specific and short","spent":0}],"tell":"","night":"","score":5,"why":"a few words"}],"friends":[{"name":"","now":"what is going on with them now, one line"}],"done":[numbers of the due things she took care of],'+POST_SHAPE+'}\nGive the last 3 days 2 to 4 things each and earlier days 1 or 2. Update 1 to 3 friends.'},{role:'user',content:'what happened?'}],false,Math.min(2200,500+plans.length*260));
+  const o=await orChat([{role:'system',content:'You fill in the last days of '+S.charName+'\u2019s life. She is '+herAge()+', and she and the guy she likes have not talked for '+goneFor(Date.now()-from)+'.\n\nWHO SHE IS: '+(S.charPrompt||'').slice(0,3200)+(S.persona?'\nLately: '+inWorld(S.persona).slice(0,500):'')+'\nHER PEOPLE: '+getInnerCircle().slice(0,8).map(p=>p.name+' ('+(p.role||'')+(p.storyline?', lately: '+p.storyline:'')+')').join('; ')+'\nGOALS: '+(S.goals||[]).slice(0,3).join('; ')+'\nMONEY: about $'+Math.max(0,Math.round(money))+' for extras in all of these days together\n'+(todos().length?'SHE HAD TO: '+todos().map(x=>x.what+' (by '+whenBy(x.by)+')').join('; ')+'. She does these shortly before they are due.\n':'')+(due.length?'THESE CAME DUE: '+due.map((f,i)=>(i+1)+') '+f.what).join(' ')+'\n':'')+(texts.length?'SHE TEXTED HIM THIS MEANWHILE, so it is true:\n'+texts.join('\n')+'\n':'')+'\nHER REAL SCHEDULE. It is fixed, never contradict it:\n'+plans.map(p=>p.key+' '+p.name+': '+p.text).join('\n')+'\n\nDecide what happened around it. Ordinary and specific, mostly boring everyday life, now and then something funny, annoying or nice. The days connect: something from one day can carry into the next. Do not repeat a day. Never invent school work, tests or grades. He was not part of any of it.\n"tell" is the one thing from that day she would want to tell him, in her own words, or empty. "night" is one honest line from her diary that night. "score" is how her day was, 1 to 10.\n'+(photos?postRules('on the last 3 of these days'):'"posts" stays empty.')+'\n\nReply with JSON only:\n{"days":[{"day":"YYYY-MM-DD","did":[{"time":"3 PM","what":"specific and short","spent":0}],"tell":"","night":"","score":5,"why":"a few words"}],"friends":[{"name":"","now":"what is going on with them now, one line"}],"done":[numbers of the due things she took care of],'+POST_SHAPE+'}\nGive the last 3 days 2 to 4 things each and earlier days 1 or 2. Update 1 to 3 friends.'},{role:'user',content:'what happened?'}],false,Math.min(2200,500+plans.length*260));
   const j=grabJSON(o.text);if(epoch!==lifeEpoch)return;if(!Array.isArray(j?.days))throw Error('Invalid days');
   const kept=[];let left=Math.min(money*1.2,S.budget?.balance*.4||0);
   for(const p of plans){
@@ -2766,7 +2768,7 @@ var _truthCache={v:null,at:0};
 function truthSheet(){
   var b=bodyState(),sh=workShift(),h=new Date().getHours(),hf=h+new Date().getMinutes()/60;
   var t={
-    time:timeNote(),hour:h,
+    time:timeNote().replace(/\bYou had\b/g,'She had').replace(/\bYou have\b/g,'She has').replace(/\byou have\b/g,'she has').replace(/\bto you it\b/g,'to her it').replace(/\byou wake\b/g,'she wakes').replace(/\bYour\b/g,'Her').replace(/\byour\b/g,'her'),hour:h,
     atWork:workNow(),atClass:inClassNow(),
     place:workNow()?'H-E-B (at work)':inClassNow()?'Angelo State campus':calendarInfo().home?'family home in Ballinger':(S.doing&&S.doing.place&&Date.now()-S.doing.at<45*60000)?S.doing.place:'home',
     activity:workNow()?'working her cashier shift at H-E-B':inClassNow()?'in class at Angelo State':(S.doing&&S.doing.what&&Date.now()-S.doing.at<45*60000)?S.doing.what:'at home',
@@ -2990,7 +2992,7 @@ function updateNPC(name,updates){
 
 // === WORLD TICK: her world moves on its own once a day ===
 // The day whose events are still missing: today from 4 PM on, before that the day before. Empty when there is none.
-function worldDay(){const n=new Date(),k=lifeDate(dayBack(n,n.getHours()<16?1:0));return (S.worldDay||'')>=k?'':k}
+function worldDay(){const n=new Date(),k=lifeDate(dayBack(n,n.getHours()<16?1:0));return (S.worldDay||'')>=k||S.away?.days?.some(d=>d.key===k)?'':k}
 async function worldTick(){
   if(!S.apiKey)return;const epoch=lifeEpoch;budgetTick();
   const today=worldDay();if(!today)return;const live=today===todayKey();
@@ -5118,7 +5120,7 @@ function freeTimeChoice(b,cal){
     ['change her mind about an optional plan if she has one',planned&&tired&&!r.changed?2.6:0],
     ['prepare for '+(soon&&soon.label),soon&&event?(left<=6?(b.energy==='exhausted'?2:5):.9):0],
     // She leaves things until there is little time left. Then they come first.
-    ['get this done: '+(due&&due.x.what),due?(due.left<=2?8:due.left<=5?3.6:1.2):0],
+    ['get this done: '+(due&&due.x.what),due?(due.left<4?6:due.left<8?2.4:1.2):0],
     ['revisit '+(routine&&routine.name),routine&&!homeOnly?Math.min(3.6,routine.score):0]
   ];
   // The same thing three times in a row gets old.
