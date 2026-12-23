@@ -114,6 +114,12 @@ for(const t of ['damn my feet hurt too lol','sorry i was asleep','did it on acci
 ok('bad news still is',run(`fresh();him('my grandpa died');reaction().mood`)==='sensitive'&&run(`fresh();him('im in the hospital');reaction().mood`)==='urgent');
 ok('a roast never counts as him being off',!run(`fresh();for(const t of ['hey','what are you up to','thats boring','you smell like a wet dog rn'])him(t);wentFlat()`));
 ok('going flat out of nowhere does',run(`fresh();for(const t of ['hey','how was class','oh nice which movie','whatever'])him(t);wentFlat()`)&&!run(`fresh();him('hey');her('BAHAHA');him('lmao');her('bahaha ok');him('what');him('whatever');wentFlat()`));
+// Serious moments, stressed days, cut-off replies
+ok('a stressed morning does not switch off her day',run(`fresh();S.mood={d:new Date().toDateString(),base:'kinda stressed about rent',m:'kinda stressed about rent',v:-1,lean:0};!serious()&&room().low`));run(`S.mood={d:new Date().toDateString(),base:'in a good mood',m:'in a good mood',v:2}`);
+for(const [r,yes] of [['serious',true],['coping',true],['danger',true],['joking',false],['normal',false]])ok('worth dropping everything for: '+r,run(`fresh();him('idk man');S.read={room:'${r}',means:'',thought:'',sure:9,t:S.history.at(-1).t,at:Date.now()};needsHer()`)===yes);
+ok('"wait hold on" only in ordinary chat',run(`fresh();him('hey');S.read={room:'normal',means:'',thought:'',sure:9,t:S.history.at(-1).t,at:Date.now()};canPause()`)&&!run(`S.read.room='joking';canPause()`)&&!run(`S.read.room='serious';canPause()`));
+ok('no half-written notes in the chat',run(`tidyCut('ok\\n[FEEL: amused | 6 | he keeps ro')`)==='ok\n[FEEL: amused | 6 | he keeps ro]'&&run(`tidyCut('ok wait [PHOTO: me in')`)==='ok wait'&&run(`tidyCut('ok [REACT: x]')`)==='ok [REACT: x]');
+ok('version.json matches the app',run('APP_VERSION')===JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8')).v);
 // Reality check only steps in when something is off
 for(const t of ['bahaha no way he did that','nothing im about to shower but now im on my phone'])ok('left alone: '+t,!run(`soundsOff(${JSON.stringify(t)})`));
 for(const t of ['this is me sneaking a reply between customers','i understand how you feel, your feelings are completely valid'])ok('checked: '+t,run(`soundsOff(${JSON.stringify(t)})`));

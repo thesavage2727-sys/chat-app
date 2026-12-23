@@ -4,7 +4,8 @@ self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
 // Always fetch HTML from network, fall back to cache only if offline
 if(e.request.mode==='navigate'||e.request.url.endsWith('.html')||e.request.url.endsWith('/')){
-e.respondWith(fetch(e.request).then(r=>{var c=r.clone();caches.open(CACHE_VER).then(cache=>cache.put(e.request,c));return r}).catch(()=>caches.match(e.request)));
+// Keep one offline copy per page. Every update used to leave another full copy on the phone.
+e.respondWith(fetch(e.request).then(r=>{if(r.ok){var c=r.clone(),path=new URL(e.request.url).pathname;caches.open(CACHE_VER).then(async cache=>{await cache.put(e.request,c);for(const k of await cache.keys())if(k.url!==e.request.url&&new URL(k.url).pathname===path)await cache.delete(k)}).catch(()=>{})}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})));
 return}
 });
 self.addEventListener('push',e=>e.waitUntil((async()=>{
