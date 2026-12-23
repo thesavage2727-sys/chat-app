@@ -150,6 +150,14 @@ ok('same night, same answer',run(`JSON.stringify(lateNight(new Date(2027,0,15,22
 ok('every hour of the year has something',run(`(()=>{for(let i=0;i<8760;i++){const a=scheduleAt(new Date(+new Date(2027,0,1,0,30)+i*36e5),false);if(!a.what||!a.place||!(a.minutes>0))return false}return true})()`));
 run(`S.weather={temp:38,desc:'clear sky'}`);ok('no sundress at 38 degrees',!run(`fitsWeather(WARDROBE.class.concat(WARDROBE.out),'class').join()`).match(/sundress|sandals|mini skirt/)&&run(`fitsWeather(WARDROBE.out,'out').length`)>=3);
 run(`S.weather={temp:98,desc:'clear sky'}`);ok('no hoodie at 98',!run(`fitsWeather(WARDROBE.class,'class').join()`).match(/hoodie|sweater|fleece/));run(`delete S.weather;scheduleAt=stub`);
+// She only reads what fits the chat
+run(`S.xfeed={at:Date.now(),items:[1,2,3,4,5,6,7,8].map(n=>({what:'TWEET'+n}))};S.feed={at:Date.now(),items:['NEWS1','NEWS2','NEWS3','NEWS4']};S.cityMap={list:[{name:'Cafe A',type:'coffee',street:'Oak'},{name:'Cafe B',type:'coffee',street:'Elm'}],fav:{coffee:'Cafe A'}};S.workLog=[{d:'Mon',t:'WORKSTORY'}];S.npcs=[];S.peopleVersion=0;initNPCs()`);
+const reads=(t,sixth=1)=>run(`fresh();him('hey');her('Hey');him(${JSON.stringify(t)});S.history.at(-2).t=Date.now()-60000;S.history.at(-1).t=Math.floor(Date.now()/6000)*6000+${sixth}*1000;sysDynamic('')`),many=t=>(t.match(/TWEET|NEWS/g)||[]).length;
+ok('no news, map or work stories for an ordinary text',many(reads('youre so weird'))===0&&!/Other places around town|WORKSTORY/.test(reads('youre so weird')));
+ok('all of it when he asks',many(reads('anything new, im bored'))===12&&/Other places around town/.test(reads('where should we eat'))&&/WORKSTORY/.test(reads('how was work')));
+ok('a little now and then, so she still brings things up',many(reads('youre so weird',0))===3&&many(reads('my grandpa died',0))===0);
+ok('whole story only for who they talk about',/Mariana[^\n]*Right now you two are/.test(reads('hows mari'))&&!/Tyler[^\n]*Right now you two are/.test(reads('hows mari')));
+run(`delete S.xfeed;delete S.feed;delete S.cityMap;delete S.workLog`);
 // Reality check only steps in when something is off
 for(const t of ['bahaha no way he did that','nothing im about to shower but now im on my phone'])ok('left alone: '+t,!run(`soundsOff(${JSON.stringify(t)})`));
 for(const t of ['this is me sneaking a reply between customers','i understand how you feel, your feelings are completely valid'])ok('checked: '+t,run(`soundsOff(${JSON.stringify(t)})`));
