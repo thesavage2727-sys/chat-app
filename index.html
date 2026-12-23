@@ -369,6 +369,23 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <img id="testImg" style="display:none;width:100%;border-radius:12px;margin-top:8px"></div>
 </div></div>
 
+<div class="s-cat closed" id="catSeedream">
+<div class="s-cat-head" onclick="this.parentElement.classList.toggle('closed')">Seedream Test (Venice)</div>
+<div class="s-cat-body">
+<p style="color:#aaa;font-size:13px">Sends the reference photos you choose and the prompt you type to Venice model <b id="seedreamModel"></b> (Seedream V5.5). Your prompt goes exactly as typed. With the lock on, one fixed line goes in front of it, shown under the prompt box. Write the scene, pose and clothes, and leave her looks out of the prompt: the reference photos carry those. The photos go whole, in the order shown, and the first one is the main reference. Venice's blur for adult results stays on. About $0.03 a test plus about $0.012 per reference photo, from your Venice key. Her chat photos, trained model and face merge are not changed by this.</p>
+<input type="file" id="seedreamFiles" accept="image/*" multiple style="display:none">
+<button class="ref-btn" id="seedreamPick" type="button">Choose reference photos (up to 10)</button>
+<div id="seedreamRefs" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
+<button type="button" id="seedreamClear" hidden style="background:none;border:0;color:#64b5ff;padding:10px 0;font-size:14px">Remove reference photos</button>
+<label for="seedreamPrompt" style="margin-top:8px;display:block">Prompt (sent exactly as typed)</label>
+<textarea id="seedreamPrompt" rows="4" placeholder="Type the full prompt for Seedream" autocomplete="off"></textarea>
+<label><input type="checkbox" id="seedreamLock" checked style="width:auto"> Lock her face and body to the reference</label>
+<p id="seedreamLockText" style="color:#aaa;font-size:13px;white-space:pre-line"></p>
+<button class="ref-btn" id="seedreamTest" type="button" style="margin-top:8px">Test Seedream</button>
+<output id="seedreamStatus" aria-live="polite" style="display:block;white-space:pre-line;margin-top:8px;font-size:13px;color:#ccc"></output>
+<img id="seedreamImg" alt="Seedream test" style="display:none;width:100%;border-radius:12px;margin-top:8px">
+</div></div>
+
 <div class="s-cat closed" id="catNotif">
 <div class="s-cat-head" onclick="this.parentElement.classList.toggle('closed')">Notifications</div>
 <div class="s-cat-body">
@@ -423,7 +440,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 #photoLog{max-height:25dvh;overflow:auto;margin:8px 0}
 #photoLog div{border-top:1px solid #393941;padding:7px 0;white-space:pre-line}
 #photoBadge{position:fixed;right:12px;top:calc(106px + env(safe-area-inset-top));z-index:2147483645;background:#302146;font-size:13px;max-width:90vw}
-html.maskPhotos :is(.msg.them img,#mergeTestImg,#faceOnlyImg,#nsfwTestImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPics img,#ctPhotos img,#ratingGrid img,#ratingPreview,#ratingReferenceImage):not(.photoShown){filter:blur(22px) brightness(.52)!important;clip-path:inset(0 round 12px);cursor:pointer}
+html.maskPhotos :is(.msg.them img,#mergeTestImg,#faceOnlyImg,#nsfwTestImg,#regularPreview,#testImg,#seedreamImg,#seedreamRefs img,#igStoryImg,#igGrid img,#igPics img,#ctPhotos img,#ratingGrid img,#ratingPreview,#ratingReferenceImage):not(.photoShown){filter:blur(22px) brightness(.52)!important;clip-path:inset(0 round 12px);cursor:pointer}
 </style>
 <button type="button" hidden id="photoBadge" aria-haspopup="dialog"></button>
 <dialog id="photoDialog" aria-labelledby="photoTitle">
@@ -493,7 +510,7 @@ const photoJobs=(()=>{
   document.addEventListener('visibilitychange',()=>{if(document.hidden)hide()});
   window.addEventListener('pagehide',hide);
   document.addEventListener('click',e=>{
-    if(!mask.checked||!e.target.matches('.msg.them img,#mergeTestImg,#faceOnlyImg,#nsfwTestImg,#regularPreview,#testImg,#igStoryImg,#igGrid img,#igPics img,#ctPhotos img,#ratingGrid img,#ratingPreview,#ratingReferenceImage')||e.target.classList.contains('photoShown'))return;
+    if(!mask.checked||!e.target.matches('.msg.them img,#mergeTestImg,#faceOnlyImg,#nsfwTestImg,#regularPreview,#testImg,#seedreamImg,#seedreamRefs img,#igStoryImg,#igGrid img,#igPics img,#ctPhotos img,#ratingGrid img,#ratingPreview,#ratingReferenceImage')||e.target.classList.contains('photoShown'))return;
     e.preventDefault();e.stopImmediatePropagation();e.target.classList.add('photoShown');
   },true);
   new MutationObserver(records=>records.forEach(r=>r.target.classList.remove('photoShown')))
@@ -753,7 +770,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='192';
+const APP_VERSION='193';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -761,7 +778,7 @@ async function checkUpdate(){try{
   const page=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text(),v=(page.match(/const APP_VERSION='(\d+)'/)||[])[1];if(!v)return;
   if(v===APP_VERSION){localStorage.setItem('chat_seen',JSON.stringify({tag,at:Date.now()}));return}
   if(seen.tried===v&&Date.now()-seen.triedAt<5*60000)return;// never reload in a loop while GitHub is still publishing
-  if(sending||document.querySelector('#ratePhoto[open],#ratingShelf[open]')||['mergeTestImg','testImg','regularPreview'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth))return;
+  if(sending||document.querySelector('#ratePhoto[open],#ratingShelf[open]')||['mergeTestImg','testImg','regularPreview','seedreamImg'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth))return;
   localStorage.setItem('chat_seen',JSON.stringify({...seen,tried:v,triedAt:Date.now()}));location.replace(location.pathname+'?v='+v)
 }catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
@@ -785,7 +802,7 @@ var DB_NAME='chatAppMedia',DB_VER=1,db=null;
 function openDB(){return new Promise(function(res,rej){var r=indexedDB.open(DB_NAME,DB_VER);r.onupgradeneeded=function(e){var d=e.target.result;if(!d.objectStoreNames.contains('images'))d.createObjectStore('images');if(!d.objectStoreNames.contains('audio'))d.createObjectStore('audio')};r.onsuccess=function(e){db=e.target.result;res(db)};r.onerror=function(e){rej(e)}})}
 function dbPut(store,key,val){return new Promise(function(res,rej){try{var tx=db.transaction(store,'readwrite');tx.objectStore(store).put(val,key);tx.oncomplete=function(){res()};tx.onerror=function(e){rej(e)}}catch(e){rej(e)}})}
 function dbGet(store,key){return new Promise(function(res,rej){try{var tx=db.transaction(store,'readonly');var r=tx.objectStore(store).get(key);r.onsuccess=function(){res(r.result)};r.onerror=function(e){rej(e)}}catch(e){rej(e)}})}
-function dbClear(){return new Promise(function(res,rej){try{var tx=db.transaction(['images','audio'],'readwrite');var st=tx.objectStore('images');var cur=st.openCursor();cur.onsuccess=function(e){var c=e.target.result;if(!c)return;var k=String(c.key);if(k!=='avatarVideo'&&k!=='avatarPhotos'&&k.indexOf('ig_')!==0)c.delete();c.continue()};tx.objectStore('audio').clear();tx.oncomplete=function(){res()};tx.onerror=function(e){rej(e)}}catch(e){rej(e)}})}
+function dbClear(){return new Promise(function(res,rej){try{var tx=db.transaction(['images','audio'],'readwrite');var st=tx.objectStore('images');var cur=st.openCursor();cur.onsuccess=function(e){var c=e.target.result;if(!c)return;var k=String(c.key);if(k!=='avatarVideo'&&k!=='avatarPhotos'&&k!=='seedreamRefs'&&k.indexOf('ig_')!==0)c.delete();c.continue()};tx.objectStore('audio').clear();tx.oncomplete=function(){res()};tx.onerror=function(e){rej(e)}}catch(e){rej(e)}})}
 
 function getTimeStr(){var now=new Date();var days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];var day=days[now.getDay()];var h=now.getHours();var ampm=h>=12?'PM':'AM';h=h%12;if(h===0)h=12;var m=now.getMinutes().toString().padStart(2,'0');return day+', '+now.toLocaleDateString('en-US',{month:'long',day:'numeric'})+', '+h+':'+m+' '+ampm}
 
@@ -6534,6 +6551,109 @@ var sb=gid('settingsBtn');
 if(sb)sb.addEventListener('click',function(){setTimeout(buildUI,0)},true);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();</script>
+<script>
+// Seedream test (Settings). Stands alone: her chat photos, her trained model and the face merge never call this, and it only runs when the button is pressed.
+(function(){'use strict';
+const MODEL='seedream-v5-5-edit';// The exact Venice model. It is never swapped for another one: if Venice does not have it, nothing is sent.
+const API='https://api.venice.ai/api/v1',KEY='seedreamRefs',MAX=10,EDGE=2048,LIMIT=10000,BASE_USD=0.03,REF_USD=0.012;// prices as listed by Venice on Dec 23, 2026, shown as "about"
+const el=id=>document.getElementById(id);
+const pick=el('seedreamPick'),files=el('seedreamFiles'),strip=el('seedreamRefs'),clear=el('seedreamClear'),field=el('seedreamPrompt'),button=el('seedreamTest'),status=el('seedreamStatus'),preview=el('seedreamImg');
+el('seedreamModel').textContent=MODEL;
+let refs=[],loading=null;
+const say=m=>{status.textContent=m};
+const cost=n=>'about $'+(BASE_USD+REF_USD*n).toFixed(2);
+// The lock. His own words can pull her face or body away from the photos, so this fixed line goes in front of them. It is shown to him word for word and he can switch it off.
+const lock=el('seedreamLock'),lockText=el('seedreamLockText');
+const lockLine=n=>'Keep the woman from the reference photo'+(n===1?'':'s')+' exactly as she is: the same face and facial features, the same hair, the same skin tone, the same body shape and proportions. Do not beautify, slim, enlarge, age or reshape her face or body in any way. Change only what this describes: ';
+function showLock(){lockText.textContent=lock.checked?'Goes in front of your prompt, word for word:\n"'+lockLine(refs.length||1).trim()+'"':'Off. Only your prompt is sent, and Seedream is freer to change her face and body.'}
+try{lock.checked=localStorage.getItem('seedream_lock')!=='off'}catch(e){}
+lock.onchange=()=>{try{localStorage.setItem('seedream_lock',lock.checked?'on':'off')}catch(e){}showLock()};
+showLock();
+const count=n=>n+' reference photo'+(n===1?'':'s');
+function show(){
+  strip.textContent='';
+  refs.forEach((src,i)=>{
+    const box=document.createElement('span'),im=document.createElement('img'),x=document.createElement('button');
+    box.style.cssText='position:relative;display:inline-block';
+    im.src=src;im.alt='Reference photo '+(i+1);im.style.cssText='width:56px;height:56px;object-fit:cover;border-radius:8px;display:block';
+    x.type='button';x.textContent='\u00d7';x.setAttribute('aria-label','Remove reference photo '+(i+1));
+    x.style.cssText='position:absolute;top:-7px;right:-7px;width:24px;min-width:0;height:24px;margin:0;padding:0;border:0;border-radius:50%;background:#555;color:#fff;font-size:15px;line-height:24px';
+    x.onclick=async()=>{refs.splice(i,1);const saved=await keep();show();say(refs.length?count(refs.length)+' left'+(saved?'.':', but the change could not be saved.'):'Reference photos removed from this device.')};
+    box.append(im,x);strip.appendChild(box);
+  });
+  clear.hidden=!refs.length;showLock();
+  pick.textContent=refs.length?'Add reference photos ('+refs.length+' of '+MAX+')':'Choose reference photos (up to '+MAX+')';
+}
+// Saved on this device only, next to her other pictures.
+function load(){return loading||(loading=(async()=>{try{if(!db)await openDB();const saved=await dbGet('images',KEY);if(Array.isArray(saved)&&!refs.length)refs=saved.filter(x=>typeof x==='string'&&x.indexOf('data:image')===0).slice(0,MAX)}catch(e){}show()})())}
+async function keep(){try{if(!db)await openDB();await dbPut('images',KEY,refs);return true}catch(e){return false}}
+// The whole picture is sent, never cropped. Venice takes pictures between about 256x256 and 33 megapixels, so a big phone photo is scaled down to 2048 on its long side.
+function fit(file){return new Promise(res=>{const r=new FileReader();r.onerror=()=>res(null);r.onload=()=>{const im=new Image();im.onerror=()=>res(null);im.onload=()=>{
+  const q=Math.min(1,EDGE/Math.max(im.width,im.height)),w=Math.round(im.width*q),h=Math.round(im.height*q);
+  if(w*h<65536)return res(null);
+  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);res(c.toDataURL('image/jpeg',0.9))};im.src=r.result};r.readAsDataURL(file)})}
+pick.onclick=async()=>{await load();if(refs.length>=MAX){say('You already have '+MAX+' reference photos. Remove them to choose new ones.');return}files.click()};
+files.onchange=async()=>{
+  await load();
+  const chosen=[...files.files];files.value='';if(!chosen.length)return;
+  const room=MAX-refs.length;let skipped=Math.max(0,chosen.length-room),bad=0;
+  say('Reading photos...');
+  for(const f of chosen.slice(0,room)){const src=await fit(f);if(src)refs.push(src);else bad++}
+  const saved=await keep();show();
+  say(count(refs.length)+(saved?' saved on this device.':' ready. They could not be saved, so choose them again after closing the app.')+(bad?'\n'+bad+' could not be read or '+(bad===1?'was':'were')+' too small.':'')+(skipped?'\n'+skipped+' left out, the limit is '+MAX+'.':''));
+};
+clear.onclick=async()=>{await load();refs=[];await keep();show();say('Reference photos removed from this device.')};
+// Free check before anything is paid for. If Venice cannot be asked, the request still names the exact model and Venice refuses a name it does not have.
+async function listed(){
+  try{
+    const r=await fetch(API+'/models?type=inpaint',{headers:{Authorization:'Bearer '+S.veniceKey},signal:AbortSignal.timeout(8000)});
+    if(!r.ok)return null;
+    const all=((await r.json()).data||[]).map(m=>m&&m.id).filter(Boolean);
+    return all.length?{has:all.includes(MODEL),others:all.filter(id=>/seedream/i.test(id)&&id!==MODEL)}:null;
+  }catch(e){return null}
+}
+function test(){
+  return photoJobs.run('seedream','Seedream test',async job=>{
+    button.disabled=true;preview.style.display='none';preview.removeAttribute('src');
+    try{
+      await load();
+      if(!S.veniceKey){say('Save your Venice key first (Settings, API Keys).');job.error='No Venice key';return}
+      if(!refs.length){say('Choose at least one reference photo first.');job.error='No reference photos';return}
+      const typed=field.value.trim(),locked=lock.checked;
+      if(!typed){say('Type your prompt first. An empty prompt is not sent.');job.error='No prompt';return}
+      const prompt=(locked?lockLine(refs.length):'')+typed,how=locked?'face and body lock + your prompt as typed':'your prompt as typed, no lock';
+      if(prompt.length>LIMIT){say('Your prompt'+(locked?' with the lock line':'')+' is '+prompt.length+' characters and this model takes '+LIMIT+'. Nothing was sent, it is not cut short for you.');job.error='Prompt too long';return}
+      job.sent=MODEL+' · '+count(refs.length)+' · '+prompt;// shown in Photo activity
+      say('Checking that Venice has '+MODEL+'...');
+      const found=await listed();job.check();
+      if(found&&!found.has){
+        job.error=MODEL+' not offered';
+        say('Venice does not list '+MODEL+' right now, so nothing was sent and nothing was charged.'+(found.others.length?'\nSeedream models it does list: '+found.others.join(', ')+'. This test only uses '+MODEL+'.':''));
+        return;
+      }
+      say('Sending '+how+' with '+count(refs.length)+' to '+MODEL+' ('+cost(refs.length)+')...');
+      const r=await job.fetch(API+'/image/multi-edit',{method:'POST',headers:{Authorization:'Bearer '+S.veniceKey,'Content-Type':'application/json'},
+        body:JSON.stringify({modelId:MODEL,prompt,images:refs.map(src=>src.slice(src.indexOf(',')+1)),resolution:'1K',output_format:'jpeg',safe_mode:true})});// no shape is set, so the result takes the shape of the first reference photo
+      if(!r.ok)throw Error(job.error||'HTTP '+r.status);
+      const blob=await r.blob();job.check();
+      if(!/^image\//.test(blob.type)||!blob.size)throw Error('No image returned');
+      const src=await new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(blob)});
+      // Venice names the model it really used when the browser is allowed to read that line.
+      const used=r.headers.get('x-venice-model-id'),blurred=r.headers.get('x-venice-is-blurred')==='true',refused=r.headers.get('x-venice-is-content-violation')==='true';
+      job.saving();preview.src=src;preview.style.display='block';job.done();
+      say((used&&used!==MODEL?'Careful: Venice says it used '+used+', not '+MODEL+'.':'Ready · '+(used?'Venice confirms it used '+MODEL:'asked for '+MODEL+(found?', which Venice lists':'')))+
+        ' · '+how+' · '+count(refs.length)+' · '+cost(refs.length)+(blurred?'\nVenice blurred this one.':'')+(refused?'\nVenice flagged this one as against its rules.':''));
+    }catch(e){
+      const reason=job.reason||job.error||(/^(HTTP |No image)/.test(e.message)?e.message:'Seedream test failed.');
+      job.error=reason;say(reason+(/^Insufficient credits/.test(reason)?'\nAdd credits to your Venice API balance and try again.':''));
+    }finally{button.disabled=false}
+  });
+}
+button.onclick=test;
+try{field.value=localStorage.getItem('seedream_prompt')||''}catch(e){}
+field.oninput=()=>{try{localStorage.setItem('seedream_prompt',field.value)}catch(e){}};
+el('catSeedream').querySelector('.s-cat-head').addEventListener('click',load);
 })();</script>
 <style>
 #ratingShelf,#ratePhoto{background:#1c1c1e;color:white;border:1px solid #444;border-radius:22px;width:min(94vw,480px);max-height:88dvh;overflow:auto;padding:16px;margin:auto;color-scheme:dark}

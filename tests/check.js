@@ -409,5 +409,7 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
   ok('a setup with only a Venice key still gets its adult photo from Venice',veniceOnly.venice===1&&veniceOnly.replicate.length===0,veniceOnly);
   run(`FileReader=FileReaderWas;console.warn=warnWas`);
   run(`window.fetch=fetchWas;[S.repKey,S.veniceKey,S.loraUrl,isSpicyContext]=keysWere;scheduleAt=scheduleReal`);
+  // Seedream test in Settings: only ever the exact model he asked for
+  ok('the Seedream test names seedream-v5-5-edit and no other Seedream model',/const MODEL='seedream-v5-5-edit'/.test(html)&&/modelId:MODEL/.test(html)&&(html.match(/seedream-v[\w-]*edit/g)||[]).every(x=>x==='seedream-v5-5-edit'));
   console.log(bad?bad+' of '+n+' failed':'All '+n+' checks passed');process.exit(bad?1:0);
 })().catch(e=>{console.log('CRASH',e);process.exit(1)});
