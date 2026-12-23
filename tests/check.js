@@ -259,6 +259,16 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
   ok('plenty and mixed: nothing to say',emo(['a 😭','b 💀','c','d 🫠','e 😤','f','g 🤭'])==='');
   ok('serious moment: no emoji reminder',emo(['a','b','c','d','e','f','g'],'my grandpa passed away')==='');
   ok('she is allowed to be witty, never forced',/You are witty in how you say things[^]*never force a joke/.test(run('VOICE'))&&/witty way to say it/.test(run(`clockAt('2026-12-23T14:00');S.history.push({role:'user',content:'just got home',t:NOW-1e3});dialogueNote()`)));
+  // The line under her name: short, and true while she is texting him
+  const top=(what,hers,now='08:11',short='')=>run(`clockAt('2026-12-23T${now}');S.doing={what:${JSON.stringify(what)},place:'home',at:+new RealDate('2026-12-23T08:00')};${short?`setShort(${JSON.stringify(short)});`:''}S.history=[{role:'user',content:'hey',t:+new RealDate('2026-12-23T07:40')},{role:'assistant',content:'hi',t:+new RealDate('2026-12-23T${hers}')}];herLine()`);
+  const nap='Drifts off for a real morning nap with her phone face-down on the nightstand';
+  ok('she never naps while she texts him',top(nap,'08:10')==='In bed, texting',top(nap,'08:10'));
+  ok('she knows that too',/^In bed, texting/.test(run('planNote()')),run('planNote()').slice(0,60));
+  ok('a nap before they talk is still a nap, and short',top(nap,'07:50')==='Drifting off for a real morning nap'&&top(nap,'07:50','08:11','Taking a nap')==='Taking a nap');
+  ok('after a quiet while she can go back to it',top(nap,'08:05','08:30')==='Drifting off for a real morning nap');
+  ok('the shower too',top('Taking a long hot shower with a podcast on','08:10')==='Just out of the shower');
+  ok('not every nap or bath counts',top('Making coffee after a nap','08:10')==='Making coffee after a nap'&&/^Browsing Bath/.test(top('Browsing Bath & Body Works candles online','08:10')));
+  ok('always short enough for one line',['Plays Terraria on her couch, building a glass aquarium base','Watches Hunter x Hunter episode 84 for the third time while eating hot Cheetos','Reorganizingeverythingsheownswithoutasinglespaceinthatsentence'].every(x=>top(x,'07:50').length<=37),top('Watches Hunter x Hunter episode 84 for the third time while eating hot Cheetos','07:50'));
   // How a reply arrives: Delivered, Seen, a moment to think, bubbles that stop and start again, then the text
   const paces=(gap,extra='')=>JSON.parse(run(`clockAt('2026-12-23T14:00');Math.random=()=>Number(performance.now()*7919%1);S.history=[{role:'user',content:'hey',t:NOW-${gap}-5e4},{role:'assistant',content:'hi',t:NOW-${gap}},{role:'user',content:${JSON.stringify(extra||'wyd')},t:NOW}];JSON.stringify(Array.from({length:200},()=>replyPace()))`));
   const slow=paces(6e5),fast=paces(4e4);
