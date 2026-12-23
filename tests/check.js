@@ -131,6 +131,15 @@ ok('plain words about hurting himself stay real',run(`misread('danger','joking',
 // Same reading for DMs and for texts she sends first
 ok('a DM goes by its own conversation',run(`fresh();him('my grandpa died');const m=[{role:'user',content:'you look like a wet dog',t:Date.now()}];const read={room:'joking',means:'',sure:9};dialogueNote(false,{r:room(m,read),read})`).includes('You two are joking around'));
 for(const [r,rx] of [['serious',/start there/],['danger',/only to check on him/],['joking',/middle of a bit/]])ok('texting first after: '+r,rx.test(run(`fresh();him('ok');her('ok');S.read={room:'${r}',means:'x',thought:'',sure:9,t:S.history[0].t,at:Date.now()};dialogueNote(true)`)));
+// One background, birthdays
+run(`S.core={family:'Dad Mark, mechanic. Sister Kate',job:'waitress',car:'2009 Corolla',pets:'none',favorites:{food:'tacos'},dreams:'novelist'};S.facts={him:[],her:[],dates:[{label:'her birthday',month:6,day:5}]};S.inner={guilts:['she ghosted a friend from high school and never apologized','x'],dreams:[]};S.charName='Test';oneLife()`);
+ok('one family, job and car',/Higginbotham/.test(run('coreNow().family'))&&!/Kate|mechanic|Corolla|waitress|novelist/.test(run('JSON.stringify(coreNow())'))&&/2012 Honda Civic/.test(run('coreNow().car')));
+ok('the old background is kept, not thrown away',run('S.coreOld.job')==='waitress');
+ok('the high school friend is gone',run('S.inner.guilts.length')===1);
+ok('she gets older',run('herAge(new Date(2027,5,4))')===21&&run('herAge(new Date(2027,5,5,9))')===22);
+ok('Tyler turns 18 and graduates',/17, senior/.test(run('tylerWho(new Date(2026,11,22))'))&&/18, senior/.test(run('tylerWho(new Date(2027,3,10))'))&&/18, graduated/.test(run('tylerWho(new Date(2027,6,1))')));
+ok('birthdays come up on time',/TODAY IS YOUR BIRTHDAY, you turned 22/.test(run('birthdayNote(new Date(2027,5,5,9))'))&&run('birthdayNote(new Date(2027,0,15))')==='');
+ok('his edits stick',run(`saveCore('birthday: aug 3\\npets: a fish named Bob');coreNow().pets`)==='a fish named Bob'&&run('S.bday.m')===8);run(`S.core=null;delete S.bday;delete S.coreOld;S.facts=null;S.inner=null;S.possessions=null`);
 // Reality check only steps in when something is off
 for(const t of ['bahaha no way he did that','nothing im about to shower but now im on my phone'])ok('left alone: '+t,!run(`soundsOff(${JSON.stringify(t)})`));
 for(const t of ['this is me sneaking a reply between customers','i understand how you feel, your feelings are completely valid'])ok('checked: '+t,run(`soundsOff(${JSON.stringify(t)})`));
