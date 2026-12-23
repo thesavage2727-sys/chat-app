@@ -259,6 +259,19 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
   ok('plenty and mixed: nothing to say',emo(['a 😭','b 💀','c','d 🫠','e 😤','f','g 🤭'])==='');
   ok('serious moment: no emoji reminder',emo(['a','b','c','d','e','f','g'],'my grandpa passed away')==='');
   ok('she is allowed to be witty, never forced',/You are witty in how you say things[^]*never force a joke/.test(run('VOICE'))&&/witty way to say it/.test(run(`clockAt('2026-12-23T14:00');S.history.push({role:'user',content:'just got home',t:NOW-1e3});dialogueNote()`)));
+  // How a reply arrives: Delivered, Seen, a moment to think, bubbles that stop and start again, then the text
+  const paces=(gap,extra='')=>JSON.parse(run(`clockAt('2026-12-23T14:00');Math.random=()=>Number(performance.now()*7919%1);S.history=[{role:'user',content:'hey',t:NOW-${gap}-5e4},{role:'assistant',content:'hi',t:NOW-${gap}},{role:'user',content:${JSON.stringify(extra||'wyd')},t:NOW}];JSON.stringify(Array.from({length:200},()=>replyPace()))`));
+  const slow=paces(6e5),fast=paces(4e4);
+  ok('after 5 quiet minutes: a few seconds Delivered, then she thinks, types, stops and starts again',slow.every(p=>p.seen>=3000&&p.seen<=14000&&p.think>=2000&&p.think<=4000&&p.again&&p.type[0]===3&&p.type[1]===5));
+  ok('quick back and forth is lighter',fast.every(p=>p.seen<=2200&&p.think<=2200)&&fast.filter(p=>p.again).length<90,fast.filter(p=>p.again).length);
+  ok('something heavy: she looks right away',paces(6e5,'my grandpa died last night').every(p=>p.seen<=2500));
+  ok('a second text while she is in the chat: she looks right away',run(`replyPace(1).seen`)<=1500);
+  run(`Math.random=()=>0.5;var ev=[];sleep=ms=>{ev.push(Math.round(ms));NOW+=ms;return ms===4000?new Promise(()=>{}):Promise.resolve()};typ=x=>ev.push(x?'bubbles':'stop');setSeen=x=>x&&ev.push(x);pushMsg=(r,c)=>{ev.push('TEXT');S.history.push({role:r,content:c,t:NOW})};askModel=async()=>'Just got back from the store';readRoom=async()=>null;realityCheck=async x=>x;checkLate=()=>{};
+    clockAt('2026-12-23T14:00');S.history=[{role:'user',content:'hey',t:NOW-65e4},{role:'assistant',content:'hi',t:NOW-6e5},{role:'user',content:'wyd',t:NOW}];sending=false;pendingReply=false;S.lateDue=0;S.lastSeenAt=NOW;S.caughtUntil=NOW;delete S.catchFrom`);
+  run('sleep=(old=>ms=>ms===4000?Promise.resolve():old(ms))(sleep)');await run('replyCycle()');
+  const shown=run('JSON.stringify(ev)'),order=JSON.parse(shown).filter(x=>typeof x==='string').join(' '),bub=JSON.parse(shown);
+  ok('he sees: Seen, bubbles, stop, bubbles, text',/^Seen bubbles stop bubbles (stop )?TEXT/.test(order),shown);
+  ok('the bubbles run 3 to 5 seconds before the text',(i=>bub[i+1]>=3000&&bub[i+1]<=5000)(bub.lastIndexOf('bubbles',bub.indexOf('TEXT'))),shown);
   ok('the line on top fits inside the header',/\.chat-header\{position:relative;flex-shrink:0;min-height:100px/.test(html)&&/\.model-label\{[^}]*text-transform:none/.test(html));
   console.log(bad?bad+' of '+n+' failed':'All '+n+' checks passed');process.exit(bad?1:0);
 })().catch(e=>{console.log('CRASH',e);process.exit(1)});
