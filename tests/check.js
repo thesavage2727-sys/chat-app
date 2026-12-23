@@ -44,7 +44,11 @@ const told=(t,before='')=>run(`fresh();${before};him(${JSON.stringify(t)});dialo
 ok('grandpa: be there first, room for his dark joke',/be there first/.test(told('My grandpa died😭'))&&/him coping/.test(told('my grandpa died lmao he still owed me 20 bucks')));
 ok('a loss stays with her past three texts',/be there first/.test(told('yeah idk','him("my grandpa died");him("yeah");him("it was last night");him("ok")')));
 ok('a game death is not a loss',mode('my character died 😭')==='normal');
-for(const t of ['im gonna kill myself lol','i want to die'])ok('never a joke: '+t,/988/.test(told(t))&&!/dark joke/.test(told(t)));
+// "kms" depends on what led up to it
+const peed=`him('I had to pee so bad I literally peed myself');her('noooo wayyyy😭😩')`,low=`him('i lost my job');her('Wait what happened');him('idk everything sucks');her('Im sorry')`;
+for(const t of ['yeah ima kms','i want to die','im gonna kill myself'])ok('after the pee story, a joke: '+t,/stay in the bit/.test(told(t,peed))&&mode(t,peed)==='normal');
+for(const t of ['ima kms','i want to die'])ok('after bad news, real: '+t,/988/.test(told(t,low)));
+ok('out of nowhere, real',/988/.test(told('i want to die')));ok('plain words are always real',/988/.test(told('ive been hurting myself',peed)));
 ok('danger wins over an earlier limit',/988/.test(told('i want to die','him("stop")')));
 ok('limit: about that one thing',/that one thing/.test(told('stop flirting with me')));ok('limit later: be yourself',/Otherwise be yourself/.test(told('what u doing','him("stop flirting with me")')));
 ok('rough day can still be funny',/joke with him/.test(told('today was a rough day')));

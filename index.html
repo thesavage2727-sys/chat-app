@@ -3056,12 +3056,14 @@ function readHim(value){
     .replace(/\b(?:phone|battery|controller|headset|laptop|tablet|watch|wifi|car|truck|game|chat|i|we|you|u)\s+(?:just |almost |literally |fucking |fuckin )*died\b|\bdied (?:laughing|inside)\b|\b(?:on|by) accident\b|\bsuicide squad\b|\bsick of\b|\b(?:i'?m|im|am) a cancer\b|\b(?:character|boss|villain|npc|sim|avatar)\s+(?:just |almost )?died\b/g,' ')
     .replace(/\b(?:that|this|it|its|thats|which|looks?|sounds?|you|u|ur|your|youre)(?:'s|'re| is| are| was| were| looks?| sounds?)?\s+(?:\w+\s+){0,2}sick+\b/g,' ')
     .replace(/\b(?:are|r|were|do|did|don'?t|you|u|ur|youre|you're)\s+(?:(?:you|u|feel|feeling|get|getting|still|so|really|ever|that|be|even|all|too)\s+)*(?:worried|scared|anxious|stressed|upset|exhausted|struggling|overwhelmed|depressed|crying|hurt|serious|panic)\b/g,' ');
-  const grave=/\b(?:suicidal|suicide|kill(?:ing)? myself|end it all|want to die|hurt(?:ing)? myself|hospital|emergency|passed away|died|funeral|grief|grieving|cancer|lost my job|got fired|car accident|car wreck)\b/.test(plain);
+  const grave=/\b(?:hospital|emergency|passed away|died|funeral|grief|grieving|cancer|lost my job|got fired|car accident|car wreck)\b/.test(plain);
   const rough=/\b(?:hurt|scared|upset|panic|panicking|anxious|anxiety|depressed|depression|stressed|terrible day|rough day|bad day|worried|exhausted|struggling|accident|crying|overwhelmed)\b/.test(plain)||
     /\b(?:i'?m|i am|i was|feel|feeling|been|get|getting|got|is|was|are|he'?s|she'?s|called in)\s+(?:\w+\s+){0,2}sick\b/.test(plain)||
     /\b(?:something|this is|it'?s|being|kinda|getting|on a|i'?m)\s+(?:\w+\s+)?serious\b/.test(plain);
-  c.danger=/\b(?:suicidal|suicide|kill(?:ing)? myself|end it all|want to die|hurt(?:ing)? myself)\b/.test(plain);
-  c.grave=grave;c.serious=grave||rough&&!fun&&!jokingAround();
+  // "kms" and "i want to die" are mostly how people talk after something embarrassing, so those go by the conversation (see room). The rest are not.
+  c.danger=/\b(?:suicidal|suicide|end it all|end my life|hurt(?:ing)? myself|(?:don'?t|dont) want to (?:be alive|live|be here) ?anymore)\b/.test(plain);
+  c.kms=/\b(?:kms|kill(?:ing)? myself|(?:want to|wanna) die)\b/.test(plain);
+  c.grave=grave;c.serious=c.danger||grave||rough&&!fun&&!jokingAround();
   c.driving=/\b(?:i'?m|i am|still|currently) (?:\w+ )?(?:driving|on the road|behind the wheel)\b|^driving\b/.test(t);
   // Insults only count when nobody is joking. Roasting each other is how these two talk.
   if(c.hostile){
@@ -3104,14 +3106,16 @@ function room(){
   const recent=last.filter(x=>!x.t||now-x.t<3600000);
   // Real news stays with her for a while, not just three texts.
   const lately=S.history.slice(-16).filter(x=>x.role==='user'&&(!x.t||now-x.t<3*3600000)).map(x=>readHim(x.content));
-  const grave=lately.some(x=>x.grave),danger=lately.some(x=>x.danger);
-  const tender=grave||recent.some(x=>readHim(x.content).serious);
+  // "kms" out of nowhere, or when things have been heavy, is taken as real. In the middle of a normal chat she reads it herself.
+  const kms=recent.some(x=>readHim(x.content).kms),leadUp=S.history.slice(-8,-1).filter(x=>!x.note&&x.t&&now-x.t<20*60000).length>=2;
+  const grave=lately.some(x=>x.grave),danger=lately.some(x=>x.danger)||kms&&(!leadUp||lately.some(x=>x.serious));
+  const tender=grave||danger||recent.some(x=>readHim(x.content).serious);
   const pause=!!(b.pause&&b.pauseAt&&now-b.pauseAt<b.pauseFor)||c.boundary||c.hostile;
   const busy=!!busyNow(),tired=/tired|exhausted|sleepy/.test(S.mood?.m||'')||bodyState().energy==='exhausted';
   const stress=!!emoNeg()||busy||/stressed|slightly down/.test(S.mood?.m||'');
   const open=!pause&&!tender&&!stress&&!tired&&S.history.at(-1)?.role==='user';
   const hint=open&&!b.hold&&!ordinaryPhoto(m?.content)&&!isPicRequest(m?.content)&&c.warm&&!c.flirt&&recent.includes(m)&&Math.min(S.close,b.trust,b.comfort)>=25&&b.play>=20&&now-(b.playAt||0)<45*60000&&now-(b.lastHint||0)>6*3600000;
-  return {c,pause,tender,grave,danger,busy,tired,stress,open,hint}
+  return {c,pause,tender,grave,danger,kms,busy,tired,stress,open,hint}
 }
 function dialogueNote(background=false){
   const r=room(),b=bond();
@@ -3120,6 +3124,7 @@ function dialogueNote(background=false){
     :r.c.hostile?'He sounds actually mad or mean, not joking. You do not have to laugh it off. Say how it landed, or give him a minute. No begging and no pressure.'
     :'He set a limit a little while ago. Keep to it without bringing it up or acting hurt about it. Otherwise be yourself.';
   else if(r.danger)tone='He said something about hurting himself or dying. Even if he is laughing, do not joke about it. Ask him plainly if he means it and if he is safe. If he does, stay with him, tell him to call or text 988 or get someone who is close by, and do not act like you can carry it alone. If it was only a figure of speech, one real check-in and then move on.';
+  else if(r.kms)tone='He said something like "kms". Read what led up to it. After something embarrassing, annoying or funny it is just how people talk, so stay in the bit and laugh at what happened with him. Do not get serious, do not check on him, and do not tell him to do it either. If nothing funny led up to it, or he has sounded low or hopeless, drop the bit and ask him for real if he is ok.';
   else if(r.grave)tone='This could be something heavy, like a death or bad news. A crying emoji can mean real tears or a joke, so go by what he said and how he said it. If it is only a game, a show or a figure of speech, react to that. If it is real, be there first: feel it, say something simple, ask about it. Nothing clever. If HE jokes about it, that is him coping and you know that move, so you can meet him with a gentle dark joke that is on his side, never about the person he lost, and then check he is actually ok. Do not make the first joke. If he changes the subject, let him. If you cannot tell whether he is serious, ask.';
   else if(r.tender)tone='He might be having a rough time. Acknowledge the actual thing first. If he is joking about it you can joke with him, on his side, after that. No flirting, no unsolicited media, no steering back to yourself.';
   else if(r.c.driving)tone='He is driving. Keep it light and short, nothing he has to answer right now.';
