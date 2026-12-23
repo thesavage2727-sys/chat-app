@@ -21,7 +21,7 @@ const run=c=>vm.runInContext(c,w);w.html_=()=>html;
 let bad=0,n=0;const ok=(name,pass,got)=>{n++;if(!pass){bad++;console.log('FAIL  '+name+(got===undefined?'':'  ->  '+JSON.stringify(got)))}};
 run(`S.charName='Test';S.apiKey='';scheduleAt=()=>({mode:'free',driving:false,what:'at home',place:'home',minutes:60,next:''});bodyState=()=>({energy:'normal',swings:[]});
 S.mood={d:new Date().toDateString(),base:'in a good mood',m:'in a good mood',v:2};
-function fresh(){S.close=50;S.bond={trust:50,comfort:50,play:0};S.history=[];S.msgCount=0;S.quirk=null;delete S.closeGrow;delete S.learnAt}
+function fresh(){S.close=50;S.bond={trust:50,comfort:50,play:0};S.history=[];S.msgCount=0;S.quirk=null;S.emo=null;S.emoLog=[];delete S.closeGrow;delete S.learnAt}
 function him(t){S.history.push({role:'user',content:t,t:Date.now()});S.msgCount++;bumpCloseness(t)}
 function her(t){S.history.push({role:'assistant',content:t,t:Date.now()});S.msgCount++}`);
 const mode=(t,before='')=>run(`fresh();${before};him(${JSON.stringify(t)});(()=>{const r=room();return r.pause?'space':r.tender?'serious':'normal'})()`);
@@ -76,6 +76,20 @@ for(const t of ['we ran out of milk again','i should go to the gym','its not wor
 for(const t of ['just got back from the gym','i worked out today','went for a run this morning'])ok('workout: '+t,did(t,'WORKED_OUT',20));
 ok('junk food counts',did('i ate a whole pizza','ATE_JUNK',14));ok('craving it does not',!did('im craving pizza so bad','ATE_JUNK',14));
 ok('energy follows the day after 7am',run(`fresh();S.doing=null;S.dayTimeline={};S.body={d:new Date().toDateString(),sleepVersion:2,sleepFinal:true,sleep:{quality:'normal',hours:8,note:''},energy:'normal',swings:[]};her('just got back from the gym');_bodyStateInner().energy==='energized'`));
+// Nothing in the background is allowed to kill a bit
+const feel=(f,n,why,cause)=>`recordFeeling({f:'${f}',n:${n},why:'${why}',cause:'${cause}',at:Date.now()});`,last=()=>run(`dialogueNote().split('If he is playing, play. ').pop()`);
+for(const [f,n] of [['amused',7],['happy',6],['excited',9]])ok('good feelings do not cool her off: '+f,run(`fresh();${feel(f,n,'he is funny','him')}emoResidue()===1&&!emoNeg()`));
+ok('being hurt by him still does',run(`fresh();${feel('hurt',7,'he forgot our plans','him')}emoNeg()&&emoResidue()<.9`)&&/got to you/.test(last()));
+ok('a rude customer is not his fault',run(`fresh();${feel('annoyed',7,'a customer yelled at me','a customer')}!emoNeg()&&emoResidue()===1`)&&/he did not cause it/.test(last()));
+ok('playing mad is not mad',run(`fresh();${feel('fake mad',8,'he keeps roasting me','him')}!emoNeg()`)&&/Stay in the bit/.test(last()));
+ok('feelings saved before this update still sort out',run(`fresh();recordFeeling({f:'annoyed',n:7,why:'a customer yelled',at:Date.now()});!emoNeg()`)&&run(`recordFeeling({f:'hurt',n:7,why:'he ignored me all day',at:Date.now()});emoNeg()`));
+ok('reads who caused it',run(`JSON.stringify(parseFeel('lol\\n[FEEL: annoyed | 6 | rude lady | a customer]'))`).includes('"cause":"a customer"')&&run(`parseFeel('[FEEL: happy | 7/10 | he called]').n===7&&parseFeel('no tag')===null`));
+for(const [mode,what] of [['work','Working at H-E-B'],['class','In class at Angelo State'],['prepare','Getting ready for work']]){run(`fresh();var keepS=scheduleAt;scheduleAt=()=>({mode:'${mode}',driving:false,what:'${what}',place:'x',minutes:60,next:''});him('you should cut them off')`);const l=last();ok('jokes stay on: '+what,/joke back/.test(l)&&!/Leave teasing/.test(l),l);ok('busy still keeps the adult side off: '+what,run(`him('kiss me');her('i want you');!isSpicyContext()`));run('scheduleAt=keepS')}
+ok('waking up stressed does not end the jokes',run(`fresh();S.mood={d:new Date().toDateString(),base:'kinda stressed about rent',m:'kinda stressed about rent',v:-1,lean:0};1`)&&/still joke around/.test(last()));run(`S.mood={d:new Date().toDateString(),base:'in a good mood',m:'in a good mood',v:2}`);
+for(const t of ['damn my feet hurt too lol','sorry i was asleep','did it on accident'])ok('not bad news: '+t,run(`fresh();him(${JSON.stringify(t)});reaction().mood`)==='neutral');
+ok('bad news still is',run(`fresh();him('my grandpa died');reaction().mood`)==='sensitive'&&run(`fresh();him('im in the hospital');reaction().mood`)==='urgent');
+ok('a roast never counts as him being off',!run(`fresh();for(const t of ['hey','what are you up to','thats boring','you smell like a wet dog rn'])him(t);wentFlat()`));
+ok('going flat out of nowhere does',run(`fresh();for(const t of ['hey','how was class','oh nice which movie','whatever'])him(t);wentFlat()`)&&!run(`fresh();him('hey');her('BAHAHA');him('lmao');her('bahaha ok');him('what');him('whatever');wentFlat()`));
 // Reality check only steps in when something is off
 for(const t of ['bahaha no way he did that','nothing im about to shower but now im on my phone'])ok('left alone: '+t,!run(`soundsOff(${JSON.stringify(t)})`));
 for(const t of ['this is me sneaking a reply between customers','i understand how you feel, your feelings are completely valid'])ok('checked: '+t,run(`soundsOff(${JSON.stringify(t)})`));
