@@ -2,6 +2,7 @@ const CACHE_VER='v4';
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
+if(e.request.method!=='GET')return;
 // Always fetch HTML from network, fall back to cache only if offline
 if(e.request.mode==='navigate'||e.request.url.endsWith('.html')||e.request.url.endsWith('/')){
 // Keep one offline copy per page. Every update used to leave another full copy on the phone.

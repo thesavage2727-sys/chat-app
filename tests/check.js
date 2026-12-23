@@ -119,7 +119,6 @@ ok('a stressed morning does not switch off her day',run(`fresh();S.mood={d:new D
 for(const [r,yes] of [['serious',true],['coping',true],['danger',true],['joking',false],['normal',false]])ok('worth dropping everything for: '+r,run(`fresh();him('idk man');S.read={room:'${r}',means:'',thought:'',sure:9,t:S.history.at(-1).t,at:Date.now()};needsHer()`)===yes);
 ok('"wait hold on" only in ordinary chat',run(`fresh();him('hey');S.read={room:'normal',means:'',thought:'',sure:9,t:S.history.at(-1).t,at:Date.now()};canPause()`)&&!run(`S.read.room='joking';canPause()`)&&!run(`S.read.room='serious';canPause()`));
 ok('no half-written notes in the chat',run(`tidyCut('ok\\n[FEEL: amused | 6 | he keeps ro')`)==='ok\n[FEEL: amused | 6 | he keeps ro]'&&run(`tidyCut('ok wait [PHOTO: me in')`)==='ok wait'&&run(`tidyCut('ok [REACT: x]')`)==='ok [REACT: x]');
-ok('version.json matches the app',run('APP_VERSION')===JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8')).v);
 // "You read me wrong"
 run(`render=()=>{};toast=()=>{};function misread(took,meant,t='you should cut them off'){fresh();S.readFix=[];her('My feet hurt so bad');him(t);S.history.at(-1).read=took;S.read={room:took,means:'',thought:'',sure:7,t:S.history.at(-1).t,at:Date.now()};settleRoom();her('Why would you say that');fixRead(hisText(2),meant)}`);
 ok('a correction is remembered and taught',run(`misread('serious','joking');S.readFix.length===1&&S.read.room==='joking'`)&&/HE CORRECTED HER.*\n.*cut them off = joking, not serious/.test(run('readRules()')));

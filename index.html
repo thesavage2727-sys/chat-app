@@ -736,14 +736,14 @@ function tapbacks(bx,ov,b,m,i){
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
 const APP_VERSION='182';
 async function checkUpdate(){try{
-  // version.json is a few bytes. The whole page (about 200 KB) is only looked at every 6 hours, in case that file was forgotten.
-  var v='',tried=JSON.parse(localStorage.getItem('chat_tried')||'{}');
-  try{v=String((await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json()).v||'')}catch(e){}
-  if((!v||v===APP_VERSION)&&Date.now()-Number(localStorage.getItem('chat_fullcheck')||0)>6*3600000){var t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();localStorage.setItem('chat_fullcheck',String(Date.now()));v=(t.match(/const APP_VERSION='(\d+)'/)||[])[1]||v}
-  if(!v||v===APP_VERSION||tried.v===v&&Date.now()-tried.at<5*60000)return;// never reload in a loop while GitHub is still publishing
-  if(document.querySelector('#ratePhoto[open],#ratingShelf[open]')||['mergeTestImg','testImg','regularPreview'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth))return;
-  if(sending)return;
-  localStorage.setItem('chat_tried',JSON.stringify({v:v,at:Date.now()}));location.replace(location.pathname+'?v='+v)
+  // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
+  const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
+  if(tag?tag===seen.tag:Date.now()-(seen.at||0)<6*3600000)return;
+  const page=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text(),v=(page.match(/const APP_VERSION='(\d+)'/)||[])[1];if(!v)return;
+  if(v===APP_VERSION){localStorage.setItem('chat_seen',JSON.stringify({tag,at:Date.now()}));return}
+  if(seen.tried===v&&Date.now()-seen.triedAt<5*60000)return;// never reload in a loop while GitHub is still publishing
+  if(sending||document.querySelector('#ratePhoto[open],#ratingShelf[open]')||['mergeTestImg','testImg','regularPreview'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth))return;
+  localStorage.setItem('chat_seen',JSON.stringify({...seen,tried:v,triedAt:Date.now()}));location.replace(location.pathname+'?v='+v)
 }catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -1328,7 +1328,7 @@ function fixRead(u,meant){
   }
   // If that is still the last thing he said, she answers it again.
   const now=scheduleAt(),after=S.history.slice(i+1),again=lastText('user')===u&&!sending&&!netHold&&S.apiKey&&now.mode!=='sleep'&&!now.driving&&!(S.offlineUntil>Date.now())&&Date.now()-u.t<12*3600000&&after.some(m=>m.role==='assistant'&&!m.note);
-  if(lastText('user')===u)S.read={room:meant,means:'',clue:'he told her himself',thought:'',sure:10,t:u.t,at:Date.now()};
+  if(lastText('user')===u)S.read={room:meant,means:'',clue:'he told her himself',thought:'',sure:10,took,t:u.t,at:Date.now()};
   if(again){
     const old=after.filter(m=>m.role==='assistant'&&!m.note);
     S.redo={t:u.t,meant,old:old.map(plainText).filter(Boolean).join(' / ').slice(0,300)};
@@ -3494,7 +3494,7 @@ function room(list=S.history,read=theRead()){
   const mode=recent.some(x=>readHim(x.content).danger)?'danger':c.flirtyLimit?'limit':read?read.room:'';
   const tender=grave||danger||recent.some(x=>readHim(x.content).serious)||/^(serious|coping|venting|upset|danger)$/.test(mode);
   const limited=held||c.flirtyLimit||(read?/^(limit|upset)$/.test(read.room):c.boundary||c.hostile);
-  const pause=limited||!!(b.strict&&now-b.strict.at<b.strict.ms)||c.boundary||c.hostile;// stricter, for the adult side
+  const pause=limited||!!(b.strict&&now-b.strict.at<b.strict.ms)||c.boundary||c.hostile||/^(limit|upset|serious|coping|venting|danger)$/.test(read?.took||'');// stricter, for the adult side. Marking a text as a joke never opens it for that text.
   const busy=!!busyNow(),tired=/tired|exhausted|sleepy/.test(S.mood?.m||'')||bodyState().energy==='exhausted';
   const low=/stressed|slightly down/.test(S.mood?.m||''),stress=feelingBad()||busy||low;
   const open=!pause&&!tender&&!stress&&!tired&&list.at(-1)?.role==='user';
