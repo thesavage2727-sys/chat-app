@@ -162,6 +162,13 @@ run(`delete S.xfeed;delete S.feed;delete S.cityMap;delete S.workLog`);
 // Instagram posts with one or more pictures
 ok('old posts still have their one picture',run(`JSON.stringify([igKeys({k:'a'}),igShows({k:'a',scene:'her desk'})])`)==='[["a"],"her desk"]');
 ok('a post with more says so',run(`JSON.stringify([igKeys({k:'a',ks:['a','b']}),igShows({k:'a',ks:['a','b'],scene:'sushi',more:['a selfie']})])`)==='[["a","b"],"2 photos: sushi; a selfie"]');
+// His likes reach her like a notification
+run(`var ready=igReady,free=true;igReady=()=>free;function like(ageDays=0,min=2){fresh();him('hey');her('Hey');S.ig={posts:[{ok:1,k:'a',caption:'monday things',scene:'her desk',t:Date.now()-ageDays*864e5-1000,likes:90,liked:true,likedAt:Date.now()-min*60000}],stories:[],hl:[],dms:[]};seeLikes()}`);
+ok('she sees a like once she is free, not while she is busy',run(`like();!!S.ig.likeNews&&S.emo.f==='happy'`)&&!run(`free=false;like();!!S.ig.likeNews`)&&!run(`free=true;like(0,0);!!S.ig.likeNews`));
+ok('it goes along with two easy texts, then she drops it',run(`like();(()=>{const out=[];for(let i=0;i<3;i++){S.history.push({role:'user',content:'lol',t:Date.now()-5000+i*1000});out.push(!!likeNote())}return out.join()})()`)==='true,true,false');
+ok('never during something serious, and it does not fix being upset',!run(`like();him('my grandpa died');likeNote()`)&&run(`fresh();recordFeeling({f:'hurt',n:7,why:'x',cause:'him',at:Date.now()});const e=S.emo;S.ig.posts[0].likeSeen=0;delete S.ig.likeNews;seeLikes();S.emo===e`));
+ok('a like never makes them closer',run(`like();S.close===50&&S.bond.trust===50&&S.bond.comfort===50`));ok('old post: he was scrolling through her page',/your old post/.test(run(`like(20);likeNote()`)));
+run(`igReady=ready;delete S.ig`);
 // Reality check only steps in when something is off
 for(const t of ['bahaha no way he did that','nothing im about to shower but now im on my phone'])ok('left alone: '+t,!run(`soundsOff(${JSON.stringify(t)})`));
 for(const t of ['this is me sneaking a reply between customers','i understand how you feel, your feelings are completely valid'])ok('checked: '+t,run(`soundsOff(${JSON.stringify(t)})`));
