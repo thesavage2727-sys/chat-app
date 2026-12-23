@@ -129,6 +129,23 @@ ok('the flirting side stays paused after a correction',run(`misread('limit','jok
 ok('plain words about hurting himself stay real',run(`misread('danger','joking','ive been hurting myself');room().mode`)==='danger');
 // Same reading for DMs and for texts she sends first
 ok('a DM goes by its own conversation',run(`fresh();him('my grandpa died');const m=[{role:'user',content:'you look like a wet dog',t:Date.now()}];const read={room:'joking',means:'',sure:9};dialogueNote(false,{r:room(m,read),read})`).includes('You two are joking around'));
+// SHE DOES NOT KEEP FALLING BACK ON THE SAME LINE when he is sweet
+run(`function chatNow(l){const n=Date.now();S.read=null;S.ig={posts:[],stories:[],hl:[],dms:[{id:'a',me:true,text:'I mean it’s true look at you!!',t:n-15*36e5},{id:'b',me:false,text:'ok now im just gonna be weird about it all night',t:n-15*36e5+6e4}]};
+  S.history=[['user','You’re welcome Miranda❤️',14],['assistant',"ok now you're just being nice on purpose",13]].concat(l).map(([role,content,m])=>({role,content,t:n-m*6e4}))}
+  var igWas=S.ig,spoil=['user','It really is😅 I WANT to spoil someone',0]`);
+const lean=(his,hers)=>run(`chatNow([['user',${JSON.stringify(his)},0]]);leanedOn(${JSON.stringify(hers)})`);
+ok('"weird about it" again: spotted, also said another way',lean('I WANT to spoil someone',"you're gonna make me weird about it again").length>0&&lean('you’re so cute','stoppp im gonna act so weird now').length>0);
+ok('"on purpose" again: spotted',lean('you’re the best',"ok now you're doing it on purpose 😭").includes('on purpose'),lean('you’re the best',"ok now you're doing it on purpose 😭"));
+ok('new ways to take it are fine',['i can feel you smirking from here','ok thats really sweet thank you 🥹','mhm sure','wait really','anyway did you eat'].every(x=>!lean('you’re so cute',x).length));
+ok('where she is, what she does and everyday talk are never "a line"',['probably laying on the couch watching demon slayer','i have work at 2 tho','another taquito ngl','some lady at heb had the weirdest order'].every(x=>!lean('wyd later',x).length));
+ok('his own word she can play with',!lean('What if I want you weird about it 😈','be careful what you wish for bc im gonna be weird about it').some(x=>/weird/.test(x)));
+ok('a worn line that is its own text just gets left out',run(`chatNow([spoil]);var twoTexts="careful saying stuff like that 😭\\nyou're gonna make me weird about it again";withoutLines(twoTexts,leanedOn(twoTexts))`)==='careful saying stuff like that 😭'&&run(`withoutLines("you're gonna make me weird about it again",leanedOn(twoTexts))`)==='');
+ok('she sees how she took it the last times, and what to give a rest',/HE IS BEING SWEET\. The last times he was, you said: "ok now you're just being nice on purpose" and "ok now im just gonna be weird about it all night"\. Take it a different way/.test(run(`chatNow([spoil]);dialogueNote()`))&&/give it a rest: "gonna be weird about it"/.test(run('dialogueNote()')),run('dialogueNote().slice(-420)'));
+ok('nothing about it when it is serious',!/BEING SWEET/.test(run(`chatNow([['user','my grandma is in the hospital. you make me happy tho',0]]);dialogueNote()`)));
+ok('an ordinary text is not "sweet"',['wyd later','the taquito looks good','i like that song','you coming or what','pretty sure its closed'].every(x=>!run(`isSweet({content:${JSON.stringify(x)}})`))&&['you look good','I like talking to you','miss you','ur so funny','let me spoil you','you deserve it 🥰'].every(x=>run(`isSweet({content:${JSON.stringify(x)}})`)));
+ok('her notes about herself do not hand her the line back',run(`chatNow([]);rested("I am shy about how much I like him. I get so weird about it when he is nice. I love rainy days.")`).replace(/\s+/g,' ')==='I am shy about how much I like him. I love rainy days.',run(`rested("I am shy about how much I like him. I get so weird about it when he is nice. I love rainy days.")`));
+ok('she has more than one way to take it',/It comes out different every time/.test(run('HEART'))&&/a different way each time/.test(run('VOICE2')));
+run('S.ig=igWas;S.history=[]');
 for(const [r,rx] of [['serious',/start there/],['danger',/only to check on him/],['joking',/joking around\. That is over by now/]])ok('texting first after: '+r,rx.test(run(`fresh();him('ok');her('ok');S.read={room:'${r}',means:'x',thought:'',sure:9,t:S.history[0].t,at:Date.now()};dialogueNote(true)`)));
 // One background, birthdays
 run(`S.core={family:'Dad Mark, mechanic. Sister Kate',job:'waitress',car:'2009 Corolla',pets:'none',favorites:{food:'tacos'},dreams:'novelist'};S.facts={him:[],her:[],dates:[{label:'her birthday',month:6,day:5}]};S.inner={guilts:['she ghosted a friend from high school and never apologized','x'],dreams:[]};S.charName='Test';oneLife()`);
@@ -187,6 +204,12 @@ ok('driving: once she has parked',run(`second('drive',{driving:true})`)>=900);ok
 for(const t of ['bahaha no way he did that','nothing im about to shower but now im on my phone'])ok('left alone: '+t,!run(`soundsOff(${JSON.stringify(t)})`));
 for(const t of ['this is me sneaking a reply between customers','i understand how you feel, your feelings are completely valid'])ok('checked: '+t,run(`soundsOff(${JSON.stringify(t)})`));
 (async()=>{
+  // The same line again: left out for free when she says something else too, otherwise one small call to say it another way
+  run(`var igWas2=S.ig,keyWas=S.apiKey,fetchWas0=globalThis.fetch,sentFix=[];S.apiKey='x';globalThis.fetch=async(u,o)=>{sentFix.push(JSON.parse(o.body).messages[0].content);return {ok:true,json:async()=>({choices:[{message:{content:'mhm i see you 😭'},finish_reason:'stop'}]})}};chatNow([spoil])`);
+  ok('left out without an extra AI call',await run(`realityCheck(twoTexts,'x')`)==='careful saying stuff like that 😭'&&run('sentFix.length')===0,run('sentFix.length'));
+  ok('a single text gets said another way',await run(`realityCheck("stoppp ur gonna make me weird about it 😭",'x')`)==='mhm i see you 😭'&&/6\. Does she say "[^"]*weird/.test(run('sentFix[0]||""')),run('(sentFix[0]||"").slice(-900)'));
+  ok('a new line goes out untouched',await run(`realityCheck("i can feel you smirking from here you know",'x')`)==='i can feel you smirking from here you know'&&run('sentFix.length')===1);
+  run(`S.apiKey=keyWas;globalThis.fetch=fetchWas0;S.ig=igWas2;S.history=[]`);
   // 4 and 6 run a whole reply
   run(`realityCheck=async d=>d;sleep=async()=>{};resolveMedia=async r=>r;render=()=>{};feedTick=()=>{};var learned=0;extractFacts=()=>{learned++};var rnd=Math.random;Math.random=()=>0.99`);
   for(const start of [0,1]){run(`fresh();learned=0;S.msgCount=${start}`);for(let i=0;i<60;i++){run(`him('hey there ${i}')`);await run(`deliver('sup')`)}ok('she keeps learning, count starting at '+start,run('learned')>=11,run('learned'))}
