@@ -3470,7 +3470,7 @@ function parseFeel(text){
   const [why,cause]=m[3].split('|').map(x=>x.trim());
   return {f:m[1].trim().slice(0,30),n:Math.max(0,Math.min(10,+m[2])),why:(why||'').slice(0,120),cause:(cause||'').slice(0,40),at:Date.now()};
 }
-function woken(){if(stillUp())return false;if(S.wokenAt&&Date.now()-S.wokenAt<40*60000)return 1;var h=new Date().getHours();if(!(h>=1&&h<7))return false;var H=S.history,c=0,first=0,last=0,lastA=0;for(var i=H.length-1;i>=0;i--){var m=H[i];if(m.note||m.call)continue;if(m.role!=='user'){lastA=m.t||0;break}c++;if(!last)last=m.t||0;first=m.t||0}if(lastA&&Date.now()-lastA<30*60000)return 2;return c>=3&&last&&Date.now()-last<30*60000&&last-first<30*60000?1:false}// Recent feelings soften with elapsed time. A meaningful event can outlast the mood.
+function woken(){if(stillUp())return false;if(S.wokenAt&&Date.now()-S.wokenAt<40*60000)return 1;var h=new Date().getHours();if(h>=7)return false;var H=S.history,c=0,first=0,last=0,lastA=0;for(var i=H.length-1;i>=0;i--){var m=H[i];if(m.note||m.call)continue;if(m.role!=='user'){lastA=m.t||0;break}c++;if(!last)last=m.t||0;first=m.t||0}if(lastA&&Date.now()-lastA<30*60000)return 2;return c>=3&&last&&Date.now()-last<30*60000&&last-first<30*60000?1:false}// Recent feelings soften with elapsed time. A meaningful event can outlast the mood.
 function feelingStrength(e=S.emo){
   if(!e||!Number.isFinite(e.at))return 0;
   const hours=Math.max(0,Date.now()-e.at)/3600000;
@@ -4665,7 +4665,7 @@ var _lastOriginalDraft=null;
 function quirkOK(){var q=S.quirk;return !q||!q.at||((S.msgCount||0)-(q.n||0)>=10&&Date.now()-q.at>=8*60000)||(S.msgCount||0)<(q.n||0)}
 function quirkUsed(what){S.quirk={at:Date.now(),n:S.msgCount||0,what:what}}
 // Wait out an interruption. Keeps the stuck-reply watchdog fed, and she comes back early (20-60s) if he texts again. Returns true when he pulled her back.
-async function holdFor(ms){var until=Date.now()+ms,pulled=false;while(Date.now()<until){await sleep(Math.min(4000,Math.max(250,until-Date.now())));sendingSince=Date.now();if(pendingReply&&!pulled){pulled=true;until=Math.min(until,Date.now()+20000+Math.random()*40000)}}return pulled}
+async function holdFor(ms){var until=Date.now()+ms,pulled=false;while(Date.now()<until){await sleep(Math.min(4000,Math.max(250,until-Date.now())));sendingSince=Date.now();if(pendingReply&&!pulled){pulled=true;until=Math.min(until,Date.now()+3000+Math.random()*7000)}}return pulled}
 // Phrases that sound like an AI. Cutting them out left broken sentences ("its giving grandma vibes" became "its"),
 // so each one is swapped for how she would say it. Only filler that a sentence does not need is removed.
 const AI_SWAPS=[
@@ -4718,13 +4718,20 @@ feedTick();// counted from the last time she learned, so it can never be stepped
 if((S.learnAt||0)>S.msgCount)S.learnAt=0;
 if(S.msgCount>=6&&S.msgCount-(S.learnAt||0)>=10){S.learnAt=S.msgCount;extractFacts()}}
 var pendingReply=false,noPicThisTurn=false;
+// HE TEXTS AGAIN while she has not answered yet: that gets her attention, and she answers as soon as she can pick up her phone.
+// Only sleep, driving or a dead phone keep her from it. Then she answers once that is over. Three texts in a row wake her up.
+function pullHer(){
+  const a=scheduleAt(),now=Date.now();
+  if(a.mode==='sleep')return;
+  const wait=S.offlineUntil>now?S.offlineUntil-now+15000:a.driving?a.minutes*60000+20000:(busyNow()?8+Math.random()*20:2+Math.random()*5)*1000;
+  S.lateDue=a.driving?now+wait:Math.min(S.lateDue,now+wait);save();setTimeout(checkLate,S.lateDue-now+300);
+}
 async function snd(ot,already){if(!already){var text=ot||mi.value.trim();if(!text)return;pushMsg('user',text);bumpCloseness(text);if(replyQuote){S.history[S.history.length-1].quote=replyQuote;clearReply()}if(!ot){mi.value='';mi.style.height='auto';sb.disabled=true}}save();render();setSeen('Delivered');scr();if(sending){pendingReply=true;return}const loud=readHim(lastText('user')?.content);if((loud.danger||loud.grave)&&(S.lateDue||S.offlineUntil>Date.now()||scheduleAt().mode==='sleep'))reachHer();
 else if(S.offlineUntil>Date.now()||scheduleAt().mode==='sleep')readRoom().then(r=>{if(r?.room==='danger'&&!sending){reachHer();replyCycle(true)}});
-if(S.lateDue){var hS=new Date().getHours();if(hS>=1&&hS<7){if(woken()&&S.lateDue-Date.now()>20000){S.lateDue=Date.now()+(5+Math.random()*10)*1000;save();setTimeout(checkLate,S.lateDue-Date.now()+300)}return}readLater();// double text pulls her back faster — she sees the notification
-var timeLeft=S.lateDue-Date.now();if(timeLeft>3*60000){S.lateDue=Date.now()+Math.min(timeLeft,30000+Math.random()*60000);save();setTimeout(checkLate,S.lateDue-Date.now()+500)}else if(timeLeft>0){setTimeout(checkLate,timeLeft+500)}return}var hrNow=new Date().getHours();if(S.offlineUntil&&Date.now()<S.offlineUntil&&!(heat()&&!emoNeg())){S.lateDue=Math.min(S.offlineUntil+(1+Math.random()*4)*60000,Date.now()+(2+Math.random()*3)*60000);save();setTimeout(checkLate,S.lateDue-Date.now()+500);return}if(scheduleAt().mode==='sleep'){var wake=new Date();var upLate=new Date(lastText('assistant')?.t||0),upHr=Date.now()-upLate<8*3600000?upLate.getHours():23;const ln=lateNight();if(ln)upHr=Math.max(upHr>=22?0:upHr,Math.floor(ln.until));var wakeHr=upHr>=2&&upHr<7?9:upHr<2?8:7;wake.setHours(wakeHr,Math.floor(Math.random()*50),0,0);S.lateDue=wake.getTime();save();setTimeout(checkLate,15000);return}const hold=makesHimWait();if(hold){
+if(S.lateDue){readLater();pullHer();return}var hrNow=new Date().getHours();if(S.offlineUntil&&Date.now()<S.offlineUntil&&!(heat()&&!emoNeg())){S.lateDue=Math.min(S.offlineUntil+(1+Math.random()*4)*60000,Date.now()+(2+Math.random()*3)*60000);save();setTimeout(checkLate,S.lateDue-Date.now()+500);return}if(scheduleAt().mode==='sleep'){var wake=new Date();var upLate=new Date(lastText('assistant')?.t||0),upHr=Date.now()-upLate<8*3600000?upLate.getHours():23;const ln=lateNight();if(ln)upHr=Math.max(upHr>=22?0:upHr,Math.floor(ln.until));var wakeHr=upHr>=2&&upHr<7?9:upHr<2?8:7;wake.setHours(wakeHr,Math.floor(Math.random()*50),0,0);S.lateDue=wake.getTime();save();setTimeout(checkLate,15000);return}const hold=makesHimWait();if(hold){
 // she looks at what he said before leaving him on seen, and does not if it matters
 await Promise.race([readRoom(),sleep(4000)]);if(sending||S.lateDue)return;if(needsHer()){await replyCycle();return}
-hold();if(!emoNeg())quirkUsed('slow to reply');await sleep(1500+Math.random()*3000);setSeen('Seen');S.lateDue=Date.now()+(emoNeg()?3+Math.random()*2:1.5+Math.random()*3.5)*60000;save();setTimeout(checkLate,S.lateDue-Date.now()+500);return}await replyCycle()}
+hold();if(!emoNeg())quirkUsed('slow to reply');await sleep(1500+Math.random()*3000);if(sending||lastTurn()?.role!=='user')return;setSeen('Seen');S.lateDue=Date.now()+(emoNeg()?3+Math.random()*2:1.5+Math.random()*3.5)*60000;save();setTimeout(checkLate,S.lateDue-Date.now()+500);return}await replyCycle()}
 var checking=false;async function checkLate(){if(checking||sending)return;checking=true;try{if(srv()&&S.pushToken){try{await pullPending()}catch(e){}}}finally{checking=false}if(sending)return;if(S.offlineUntil&&Date.now()>S.offlineUntil)S.offlineUntil=0;if(S.lateDue&&scheduleAt().driving)return;if(S.lateDue&&woken()&&S.lateDue-Date.now()>40000){S.lateDue=Date.now()+(8+Math.random()*17)*1000;save();setTimeout(checkLate,S.lateDue-Date.now()+300)}if(!S.lateDue&&!sending){var lm=lastTurn();if(lm&&lm.role==='user'&&lm.t&&Date.now()-lm.t>60000&&Date.now()-lm.t<12*3600000){var hr=new Date().getHours();if(scheduleAt().mode==='sleep'){var wk=new Date();wk.setHours(7,Math.floor(Math.random()*40),0,0);S.lateDue=wk.getTime();save();return}await replyCycle(true);return}}if(!S.lateDue||Date.now()<S.lateDue||sending)return;if(scheduleAt().mode==='sleep'){S.lateDue=+new Date().setHours(7,0,0,0);save();return}var lastM=lastTurn();S.lateDue=0;save();if(lastM&&lastM.role==='user'){await replyCycle(true)}}
 var sendingSince=0;// When the connection is too weak to reach her, the reply waits quietly and is sent once the signal is back,
 // with one grey line in the chat in place of a stack of red errors.

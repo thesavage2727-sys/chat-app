@@ -179,6 +179,10 @@ ok('leaves him on seen only mid-something, once',run(`fresh();S.waitedFor='';S.h
 ok('a sweet text lands',run(`S.charPrompt='you get flustered and change the subject because you are not used to it.';delete S.sweetLine;sweetLine();S.charPrompt`)==='you get flustered, joke it off once, then let it land. You are just not used to it.');
 run(`Math.random=keepRandom;bodyState=()=>({energy:'normal',swings:[]});S.charPrompt='';S.mood={d:new Date().toDateString(),base:'in a good mood',m:'in a good mood',v:2};S.budget=null`);
 ok('photo backup is there',/function photoFile/.test(html)&&/id="phSave"/.test(html)&&/id="phFile"/.test(html));
+// A second text from him gets her attention, unless she really cannot look
+run(`var stub2=scheduleAt;function second(mode,extra={}){fresh();scheduleAt=()=>({mode,driving:false,what:'x',place:'home',minutes:15,next:'',...extra});S.lateDue=Date.now()+(mode==='sleep'?6*36e5:4*60000);S.offlineUntil=extra.dead?Date.now()+3*60000:0;pullHer();const w=(S.lateDue-Date.now())/1000;scheduleAt=stub2;S.lateDue=0;S.offlineUntil=0;return w}`);
+ok('two texts: seconds when she is free',run(`second('free')`)<=8);ok('two texts: under half a minute at work',run(`second('work')`)<=30);
+ok('driving: once she has parked',run(`second('drive',{driving:true})`)>=900);ok('asleep: two texts do not wake her',run(`second('sleep')`)>3600);ok('dead phone: once it is back on',run(`second('free',{dead:true})`)>=180);
 // Reality check only steps in when something is off
 for(const t of ['bahaha no way he did that','nothing im about to shower but now im on my phone'])ok('left alone: '+t,!run(`soundsOff(${JSON.stringify(t)})`));
 for(const t of ['this is me sneaking a reply between customers','i understand how you feel, your feelings are completely valid'])ok('checked: '+t,run(`soundsOff(${JSON.stringify(t)})`));
