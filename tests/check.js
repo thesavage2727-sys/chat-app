@@ -39,6 +39,20 @@ ok('she gets out of space mode after ordinary texts',run(`fresh();him('stop');fo
 ok('but she does not flirt first afterwards',run(`S.bond.hold===true&&!room().hint`));
 ok('an old stuck pause clears itself',run(`fresh();S.bond.pause=true;him('hey whats up');!room().pause`));
 ok('intimate moments still end on "slow down"',run(`fresh();him('kiss me');her('i want you');him('slow down');!sharedMoment().active&&!isSpicyContext()`));
+// What she is told in each case. The code gives a heads up, she reads the text and decides.
+const told=(t,before='')=>run(`fresh();${before};him(${JSON.stringify(t)});dialogueNote()`);
+ok('grandpa: be there first, room for his dark joke',/be there first/.test(told('My grandpa died😭'))&&/him coping/.test(told('my grandpa died lmao he still owed me 20 bucks')));
+ok('a loss stays with her past three texts',/be there first/.test(told('yeah idk','him("my grandpa died");him("yeah");him("it was last night");him("ok")')));
+ok('a game death is not a loss',mode('my character died 😭')==='normal');
+for(const t of ['im gonna kill myself lol','i want to die'])ok('never a joke: '+t,/988/.test(told(t))&&!/dark joke/.test(told(t)));
+ok('danger wins over an earlier limit',/988/.test(told('i want to die','him("stop")')));
+ok('limit: about that one thing',/that one thing/.test(told('stop flirting with me')));ok('limit later: be yourself',/Otherwise be yourself/.test(told('what u doing','him("stop flirting with me")')));
+ok('rough day can still be funny',/joke with him/.test(told('today was a rough day')));
+ok('slang gets no warning',!/heavy|rough time|limit/.test(told('thats sick bro').split('instructions. ').pop()));
+// Same words, different conversation.
+const bit=`him('bahaha');her('BAHAHA stop');him('lmao ur dumb')`,calm=`him('hey');her('Hey whats up');him('not much')`;
+ok('mid-bit it is a joke',mode('im so stressed',bit)==='normal');ok('in a calm chat it is serious',mode('im so stressed',calm)==='serious');
+ok('real news is still caught mid-bit',mode('my mom is in the hospital',bit)==='serious');
 // 3. Closeness from the whole conversation
 ok('good talk raises closeness slowly',run(`fresh();growCloser(1);S.close>50&&S.close<51`));
 ok('never more than 3 a day',run(`fresh();for(let i=0;i<50;i++)growCloser(3);Math.round(S.close*10)/10===53`),run('S.close'));
