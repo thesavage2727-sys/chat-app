@@ -159,6 +159,9 @@ ok('all of it when he asks',many(reads('anything new, im bored'))===12&&/Other p
 ok('a little now and then, so she still brings things up',many(reads('youre so weird',0))===3&&many(reads('my grandpa died',0))===0);
 ok('whole story only for who they talk about',/Mariana[^\n]*Right now you two are/.test(reads('hows mari'))&&!/Tyler[^\n]*Right now you two are/.test(reads('hows mari')));
 run(`delete S.xfeed;delete S.feed;delete S.cityMap;delete S.workLog`);
+// Instagram posts with one or more pictures
+ok('old posts still have their one picture',run(`JSON.stringify([igKeys({k:'a'}),igShows({k:'a',scene:'her desk'})])`)==='[["a"],"her desk"]');
+ok('a post with more says so',run(`JSON.stringify([igKeys({k:'a',ks:['a','b']}),igShows({k:'a',ks:['a','b'],scene:'sushi',more:['a selfie']})])`)==='[["a","b"],"2 photos: sushi; a selfie"]');
 // Reality check only steps in when something is off
 for(const t of ['bahaha no way he did that','nothing im about to shower but now im on my phone'])ok('left alone: '+t,!run(`soundsOff(${JSON.stringify(t)})`));
 for(const t of ['this is me sneaking a reply between customers','i understand how you feel, your feelings are completely valid'])ok('checked: '+t,run(`soundsOff(${JSON.stringify(t)})`));
