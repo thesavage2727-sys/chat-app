@@ -206,34 +206,48 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
   ok('only at times she was really free',run(`S.ig.late.every(x=>!/work|class|sleep|drive|prepare/.test(scheduleAt(new Date(x.t),false).mode))`));
   ok('limit 0 makes none',run(`away(80);S.ig.cap=0;1`)&&(await run('liveAway(N-80*36e5,+dayStart(new Date(N)))'),run('!S.ig.late?.length')));
   ok('she can bring it up, and not forever',run(`S.history.push({role:'user',content:'hey',t:Date.now()+1});!!awayNote()`)&&run(`S.away.at=Date.now()-72*36e5;awayNote()`)==='');
-  // Her day ends when she sleeps, and she knows how much time she has. From here on the clock is a pretend one.
+  // The date is the real date to her, and everything she has to do has a time. From here on the clock is a pretend one.
   run(`var RealDate=Date,NOW=0;Date=class extends RealDate{constructor(...a){a.length?super(...a):super(NOW)}static now(){return NOW}};scheduleAt=scheduleReal;bodyState=bodyReal;nextOccasion=nextReal;
     S.facts={him:[],her:[],dates:[]};S.nights={};S.weather=null;S.outings=[];S.locOverride=null;S.wokenAt=0;S.emo=null;S.goals=['x'];S.charPrompt='You are 21.';
-    function clockAt(t){NOW=+new RealDate(t);_her.k=0;_free={};_bsCache={v:null,at:0};S.read=null;S.todo=[];S.history=[];S.body={};S.doing=null}
-    function texting(a,b){for(let t=+new RealDate(a);t<=+new RealDate(b);t+=6e5)S.history.push({role:S.history.length%2?'assistant':'user',content:'hey',t})}
-    function allNight(){clockAt('2026-12-23T05:12');texting('2026-12-22T21:30','2026-12-23T05:10')}`);
-  const when=run,day=s=>`S.life={d:'${s}',v:2,items:['LIFEITEM']};`;
-  run(`allNight();${day('Tue Dec 22 2026')}S.dayTimeline={'2026-12-22':['2pm: TUESDAYLOG']};S.nightNotes={};S.mood=null;S.worldEvents=[]`);
-  ok('up all night: it is still the night before to her',/Wednesday, December 23, 5:12 AM/.test(when('timeNote()'))&&/still Tuesday night/.test(when('timeNote()'))&&/nothing in it is late/.test(when('timeNote()')),when('timeNote()'));
-  ok('what she did that day is still there after midnight',/WHAT YOU DID TUESDAY[^]*TUESDAYLOG/.test(run(`sysDynamic('')`)));
-  ok('no "today" or "tomorrow" in the middle of the night',!/\b(today|tomorrow|yesterday)\b/i.test(run('plateNote()+workNote(true)')),run('plateNote()+workNote(true)'));
-  ok('a list for a day that has not started stays hidden',run(`S.life={d:'Wed Dec 23 2026',items:['OLDLIST']};!/OLDLIST/.test(sysDynamic(''))`));
+    function clockAt(t,keep){NOW=+new RealDate(t);_free={};_bsCache={v:null,at:0};S.read=null;if(!keep)S.todo=[];S.history=[];S.body={};S.doing=null;S.mood={d:openDay().toDateString(),base:'in a good mood',m:'in a good mood',v:1,lean:0}}
+    function texting(a,b,step=10){for(let t=+new RealDate(a);t<=+new RealDate(b);t+=step*6e4)S.history.push({role:S.history.length%2?'assistant':'user',content:'hey',t})}
+    function todo(what,by,need,plan){return {id:'t'+(S.todoSeq=(S.todoSeq||0)+1),what,by:+new RealDate(by),need,plan:plan&&+new RealDate(plan),at:0}}`);
+  run(`clockAt('2026-12-23T05:12');texting('2026-12-22T21:30','2026-12-23T05:10');S.life={d:'Wed Dec 23 2026',v:2,items:['NEWLIST']};S.dayTimeline={'2026-12-22':['2pm: TUESDAYLOG']};S.nightNotes={};S.worldEvents=[]`);
+  ok('up all night: it is Wednesday to her, and it has barely started',/^Wednesday, December 23, 5:12 AM\. It is early morning and you have not slept yet\. Wednesday has barely started, with about 16 free hours/.test(run('timeNote()')),run('timeNote()'));
+  ok('never "still Tuesday"',!/still (Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day/.test(run(`sysDynamic('')`)));
+  ok('what she did the evening before is still there, as yesterday',/WHAT YOU DID YESTERDAY[^]*TUESDAYLOG/.test(run(`sysDynamic('')`)));
+  ok('her shifts go by the real date',/You are off work today\..*Yesterday you worked 8am to 2pm/.test(run('workNote(true)')),run('workNote(true)'));
+  ok('nothing on her list: she knows she is not behind',/nothing on it right now\.\nYou are not behind on anything/.test(run('plateNote()')),run('plateNote()'));
+  ok('a list from the old rule stays hidden',run(`S.life={d:'Wed Dec 23 2026',items:['OLDLIST']};!/OLDLIST/.test(sysDynamic(''))`));
   ok('5 AM without sleep: she is exhausted',run('bodyState().energy')==='exhausted',run('bodyState().energy'));
   ok('the draft check gets it in the third person',!/\byou\b/i.test(run('truthSheet().time')),run('truthSheet().time'));
-  ok('woken up after real sleep: the new day, but nothing happened in it',run(`clockAt('2026-12-23T05:12');texting('2026-12-22T21:30','2026-12-22T23:30');sleptTonight()>4&&lifeDate(herDay())==='2026-12-23'&&/has not really started/.test(timeNote())`));
-  const due=(t,f)=>run(`clockAt('${t}');${day('Tue Dec 22 2026')}S.worldDay='2026-12-22';${f}`);
-  ok('no new notes at midnight or at 5 AM, only once she is up',!due('2026-12-23T00:10','lifeDue()')&&!due('2026-12-23T05:00','lifeDue()')&&due('2026-12-23T07:05','lifeDue()'));
+  ok('woken up: she knows she slept a little',/you have slept about \d hours/.test(run(`clockAt('2026-12-23T05:12');texting('2026-12-22T21:30','2026-12-22T23:30');timeNote()`)),run('timeNote()'));
+  const due=(t,f)=>run(`clockAt('${t}');S.life={d:'Tue Dec 22 2026',v:2,items:['x']};S.worldDay='2026-12-22';${f}`);
+  ok('one list for every date',due('2026-12-23T00:10','lifeDue()')&&!due('2026-12-22T23:50','lifeDue()'));
   ok('nothing "happened today" before the afternoon',due('2026-12-23T00:10','worldDay()')===''&&due('2026-12-23T09:00','worldDay()')===''&&due('2026-12-23T16:05','worldDay()')==='2026-12-23');
-  ok('her mood does not change at midnight',run(`clockAt('2026-12-22T23:50');S.mood=null;var mood0=todayMood();clockAt('2026-12-23T00:10');mood0===todayMood()`));
-  ok('she is only in Ballinger after she slept',run(`clockAt('2026-12-24T01:00');!calendarInfo().home&&scheduleAt().place==='home'&&/It turned Christmas Eve/.test(timeNote())`)&&run(`clockAt('2026-12-24T09:00');calendarInfo().home`)&&run(`clockAt('2026-12-27T01:00');calendarInfo().home&&/Ballinger/.test(scheduleAt().place)`));
+  ok('her mood does not change at midnight',run(`clockAt('2026-12-22T23:50');S.mood=null;var mood0=todayMood();NOW=+new RealDate('2026-12-23T00:10');_bsCache={v:null,at:0};mood0===todayMood()`));
+  ok('it is Christmas Eve at midnight, but she drives home after she slept',run(`clockAt('2026-12-24T01:00');calendarInfo().holiday==='Christmas Eve'&&!calendarInfo().home&&scheduleAt().place==='home'&&/drive home to Ballinger today/.test(tripNote())`)&&run(`clockAt('2026-12-24T09:00');calendarInfo().home`)&&run(`clockAt('2026-12-27T01:00');calendarInfo().home&&/Ballinger/.test(scheduleAt().place)&&/drive back to San Angelo today/.test(tripNote())`));
   ok('she knows about the trip before it',/drive home to Ballinger tomorrow .* through Saturday/.test(run(`clockAt('2026-12-23T12:00');tripNote()`)),run('tripNote()'));
-  ok('the day before is not last minute, that evening is',/tomorrow \(about \d+ free hours before that, no rush\)/.test(run(`clockAt('2026-12-23T10:00');nextOccasion()`))&&/so it is close/.test(run(`clockAt('2026-12-23T21:00');nextOccasion()`)),run('nextOccasion()'));
   ok('times are read right',run(`clockAt('2026-12-23T10:00');[readBy('Thursday 9 AM')-+new RealDate('2026-12-24T09:00'),readBy('tomorrow night')-+new RealDate('2026-12-24T21:00'),readBy('Friday')-+new RealDate('2026-12-25T21:00'),readBy('whenever'),readBy('Wednesday 9 AM')].join()`)==='0,0,0,0,0');
-  ok('her notes can add things to do, each with a time',run(`clockAt('2026-12-23T07:30');S.life=null;recordLife('one\\ntwo\\n[TODO: wrap the presents|Thursday 9 AM]\\n[TODO: wrap presents|Friday]\\n[TODO: no time]','Wed Dec 23 2026',[]);S.life.items.length+' '+S.todo.length`)==='2 1',run('JSON.stringify([S.life,S.todo])'));
-  const lean=t=>run(`clockAt('${t}');S.todo=[{id:'t1',what:'wash the work shirt',by:+new RealDate('2027-02-13T09:00'),at:0}];S.rhythm=null;S.mood={d:openDay().toDateString(),base:'in a good mood',v:1,lean:0};freeTimeChoice(bodyState(),calendarInfo()).lean`);
-  ok('she puts it off, then gets it done when it is close',!/get this done/.test(lean('2027-02-11T18:00'))&&run(`clockAt('2027-02-12T21:30');S.todo=[{id:'t1',what:'x y',by:+new RealDate('2027-02-13T07:30'),at:0}];S.rhythm=null;freeTimeChoice(bodyState(),calendarInfo()).lean`)==='get this done: x y');
-  ok('she always pulls it off in time',run(`clockAt('2026-12-23T12:00');S.todo=[{id:'t1',what:'gas',by:NOW-6e4,at:0}];/ALREADY DONE: gas \\(today, right before it was due\\)/.test(plateNote())`));
+  ok('her notes can add things to do, and the system gives each a time',run(`clockAt('2026-12-23T07:30');S.life=null;recordLife('one\\ntwo\\n[TODO: wrap the presents|Thursday 9 AM|45]\\n[TODO: wrap presents|Friday]\\n[TODO: no time]','Wed Dec 23 2026',[]);[S.life.items.length,S.todo.length,S.todo[0].need,new RealDate(S.todo[0].plan).toString().slice(0,21)].join()`)==='2,1,45,Wed Dec 23 2026 14:00',run('JSON.stringify([S.life,S.todo])'));
+  ok('a time never lands on work, sleep or something else on her list',run(`clockAt('2027-02-08T08:00');for(const [w,b] of [['alpha task','Tuesday 9 PM'],['bravo chore','Tuesday 9 PM'],['delta errand','Wednesday 9 PM'],['gamma paper','Thursday 9 AM']])addTodo(w,b,60);S.todo.length===4&&S.todo.every(x=>x.plan+x.need*6e4<=x.by&&[0,.5].every(h=>scheduleAt(new Date(x.plan+h*36e5),false).mode==='free')&&S.todo.every(y=>y===x||y.plan>=x.plan+x.need*6e4||x.plan>=y.plan+y.need*6e4))`),run('JSON.stringify(S.todo.map(x=>[x.what,new RealDate(x.plan).toString().slice(0,21)]))'));
+  ok('two things never share a name tag or a time',run(`clockAt('2026-12-23T06:45');S.todoSeq=0;S.todo=[{id:'t1',what:'wrap the presents',by:+new RealDate('2026-12-24T09:00'),at:0}];todoTick();addTodo('buy wrapping paper','Wednesday 5 PM',25);S.todo.length===2&&S.todo[0].id!==S.todo[1].id&&S.todo[0].plan!==S.todo[1].plan`),run('JSON.stringify(S.todo)'));
+  const stand=(t,by,need,plan)=>run(`clockAt('${t}');standing(todo('x','${by}',${need},'${plan}'))`);
+  ok('before its time: not time yet',stand('2026-12-23T05:12','2026-12-24T09:00',45,'2026-12-23T14:00')==='early');
+  ok('its time came just now',stand('2026-12-23T14:10','2026-12-24T09:00',45,'2026-12-23T14:00')==='now');
+  ok('free since then and not done: being lazy',stand('2026-12-23T17:00','2026-12-24T09:00',45,'2026-12-23T14:00')==='lazy');
+  ok('at work since then: not on her',stand('2026-12-22T13:00','2026-12-22T21:00',30,'2026-12-22T09:00')==='busy');
+  ok('its time is up: behind',stand('2026-12-23T17:00','2026-12-23T16:00',45,'2026-12-23T14:00')==='behind');
+  ok('not enough free time left: behind',stand('2026-12-22T07:30','2026-12-22T13:00',60,'2026-12-22T14:00')==='behind');
+  ok('she had room for it: done at the last minute',/Done: gas \(today, at the last minute\)/.test(run(`clockAt('2026-12-23T16:10');S.todo=[todo('gas','2026-12-23T16:00',20,'2026-12-23T11:00')];plateNote()`)),run('plateNote()'));
+  ok('glued to her phone until then: she really is behind',/You really are behind on this: gas\./.test(run(`clockAt('2026-12-23T16:10');texting('2026-12-23T14:00','2026-12-23T16:05',3);S.todo=[todo('gas','2026-12-23T16:00',20,'2026-12-23T11:00')];plateNote()`)),run('plateNote()'));
+  ok('a really bad day: she did not get to it',/You really are behind on this: gas\./.test(run(`clockAt('2026-12-23T16:10');S.mood.v=-3;S.todo=[todo('gas','2026-12-23T16:00',20,'2026-12-23T11:00')];plateNote()`)),run('plateNote()'));
+  run(`clockAt('2026-12-23T16:10');texting('2026-12-23T14:00','2026-12-23T16:05',3);S.todo=[todo('gas','2026-12-23T16:00',20,'2026-12-23T11:00')];plateNote()`);
+  ok('and she catches up later',/Done: gas \(today, late\)/.test(run(`NOW=+new RealDate('2026-12-23T19:30');_free={};_bsCache={v:null,at:0};plateNote()`)),run('plateNote()'));
   ok('she can say it is done herself',run(`clockAt('2026-12-23T12:00');S.todo=[{id:'t7',what:'gas',by:NOW+9e7,at:0}];commitPlans([['','DONE','t7']]);!todos().length`));
+  ok('a to-do from the version before gets a time too',run(`clockAt('2026-12-23T12:00');S.todo=[{id:'t1',what:'gas',by:NOW+9e7,at:0}];todoTick();S.todo[0].plan>NOW&&S.todo[0].need===30`));
+  const lean=t=>run(`clockAt('${t}',true);S.rhythm=null;freeTimeChoice(bodyState(),calendarInfo()).lean`);
+  ok('what she is behind on comes first, what can wait does not',(run(`S.todo=[todo('gas','2026-12-23T16:00',20,'2026-12-23T11:00')]`),lean('2026-12-23T18:00')==='get this done: gas')&&(run(`S.todo=[todo('gas','2026-12-26T16:00',20,'2026-12-26T11:00')]`),!/get this done/.test(lean('2026-12-23T18:00'))));
   const slept=(a,b,t)=>run(`clockAt('${t}');texting('${a}','${b}');JSON.stringify(sleepQuality())`);
   ok('texting past 5 AM: short sleep, not none',/"terrible"/.test(slept('2026-12-22T21:30','2026-12-23T05:20','2026-12-23T09:00'))&&run('sleepQuality().hours')>2);
   ok('no sleep at all is called that',/not slept at all/.test(slept('2026-12-22T21:30','2026-12-23T07:00','2026-12-23T07:05')));
