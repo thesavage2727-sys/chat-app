@@ -169,6 +169,15 @@ ok('it goes along with two easy texts, then she drops it',run(`like();(()=>{cons
 ok('never during something serious, and it does not fix being upset',!run(`like();him('my grandpa died');likeNote()`)&&run(`fresh();recordFeeling({f:'hurt',n:7,why:'x',cause:'him',at:Date.now()});const e=S.emo;S.ig.posts[0].likeSeen=0;delete S.ig.likeNews;seeLikes();S.emo===e`));
 ok('a like never makes them closer',run(`like();S.close===50&&S.bond.trust===50&&S.bond.comfort===50`));ok('old post: he was scrolling through her page',/your old post/.test(run(`like(20);likeNote()`)));
 run(`igReady=ready;delete S.ig`);
+// Her choices follow from her day, never from dice
+run(`var keepRandom=Math.random,rolls=0;nextOccasion=()=>'';Math.random=()=>{rolls++;return .5};initNPCs();function dayLike(o={}){S.rhythm={social:o.social??65,at:Date.now()-3*36e5,homeRun:o.home||0,leans:[]};S.mood={d:new Date().toDateString(),base:'x',m:'x',v:o.mood||0,lean:0};S.outings=[];bodyState=()=>({energy:o.energy||'normal',swings:[]});S.npcs.forEach(p=>p.lastContact=todayKey());budgetTick();S.budget.balance=600;rolls=0}var keepBody=bodyState`);
+ok('exhausted: she rests',run(`dayLike({energy:'exhausted'});freeTimeChoice(bodyState(),calendarInfo()).lean`).startsWith('quiet time'));
+ok('home for days: she gets out',run(`dayLike({home:5});S.weather={temp:72,desc:'clear sky'};const x=freeTimeChoice(bodyState(),calendarInfo()).lean;delete S.weather;x`).startsWith('get out of the house'));
+ok('invites: yes on a normal day, no when her social battery is empty',run(`dayLike();conflict=()=>'';weighInvite({with:'Mariana',at:Date.now()+36e5*5,cost:0}).yes`)&&!run(`dayLike({social:10});weighInvite({with:'Mariana',at:Date.now()+36e5*5,cost:0}).yes`));
+ok('and none of it rolled dice',run('rolls')===0);
+ok('leaves him on seen only mid-something, once',run(`fresh();S.waitedFor='';S.history=[{role:'user',content:'k',t:Date.now()-41e5},{role:'assistant',content:'Ok',t:Date.now()-4e6},{role:'user',content:'wyd',t:Date.now()}];const s0=scheduleAt;scheduleAt=()=>({mode:'free',driving:false,what:'playing Terraria',place:'home',minutes:60,next:''});const a=makesHimWait();a&&a();const b=makesHimWait();scheduleAt=s0;const c=makesHimWait();!!a&&!b&&!c`));
+ok('a sweet text lands',run(`S.charPrompt='you get flustered and change the subject because you are not used to it.';delete S.sweetLine;sweetLine();S.charPrompt`)==='you get flustered, joke it off once, then let it land. You are just not used to it.');
+run(`Math.random=keepRandom;bodyState=()=>({energy:'normal',swings:[]});S.charPrompt='';S.mood={d:new Date().toDateString(),base:'in a good mood',m:'in a good mood',v:2};S.budget=null`);
 // Reality check only steps in when something is off
 for(const t of ['bahaha no way he did that','nothing im about to shower but now im on my phone'])ok('left alone: '+t,!run(`soundsOff(${JSON.stringify(t)})`));
 for(const t of ['this is me sneaking a reply between customers','i understand how you feel, your feelings are completely valid'])ok('checked: '+t,run(`soundsOff(${JSON.stringify(t)})`));
