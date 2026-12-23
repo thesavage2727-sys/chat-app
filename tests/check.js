@@ -209,6 +209,21 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
   ok('left out without an extra AI call',await run(`realityCheck(twoTexts,'x')`)==='careful saying stuff like that 😭'&&run('sentFix.length')===0,run('sentFix.length'));
   ok('a single text gets said another way',await run(`realityCheck("stoppp ur gonna make me weird about it 😭",'x')`)==='mhm i see you 😭'&&/6\. Does she say "[^"]*weird/.test(run('sentFix[0]||""')),run('(sentFix[0]||"").slice(-900)'));
   ok('a new line goes out untouched',await run(`realityCheck("i can feel you smirking from here you know",'x')`)==='i can feel you smirking from here you know'&&run('sentFix.length')===1);
+  // She finds her own ways to dodge or take something sweet, tries one now and then, and keeps the ones that went over well
+  run(`var orWas0=orChat,wayAsk=[],wayTime=Date.now();S.ways=[];S.waysAt=0;S.sweetAt=0;S.wayTried=null;lifeLocks.clear();S.lifeHealth={};orChat=async m=>{wayAsk.push(m[0].content+m[1].content);return {text:'{"ways":["ring up his compliment and give him his change","be all weird about it","take a selfie rolling your eyes","ring up the compliment and give change"]}'}};chatNow([spoil])`);
+  await run('findWays()');
+  ok('she comes up with her own ways, and only the ones that fit her',run(`ways().map(x=>x.w).join('|')`)==='ring up his compliment and give him his change',run('JSON.stringify(ways())'));
+  ok('she looks at how the last times went',/THE LAST TIMES HE WAS SWEET:\nhim: You’re welcome Miranda❤️\nyou: ok now you're just being nice on purpose\nthen he: It really is/.test(run('wayAsk[0]')),run('wayAsk[0].slice(-420)'));
+  ok('when he is sweet she has one in mind',/want to try: ring up his compliment and give him his change\. Do it in your own words, and only if it fits/.test(run('dialogueNote()')),run('dialogueNote().slice(-300)'));
+  ok('not when something is serious, and not in ordinary talk',!/want to try/.test(run(`chatNow([['user','my grandma is in the hospital. you make me happy tho',0]]);dialogueNote()`))&&!/want to try/.test(run(`chatNow([['user','wyd later',0]]);dialogueNote()`)));
+  run(`chatNow([['user','let me spoil you',2],['assistant','ok heres ur change',1]]);S.waysAt=Date.now();tookIt()`);
+  ok('one new thing at a time',run('ways()[0].tried')===1&&run('nextWay()')===null);
+  run(`wayLanded({content:'bahaha what',t:Date.now()+5e3},'joking')`);
+  ok('he laughed: it stays hers and comes back after a few days',run('ways()[0].good')===1&&run(`ways()[0].last=Date.now()-36e5;nextWay()`)===null&&run(`ways()[0].last=Date.now()-4*864e5;nextWay().w`)==='ring up his compliment and give him his change');
+  ok('it did nothing: she drops it',run(`ways()[0].good=0;nextWay()`)===null);
+  ok('on the Life screen it reads right to him',run(`toYou("pay him back with one about how he texts and what he was saying to himself in his car")`)==='pay you back with one about how you text and what you were saying to yourself in your car',run(`toYou("pay him back with one about how he texts and what he was saying to himself in his car")`));
+  ok('private talk is never brought up as "something sweet"',run(`chatNow([['user','you look good',9],['assistant','fuck me',8],['user','miss you',0]]);sweetReplies(9).some(x=>/fuck/.test(x))`)===false);
+  run(`orChat=orWas0;S.ways=[];delete S.waysAt;delete S.sweetAt;delete S.wayTried;lifeLocks.clear();S.lifeHealth={}`);
   run(`S.apiKey=keyWas;globalThis.fetch=fetchWas0;S.ig=igWas2;S.history=[]`);
   // 4 and 6 run a whole reply
   run(`realityCheck=async d=>d;sleep=async()=>{};resolveMedia=async r=>r;render=()=>{};feedTick=()=>{};var learned=0;extractFacts=()=>{learned++};var rnd=Math.random;Math.random=()=>0.99`);
