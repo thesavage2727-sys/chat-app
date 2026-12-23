@@ -3238,8 +3238,9 @@ function igSpicyPhoto(){
     var mood=moods[Math.floor(Math.random()*moods.length)];
     var nsfwTag=nudeTag(pose.p);
     var prompt=nsfwTag+'photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+pose.p+', '+angle+', '+mood+', ohwx woman face, face in focus, natural lighting';
-    var du=await repGenerate(prompt,job,pose.t>=2?{noSeed:true,scale:1.3}:undefined);
+    var du=await window.repGenerate(prompt,job,pose.t>=2?{noSeed:true,scale:1.3}:undefined);
     if(!du)return null;
+    du=await window.adultFace(du,job);
     job.saving();if(!db)await openDB();await dbPut('images',key,du);job.done();return key;
   });
 }
@@ -4619,6 +4620,7 @@ try{
 st('Generating with Replicate...');
 var du3=await repGenerate(lp,job,poseTier>=2?{noSeed:true,scale:1.3}:undefined);
 if(du3){
+du3=await adultFace(du3,job);
 job.saving();
 await storeChatPhoto(job,du3);
 job.done();st('');return;
@@ -4822,6 +4824,17 @@ async function checkPlacement(base,result,job){
   // A pixel difference can reject a no-op. It cannot authenticate a likeness.
   if(sum/(48*48*3)<6)throw Error('Face unchanged. No selfie saved.');
 }
+/* Adult photos: repair the face with a headshot generated from the current trained model.
+   Falls back to the untouched image if anything fails. */
+async function adultFace(du,job){
+  if(!du||!S.repKey||!S.loraUrl)return du;
+  try{
+    const portrait=await facePortrait(portraitModel(),job);
+    st('Fixing face...');
+    return await mergeFace(du,true,job,false,portrait)||du;
+  }catch(e){job.check();return du}
+}
+window.adultFace=adultFace;window.repGenerate=repGenerate;
 // Keep the entire original portrait as well as a tighter, lossless detail view.
 async function portraitDetail(src){
   const im=await formImage(src);
@@ -5024,8 +5037,10 @@ function runNsfwTest(){
         src=await repPoll(getUrl,d.id,job);
       }
       if(!src)throw Error('No image returned');
+      job.check();st('Fixing face...');
+      const fixed=await adultFace(src,job),swapped=fixed!==src;src=fixed;
       job.check();job.saving();preview.src=src;preview.style.display='block';job.done();
-      st('Ready · NSFW test · '+poseDesc.slice(0,40));
+      st('Ready · NSFW test · '+poseDesc.slice(0,40)+(swapped?' · face fixed':' · face fix failed, original shown'));
     }catch(e){
       const reason=job.reason||(/^(HTTP |No image)/.test(e.message)?e.message:'NSFW test failed.');
       job.error=reason;st(reason);
