@@ -17,7 +17,7 @@ const w={console,document:{getElementById:el,querySelector:el,querySelectorAll:(
   URL,URLSearchParams,AbortController,AbortSignal,Response,Blob,File:Blob,crypto,performance,TextEncoder,TextDecoder,atob,btoa,structuredClone,MutationObserver:seen,IntersectionObserver:seen};
 w.window=w.self=w.globalThis=w;vm.createContext(w);
 for(const s of scripts)vm.runInContext(s,w);
-const run=c=>vm.runInContext(c,w);
+const run=c=>vm.runInContext(c,w);w.html_=()=>html;
 let bad=0,n=0;const ok=(name,pass,got)=>{n++;if(!pass){bad++;console.log('FAIL  '+name+(got===undefined?'':'  ->  '+JSON.stringify(got)))}};
 run(`S.charName='Test';S.apiKey='';scheduleAt=()=>({mode:'free',driving:false,what:'at home',place:'home',minutes:60,next:''});bodyState=()=>({energy:'normal',swings:[]});
 S.mood={d:new Date().toDateString(),base:'in a good mood',m:'in a good mood',v:2};
@@ -57,6 +57,12 @@ ok('slang gets no warning',!/heavy|rough time|limit/.test(told('thats sick bro')
 const bit=`him('bahaha');her('BAHAHA stop');him('lmao ur dumb')`,calm=`him('hey');her('Hey whats up');him('not much')`;
 ok('mid-bit it is a joke',mode('im so stressed',bit)==='normal');ok('in a calm chat it is serious',mode('im so stressed',calm)==='serious');
 ok('real news is still caught mid-bit',mode('my mom is in the hospital',bit)==='serious');
+// Playing or literal
+const feet=`him('how is work');her('My feet are killing me 😭')`,note=t=>told(t,feet).split('If he is playing, play. ').pop();
+ok('feet joke gets no warning',mode('you should cut them off',feet)==='normal'&&!/heavy|rough time|limit|988/.test(note('you should cut them off')));
+ok('sore feet are not bad news',mode('damn my feet hurt too')==='normal');
+ok('literal or playing is the first rule and the last reminder',run(`VOICE.startsWith('MOST IMPORTANT, IS HE BEING LITERAL')`)&&/is he playing or does he mean it/.test(told('hey')));
+ok('jokes are not saved as facts',/exaggeration are not facts/.test(run('String(extractFacts)+html_()')));
 // 3. Closeness from the whole conversation
 ok('good talk raises closeness slowly',run(`fresh();growCloser(1);S.close>50&&S.close<51`));
 ok('never more than 3 a day',run(`fresh();for(let i=0;i<50;i++)growCloser(3);Math.round(S.close*10)/10===53`),run('S.close'));
