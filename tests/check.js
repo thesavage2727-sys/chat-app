@@ -1,0 +1,65 @@
+// Run before every push:  node tests/check.js
+// Loads the real index.html with a pretend browser and checks how she reads him. No network, no keys, no cost.
+const fs=require('fs'),vm=require('vm'),path=require('path');
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const scripts=[...html.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+const store={},el=()=>new Proxy(function(){},{
+  get(t,k){if(k===Symbol.toPrimitive)return()=>'';if(k===Symbol.iterator)return function*(){};if(k==='then')return undefined;
+    if(['value','textContent','innerHTML','src'].includes(k))return t[k]||'';if(['length','offsetWidth','scrollHeight'].includes(k))return 0;
+    if(['children','files'].includes(k))return [];return k in t&&k!=='name'?t[k]:el()},
+  set(t,k,v){t[k]=v;return true},apply:()=>el(),construct:()=>el()});
+const seen=function(){return{observe(){},disconnect(){}}};
+const w={console,document:{getElementById:el,querySelector:el,querySelectorAll:()=>[],createElement:el,addEventListener(){},body:el(),head:el(),documentElement:el(),visibilityState:'visible',hidden:false},
+  navigator:{onLine:true,serviceWorker:el()},localStorage:{getItem:k=>store[k]??null,setItem(k,v){store[k]=String(v)},removeItem(k){delete store[k]}},
+  indexedDB:{open:()=>({})},location:{href:'https://x/',pathname:'/',search:'',replace(){}},history:{replaceState(){},pushState(){}},
+  setTimeout:()=>0,setInterval:()=>0,clearTimeout(){},clearInterval(){},addEventListener(){},requestAnimationFrame(){},alert(){},confirm:()=>true,
+  matchMedia:()=>({matches:false,addEventListener(){}}),fetch:async()=>{throw Error('offline')},Image:function(){},FileReader:function(){},Audio:el,Option:function(){},JSZip:function(){},
+  URL,URLSearchParams,AbortController,AbortSignal,Response,Blob,File:Blob,crypto,performance,TextEncoder,TextDecoder,atob,btoa,structuredClone,MutationObserver:seen,IntersectionObserver:seen};
+w.window=w.self=w.globalThis=w;vm.createContext(w);
+for(const s of scripts)vm.runInContext(s,w);
+const run=c=>vm.runInContext(c,w);
+let bad=0,n=0;const ok=(name,pass,got)=>{n++;if(!pass){bad++;console.log('FAIL  '+name+(got===undefined?'':'  ->  '+JSON.stringify(got)))}};
+run(`S.charName='Test';S.apiKey='';scheduleAt=()=>({mode:'free',driving:false,what:'at home',place:'home',minutes:60,next:''});bodyState=()=>({energy:'normal',swings:[]});
+S.mood={d:new Date().toDateString(),base:'in a good mood',m:'in a good mood',v:2};
+function fresh(){S.close=50;S.bond={trust:50,comfort:50,play:0};S.history=[];S.msgCount=0;S.quirk=null;delete S.closeGrow;delete S.learnAt}
+function him(t){S.history.push({role:'user',content:t,t:Date.now()});S.msgCount++;bumpCloseness(t)}
+function her(t){S.history.push({role:'assistant',content:t,t:Date.now()});S.msgCount++}`);
+const mode=(t,before='')=>run(`fresh();${before};him(${JSON.stringify(t)});(()=>{const r=room();return r.pause?'space':r.tender?'serious':'normal'})()`);
+
+// 1. Everyday texts that must stay normal
+for(const t of ['no thanks im good','slow down lmao','no more pizza for me','not now im eating','thats sick bro','that new trailer looks so sick','are you serious lol','are you worried about your test',
+  'im driving rn','my phone died','i did it on accident','bahaha shut up','im crying 😭','sick of this rain','omg stop it lol','dont want to go to work'])ok('normal: '+t,mode(t)==='normal',mode(t));
+// 2. Real ones that must still land
+for(const t of ['stop flirting with me','leave me alone','im not in the mood','i need space','stop','back off'])ok('space: '+t,mode(t)==='space',mode(t));
+for(const t of ['slow down','not now','no thanks','i dont want to'])ok('space after flirting: '+t,mode(t,`him('kiss me');her('come closer then')`)==='space');
+for(const t of ['my grandpa died 😭','im in the hospital lol','im really sick today','today was a rough day','i lost my job','im so stressed','i want to kill myself','mom got in a car accident'])ok('serious: '+t,mode(t)==='serious',mode(t));
+ok('an insult that is meant costs closeness',run(`fresh();her('ok');him('i hate you');S.close<50`));
+ok('banter costs nothing',run(`fresh();her('BAHAHA ur so bad at this');him('shut up');him('you\\'re an idiot lol');S.close===50&&S.bond.comfort===50`));
+ok('she gets out of space mode after ordinary texts',run(`fresh();him('stop');for(let i=0;i<6;i++)him('regular text '+i);!room().pause`));
+ok('but she does not flirt first afterwards',run(`S.bond.hold===true&&!room().hint`));
+ok('an old stuck pause clears itself',run(`fresh();S.bond.pause=true;him('hey whats up');!room().pause`));
+ok('intimate moments still end on "slow down"',run(`fresh();him('kiss me');her('i want you');him('slow down');!sharedMoment().active&&!isSpicyContext()`));
+// 3. Closeness from the whole conversation
+ok('good talk raises closeness slowly',run(`fresh();growCloser(1);S.close>50&&S.close<51`));
+ok('never more than 3 a day',run(`fresh();for(let i=0;i<50;i++)growCloser(3);Math.round(S.close*10)/10===53`),run('S.close'));
+// 5. Phrases
+for(const [a,b] of [['its giving grandma vibes','its giving grandma'],['that tracks bc he never texts back','makes sense bc he never texts back'],['girl that is so valid lol','girl that is so fair lol'],
+  ['The audacity of this man omg','The nerve of this man omg'],['nah the plot twist at the end got me','nah the plot twist at the end got me'],['we should do that as you should know','we should do that as you should know'],
+  ['ok that means a lot actually','ok thats really sweet actually'],['Plot twist: he was home','he was home'],['kinda bold of you to assume','kinda crazy of you to assume'],['i was so touched','i was so touched']])ok('phrase: '+a,run(`plainTalk(${JSON.stringify(a)})`)===b,run(`plainTalk(${JSON.stringify(a)})`));
+// 7. Body
+const did=(t,re,h)=>run(`fresh();S.doing=null;S.dayTimeline={};her(${JSON.stringify(t)});didLately(${re},${re},${h})`);
+for(const t of ['we ran out of milk again','i should go to the gym','its not working out with him','skipped the gym lol'])ok('not a workout: '+t,!did(t,'WORKED_OUT',20));
+for(const t of ['just got back from the gym','i worked out today','went for a run this morning'])ok('workout: '+t,did(t,'WORKED_OUT',20));
+ok('junk food counts',did('i ate a whole pizza','ATE_JUNK',14));ok('craving it does not',!did('im craving pizza so bad','ATE_JUNK',14));
+ok('energy follows the day after 7am',run(`fresh();S.doing=null;S.dayTimeline={};S.body={d:new Date().toDateString(),sleepVersion:2,sleepFinal:true,sleep:{quality:'normal',hours:8,note:''},energy:'normal',swings:[]};her('just got back from the gym');_bodyStateInner().energy==='energized'`));
+// Reality check only steps in when something is off
+for(const t of ['bahaha no way he did that','nothing im about to shower but now im on my phone'])ok('left alone: '+t,!run(`soundsOff(${JSON.stringify(t)})`));
+for(const t of ['this is me sneaking a reply between customers','i understand how you feel, your feelings are completely valid'])ok('checked: '+t,run(`soundsOff(${JSON.stringify(t)})`));
+(async()=>{
+  // 4 and 6 run a whole reply
+  run(`realityCheck=async d=>d;sleep=async()=>{};resolveMedia=async r=>r;render=()=>{};feedTick=()=>{};var learned=0;extractFacts=()=>{learned++};var rnd=Math.random;Math.random=()=>0.99`);
+  for(const start of [0,1]){run(`fresh();learned=0;S.msgCount=${start}`);for(let i=0;i<60;i++){run(`him('hey there ${i}')`);await run(`deliver('sup')`)}ok('she keeps learning, count starting at '+start,run('learned')>=11,run('learned'))}
+  const twice=async old=>{run(`fresh();for(let i=0;i<30;i++)i%2?her('filler '+i):him('filler '+i);${old?`her('this customer literally argued about expired coupons yesterday');`:''}him('how was work');Math.random=()=>0.2;addTypos=t=>({text:t,correction:null})`);await run(`deliver('this customer literally argued about expired coupons yesterday')`);return /already|told you/i.test(run('S.history.at(-1).content'))};
+  ok('new story, no "did i tell you this"',!await twice(false));ok('old story, she notices',await twice(true));
+  console.log(bad?bad+' of '+n+' failed':'All '+n+' checks passed');process.exit(bad?1:0);
+})().catch(e=>{console.log('CRASH',e);process.exit(1)});
