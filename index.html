@@ -543,7 +543,7 @@ const photoJobs=(()=>{
   function log(){
     const box=el('photoLog');box.textContent=history.length?'':'No completed photo jobs.';
     history.forEach(j=>add(box,'div',new Date(j.at).toLocaleString()+' · '+j.kind+' · '+seconds(j.ms)+'\n'+j.result+
-      (j.attempts.length?'\n'+j.attempts.map(x=>x.name).join(' → ')+' · '+summary(j.attempts):'')));
+      (j.attempts.length?'\n'+j.attempts.map(x=>x.name).join(' → ')+' · '+summary(j.attempts):'')+(j.sent?'\nAsked for: '+j.sent:'')));
   }
   el('photoOpen').onclick=badge.onclick=()=>{dialog.showModal();log();render();if(!active.size)badge.hidden=true};
   el('photoClose').onclick=()=>dialog.close();
@@ -605,8 +605,8 @@ const photoJobs=(()=>{
     finally{
       clearTimeout(timeout);active.delete(key);
       const result=j.reason||(j.ok?(j.partial?'Original only · '+(j.error||'Merge failed'):'Completed'):(j.error||'No image returned · check settings'));
-      history.unshift({kind,at:j.at,ms:Date.now()-j.at,attempts:j.attempts,result:!j.ok&&j.lastProvider?j.lastProvider+' · '+result:result});
-      history=history.slice(0,50);write('activity',history);
+      history.unshift({kind,at:j.at,ms:Date.now()-j.at,attempts:j.attempts,result:!j.ok&&j.lastProvider?j.lastProvider+' · '+result:result,...(j.sent?{sent:String(j.sent).slice(0,1600)}:{})});
+      history=history.slice(0,50);history.slice(8).forEach(h=>{delete h.sent});write('activity',history);
       if(!active.size){
         clearInterval(timer);timer=null;badge.textContent=result;badge.hidden=dialog.open;
         notice=setTimeout(()=>badge.hidden=true,6500);
@@ -622,7 +622,7 @@ const photoJobs=(()=>{
 <script>
 function everydayPose(desc){
   if(/\b(sitting|standing|lying|leaning|holding|smiling|pose|on the|at the|outside|in my|in the|car|bed|couch|office|campus|work|store|class|outdoor|gym|wearing|outfit|mirror|kitchen|bathroom|backyard|park)\b/i.test(desc))return '';
-  const options=['a small smile with one eyebrow raised','caught mid-laugh','head tilted slightly with a relaxed smile','a quick candid glance over one shoulder','tucking a strand of hair behind one ear'];
+  const options=['a small smile with one eyebrow raised','caught mid-laugh','head tilted slightly with a relaxed smile','facing the camera with a playful little grin','tucking a strand of hair behind one ear'];
   const recent=S.recentAngles||[];
   const pool=options.filter(v=>!recent.includes(v));
   const playful=/playful|chatty|happy|excited/i.test(S.mood?.m||'')&&!emoNeg();
@@ -630,6 +630,19 @@ function everydayPose(desc){
   const pose=photoRatings.choose(pool,favorites)||options[0];
   S.recentAngles=recent.slice(-2).concat(pose);
   return pose+', '
+}
+// She jokes about how she looks ("literally a zombie", "goblin mode", "look like death"). The image model takes that
+// literally and wrecks her face, and words about tired or puffy eyes do the same. Both become a plain sleepy look.
+// A real costume, or a zombie game or movie, is left alone.
+function plainLook(text){
+  let t=String(text||'');
+  if(/\b(?:costume|halloween|cosplay|dressed (?:up )?as|face ?paint|sfx|makeup look)\b/i.test(t))return t;
+  const lead="(?:(?:look(?:s|ing)?|feel(?:s|ing)?|being|basically|literally|actually|honestly|kinda|kind of|sort of|such|total|absolute|complete|full|full-on|straight up|like|a|an|the)\\s+)*";
+  const joke="(?:zombie|zombified|corpse|gremlin|goblin|ghoul|cryptid|crackhead|roadkill|swamp (?:creature|monster|witch|thing)|trash panda|death warmed (?:up|over)|half[- ]dead|dead (?:inside|tired|to the world))";
+  t=t.replace(new RegExp("\\b"+lead+joke+"(?![- ](?:game|movie|show|series|book|shooter|apocalypse))(?:[- ]?(?:mode|vibes?|era|energy|core|hours|status|face|look))?\\b","gi"),'sleepy');
+  t=t.replace(/\b(?:look(?:s|ing)?|feel(?:s|ing)?) (?:like )?(?:death|dead|a troll|a witch|a ghost|a monster|a rat|a raccoon|a creature|trash|garbage|hell|shit|crap)\b/gi,'sleepy');
+  t=t.replace(/\b(?:(?:dark|heavy|big|huge|deep|purple) )?(?:circles|bags) under (?:my|her|the) eyes\b|\b(?:dark|under[- ]?eye) circles\b|\beye ?bags\b|\b(?:bloodshot|puffy|swollen|sunken|red[- ]rimmed|raccoon|tired|heavy|droopy|baggy|sleepy|glassy|crusty|watery|red)(?:[- ]looking)? eyes\b/gi,'sleepy');
+  return t.replace(/\bsleepy\b(?:(?:\s*,\s*|\s+and\s+|\s+)sleepy\b)+/gi,'sleepy').replace(/\s*,(?:\s*,)+/g,',').replace(/\s{2,}/g,' ').replace(/^[\s,]+|[\s,]+$/g,'');
 }
 function wireWave(audio,fill){
   const bar=fill.parentElement;
@@ -740,7 +753,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='189';
+const APP_VERSION='190';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -3485,7 +3498,7 @@ async function morningCheck(){
 }
 var WARDROBE={
 sleep:['oversized band tee and cotton sleep shorts','matching satin pajama set, light pink','old hoodie and fuzzy pajama pants','tank top and plaid pajama pants','long sleep shirt and fuzzy socks','grey sweatshirt and boxer-style sleep shorts'],
-morning:['messy bun, oversized hoodie and leggings','sports bra under an open zip hoodie and joggers','towel-dried hair, robe over a tank top','baggy tee and bike shorts','crewneck sweatshirt and pajama shorts'],
+morning:['messy bun, oversized hoodie and leggings','sports bra under an open zip hoodie and joggers','towel-dried hair, soft bathrobe worn closed over a tank top','baggy tee and bike shorts','crewneck sweatshirt and pajama shorts'],
 class:['Angelo State hoodie, black leggings and sneakers','light wash mom jeans, cropped white tee and a flannel','oversized sweater, straight-leg jeans and white sneakers','denim jacket over a sundress with sneakers','black joggers, fitted long-sleeve top and a claw clip','cardigan over a ribbed tank top and wide-leg jeans','graphic crewneck, biker shorts and high socks','zip-up fleece, cargo pants and a baseball cap','sundress and white sneakers','baby tee and light wash jeans','graphic tee, bike shorts and sneakers','ribbed tank top and linen pants'],
 afternoon:['ribbed tank top and cutoff denim shorts','oversized graphic tee and biker shorts','sundress and sandals','cropped hoodie and sweatpants','tube top and high-waisted jeans','baby tee and low-rise cargo pants','oversized sweater, leggings and boots','puffer jacket over a hoodie and jeans'],
 evening:['comfy oversized tee and sleep shorts','cropped hoodie and matching sweatpants','spaghetti-strap top and pajama pants','soft lounge set, sage green','his-style flannel over a tank top and leggings'],
@@ -4169,6 +4182,7 @@ function igSpicyPhoto(){
     var mood=moods[Math.floor(Math.random()*moods.length)];
     var nsfwTag=nudeTag(pose.p);
     var prompt=nsfwTag+'photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+pose.p+', '+angle+', '+mood+', ohwx woman face, face in focus, natural lighting';
+    job.sent=prompt;// shown under this photo in Photo activity
     var du=await window.repGenerate(prompt,job,pose.t>=2?{noSeed:true,scale:1.3}:undefined);
     if(!du)return null;
     du=await window.adultFace(du,job);
@@ -4697,7 +4711,7 @@ function birthdayNote(at=new Date()){
 function datesNote(){var out=[];var n=new Date(),t=new Date(Date.now()+864e5);(S.facts&&S.facts.dates||[]).forEach(function(d){if(d.month===n.getMonth()+1&&d.day===n.getDate())out.push('TODAY is '+d.label);else if(d.month===t.getMonth()+1&&d.day===t.getDate())out.push('tomorrow is '+d.label)});if(S.firstTalk){var days=Math.floor((Date.now()-S.firstTalk)/864e5);if(days>0)out.push('you two have been talking for '+days+' day'+(days>1?'s':''));if(days>0&&(days===30||days===100||days%365===0))out.push('that is a little milestone');}return out.join('; ')}
 
 function ago(ms){var m=Math.round(ms/60000);if(m<60)return m+' minutes';var hr=Math.round(m/60);if(hr<48)return hr+' hours';return Math.round(hr/24)+' days'}
-function sysPersonality(){var s='You are '+S.charName+'. You are texting with the user. Stay in character.\n\n';if(S.charPrompt)s+=S.charPrompt+'\n\n';if(S.charAppear)s+='Your appearance: '+S.charAppear+'\n\n';s+=REALSELF+VOICE+emojiNote()+slangNote()+HER_TASTE+hiddenSideNote()+HUMANIZE+HEART;s+=innerLifeNote();s+='REAL NEWS, posts, trailers and releases: only ones written in your notes or in this chat. Never make one up.\n\nBEING HUMAN: you tell small white lies ("I ate" = granola bar, "I\'m fine" = not fine, "almost ready" = haven\'t started). Never about big things. Consequences are real: late nights make tomorrow harder, skipping meals makes you cranky, what happened last night lingers today. Your mood shifts naturally throughout the day.\n\n';s+='YOUR LIFE: you live alone in a small apartment in San Angelo and work part-time as a cashier at the H-E-B down the road from Angelo State, while studying English there. You have coworkers, a manager, regulars and annoying customers. Your phone shows the real time (under RIGHT NOW at the end); his messages may start with time stamps — use them, never write them yourself.\n\n';s+='HOW REAL TEXTING WITH YOU LOOKS (for the feel only, never reuse these lines):\nhim: how was work\nyou: Long\nyou: This man argued w me about a coupon for 5 min 😭\n---\nhim: you look cute today\nyou: STOPPP 😭\n---\nhim: my day was honestly rough\nyou: Wait what happened\nyou: Like bad bad or just annoying\n---\nhim: wyd\nyou: Nothing i was about to shower but now im on my phone\n---\nhim: what are you up to\nyou: Losing a fight with a fitted sheet 😤\nyou: Its winning btw\n---\nhim: im so tired\nyou: Same i have the spine of a shrimp rn 🫠\n---\nhim: did you miss me\nyou: Kinda yeah 🤭\nyou: Where did you go\n---\nhim: youre so weird\nyou: And??\n\n';s+='PHONE TAGS (put each on its own line; the app renders them):\n[PHOTO: what the selfie shows] [SNAP: what you see, no people] [VOICE: what you say] [OUTFIT: what you changed into] [LOC: place name] [MEME] [GIF: 2-4 words] [REACT: emoji]\nLines in brackets in the chat are app notes. No markdown.\n\n';s+='YOUR FIXED BACKGROUND (never contradict this): '+Object.entries(coreNow()).map(([k,v])=>k+': '+v).join(' | ')+'\n\n';return s}
+function sysPersonality(){var s='You are '+S.charName+'. You are texting with the user. Stay in character.\n\n';if(S.charPrompt)s+=S.charPrompt+'\n\n';if(S.charAppear)s+='Your appearance: '+S.charAppear+'\n\n';s+=REALSELF+VOICE+emojiNote()+slangNote()+HER_TASTE+hiddenSideNote()+HUMANIZE+HEART;s+=innerLifeNote();s+='REAL NEWS, posts, trailers and releases: only ones written in your notes or in this chat. Never make one up.\n\nBEING HUMAN: you tell small white lies ("I ate" = granola bar, "I\'m fine" = not fine, "almost ready" = haven\'t started). Never about big things. Consequences are real: late nights make tomorrow harder, skipping meals makes you cranky, what happened last night lingers today. Your mood shifts naturally throughout the day.\n\n';s+='YOUR LIFE: you live alone in a small apartment in San Angelo and work part-time as a cashier at the H-E-B down the road from Angelo State, while studying English there. You have coworkers, a manager, regulars and annoying customers. Your phone shows the real time (under RIGHT NOW at the end); his messages may start with time stamps — use them, never write them yourself.\n\n';s+='HOW REAL TEXTING WITH YOU LOOKS (for the feel only, never reuse these lines):\nhim: how was work\nyou: Long\nyou: This man argued w me about a coupon for 5 min 😭\n---\nhim: you look cute today\nyou: STOPPP 😭\n---\nhim: my day was honestly rough\nyou: Wait what happened\nyou: Like bad bad or just annoying\n---\nhim: wyd\nyou: Nothing i was about to shower but now im on my phone\n---\nhim: what are you up to\nyou: Losing a fight with a fitted sheet 😤\nyou: Its winning btw\n---\nhim: im so tired\nyou: Same i have the spine of a shrimp rn 🫠\n---\nhim: did you miss me\nyou: Kinda yeah 🤭\nyou: Where did you go\n---\nhim: youre so weird\nyou: And??\n\n';s+='PHONE TAGS (put each on its own line; the app renders them):\n[PHOTO: what the selfie shows, in plain literal words a camera would see: where you are, how you are sitting, standing or lying, your expression, your hair. No jokes or comparisons inside this tag, the camera takes them literally] [SNAP: what you see, no people] [VOICE: what you say] [OUTFIT: what you changed into] [LOC: place name] [MEME] [GIF: 2-4 words] [REACT: emoji]\nLines in brackets in the chat are app notes. No markdown.\n\n';s+='YOUR FIXED BACKGROUND (never contradict this): '+Object.entries(coreNow()).map(([k,v])=>k+': '+v).join(' | ')+'\n\n';return s}
 function sysDynamic(extra){var s='';reconcileState();var _ctx=priorityContext();s+=agentNote()+personalContext();s+=mapNote()+onlineNote();var cal=calendarInfo();s+='CALENDAR: it is '+cal.term+(cal.home?', and you are visiting your family in Ballinger for the holiday':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Your schedule follows this (no classes on breaks or weekends).\n\n';var dn=[birthdayNote(),datesNote()].filter(Boolean).join('; ');if(dn)s+='DATES: '+dn+'. Act on it in your own way.\n\n';if(S.life?.items?.length&&S.life.v===2)s+='WHAT IS GOING ON IN YOUR LIFE (as of '+dayWord(S.life.d)+'; bring these up naturally over time, follow up on them, do not dump them all at once):\n- '+S.life.items.join('\n- ')+'\n\n';s+=awayNote();s+='YOUR MOOD TODAY: you are '+todayMood()+(S.morning&&S.morning.d===openDay().toDateString()?' (you woke up '+S.morning.mood+(S.morning.why?': '+S.morning.why:'')+'. That is only how the day started; it can turn)':S.mood&&S.mood.from&&S.mood.from!==S.mood.base?' (yesterday you were '+S.mood.from+', and some of that is still with you)':'')+'. Let it color your texts subtly all day; it can shift if something happens. Never announce it like a status.\n\n';if(S.memory)s+='MEMORY OF PAST CONVERSATIONS:\n'+inWorld(S.memory)+'\n\nUse this memory naturally. Don\'t repeat it back. Every so often bring up a small detail from it on your own, like a real person would.\n\n';if(S.highlights&&S.highlights.length)s+='KEY MOMENTS BETWEEN YOU TWO (these shaped your relationship; remember them and reference them when they come up naturally):\n- '+S.highlights.join('\n- ')+'\n\n';if(S.persona){s+='WHO YOU ARE LATELY (your own evolving self, it grows out of your life and your chats with him; live it naturally, never announce it): ' +inWorld(S.persona)+'\n\n'}if(S.facts&&S.facts.her&&S.facts.her.length)s+='THINGS YOU HAVE ALREADY SAID ABOUT YOURSELF (stay consistent): '+pickFacts(S.facts.her).map(f=>memoryLabel('her',inWorld(f))).filter(Boolean).join('; ')+'\n\n';if(S.facts&&S.facts.him&&S.facts.him.length)s+='WHAT YOU KNOW ABOUT HIM (use it naturally, like a friend who pays attention; if you know his work schedule, wish him a safe drive before work or ask if he is off yet after): '+pickFacts(S.facts.him).map(f=>{return memoryLabel('him',f)}).join('; ')+'\n\n';if(S.journal){var jk=Object.keys(S.journal).sort().slice(-14);if(jk.length)s+='YOUR PRIVATE DIARY ABOUT HIM (recent days):\n'+jk.map(function(k){return k+': '+S.journal[k]}).join('\n')+'\n\n'}// Follow-throughs she's waiting on or that just resolved
 if(S.followups&&S.followups.length){var upcoming=S.followups.filter(function(f){return Date.now()<f.due});var dueNow=S.followups.filter(function(f){return Date.now()>=f.due});if(dueNow.length)s+='PENDING PLANS (not yet confirmed complete): '+dueNow.slice(0,4).map(function(f){return f.what+' (from: '+f.from+')'}).join('; ')+'\n\n';if(upcoming.length)s+='THINGS YOU ARE WAITING ON (mention if relevant): '+upcoming.slice(0,4).map(function(f){return f.what+' ('+dayWord(f.due)+')'}).join('; ')+'\n\n'}
 // What she did while he was away (catch-up timeline)
@@ -4950,8 +4964,37 @@ function friendForwardNote(){if(Math.random()>0.06)return '';var active=getInner
 
 var BODY_DESC='petite adult build, slender arms and legs, narrow waist, full naturally low-set bust, rounded hips, warm golden tan with freckles on exposed arms, extremely large heavy natural breasts, oversized round chest, tiny waist, flat stomach, slim hips, small frame with disproportionately huge breasts';
 // Adult photos are nude by default. Clothing appears only when the description names it.
-var CLOTHING_WORDS=/\b(wearing|dressed|clothed|shirt|t-shirt|tee|top|tank|sweater|hoodie|jeans|shorts|skirt|dress|bra|panties|underwear|undies|thong|lingerie|bikini|swimsuit|bodysuit|robe|towel|apron|socks|stockings|fishnets?|heels|pajamas|leggings|jacket|outfit)\b/i;
+var CLOTHING_WORDS=/\b(wearing|dressed|clothed|shirt|t-shirt|tee|top|tank|sweater|hoodie|jeans|shorts|skirt|dress|bra|panties|underwear|undies|thong|lingerie|bikini|swimsuit|bodysuit|robe|bathrobe|towel|apron|socks|stockings|fishnets?|heels|pajamas|leggings|jacket|outfit)\b/i;
 function nudeTag(text){return CLOTHING_WORDS.test(String(text||''))?'':'completely naked, no clothing, bare skin, '}
+// Adult photos happen in the room she is really in. A pose that names a room fits only that room; a pose that names none fits anywhere.
+var PHOTO_ROOMS=[['bed',/\b(?:bed|bedroom|pillows?|sheets?|bedsheet|blanket|headboard|bedpost|mattress|duvet)\b/i],['bath',/\b(?:shower|bath|bathtub|bathroom|tub|soapy|suds)\b/i],['kitchen',/\b(?:kitchen|apron)\b/i],['couch',/\b(?:couch|sofa|living room)\b/i],['balcony',/\bbalcony\b/i],['pool',/\b(?:pool|poolside)\b/i],['stairs',/\b(?:stairs|staircase)\b/i],['laundry',/\b(?:laundry room|washing machine)\b/i],['gym',/\bgym\b(?! (?:shorts|clothes|bag|shirt|bra|fit|outfit|leggings))/i]];
+var ELSEWHERE=/\b(?:car|truck|at work|break ?room|in class|classroom|campus|library|office|store|restaurant|caf[eé]|coffee shop|park|parking lot|outside|outdoors)\b/i;
+var SPOT_WORDS={bed:'in her bedroom',bath:'in the bathroom',couch:'in the living room',kitchen:'in the kitchen',home:'at home'};
+// The rooms a text names, in the order it names them.
+function roomsIn(text){text=String(text||'');return PHOTO_ROOMS.map(function(r){return [r[0],text.search(r[1])]}).filter(function(r){return r[1]>=0}).sort(function(a,b){return a[1]-b[1]}).map(function(r){return r[0]})}
+function poseFits(pose,spot){if(!spot||spot==='home')return true;var r=roomsIn(pose);return !r.length||r.indexOf(spot)>=0}
+// Where she is right now: bed, bath, couch, kitchen, home (room not known) or away.
+// Reads her day the same way everyday photos and the line under her name do.
+function herSpot(){
+  var a=scheduleAt(),what=String((typeof herActivity==='function'?herActivity():a.what)||''),where=String(a.place||'').trim();
+  // Her place is free text. Only plain home wording counts as home, so "Bath & Body Works" or "Home Depot" is out, not the bathtub.
+  var atHome=!where||/\bfamily home\b/i.test(where)||/^(?:at |in |on )?(?:her |my |the )?(?:home|apartment|place|room|bedroom|bed|living room|couch|sofa|kitchen|bathroom|shower|bath|bathtub|tub|desk)$/i.test(where)||(/^(?:at )?(?:home|(?:her |my |the )?apartment)\b/i.test(where)&&!/^home ?(?:depot|goods)/i.test(where));
+  if(a.driving||['work','class','campus','outing'].indexOf(a.mode)>=0||!atHome)return 'away';
+  var room=roomsIn(where)[0];if(room&&SPOT_WORDS[room])return room;// her place already names the room
+  var scene=String((window.photoScene('',undefined,true)||{}).angle||'');
+  if(/^bedroom/.test(scene))return 'bed';
+  if(/^kitchen/.test(scene))return 'kitchen';
+  if(/^at home on the couch/.test(scene))return 'couch';
+  if(/^just out of the shower$/i.test(what)||(NO_HANDS[1][0].test(what)&&!/\b(?:woke|wakes|waking|after|from|instead of)\b/i.test(what)))return 'bath';
+  return 'home';
+}
+// For one adult chat photo: the room, and the words for it. Her own description comes first, then her day.
+function adultSpot(desc){
+  var said=roomsIn(desc)[0]||(ELSEWHERE.test(String(desc||''))?'away':'');
+  if(said)return {spot:said,place:''};
+  var spot='home';try{spot=herSpot()}catch(e){}// if her day cannot be read, it is plain "at home" as before
+  return {spot:spot,place:SPOT_WORDS[spot]||''};
+}
 var BODY_SFW='Petite adult build, slender arms and legs, narrow waist, full naturally low-set bust, rounded hips, warm golden tan with freckles on exposed arms';
 function buildLoras(){return [{path:S.loraUrl,scale:1.0}]}
 function isScenePic(desc){return !/\b(selfie|me|my face|myself|mirror|wearing|outfit|pose|posing|face|smile|smiling|hair|makeup|in bed|lying|laying|sitting|standing|holding up|cheesing|pout)\b/i.test(desc)&&/\b(food|plate|container|bowl|cup|drink|coffee|boba|pizza|burger|fries|chicken|tacos?|sushi|dessert|view|sunset|sky|car|street|store|shelf|cat|dog|pet|room|desk|table|book|screen|tv|parking|campus|class|work)\b/i.test(desc)}
@@ -4985,7 +5028,7 @@ async function selfieDetails(index,desc){
   var key=desc+'|'+texts.join('|');
   if(_selfieCache.key===key&&Date.now()-_selfieCache.at<60000)return _selfieCache.text;
   try{
-    var ask=orChat([{role:'user',content:'A woman sent these texts, oldest first:\n'+texts.join('\n')+'\n\nShe is now sending an ordinary, fully clothed selfie described as: "'+String(desc||'').slice(0,300)+'"\n\nFrom her texts only, list short comma-separated details that should be visible in the photo: hair (wet, messy bun), face (no makeup, tired eyes, sunburned), and what she is doing or holding. Newer texts win over older ones. Skip anything that contradicts the description. Do not mention clothing or her body. If there is nothing useful, reply with exactly: NONE. Under 20 words, no sentences.'}],false,80);
+    var ask=orChat([{role:'user',content:'A woman sent these texts, oldest first:\n'+texts.join('\n')+'\n\nShe is now sending an ordinary, fully clothed selfie described as: "'+String(desc||'').slice(0,300)+'"\n\nFrom her texts only, list short comma-separated details that should be visible in the photo: hair (wet, messy bun), face (no makeup, sleepy, flushed cheeks), and what she is doing or holding. Plain literal looks only: when she jokes about how she looks (zombie, gremlin, dead, a mess), write what a camera would really see (sleepy, messy hair). Never describe her eyes, dark circles, or anything that would make her face look damaged. Newer texts win over older ones. Skip anything that contradicts the description. Do not mention clothing or her body. If there is nothing useful, reply with exactly: NONE. Under 20 words, no sentences.'}],false,80);
     // Never hold a photo up for this: after 12 seconds, send it without the extra details.
     var o=await Promise.race([ask,sleep(12000).then(function(){return null})]);
     if(!o)return '';
@@ -5047,7 +5090,9 @@ job.photo.active=sceneActive;
 const regular=window.standardChatPhoto;
 if(isScenePic(desc))return generateSnap(desc,mi2,job);
 if(!sceneActive&&regular?.enabled())return regular(desc,mi2,job);
-desc=desc+(sceneActive?'':', '+t.outfit)+', '+(t.place==='home'?'at home':'at '+t.place);
+// An adult photo is set in the room she is really in, and her jokes about how she looks are not sent word for word.
+if(sceneActive){const at=adultSpot(desc);job.photo.spot=at.spot;desc=plainLook(desc).slice(0,270)+(at.place?', '+at.place:'')}
+else desc=desc+', '+t.outfit+', '+(t.place==='home'?'at home':'at '+t.place);
 var p=desc;if(S.charAppear){p=S.charAppear.slice(0,500)+', '+desc.slice(0,300)+', selfie, slightly messy background, uneven indoor lighting'}else{p='photo of person, '+desc.slice(0,500)+', selfie'}p=p.slice(0,1400);if(sceneActive&&S.veniceKey){var chatCtx=await recentPhotoContext(mi2);var sp=BODY_DESC+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+chatCtx+', setting matches: '+currentOutfit()+', amateur iPhone photo, faceless, cropped at the chin, head out of frame, no face visible, slightly messy background, uneven indoor lighting';if(S.madeFace!==false){var mf=MADE_FACE+', '+BODY_DESC+', '+desc.slice(0,300)+chatCtx+', setting matches: '+currentOutfit()+', amateur iPhone photo, face visible, natural head size, slightly messy background, uneven indoor lighting';return gpV(desc,mi2,mf.slice(0,1400),false,job)}return gpV(desc,mi2,sp.slice(0,1400),true,job)}
 
 if(S.repKey&&S.loraUrl){try{var chatState=await selfieDetails(mi2,desc);if(chatState)chatState=', '+chatState;var sceneInfo=photoScene(desc,mi2);var bodyTxt=', wearing '+(sceneInfo?sceneInfo.outfit:currentOutfit());var SELFIE_FRAMES=['arm\'s-length selfie, phone held out at arm\'s length, head, shoulders and upper body in frame','high-angle selfie, phone held slightly above her, looking up into the lens, head and shoulders in frame','casual selfie from a little further back, head to waist in frame','mirror selfie, phone in hand, waist up in frame'];var frame=/mirror/i.test(desc)?SELFIE_FRAMES[3]:SELFIE_FRAMES[Math.floor(Math.random()*3)];var pose=everydayPose(desc);var fp='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+frame+', looking directly into the camera lens, eye contact with the viewer, face fully visible, '+pose+desc.slice(0,300)+chatState+bodyTxt+(sceneInfo?', '+sceneInfo.angle:'')+', casual, ohwx woman face, not a close-up, natural head size, natural camera distance, realistic skin texture, slightly messy background, uneven indoor lighting, not anime, not illustration';var du=await repGenerate(fp,job);if(du){job.saving();photoRatings.tag(du,pose);await storeChatPhoto(job,du);job.done()}else{photoFailed(job,'Replicate generation failed')}}catch(e){job.check();photoFailed(job,e.message)}}else{return gpV(desc,mi2,p,false,job)}}
@@ -5370,7 +5415,7 @@ setInterval(updStatus,30000);setInterval(function(){checkLate();refreshNP();igTi
 function setReply(i){var m=S.history[i];if(!m)return;replyQuote=(m.content||'').replace(/\[(PHOTO|VOICE|SNAP|GIF|GIFIMG|MEMEIMG):(?:[^\[\]]|\[[^\[\]]*\])*\]/gi,'').trim().slice(0,120)||(/\[VOICE:/i.test(m.content)?'Voice message':'Photo');$('replyTxt').textContent='Replying to: '+replyQuote;$('replyBar').style.display='flex';mi.focus()}
 function clearReply(){replyQuote=null;$('replyBar').style.display='none'}
 $('testBtn').onclick=()=>photoJobs.run('portrait','Portrait test',async job=>{
-var desc=gid('mTestPose').value.trim()||'Standing, looking at the camera';
+var desc=$('mTestPose').value.trim()||'Standing, looking at the camera';// $ here: gid only exists in the photo script
 return window.standardChatPhoto(desc,undefined,job);
 });
 $('replyX').onclick=clearReply;
@@ -5714,7 +5759,9 @@ var POSES_SPICY=[
 {id:'scissors',t:4,p:'lying on bed with legs in scissors position, one leg up high, nude, flexible pose showing everything, looking at camera playfully'}
 ];
 
-// POSES_SPICY is used by igSpicyPhoto and gpV for chat generation
+// POSES_SPICY is used by igSpicyPhoto and gpV for chat generation.
+// igSpicyPhoto lives in the main script and can only see this list through window. Without this line her private highlight never makes a photo.
+window.POSES_SPICY=POSES_SPICY;
 
 gpV=async function(desc,mi2,p,faceless,job){
 if(!S.veniceKey&&!S.repKey&&!S.falKey)return;var mg=mergeOn();
@@ -5793,18 +5840,19 @@ var KEYWORDS=[
 ];
 const generic=new Set(['mirror','lying','sitting','kneeling','leaning','shoulder','closeup','shower','poolside','behindglass','stretching','robe','peekaboo','nude','riding','spreadlegs','touchingself','oncouch','backarched','kitchencounter']);
 KEYWORDS.sort((a,b)=>Number(generic.has(a[1]))-Number(generic.has(b[1])));
-var pickedPose;
+var pickedPose,spot=job.photo.spot||'';// the room she is in: a pose that names a different room is passed over
 for(var ki=0;ki<KEYWORDS.length;ki++){
 if(KEYWORDS[ki][0].test(dl)){
 var match=allowed.find(function(p){return p.id===KEYWORDS[ki][1]});
 if(!match){var xid=KEYWORDS[ki][1]+'_x';match=allowed.find(function(p){return p.id===xid})}
-if(match){pickedPose=match;break}
+if(match&&poseFits(match.p,spot)){pickedPose=match;break}
 }
 }
 if(!pickedPose){
 S._lastPoses=S._lastPoses||[];
-var avail=allowed.filter(function(p){return S._lastPoses.indexOf(p.id)<0});
-if(!avail.length){S._lastPoses=[];avail=allowed}
+var fitting=allowed.filter(function(p){return poseFits(p.p,spot)});if(!fitting.length)fitting=allowed;
+var avail=fitting.filter(function(p){return S._lastPoses.indexOf(p.id)<0});
+if(!avail.length){S._lastPoses=[];avail=fitting}
 pickedPose=avail[Math.floor(Math.random()*avail.length)];
 S._lastPoses.push(pickedPose.id);
 if(S._lastPoses.length>4)S._lastPoses.shift();
@@ -5816,6 +5864,7 @@ var poseTier=pickedPose?pickedPose.t:1;
 var nsfwTag=nudeTag(mirrorHint+' '+desc);
 var outfitTag='';
 var lp=nsfwTag+'photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', ohwx woman face, face in focus, looking at camera, head in frame, '+mirrorHint+', '+desc.slice(0,300)+outfitTag+', natural lighting';
+job.sent=lp;// shown under this photo in Photo activity
 
 if(S.repKey){
 try{
@@ -5836,6 +5885,7 @@ st('Replicate failed, falling back to Venice...');
 if(!S.veniceKey)return;
 if(mg)p=BODY_SFW+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+', wearing '+currentOutfit()+', amateur iPhone selfie, close-up portrait, face and upper body, looking at camera, head fully in frame, beautiful face with clear features, eye contact, natural lighting';
 try{
+job.sent=p;
 var veniceBody={model:mg?'flux-2-max':S.imgModel,prompt:p,seed:FACE_SEED,height:1024,width:768};
 var r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify(veniceBody)});
 var d=await r.json();
@@ -5853,7 +5903,7 @@ job.done();
 // Separate opt-in path. Do not change legacy pose lists, provider routing or settings.
 
 /* Golden Tan Freckles in Three Views: path, cafe, marina. */
-function photoScene(desc,index){
+function photoScene(desc,index,live){
   const gym=/\b(gym|squat rack|barbell|weight room|workout|lifting weights|working out)\b/i;
   const away=/\b(left the gym|after the gym|back home|at home|home from|done at the gym|not at the gym|going to the gym|gym tomorrow|in bed|bedroom|kitchen|at work|coffee shop|in the car|at school|restaurant)\b/i;
   const places=[
@@ -5867,7 +5917,38 @@ function photoScene(desc,index){
     [away,''],[gym,'gym']
   ];
   function identify(text){return places.find(([pattern])=>pattern.test(text))?.[1]}
+  // Where her own day says she is right now (the line under her name), as scene words.
+  // Plain "At home" gives nothing, so the description and the usual pose pick decide as before.
+  function fromHerDay(said){
+    // herActivity() is the same line he reads under her name ("In bed, texting" while she naps and texts him).
+    const a=scheduleAt(),what=String((typeof herActivity==='function'?herActivity():a.what)||'').trim(),where=String(a.place||'').trim();
+    if(a.driving||/^in transit$/i.test(where))return;
+    const named=identify(what+' '+where);
+    // "Making coffee after a nap" is not in bed: the nap is over, the same way the line under her name reads it.
+    const napping=named===undefined&&!/\b(?:woke|wakes|waking|after|from|instead of)\b/i.test(what)&&/\b(naps?|napping|asleep|sleeping|dozing|dozes|drift(?:s|ing) off|nightstand|under (?:the|her) covers|back to sleep)\b/i.test(what);
+    if(['sleep','awake'].includes(a.mode)||/^bedroom/.test(named||'')||napping){
+      // Sitting up against the pillows keeps her face level with the camera, unless she already said how she is posed.
+      const up=/\b(mirror|standing|walking|kneeling|leaning)\b/i.test(said),posed=/\b(lying|laying|lie|lay|sitting|sat|curled|propped|cuddled|snuggled|tucked)\b/i.test(said);
+      return 'bedroom, '+(up?'':posed?'in bed, ':'sitting up in bed against the pillows with the blanket over her lap, ')+'relaxed framing, soft ambient light';
+    }
+    if(a.mode==='bedtime')return 'bedroom, relaxed framing, soft ambient light';
+    if(a.mode==='work')return 'at work in a grocery store, break area, candid handheld framing, ambient light';
+    if(a.mode==='class'||a.mode==='campus')return 'campus, casual handheld framing, available light';
+    if(/^at home$/i.test(what))return;
+    if(/\b(couch|sofa|recliner)\b/i.test(what)&&/^at home/.test(named||''))return 'at home on the couch, relaxed candid framing, ambient room light';
+    if(named)return named;
+    if(where&&!/^(home|family home in Ballinger)$/i.test(where)){
+      // Say what kind of place it is, from her city map. A bare business name can be drawn literally ("Stripes", "Subway").
+      const low=where.toLowerCase(),list=S.cityMap?.list||[],name=p=>String(p?.name||'').toLowerCase();
+      const known=list.find(p=>name(p)===low)||list.find(p=>name(p).length>3&&(low.includes(name(p))||(low.length>3&&name(p).includes(low))));
+      const kind=String(known?.type||'').trim();
+      return (kind?'at '+(/^(a|an|the)\s/i.test(kind)?'':/^[aeiou]/i.test(kind)?'an ':'a ')+kind:'at '+where)+', casual handheld framing, ambient light';
+    }
+  }
   let cue=String(desc||''),place=identify(cue);
+  // A chat photo shows where she really is: her description first, then her day, then her last few texts.
+  // It used to skip her day, so a nap in bed could come out as a kitchen.
+  if(place===undefined&&live)place=fromHerDay(cue);
   if(place===undefined&&index!==undefined){
     const recent=S.history.slice(Math.max(0,index-6),index+1).reverse();
     const last=recent.find(m=>m.role==='assistant'&&identify(m.content)!==undefined);
@@ -5919,7 +6000,7 @@ function standardPrompt(desc,body,angle,scene){
   var outfit=scene?.outfit||currentOutfit();if(WARDROBE.lingerie.includes(outfit))outfit='casual shirt and jeans';
   // Wording restored from the morning of Dec 22, when everyday selfies kept her face sharp.
   return ['Natural fully clothed iPhone photo of ohwx woman','ohwx body proportions',BODY_SFW,S.charAppear,
-    (scene?.angle||angle||'')+desc,'wearing '+outfit,(/mirror/i.test(desc)?'holding a normal full-size smartphone in one hand':/selfie/i.test(desc)?'taken with the front camera, the phone itself is not in the picture, no phone in her hands':''),'face visible, realistic fabric weave, natural skin texture, true-to-life exposure, no beauty filter'].filter(Boolean).join(', ');
+    (scene?.angle||angle||'')+plainLook(desc),'wearing '+outfit,(/mirror/i.test(desc)?'holding a normal full-size smartphone in one hand':/selfie/i.test(desc)?'taken with the front camera, the phone itself is not in the picture, no phone in her hands':''),'face visible, realistic fabric weave, natural skin texture, true-to-life exposure, no beauty filter'].filter(Boolean).join(', ');
 }
 /* Venice image-edit helper: sends a reference image + prompt, returns a data URL.
    Used for clothed-only edits. */
@@ -6034,7 +6115,7 @@ async function adultFace(du,job){
     const portrait=await facePortrait(portraitModel(),job);
     st('Fixing face...');
     return await mergeFace(du,true,job,false,portrait)||du;
-  }catch(e){job.check();return du}
+  }catch(e){job.check();job.partial=true;job.error=job.error||'Face repair failed';return du}
 }
 window.adultFace=adultFace;window.repGenerate=repGenerate;
 // Keep the entire original portrait as well as a tighter, lossless detail view.
@@ -6071,7 +6152,7 @@ async function standardPhoto(desc,index,job,ui){
     if(!trained&&asked&&!want)throw Error('Save your face LoRA URL and Replicate key.');
     if(!trained)throw Error('Save a face LoRA URL and Replicate key first.');
     const fullTest=test&&desc===fullBodyPreset;
-    const angle=ui?.plan?ui.plan.angle:fullTest?'':everydayPose(desc),scene=ui?.plan?ui.plan.scene:fullTest?null:photoScene(desc,index);
+    const angle=ui?.plan?ui.plan.angle:fullTest?'':everydayPose(desc),scene=ui?.plan?ui.plan.scene:fullTest?null:photoScene(desc,index,!test);
     const details=await selfieDetails(index,desc),fullDesc=details?desc+', '+details:desc;
     var du;
     if(trained){
@@ -6081,6 +6162,7 @@ async function standardPhoto(desc,index,job,ui){
         WARDROBE.lingerie.includes(outfit)?'casual shirt and jeans':outfit;
       phase='Generation';show('Generating via Replicate');
       const prompt=standardPrompt(fullDesc,false,angle,scene);
+      job.sent=prompt;// shown under this photo in Photo activity
       du=await repGenerate(prompt,job,{scale:1.0,noSeed:true});
       if(!du)throw Error('No image returned.');
       provider='Replicate flux-nsfw';face='Trained LoRA';shape='LoRA proportions';merge='No face swap';
@@ -6222,6 +6304,7 @@ function runNsfwTest(){
       const poseInput=gid('nsfwPoseInput');
       const poseDesc=poseInput&&poseInput.value.trim()?poseInput.value.trim():'nude selfie, looking at camera';
       const prompt=nudeTag(poseDesc)+poseDesc+', photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', ohwx woman face, face in focus, natural lighting';
+      job.sent=prompt;// recorded as typed, shown in Photo activity
       st('Generating NSFW with Replicate flux-nsfw...');
       var inp={prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.2,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:40,guidance_scale:3.5,seed:FACE_SEED,megapixels:'1'};
       var r=await job.fetch(REP_PROXY+'/v1/predictions',{method:'POST',headers:{'Authorization':'Bearer '+S.repKey,'Content-Type':'application/json'},body:JSON.stringify({version:'8625175575af3df665d665d2108a9e4e06cacf5c98295297502b52cc9c820b1c',input:inp})});
