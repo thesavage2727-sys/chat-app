@@ -120,6 +120,17 @@ for(const [r,yes] of [['serious',true],['coping',true],['danger',true],['joking'
 ok('"wait hold on" only in ordinary chat',run(`fresh();him('hey');S.read={room:'normal',means:'',thought:'',sure:9,t:S.history.at(-1).t,at:Date.now()};canPause()`)&&!run(`S.read.room='joking';canPause()`)&&!run(`S.read.room='serious';canPause()`));
 ok('no half-written notes in the chat',run(`tidyCut('ok\\n[FEEL: amused | 6 | he keeps ro')`)==='ok\n[FEEL: amused | 6 | he keeps ro]'&&run(`tidyCut('ok wait [PHOTO: me in')`)==='ok wait'&&run(`tidyCut('ok [REACT: x]')`)==='ok [REACT: x]');
 ok('version.json matches the app',run('APP_VERSION')===JSON.parse(fs.readFileSync(path.join(__dirname,'..','version.json'),'utf8')).v);
+// "You read me wrong"
+run(`render=()=>{};toast=()=>{};function misread(took,meant,t='you should cut them off'){fresh();S.readFix=[];her('My feet hurt so bad');him(t);S.history.at(-1).read=took;S.read={room:took,means:'',thought:'',sure:7,t:S.history.at(-1).t,at:Date.now()};settleRoom();her('Why would you say that');fixRead(hisText(2),meant)}`);
+ok('a correction is remembered and taught',run(`misread('serious','joking');S.readFix.length===1&&S.read.room==='joking'`)&&/HE CORRECTED HER.*\n.*cut them off = joking, not serious/.test(run('readRules()')));
+ok('tapping twice keeps it, changing his mind removes it',run(`fixRead(hisText(2),'joking');S.readFix.length`)===1&&run(`fixRead(hisText(2),'serious');S.readFix.length`)===0);
+ok('a joke gives back what it cost, once',run(`misread('upset','joking','i hate you');fixRead(hisText(2),'joking');S.close===50&&S.bond.trust===50&&S.bond.comfort===50`));
+ok('hurt feelings over a joke go away',run(`fresh();S.readFix=[];him('ur dumb');S.history.at(-1).read='upset';her('ok');recordFeeling({f:'hurt',n:7,why:'he was mean',cause:'him',at:Date.now()});const was=emoNeg();fixRead(hisText(1),'joking');was&&!emoNeg()`));
+ok('the flirting side stays paused after a correction',run(`misread('limit','joking','stop');room().pause&&!room().limited`));
+ok('plain words about hurting himself stay real',run(`misread('danger','joking','ive been hurting myself');room().mode`)==='danger');
+// Same reading for DMs and for texts she sends first
+ok('a DM goes by its own conversation',run(`fresh();him('my grandpa died');const m=[{role:'user',content:'you look like a wet dog',t:Date.now()}];const read={room:'joking',means:'',sure:9};dialogueNote(false,{r:room(m,read),read})`).includes('You two are joking around'));
+for(const [r,rx] of [['serious',/start there/],['danger',/only to check on him/],['joking',/middle of a bit/]])ok('texting first after: '+r,rx.test(run(`fresh();him('ok');her('ok');S.read={room:'${r}',means:'x',thought:'',sure:9,t:S.history[0].t,at:Date.now()};dialogueNote(true)`)));
 // Reality check only steps in when something is off
 for(const t of ['bahaha no way he did that','nothing im about to shower but now im on my phone'])ok('left alone: '+t,!run(`soundsOff(${JSON.stringify(t)})`));
 for(const t of ['this is me sneaking a reply between customers','i understand how you feel, your feelings are completely valid'])ok('checked: '+t,run(`soundsOff(${JSON.stringify(t)})`));

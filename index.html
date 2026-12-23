@@ -119,7 +119,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 #sendBtn{background:#0a84ff!important}#attachBtn{color:#8e8e93!important}
 .msg-row{position:relative}.rtime{opacity:0;transition:opacity .15s;position:absolute;right:-60px;bottom:4px;width:56px;font-size:11px;color:#8e8e93;text-align:left;white-space:nowrap}#messages{overflow-x:hidden}#messages.show-ts .rtime{opacity:1}
 .msg:empty{display:none}
-.msg-row.them .msg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.msg-row .msg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 </style>
 </head>
 <body>
@@ -963,7 +963,8 @@ b+=lifeSec('Her life today',(S.life&&S.life.items)?S.life.items.map(esc).join('<
 b+=lifeSec('Long-term memory',MEM.length?MEM.length.toLocaleString()+' texts remembered, back to '+new Date(MEM[0].t).toLocaleDateString()+'<br>'+((S.facts?.him||[]).length)+' things she knows about you':'Nothing yet');
 b+=lifeSec('Recent diary',S.journal?Object.keys(S.journal).sort().slice(-5).reverse().map(function(k){return '<span style="color:#888">'+k+'</span> '+esc(S.journal[k])}).join('<br>'):'Nothing yet');
 var mo=new Date().toISOString().slice(0,7),u=(S.usage&&S.usage[mo])||{};
-var Tn=S.train||{good:[],bad:[],fix:[]};b+=lifeSec('Training','👍 '+(Tn.good||[]).length+' liked · ✏️ '+(Tn.fix||[]).length+' fixed · 👎 '+(Tn.bad||[]).length+' disliked<div style="color:#777;font-size:12px;margin-top:4px">Press and hold any of her texts to rate or fix it.</div><button class="ref-btn" id="trClear" type="button" style="margin-top:8px">Clear training</button>');b+=lifeSec('Spending this month','Texts: '+(u.texts||0)+' AI calls<br>Selfies (fal): '+(u.falImages||0)+'<br>Venice pictures: '+(u.veniceImages||0)+'<br>Videos: '+(u.videos||0)+'<br>Voice notes: '+(u.voice||0)+'<div id="lfBal" style="margin-top:8px;color:#aaa">Checking balances...</div><div style="color:#777;font-size:12px;margin-top:6px">Counts are from this phone only. fal has no balance lookup, so check fal.ai/dashboard/billing.</div>');
+var Tn=S.train||{good:[],bad:[],fix:[]};b+=lifeSec('How you mean things',(S.readFix||[]).length?(S.readFix.length===1?'1 text':S.readFix.length+' texts')+' you corrected. She learns your humor from these.<br>'+S.readFix.slice(-5).reverse().map(x=>'<div style="margin-top:6px">'+esc(x.chat.split(' / ').slice(-2).join(' / '))+' <b>= '+esc(x.meant)+'</b></div>').join('')+'<button id="fixClear" class="ref-btn" style="margin-top:8px">Forget these</button>':'Nothing yet. If she takes a text wrong, hold it down and tell her how you meant it.');
+b+=lifeSec('Training','👍 '+(Tn.good||[]).length+' liked · ✏️ '+(Tn.fix||[]).length+' fixed · 👎 '+(Tn.bad||[]).length+' disliked<div style="color:#777;font-size:12px;margin-top:4px">Press and hold any of her texts to rate or fix it.</div><button class="ref-btn" id="trClear" type="button" style="margin-top:8px">Clear training</button>');b+=lifeSec('Spending this month','Texts: '+(u.texts||0)+' AI calls<br>Selfies (fal): '+(u.falImages||0)+'<br>Venice pictures: '+(u.veniceImages||0)+'<br>Videos: '+(u.videos||0)+'<br>Voice notes: '+(u.voice||0)+'<div id="lfBal" style="margin-top:8px;color:#aaa">Checking balances...</div><div style="color:#777;font-size:12px;margin-top:6px">Counts are from this phone only. fal has no balance lookup, so check fal.ai/dashboard/billing.</div>');
 // --- DEBUG PANEL: see all her internal states ---
 var dbg='<div style="font-size:13px;color:#aaa">';
 dbg+='<b>Activity:</b> '+esc(herActivity())+'<br>';
@@ -1003,7 +1004,7 @@ dbg+='</div>';
 b+=lifeSec('🔧 Debug panel',dbg);
 $('lifeBody').innerHTML=b;
 $('roomTest').onclick=async function(){this.disabled=true;try{await testRooms($('roomTestOut'))}finally{this.disabled=false}};
-$('trClear').onclick=function(){if(confirm('Clear all of her training (likes, fixes and dislikes)?')){S.train={good:[],bad:[],fix:[]};save();lifeRender()}};
+if($('fixClear'))$('fixClear').onclick=function(){if(confirm('Forget how you meant those texts?')){S.readFix=[];save();lifeRender()}};$('trClear').onclick=function(){if(confirm('Clear all of her training (likes, fixes and dislikes)?')){S.train={good:[],bad:[],fix:[]};save();lifeRender()}};
 $('sysReset').onclick=function(){if(confirm('Reset all systems? This keeps your chat history and her memory, but resets:\n• Activity/doing state\n• Preferences & interests\n• Inner life (will re-seed)\n• Follow-ups\n• Day timeline\n• Money state\n• Reality check log\n\nAre you sure?')){lifeEpoch++;lifeWaiting.clear();_lastMonologue={};for(const key of ['lifeHealth','heartbeat','lifeLog','decisionLog','emotionalTrace','caughtUntil','evidence','catchFrom','intentions','factSources','lastIssues','reflectDay','locOverride'])delete S[key];delete S.rhythm;delete S.quirk;delete S.doing;delete S.preferences;delete S.inner;delete S.followups;delete S.dayTimeline;delete S.dayHighlight;delete S.dayHighlightAt;delete S.nightNotes;delete S.money;delete S.budget;delete S.worldEvents;delete S.worldDay;delete S.npcs;delete S.peopleVersion;delete S.outings;delete S.rcLog;delete S.reflectDay;delete S.possessions;delete S.habits;delete S.npcText;save();this.textContent='Reset done!';var t=this;setTimeout(function(){t.textContent='Reset systems (keeps chat & memory)';lifeRender()},1500)}};$('lfSave').onclick=function(){S.persona=$('lfPersona').value.trim()||null;S.goals=$('lfGoals').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts=S.facts||{him:[],her:[],dates:[]};S.facts.her=$('lfHer').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts.him=$('lfHim').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.factSources=S.factSources||{};for(const k of ['him','her'])for(const f of S.facts[k])S.factSources[k+f]={direct:true,at:Date.now()};/* he looked these over himself */save();this.textContent='Saved';var t=this;setTimeout(function(){t.textContent='Save changes'},1500)};
 lifeBalances()}
 async function lifeBalances(){var out=[];if(S.apiKey){try{var r=await fetch('https://openrouter.ai/api/v1/credits',{headers:{Authorization:'Bearer '+S.apiKey}});var d=await r.json();if(d.data)out.push('OpenRouter: $'+(d.data.total_credits-d.data.total_usage).toFixed(2)+' left ($'+(+d.data.total_usage).toFixed(2)+' used all time)')}catch(e){}}if(S.elKey){try{var r2=await fetch('https://api.elevenlabs.io/v1/user/subscription',{headers:{'xi-api-key':S.elKey}});var e2=await r2.json();if(e2.character_limit)out.push('ElevenLabs: '+(e2.character_limit-e2.character_count).toLocaleString()+' of '+e2.character_limit.toLocaleString()+' characters left this month')}catch(e){}}if(S.veniceKey){try{var r3=await fetch('https://api.venice.ai/api/v1/api_keys/rate_limits',{headers:{Authorization:'Bearer '+S.veniceKey}});var v=await r3.json();var bal=v&&v.data&&v.data.balances;if(bal)out.push('Venice: '+Object.keys(bal).map(function(k){return k+' '+(+bal[k]).toFixed(2)}).join(', '))}catch(e){}}var el=$('lfBal');if(el)el.innerHTML=out.length?out.map(esc).join('<br>'):'Could not load balances right now.'}
@@ -1018,7 +1019,7 @@ async function callSpeak(text){if(!CALL.on||!text)return;callSet('Talking',text)
 function callListen(){if(!CALL.on)return;if(CALL.muted){callSet('Muted','');return}callSet('Listening','');var SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(SR&&!CALL.noSR){var rec=new SR();CALL.rec=rec;rec.lang='en-US';rec.interimResults=true;rec.continuous=false;var fin='';var heardT='';rec.onresult=function(e){var t='';for(var i=0;i<e.results.length;i++){t+=e.results[i][0].transcript;if(e.results[i].isFinal)fin=t}heardT=t};rec.onerror=function(ev){if(ev&&/not-allowed|service-not-allowed|audio-capture|network/.test(ev.error||''))CALL.noSR=true};rec.onend=function(){CALL.rec=null;if(!CALL.on)return;var said=(fin||heardT||'').trim();if(said)callTurn(said);else setTimeout(callListen,250)};try{rec.start()}catch(e){setTimeout(callListen,800)}return}callRecord()}
 async function callRecord(){try{if(!CALL.stream)CALL.stream=await navigator.mediaDevices.getUserMedia({audio:true});var ctx=CALL.ctx,src=ctx.createMediaStreamSource(CALL.stream),an=ctx.createAnalyser();an.fftSize=512;src.connect(an);var buf=new Uint8Array(an.fftSize),mr=new MediaRecorder(CALL.stream),chunks=[],spoke=false,quietSince=0,t0=Date.now();CALL.mr=mr;mr.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};mr.onstop=async function(){src.disconnect();CALL.mr=null;if(!CALL.on)return;if(!spoke){callListen();return}callSet('Thinking','');try{var fd=new FormData();fd.append('model_id','scribe_v1');fd.append('file',new Blob(chunks,{type:mr.mimeType||'audio/mp4'}),'call.m4a');var r=await fetch('https://api.elevenlabs.io/v1/speech-to-text',{method:'POST',headers:{'xi-api-key':S.elKey},body:fd});var d=await r.json();var said=(d.text||'').trim();if(said)callTurn(said);else callListen()}catch(e){callSet('Could not hear you','');setTimeout(callListen,1200)}};mr.start();(function tick(){if(!CALL.on||mr.state!=='recording')return;an.getByteTimeDomainData(buf);var pk=0;for(var i=0;i<buf.length;i++)pk=Math.max(pk,Math.abs(buf[i]-128));if(pk>18){spoke=true;quietSince=0}else if(spoke){quietSince=quietSince||Date.now();if(Date.now()-quietSince>1300){mr.stop();return}}if(Date.now()-t0>30000){mr.stop();return}requestAnimationFrame(tick)})()}catch(e){callSet('Microphone blocked','Allow the microphone for this app in Settings, then call again.')}}
 function callEcho(said){var a=String(CALL.lastSaid||'').toLowerCase().replace(/\[[^\]]*\]/g,'').replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean),b=String(said).toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean);if(b.length<3||!a.length)return false;var hit=b.filter(function(w){return a.indexOf(w)>=0}).length;return hit/b.length>0.75}
-async function callTurn(said){if(!CALL.on)return;if(callEcho(said)){callListen();return}callSet('Thinking',said);pushMsg('user',said);S.history[S.history.length-1].call=true;save();try{var r=await askModel(CALL.note);var raw=(r&&(r.text||r.content||r))||'';if(typeof raw!=='string')raw=String(raw);callFeel(raw);var txt=callClean(raw);if(txt){pushMsg('assistant',txt.replace(/\s*\[(laughs|sighs|giggles|whispers|yawns)\]\s*/gi,' ').trim());S.history[S.history.length-1].call=true;save()}await callSpeak(txt)}catch(e){callSet('Connection issue','');await new Promise(function(r){setTimeout(r,1200)})}if(CALL.on)callListen()}
+async function callTurn(said){if(!CALL.on)return;if(callEcho(said)){callListen();return}callSet('Thinking',said);pushMsg('user',said);S.history[S.history.length-1].call=true;bumpCloseness(said);save();await Promise.race([readRoom(),sleep(1800).then(()=>null)]);if(!CALL.on)return;settleRoom();try{var r=await askModel(CALL.note);var raw=(r&&(r.text||r.content||r))||'';if(typeof raw!=='string')raw=String(raw);callFeel(raw);var txt=callClean(raw);if(txt){pushMsg('assistant',txt.replace(/\s*\[(laughs|sighs|giggles|whispers|yawns)\]\s*/gi,' ').trim());S.history[S.history.length-1].call=true;save()}await callSpeak(txt)}catch(e){callSet('Connection issue','');await new Promise(function(r){setTimeout(r,1200)})}if(CALL.on)callListen()}
 async function startCall(){if(!S.elKey||!S.elVoice){alert('Add your ElevenLabs key and voice ID under the gear first.');return}if(!S.apiKey){alert('Add your OpenRouter key first.');return}CALL={on:true,muted:false,t0:0,audio:new Audio()};CALL.audio.playsInline=true;try{CALL.audio.src='data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4LjI5LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';CALL.audio.play().catch(function(){})}catch(e){}try{CALL.ctx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}$('callName').textContent=S.charName||'';$('callAv').innerHTML=headerAv().replace('style="','style="width:100%;height:100%;object-fit:cover;');$('callLine').textContent='';$('callTimer').textContent='';$('callView').style.display='flex';callSet('Calling...','');
 var whoNote=closeLevel();CALL.note='YOU ARE ON A LIVE PHONE CALL WITH HIM RIGHT NOW (he called you). Talk out loud like a real phone call: 1 to 3 short spoken sentences, casual, with natural fillers (um, like, wait, okay so) and you can use [laughs], [giggles], [sighs] or [whispers]. React to his tone of voice and what he says. No emojis, no text abbreviations, no [PHOTO], [OUTFIT], [REACT] or other text tags, but still end with the hidden [FEEL: ...] line. Things he says may be slightly misheard by the phone; if something sounds off, ask what he said. If you need to go, say bye naturally. Closeness: '+whoNote;
 var ring=1500+Math.random()*3000;if(busyNow&&busyNow())ring+=3000;await new Promise(function(r){setTimeout(r,ring)});if(!CALL.on)return;CALL.t0=Date.now();CALL.timer=setInterval(function(){var s=Math.floor((Date.now()-CALL.t0)/1000);$('callTimer').textContent=Math.floor(s/60)+':'+('0'+s%60).slice(-2)},1000);
@@ -1249,11 +1250,66 @@ function trSheet(i){var m=S.history[i];if(!m||m.role!=='assistant'||typeof m.con
 if(m.orig){bx.appendChild(b('🔍  What she almost said',function(){var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:260;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px';var card=document.createElement('div');card.style.cssText='background:#1c1c1e;border-radius:16px;padding:16px;max-width:400px;width:100%';card.innerHTML='<div style="color:#8e8e93;font-size:12px;margin-bottom:8px">ORIGINAL (before reality check)</div><div style="color:#ff6b6b;font-size:15px;padding:10px;background:#2c2c2e;border-radius:10px;margin-bottom:12px">'+esc(m.orig)+'</div><div style="color:#8e8e93;font-size:12px;margin-bottom:8px">WHAT SHE SENT (after fix)</div><div style="color:#4ade80;font-size:15px;padding:10px;background:#2c2c2e;border-radius:10px">'+esc(txt)+'</div>';d.appendChild(card);d.onclick=function(){d.remove()};document.body.appendChild(d)}))}
 bx.appendChild(b('👍  Sounds like a real person',function(){S.train=S.train||{good:[],bad:[],fix:[]};S.train.good.push({him:trHim(i),her:txt.slice(0,240)});if(S.train.good.length>150)S.train.good.shift();m.rated='up';save();toast('Saved 👍')}));
 bx.appendChild(b('👎  Doesn\u2019t sound real',function(){S.train=S.train||{good:[],bad:[],fix:[]};S.train.bad.push(trNorm(txt).slice(0,200));if(S.train.bad.length>300)S.train.bad.shift();m.rated='down';save();toast('Got it 👎')}));
+if(hisText(i))bx.appendChild(b('🙃  She read me wrong',function(){meantSheet(i)}));
 bx.appendChild(b('✏️  She should\u2019ve said...',function(){var v=prompt('What would a real girl have said instead?',txt);if(v&&v.trim()){S.train=S.train||{good:[],bad:[],fix:[]};S.train.fix.push({him:trHim(i),her:v.trim().slice(0,240)});if(S.train.fix.length>150)S.train.fix.shift();S.train.bad.push(trNorm(txt).slice(0,200));m.rated='fixed';save();toast('Saved ✏️')}}));
 bx.appendChild(b('Cancel',null,'#0a84ff'));ov.appendChild(bx);ov.onclick=function(e){if(e.target===ov)ov.remove()};document.body.appendChild(ov)}
 function trExamples(){var T=S.train;if(!T)return '';var pool=(T.fix||[]).concat(T.fix||[]).concat(T.good||[]);if(!pool.length)return '';var pick=[],used={};for(var k=0;k<12&&pick.length<5;k++){var e=pool[Math.floor(Math.random()*pool.length)];var key=e.her;if(used[key])continue;used[key]=1;pick.push(e)}return 'TEXTS OF YOURS HE SAID SOUND REAL (match this feel; never reuse these exact lines):\n'+pick.map(function(e){return (e.him?'him: '+e.him+'\n':'')+'you: '+e.her}).join('\n---\n')+'\n\n'}
 function trIsBad(t){var T=S.train;if(!T||!T.bad||!T.bad.length)return false;var n=trNorm(t);if(n.length<4)return false;return T.bad.some(function(b){return b===n||(b.length>12&&(n.indexOf(b)>=0||b.indexOf(n)>=0))})}
-(function(){var box=$('messages'),tm=null,sx=0,sy=0;box.addEventListener('touchstart',function(e){if(e.target.closest(".voice-note,img"))return;var row=e.target.closest('.msg-row.them');if(!row)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;clearTimeout(tm);tm=setTimeout(function(){tm=null;try{navigator.vibrate&&navigator.vibrate(10)}catch(x){}trSheet(Number(row.dataset.i))},550)},{passive:true});box.addEventListener('touchmove',function(e){if(tm&&(Math.abs(e.touches[0].clientX-sx)>8||Math.abs(e.touches[0].clientY-sy)>8)){clearTimeout(tm);tm=null}},{passive:true});box.addEventListener('touchend',function(){if(tm){clearTimeout(tm);tm=null}},{passive:true});box.addEventListener('touchcancel',()=>clearTimeout(tm));box.addEventListener('contextmenu',function(e){if(e.target.closest('img'))return;if(e.target.closest(".voice-note,img"))return;var row=e.target.closest('.msg-row.them');if(row){e.preventDefault();trSheet(Number(row.dataset.i))}})})();
+// --- "YOU READ ME WRONG": he marks how he really meant a text. She answers it again the right way and learns his humor from it. ---
+const MEANT=[['joking','😂  I was joking'],['serious','🫤  I was being serious'],['venting','😮‍💨  I was just venting'],['normal','💬  Nothing deep, just talking']];
+const TOOK={joking:'a joke',coping:'joking about something hard',venting:'you venting',serious:'you being serious',flirting:'flirting',limit:'you wanting her to stop',upset:'you being mad at her',off:'you being short with her',danger:'you maybe not being ok',normal:'normal talk'};
+function sheet(title){
+  const ov=document.createElement('div'),bx=document.createElement('div'),q=document.createElement('div');
+  ov.style.cssText='position:fixed;inset:0;z-index:250;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
+  bx.style.cssText='width:100%;max-width:480px;background:#1c1c1e;border-radius:16px 16px 0 0;padding:14px 14px 30px';
+  q.textContent=title;q.style.cssText='color:#8e8e93;font-size:14px;text-align:center;padding:4px 8px;white-space:pre-line';bx.appendChild(q);
+  ov.appendChild(bx);ov.onclick=e=>{if(e.target===ov)ov.remove()};document.body.appendChild(ov);
+  return (label,fn,col)=>{const x=document.createElement('button');x.type='button';x.textContent=label;x.style.cssText='display:block;width:100%;padding:14px;margin-top:8px;border:0;border-radius:12px;background:#2c2c2e;color:'+(col||'#fff')+';font-size:17px';x.onclick=()=>{ov.remove();fn&&fn()};bx.appendChild(x)};
+}
+function plainText(m){return apiText(m).replace(/\[[^\]]*\]/g,' ').replace(/\s+/g,' ').trim()}
+// The text of his that she was answering. Holding his own text picks that one.
+function hisText(i){for(let k=i;k>=0;k--){const m=S.history[k];if(m?.role==='user'&&!m.note)return m}return null}
+function meantSheet(i){
+  const u=hisText(i);if(!u||!u.t)return;
+  const add=sheet('Your text: "'+plainText(u).slice(0,120)+'"'+(u.took||u.read?'\nShe took it as '+(TOOK[u.took||u.read]||'something else')+'.':'')+'\nHow did you mean it?');
+  for(const [room,label] of MEANT)add(label,()=>fixRead(u,room));
+  if(S.history[i]===u)add('📋  Copy',()=>navigator.clipboard?.writeText(plainText(u)).then(()=>toast('Copied')).catch(()=>{}));
+  add('Cancel',null,'#0a84ff');
+}
+function fixRead(u,meant){
+  const i=S.history.indexOf(u);if(i<0)return;
+  const took=u.took||u.read||'',lead=S.history.slice(0,i+1).filter(m=>!m.note&&/^(user|assistant)$/.test(m.role)).slice(-4);
+  // What was said and how he meant it. Marking the same text again replaces the first answer.
+  S.readFix=(S.readFix||[]).filter(x=>x.t!==u.t);
+  if(took!==meant)S.readFix=[...S.readFix,{t:u.t,took,meant,chat:lead.map(m=>(m.role==='user'?'him: ':'her: ')+plainText(m).slice(0,110)).join(' / ')}].slice(-40);
+  u.took=took;u.read=meant;// took keeps her first read, so tapping twice does not erase the lesson
+  // Take back what the wrong read did: hurt feelings over a joke, closeness lost over a joke.
+  if(!/^(upset|limit)$/.test(meant)){
+    if(S.emo&&S.emo.at>=u.t&&emoNeg()){S.emoLog=(S.emoLog||[]).filter(e=>e.at<u.t);S.emo=S.emoLog.at(-1)||null}
+    if(u.cost){const b=bond();S.close=Math.min(100,S.close+u.cost[0]);b.trust=Math.min(100,b.trust+u.cost[1]);b.comfort=Math.min(100,b.comfort+u.cost[2]);delete u.cost}
+    const b=bond();if(b.pause&&b.pauseAt>=u.t){b.strict=b.strict||{at:b.pauseAt,left:b.pauseLeft,ms:b.pauseFor};delete b.pause}// she stops walking on eggshells, but the flirting side stays paused as long as it would have
+  }
+  // If that is still the last thing he said, she answers it again.
+  const now=scheduleAt(),after=S.history.slice(i+1),again=lastText('user')===u&&!sending&&!netHold&&S.apiKey&&now.mode!=='sleep'&&!now.driving&&!(S.offlineUntil>Date.now())&&Date.now()-u.t<12*3600000&&after.some(m=>m.role==='assistant'&&!m.note);
+  if(lastText('user')===u)S.read={room:meant,means:'',clue:'he told her himself',thought:'',sure:10,t:u.t,at:Date.now()};
+  if(again){
+    const old=after.filter(m=>m.role==='assistant'&&!m.note);
+    S.redo={t:u.t,meant,old:old.map(plainText).filter(Boolean).join(' / ').slice(0,300)};
+    S.history=S.history.filter(m=>!old.includes(m));S.msgCount=Math.max(0,S.msgCount-old.length);
+  }
+  save();render(true);toast(again?'Got it, she\u2019ll answer that again':'Got it, she\u2019ll remember');
+  if(again)replyCycle(true);
+}
+// Goes along when she answers again.
+function redoNote(){
+  const r=S.redo;delete S.redo;if(!r||lastText('user')?.t!==r.t)return '';
+  return 'You are answering his last text fresh. '+({joking:'He was joking, so play.',serious:'He meant it, so take it seriously.',venting:'He was only venting, so be on his side.',normal:'It was nothing deep, just answer it like normal.'})[r.meant]+(r.old?' Do not say anything like this: "'+r.old+'".':'')+' Never mention a mix-up.';
+}
+function fixNotes(){
+  const list=(S.readFix||[]).slice(-12);if(!list.length)return '';
+  return '\nHE CORRECTED HER ON THESE. This is how he really is, so they count more than the examples above:\n'+list.map(x=>x.chat+' = '+x.meant+(x.took?', not '+x.took:'')).join('\n')+'\nLearn his style from them, not only those exact words. They never turn it into a joke when he might really want to hurt himself.\n';
+}
+(function(){var box=$('messages'),tm=null,sx=0,sy=0;box.addEventListener('touchstart',function(e){if(e.target.closest(".voice-note,img"))return;var row=e.target.closest('.msg-row');if(!row)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;clearTimeout(tm);tm=setTimeout(function(){tm=null;try{navigator.vibrate&&navigator.vibrate(10)}catch(x){}(S.history[row.dataset.i]?.role==='user'?meantSheet:trSheet)(Number(row.dataset.i))},550)},{passive:true});box.addEventListener('touchmove',function(e){if(tm&&(Math.abs(e.touches[0].clientX-sx)>8||Math.abs(e.touches[0].clientY-sy)>8)){clearTimeout(tm);tm=null}},{passive:true});box.addEventListener('touchend',function(){if(tm){clearTimeout(tm);tm=null}},{passive:true});box.addEventListener('touchcancel',()=>clearTimeout(tm));box.addEventListener('contextmenu',function(e){if(e.target.closest('img'))return;if(e.target.closest(".voice-note,img"))return;var row=e.target.closest('.msg-row');if(row){e.preventDefault();(S.history[row.dataset.i]?.role==='user'?meantSheet:trSheet)(Number(row.dataset.i))}})})();
 
 // --- what she has seen on X lately (refreshed about every 8 hours via web search)
 async function refreshX(){if(!S.apiKey||S.xLoading)return;if(S.xfeed&&Date.now()-S.xfeed.at<8*3600000)return;S.xLoading=1;try{var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json'},body:JSON.stringify({model:MODELS.deepseek.id,reasoning:{enabled:false,exclude:true},messages:[{role:'user',content:'Search for the funniest viral tweets and what people are joking about on X (Twitter) this week, and anything trending on X today. From the search results only, list 8 specific things (a specific tweet or joke, a trend, a viral moment), each with the link of the page where you found it. Reply with JSON only: [{"what":"one casual line describing the specific post or trend","url":"link from the results"}]'}],max_tokens:1400,plugins:[{id:'web',max_results:8}]})});var d=await r.json();var c=(d.choices&&d.choices[0].message.content)||'';var real=((d.choices&&d.choices[0].message.annotations)||[]).map(function(a){return a.url_citation&&a.url_citation.url}).filter(Boolean);var j=grabJSON(c);if(Array.isArray(j)&&j.length){S.xfeed={at:Date.now(),items:j.slice(0,8).map(function(x){var u=String(x.url||'');return{what:String(x.what||'').slice(0,160),url:real.indexOf(u)>=0?u:''}}).filter(function(x){return x.what})};save()}}catch(e){}S.xLoading=0}
@@ -2365,6 +2421,7 @@ her: Sorry i forgot to call you back / him: its whatever = off, "it bothered him
 her: Want to see my lunch again / him: im good = normal, "he is fine, just no"
 him: can we not talk about my dad rn = limit, "he wants that one topic left alone"
 
+${fixNotes()}
 If they were playing and nothing real came up, it is still joking, even with no laugh in it. If something real did come up, do not call it joking just because he laughs.
 
 Reply with JSON only, in this order: {"clue":"what in the conversation shows it, under 12 words","room":"one from the list","means":"what he is really saying, written to her, like: he feels bad your feet hurt and is messing with you","sure":1 to 10,"thought":"her quick private reaction before she types, first person, one short sentence, goofy 21 year old voice"}`;
@@ -2379,9 +2436,9 @@ function roomLines(msgs){
   }).join('\n');
 }
 function roomContext(u){
-  const prev=S.read&&u.t-S.read.t<3*3600000?S.read:null,about=pickFacts(S.facts?.him||[]).slice(-8).join('; ').slice(0,500);
+  const prev=S.read&&S.read.t!==u.t&&u.t-S.read.t<3*3600000?S.read:null,about=pickFacts(S.facts?.him||[]).slice(-8).join('; ').slice(0,500);
   const mind=(S.worldEvents||[]).filter(e=>!e.resolved&&Date.now()-Date.parse(e.d)<3*86400000).map(e=>e.text).slice(-2).join('; ');
-  return (about?'WHAT SHE KNOWS ABOUT HIM: '+about+'\n':'')+(S.memory?'THEM SO FAR: '+inWorld(S.memory).slice(0,700)+'\n':'')+
+  return (u.call?'THIS IS A PHONE CALL, written down by a machine that sometimes mishears.\n':'')+(about?'WHAT SHE KNOWS ABOUT HIM: '+about+'\n':'')+(S.memory?'THEM SO FAR: '+inWorld(S.memory).slice(0,700)+'\n':'')+
     (prev?'THE ROOM BEFORE THIS: '+prev.room+(prev.means?' ('+prev.means+')':'')+'\n':'')+
     'HER RIGHT NOW: '+scheduleAt().what+', energy '+bodyState().energy+', '+todayMood()+(S.budget?', money: '+budgetVibe():'')+(mind?', on her mind: '+mind:'')+'\n\n';
 }
@@ -2410,18 +2467,33 @@ async function readNow(u){
   traceEvent('Read · '+got.room+' '+got.sure+'/10 · '+(Date.now()-start)+'ms');lifeStatus('read','completed');save();
   return S.read;
 }
+// She is texting first: how the last talk ended decides where she starts.
+function lastRoom(){const u=lastText('user'),r=S.read;return u&&r?.t===u.t&&Date.now()-u.t<18*3600000&&!/^(normal|flirting|off)$/.test(r.room)?r:null}
+function lastRoomNote(){
+  const r=lastRoom();if(!r)return '';const it=r.means?' ('+r.means.replace(/[\s.!]*$/,'')+')':'';
+  return ({
+    serious:'he opened up about something that matters to him'+it+'. If you text first, start there: ask how it went or how he is, short and real. No random meme or story as if it never happened.',
+    coping:'he was joking about something that is really hard for him'+it+'. If you text first, let him know you did not forget it. You can still be funny with him.',
+    venting:'he was having a hard time'+it+'. If you text first, check on that before anything else.',
+    danger:'he may not be ok'+it+'. If you text first, it is only to check on him, simple and warm. No jokes until you know he is ok.',
+    upset:'he was upset with you'+it+'. Do not text like it never happened. Own your part if you have one, or give him room.',
+    limit:'he wanted something to stop, or some space'+it+'. Keep to that. If you text at all, make it light and easy to ignore.',
+    joking:'you two were in the middle of a bit'+it+'. If something funny fits, you can pick it back up.'
+  })[r.room]||'';
+}
 // Something that matters more than being busy, a little mad or unreachable.
 function needsHer(r=room()){return /^(serious|coping|danger)$/.test(r.mode)||!r.mode&&(r.grave||r.danger)}
 // She only gets pulled away ("wait hold on") when nothing important or funny is going on.
 function canPause(){const r=room(),x=theRead();return !r.tender&&!r.limited&&!emoNeg()&&(!x||x.room==='normal')}
 // Asleep, or her phone is dead: something really serious still gets through.
 function reachHer(){if(scheduleAt().mode==='sleep')S.wokenAt=Date.now();S.offlineUntil=0;S.lateDue=0;save()}
+let laterT;function readLater(){clearTimeout(laterT);laterT=setTimeout(()=>{if(!sending)readRoom()},2500)}
 // The read for the text she is answering now, never an older one.
 function theRead(){const u=lastText('user');return u&&S.read&&S.read.t===u.t&&Date.now()-S.read.at<20*60000?S.read:null}
 // "i hate you" and "leave me alone" wait for the read before they cost anything. Between these two they are usually jokes.
 function settleRoom(){
-  const b=bond(),w=b.wait||{},read=theRead(),cut=(o,k,n)=>{o[k]=Math.max(0,(o[k]||0)-n)};delete b.wait;
-  if(w.hostile&&(!read||read.room==='upset')){cut(S,'close',4);cut(b,'trust',6);cut(b,'comfort',8);b.play=0}
+  const b=bond(),w=b.wait||{},read=theRead(),u=lastText('user'),had=[S.close,b.trust,b.comfort],cut=(o,k,n)=>{o[k]=Math.max(0,(o[k]||0)-n)};delete b.wait;
+  if(w.hostile&&(!read||read.room==='upset')){cut(S,'close',4);cut(b,'trust',6);cut(b,'comfort',8);b.play=0;if(u)u.cost=[had[0]-S.close,had[1]-b.trust,had[2]-b.comfort]}
   if(read?read.room==='limit':w.boundary)giveSpace(b,w.away);
 }
 // She gives him space, then goes back to normal after 6 ordinary texts or a few hours. "hold" stays until he flirts, so she never restarts it first.
@@ -3269,17 +3341,18 @@ function growCloser(score){
   if(step>0){step=Math.min(step,Math.max(0,3-g.up));g.up+=step}
   for(const [o,k] of [[S,'close'],[b,'trust'],[b,'comfort']])o[k]=Math.min(100,Math.max(0,o[k]+step));
 }
-function room(){
-  const last=S.history.slice(-12).filter(m=>m.role==='user').slice(-3);
+// list and read are only passed in for an Instagram DM, which is its own conversation.
+function room(list=S.history,read=theRead()){
+  const last=list.slice(-12).filter(m=>m.role==='user').slice(-3);
   const b=bond(),now=Date.now(),m=last.at(-1),c=readHim(m?.content);
   if(isPicRequest(m?.content)||ordinaryPhoto(m?.content))c.flirt=false;
   const recent=last.filter(x=>!x.t||now-x.t<3600000);
   // Real news stays with her for a while, not just three texts.
-  const lately=S.history.slice(-16).filter(x=>x.role==='user'&&(!x.t||now-x.t<3*3600000)).map(x=>readHim(x.content));
+  const lately=list.slice(-16).filter(x=>x.role==='user'&&(!x.t||now-x.t<3*3600000)).map(x=>readHim(x.content));
   // "kms" out of nowhere, or when things have been heavy, is taken as real. In the middle of a normal chat she reads it herself.
-  const kms=recent.some(x=>readHim(x.content).kms),leadUp=S.history.slice(-8,-1).filter(x=>!x.note&&x.t&&now-x.t<20*60000).length>=2;
+  const kms=recent.some(x=>readHim(x.content).kms),leadUp=list.slice(-8,-1).filter(x=>!x.note&&x.t&&now-x.t<20*60000).length>=2;
   const grave=lately.some(x=>x.grave),danger=lately.some(x=>x.danger)||kms&&(!leadUp||lately.some(x=>x.serious));
-  const read=theRead(),held=!!(b.pause&&b.pauseAt&&now-b.pauseAt<b.pauseFor);
+  const held=!!(b.pause&&b.pauseAt&&now-b.pauseAt<b.pauseFor);
   // Plain words about hurting himself, and a limit after flirting, always count. Everything else goes by the read when there is one.
   const mode=recent.some(x=>readHim(x.content).danger)?'danger':c.flirtyLimit?'limit':read?read.room:'';
   const tender=grave||danger||recent.some(x=>readHim(x.content).serious)||/^(serious|coping|venting|upset|danger)$/.test(mode);
@@ -3287,12 +3360,13 @@ function room(){
   const pause=limited||!!(b.strict&&now-b.strict.at<b.strict.ms)||c.boundary||c.hostile;// stricter, for the adult side
   const busy=!!busyNow(),tired=/tired|exhausted|sleepy/.test(S.mood?.m||'')||bodyState().energy==='exhausted';
   const low=/stressed|slightly down/.test(S.mood?.m||''),stress=feelingBad()||busy||low;
-  const open=!pause&&!tender&&!stress&&!tired&&S.history.at(-1)?.role==='user';
+  const open=!pause&&!tender&&!stress&&!tired&&list.at(-1)?.role==='user';
   const hint=open&&!b.hold&&!ordinaryPhoto(m?.content)&&!isPicRequest(m?.content)&&c.warm&&!c.flirt&&recent.includes(m)&&Math.min(S.close,b.trust,b.comfort)>=25&&b.play>=20&&now-(b.playAt||0)<45*60000&&now-(b.lastHint||0)>6*3600000;
   return {c,mode,held,limited,pause,tender,grave,danger,kms,busy,tired,low,stress,open,hint}
 }
-function dialogueNote(background=false){
-  const r=room(),b=bond(),read=background?null:theRead(),said=read?roomTone(r,read):'';
+function dialogueNote(background=false,dm=null){
+  // A background text goes by the read only while he is still waiting for an answer.
+  const r=dm?dm.r:room(),b=bond(),waiting=lastTurn()?.role==='user'||typeof CALL!=='undefined'&&!!CALL.on,read=dm?dm.read:background&&!waiting?null:theRead(),said=read?roomTone(r,read):'',here=!background&&!dm;
   let tone='Stay with his subject. Affection can be quiet. No unsolicited escalation.';
   if(said)tone=said;
   // No read in time (or a background text): go by the words he used.
@@ -3311,16 +3385,16 @@ function dialogueNote(background=false){
   else if(feelingBad()&&playingMad(S.emo))tone='You are only playing mad. Stay in the bit and get him back.';
   else if(feelingBad())tone='Something is bothering you ('+inWorld(S.emo.why||S.emo.f)+') and he did not cause it. You can vent or be a little off, but do not take it out on him. Joking about it is how you cope, and he is allowed to make you laugh.';
   else if(r.low)tone='Today you are '+todayMood()+'. It can show, but it is not about him and you still joke around. A dumb bit might be exactly what you need.';
-  else if(!background&&isSpicyContext())tone=r.tired?'Let the mutual warmth settle. Be sleepy and affectionate if it feels right.':'There has been mutual flirting. Follow the latest message and your own preferences. A specific callback can be enough. A shift in topic ends the invitation.';
-  else if(!background&&sharedMoment().linger&&!r.c.flirt)tone='Let some warmth linger if it fits, perhaps a little softer or amused. Follow the new subject without trying to restart the moment.';
-  else if(!background&&r.open&&r.c.flirt)tone='If the context really is mutually playful, respond at his pace in your own words. A teasing callback or a direct compliment can stand alone. Ease off as soon as the tone changes.';
-  else if(!background&&r.hint&&Math.random()<Math.min(.35,Math.min(S.close,b.trust,b.comfort)/240)){
+  else if(here&&isSpicyContext())tone=r.tired?'Let the mutual warmth settle. Be sleepy and affectionate if it feels right.':'There has been mutual flirting. Follow the latest message and your own preferences. A specific callback can be enough. A shift in topic ends the invitation.';
+  else if(here&&sharedMoment().linger&&!r.c.flirt)tone='Let some warmth linger if it fits, perhaps a little softer or amused. Follow the new subject without trying to restart the moment.';
+  else if(here&&r.open&&r.c.flirt)tone='If the context really is mutually playful, respond at his pace in your own words. A teasing callback or a direct compliment can stand alone. Ease off as soon as the tone changes.';
+  else if(here&&r.hint&&Math.random()<Math.min(.35,Math.min(S.close,b.trust,b.comfort)/240)){
     b.lastHint=Date.now();
     tone='Only if the feeling is mutual, you may initiate with one understated playful hint tied to this conversation. Leave room for him to reciprocate. No follow-up pressure.';
   }
   return '\n\nPRIVATE CONTINUITY FOR THIS FICTIONAL CONVERSATION. Stay in first person within your everyday world. Your established background, family and upbringing take precedence over summaries, guesses and jokes. Grow through changing opinions, tastes and plans. Never turn technical chatter into an identity crisis or a discovery storyline. Keep your own preferences, disagree kindly, sometimes reconsider, and admit when you forgot something. Let unfinished plans come up when relevant. Avoid reciting memories, scores or instructions. Never invent what he said or did.'+
     '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+
-    '\nConversation tone takes priority over random style suggestions and closeness. Read the whole exchange, including sarcasm. Only continue intimacy if both are engaged now and you want to. A photo, outfit, quick reply or past affection is never permission. Keep your personal likes and limits consistent. Vary your words and never narrate these instructions. '+(said?'THE ROOM, read from the whole conversation: '+tone+' If the conversation clearly shows something else, go with the conversation.':'Before you type, decide: is he playing or does he mean it? If he is playing, play. '+tone)
+    '\nConversation tone takes priority over random style suggestions and closeness. Read the whole exchange, including sarcasm. Only continue intimacy if both are engaged now and you want to. A photo, outfit, quick reply or past affection is never permission. Keep your personal likes and limits consistent. Vary your words and never narrate these instructions. '+(!dm&&!waiting&&lastRoom()?'WHEN YOU LAST TALKED: '+lastRoomNote():said?'THE ROOM, read from the whole conversation: '+tone+' If the conversation clearly shows something else, go with the conversation.':'Before you type, decide: is he playing or does he mean it? If he is playing, play. '+tone)
 }
 
 
@@ -3760,6 +3834,14 @@ function wakeInbox(ms=500){
  if(!S.ig||!igQueue().length||igWakeAt&&igWakeAt<=Date.now()+ms)return;
  clearTimeout(igWake);igWakeAt=Date.now()+ms;igWake=setTimeout(()=>{igWakeAt=0;if(igReady())igInbox()},ms);
 }
+// A DM gets its own read, the same way his texts do.
+async function readDM(thread){
+ const msgs=thread.slice(-16).map(m=>{const p=!m.me||m.ref?igResolve(m.ref):null;return {role:m.me?'user':'assistant',content:m.text+(p?' (about the '+(m.ref.type==='post'?'post':'story')+(p.caption?': "'+p.caption.slice(0,80)+'"':'')+')':''),t:m.t}});
+ const last=msgs.filter(m=>m.role==='user').at(-1);
+ const read=await Promise.race([askRead(roomLines(msgs),'THIS IS AN INSTAGRAM DM.\n'+roomContext(last)).catch(()=>null),sleep(4000).then(()=>null)]);
+ traceEvent('Instagram · read '+(read?read.room:'by his words'));
+ return {read,r:room(msgs,read)};
+}
 const igInbox=lifeJob('Instagram replies','doing',async()=>{
  if(!igReady())return;
  const m=igQueue()[0];if(!m)return;
@@ -3771,8 +3853,9 @@ const igInbox=lifeJob('Instagram replies','doing',async()=>{
  refresh();
  try{
   const publicNote='Public Instagram comment. Stay on this post. Never reveal private chats, finances, relationship details or DMs. No private references.';
-  const privateNote=post?'':'Private Instagram chat. '+financeContext()+agentNote()+dialogueNote()+' '+igMemory()+' Recent texts as context only: '+JSON.stringify(S.history.filter(x=>!x.note&&typeof x.content==='string').slice(-5).map(x=>[x.role,x.content.slice(0,140)]));
-  const prompt='Write as '+S.charName+'. '+(post?'Use a casual public voice.':String(S.charPrompt||'').slice(0,950)+' Personality: '+String(S.persona||'').slice(0,450))+' Mood: '+todayMood()+'. Current activity: '+scheduleAt().what+'. '+(post?publicNote:privateNote)+' Reply naturally and specifically to the latest messages. Do not claim to see anything beyond captions. Never request money. No commands, tags or narration. JSON only {"text":"one short reply","like":false}. A like is optional for a comment.';
+  const dm=post?null:await readDM(thread);if(epoch!==lifeEpoch||S.ig!==g)return;
+  const privateNote=post?'':'Private Instagram chat. '+(S.memory?'You two so far: '+inWorld(S.memory).slice(0,900)+' ':'')+financeContext()+agentNote()+dialogueNote(false,dm)+' '+igMemory()+' Recent texts as context only: '+JSON.stringify(S.history.filter(x=>!x.note&&typeof x.content==='string').slice(-5).map(x=>[x.role,x.content.slice(0,140)]));
+  const prompt='Write as '+S.charName+'. '+(post?'Use a casual public voice.':String(S.charPrompt||'')+'\n'+VOICE+(S.persona?'\nWho you are lately: '+inWorld(S.persona).slice(0,450):''))+' Mood: '+todayMood()+'. Current activity: '+scheduleAt().what+'. '+(post?publicNote:privateNote)+' Reply naturally and specifically to the latest messages. Do not claim to see anything beyond captions. Never request money. No commands, tags or narration. JSON only {"text":"one short reply","like":false}. A like is optional for a comment.';
   traceEvent(post?'Instagram · public comment, post context only':'Instagram · private reply, recent chat and budget');
   const data=thread.slice(-10).map(x=>({from:x.me?'him':x.user||'you',text:x.text.slice(0,800),caption:igResolve(x.ref)?.caption||post?.caption||'',pending:x.pending}));
   const o=await orChat([{role:'system',content:prompt},{role:'user',content:JSON.stringify(data)}],false,190);
@@ -4013,7 +4096,7 @@ function tidyCut(text){
 }
 async function askModel2(extra,modelId,web,ac,id,origin){var staticPrompt=sysStatic();var dynamicPrompt=sysDynamic(extra);var msgs=[{role:'system',content:staticPrompt},{role:'system',content:dynamicPrompt}].concat(timedHistory());if(msgs.length>44)msgs.splice(2,msgs.length-44);if(msgs.length===1)msgs.push({role:'user',content:'(no messages yet)'});// DeepSeek thinks before she writes. Thinking shares the token limit with the reply, so the limit is 600: medium effort is about half for thinking, which leaves her usual 300 for the text.
 traceEvent(id+(origin||(CALL.on?'call':'proactive'))+' · '+(msgs.length-2)+' history · '+traceContext()+(web?' · web':'')+(dynamicPrompt.includes('YOUR PRIVATE THOUGHT RIGHT NOW')?' · reflection':'')+(extra?.length?' · extra instructions':''));
-var mid=modelId||MODELS[S.model].id,thinks=/^deepseek\//.test(mid);var ask=async function(think){var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:ac?ac.signal:undefined,method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify(Object.assign({model:mid,messages:msgs,max_tokens:300,temperature:1.05,top_p:0.95,frequency_penalty:0.4,presence_penalty:0.3},thinks?(think?{max_tokens:600,reasoning:{effort:'medium',exclude:true}}:{reasoning:{enabled:false,exclude:true}}):{},web?{plugins:[{id:'web',max_results:4}]}:{}))});if(!r.ok)traceEvent(id+'HTTP '+r.status);return await r.json()};var d=await ask(true);
+var mid=modelId||MODELS[S.model].id,thinks=/^deepseek\//.test(mid);var ask=async function(think){var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:ac?ac.signal:undefined,method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify(Object.assign({model:mid,messages:msgs,max_tokens:300,temperature:1.05,top_p:0.95,frequency_penalty:0.4,presence_penalty:0.3},thinks?(think?{max_tokens:600,reasoning:{effort:'medium',exclude:true}}:{reasoning:{enabled:false,exclude:true}}):{},web?{plugins:[{id:'web',max_results:4}]}:{}))});if(!r.ok)traceEvent(id+'HTTP '+r.status);return await r.json()};var d=await ask(!CALL.on);/* on a call she answers right away, the read already did the thinking */
 // Safety net: if thinking used the whole limit and left no text, ask once more without thinking so she never sends a blank or cut-off reply.
 // Same when the text itself was cut off before she got to her feeling note.
 var got=String(d.choices?.[0]?.message?.content||'').trim(),half=d.choices?.[0]?.finish_reason==='length'&&!/\[FEEL/.test(got);if(thinks&&!d.error&&(!got||half)){var again=await ask(false);if(!got||again?.choices?.[0]?.message?.content)d=again}lastLinks=[];try{(d.choices[0].message.annotations||[]).forEach(function(a){if(a.url_citation&&a.url_citation.url)lastLinks.push({url:a.url_citation.url,title:a.url_citation.title||''})})}catch(e){}if(d.error)throw new Error(d.error.message||JSON.stringify(d.error));return tidyCut((d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'')}
@@ -4104,7 +4187,7 @@ if(S.msgCount>=6&&S.msgCount-(S.learnAt||0)>=10){S.learnAt=S.msgCount;extractFac
 var pendingReply=false,noPicThisTurn=false;
 async function snd(ot,already){if(!already){var text=ot||mi.value.trim();if(!text)return;pushMsg('user',text);bumpCloseness(text);if(replyQuote){S.history[S.history.length-1].quote=replyQuote;clearReply()}if(!ot){mi.value='';mi.style.height='auto';sb.disabled=true}}save();render();setSeen('Delivered');scr();if(sending){pendingReply=true;return}const loud=readHim(lastText('user')?.content);if((loud.danger||loud.grave)&&(S.lateDue||S.offlineUntil>Date.now()||scheduleAt().mode==='sleep'))reachHer();
 else if(S.offlineUntil>Date.now()||scheduleAt().mode==='sleep')readRoom().then(r=>{if(r?.room==='danger'&&!sending){reachHer();replyCycle(true)}});
-if(S.lateDue){var hS=new Date().getHours();if(hS>=1&&hS<7){if(woken()&&S.lateDue-Date.now()>20000){S.lateDue=Date.now()+(5+Math.random()*10)*1000;save();setTimeout(checkLate,S.lateDue-Date.now()+300)}return}// double text pulls her back faster — she sees the notification
+if(S.lateDue){var hS=new Date().getHours();if(hS>=1&&hS<7){if(woken()&&S.lateDue-Date.now()>20000){S.lateDue=Date.now()+(5+Math.random()*10)*1000;save();setTimeout(checkLate,S.lateDue-Date.now()+300)}return}readLater();// double text pulls her back faster — she sees the notification
 var timeLeft=S.lateDue-Date.now();if(timeLeft>3*60000){S.lateDue=Date.now()+Math.min(timeLeft,30000+Math.random()*60000);save();setTimeout(checkLate,S.lateDue-Date.now()+500)}else if(timeLeft>0){setTimeout(checkLate,timeLeft+500)}return}var hrNow=new Date().getHours();if(S.offlineUntil&&Date.now()<S.offlineUntil&&!(heat()&&!emoNeg())){S.lateDue=Math.min(S.offlineUntil+(1+Math.random()*4)*60000,Date.now()+(2+Math.random()*3)*60000);save();setTimeout(checkLate,S.lateDue-Date.now()+500);return}if(scheduleAt().mode==='sleep'){var wake=new Date();var upLate=new Date(lastText('assistant')?.t||0),upHr=Date.now()-upLate<8*3600000?upLate.getHours():23;var wakeHr=upHr>=2&&upHr<7?9:upHr<2?8:7;wake.setHours(wakeHr,Math.floor(Math.random()*50),0,0);S.lateDue=wake.getTime();save();setTimeout(checkLate,15000);return}if(!room().tender&&Math.random()<(emoNeg()&&feelingStrength()>=7?0.4:heat()||!quirkOK()?0:busyNow()?0.18:0.07)){
 // she looks at what he said before leaving him on seen, and does not if it matters
 await Promise.race([readRoom(),sleep(4000)]);if(sending||S.lateDue)return;if(needsHer()){await replyCycle();return}
@@ -4127,9 +4210,10 @@ var userDoubleTexted=sheWasGone&&waiting>=2,sheWasAsleep=sheWasGone&&scheduleAt(
 if(sheWasGone&&!gateNote){var goneMin=Math.round(goneFor/60000);var act=herActivity();var goneNote='You have not replied to him in '+ago(goneFor)+'. ';if(userDoubleTexted)goneNote+='He just double-texted you because you disappeared. ';if(sheWasAsleep)goneNote+='You were asleep when he texted and just saw it. No big apology needed, just answer like someone who woke up to a text.';else if(goneMin>30)goneNote+='You completely forgot to text back — feel genuinely bad about it. You got caught up in life (you were '+act.charAt(0).toLowerCase()+act.slice(1)+') and lost track. Start your reply by acknowledging you disappeared in your own way — maybe "omg i never responded", "wait i swear i sent that", "i literally typed a whole response and never hit send", or whatever feels natural. Make up your own reason. Then answer what he said.';else if(goneMin>5)goneNote+='You were busy ('+act.charAt(0).toLowerCase()+act.slice(1)+') and are just getting back. A quick "sorry" or acknowledgment is natural but keep it brief — do not over-explain.';gateNote+=goneNote}var useWeb=needsWeb(last)&&modelId===MODELS[S.model].id&&S.model!=='venice';var hasLink=/https?:\/\/\S+/i.test(last);var ffNote=friendForwardNote();if(!serious())npcTexts();
 // --- read the room before she writes a word. If there is no answer in 4 seconds she goes by his words instead. ---
 const read=await Promise.race([reading,sleep(4000).then(()=>null)]);if(pendingReply)continue;if(epoch!==lifeEpoch||deferTravel())return;settleRoom();
+const again=redoNote();if(again)gateNote=again;
 const here=room(),matters=needsHer(here);
 // --- she was gone, but this is not the time for a story about why ---
-if(matters&&sheWasGone)gateNote='You are only seeing this now, '+ago(goneFor)+' late. One short sorry for that, then it is all about him.';
+if(matters&&sheWasGone&&!again)gateNote='You are only seeing this now, '+ago(goneFor)+' late. One short sorry for that, then it is all about him.';
 // --- her phone dies now and then, but never in the middle of something serious or a good bit ---
 const hrB=new Date().getHours();if(!here.tender&&!here.limited&&(!read||read.room==='normal')&&!sheWasGone&&hrB>=9&&hrB<22&&!S.offlineUntil&&S.batteryDay!==new Date().toDateString()&&quirkOK()&&Math.random()<0.03){S.batteryDay=new Date().toDateString();quirkUsed('phone dying');gateNote+=(gateNote?' ':'')+'Your phone is at 4% battery and about to die. Mention it naturally; you will be unreachable for a bit after this.';S.batteryDie=true}
 // --- emotional residue: cooler replies after he hurt her, but never when he needs her ---
@@ -4143,12 +4227,12 @@ var replyP=askModel(thoughtNote+gateNote+ffNote+misread+(useWeb?(gateNote?' ':''
 var initiating=false;
 async function maybeInitiate(){if(quietNow()||lifeLocks.has("doing")||lastTurn()?.role==="user")return;if(S.serverUrl&&S.pushToken)return;if(initiating||sending||!S.apiKey||!S.lastMsgTime)return;const context=room(),started=S.lastMsgTime;if(S.rhythm&&S.rhythm.social<25&&Date.now()-S.rhythm.at<2*3600000)return;if(context.pause||context.tender||context.busy||feelingBad()||S.lateDue||S.lastInitiate>=S.lastUserT)return;var gap=Date.now()-S.lastMsgTime;var h=new Date().getHours();if(h<8||h>=23)return;if(S.lastInitiate&&S.lastInitiate>=S.lastMsgTime)return;var lastRole=S.history.length?S.history[S.history.length-1].role:'';if(lastRole==='assistant'&&S.history.at(-1)?.content?.includes('?'))return;var need=lastRole==='assistant'?2*3600000:3*3600000;if(gap<need)return;if(lastRole==='assistant'&&Math.random()<0.5){S.lastInitiate=Date.now();save();return}initiating=true;S.lastInitiate=Date.now();save();var lifeContext='';var sh=workShift();if(sh){var hf=h+new Date().getMinutes()/60;if(hf>=sh.end&&hf<sh.end+1)lifeContext=' You JUST got off work. Text about how your shift went, something that happened, or how tired you are.';else if(hf>=sh.start-0.5&&hf<sh.start)lifeContext=' You are about to leave for work soon. Mention it.'}// --- COGWHEEL: her current activity shapes what she texts about ---
 if(!lifeContext&&lifeMode()==='free'&&S.doing&&S.doing.what&&Date.now()-S.doing.at<45*60000){lifeContext=' You are '+S.doing.what+(S.doing.place&&!/home/i.test(S.doing.place)?' at '+S.doing.place:'')+'. Text him about it, react to it, or let it color what you say.'}
-if(!lifeContext&&h>=11&&h<=13)lifeContext=' You are eating or about to eat. Mention your food or send a [SNAP: ...] of it.';if(!lifeContext){var active=getInnerCircle().filter(function(p){return p.storyline});if(active.length&&Math.random()<0.4){var pick=active[Math.floor(Math.random()*active.length)];lifeContext=' '+pick.name+' just did something: '+pick.storyline+'. Tell him about it or vent about it.'}}try{var note=lastRole==='assistant'?'He hasn\'t answered your last text in '+ago(gap)+'. Decide how you would naturally follow up, only with a new detail from your day. Never prod him about silence or push for a reply. Keep it short.'+lifeContext:'You two haven\'t talked in '+ago(gap)+'. Text him first, naturally, like a real person would: something from your day, something you saw, a question, or just checking in. Keep it short. Don\'t mention the time gap in a robotic way.'+lifeContext;typ(1);scr();var shareWeb=Math.random()<0.35;var snapDay=!shareWeb&&Math.random()<0.25;if(shareWeb)note+=' Instead of the usual, share something funny or interesting you came across online today (a viral post, a news story, a video) and include the real link.';if(snapDay)note+=' Send him a [SNAP: ...] of whatever you are looking at or doing right now — your food, your view, something at work, your study spot, something funny you saw. Add a short caption text with it like a real person would.';var reply=await askModel(note+(shareWeb?' '+WEBNOTE:''),null,shareWeb);await sleep(1500);if(S.lastMsgTime===started&&!sending&&!quietNow())await deliver(reply);else if(!sending)typ(0)}catch(e){typ(0)}initiating=false;drainLife()}
+if(!lifeContext&&h>=11&&h<=13)lifeContext=' You are eating or about to eat. Mention your food or send a [SNAP: ...] of it.';if(!lifeContext){var active=getInnerCircle().filter(function(p){return p.storyline});if(active.length&&Math.random()<0.4){var pick=active[Math.floor(Math.random()*active.length)];lifeContext=' '+pick.name+' just did something: '+pick.storyline+'. Tell him about it or vent about it.'}}const heavy=lastRoom()&&lastRoom().room!=='joking';if(heavy)lifeContext='';try{var note=lastRole==='assistant'?'He hasn\'t answered your last text in '+ago(gap)+'. Decide how you would naturally follow up, only with a new detail from your day. Never prod him about silence or push for a reply. Keep it short.'+lifeContext:'You two haven\'t talked in '+ago(gap)+'. Text him first, naturally, like a real person would: something from your day, something you saw, a question, or just checking in. Keep it short. Don\'t mention the time gap in a robotic way.'+lifeContext;if(heavy)note='You two haven\'t talked in '+ago(gap)+'. Text him first. '+lastRoomNote()+' One or two short texts.';typ(1);scr();var shareWeb=!heavy&&Math.random()<0.35;var snapDay=!heavy&&!shareWeb&&Math.random()<0.25;if(shareWeb)note+=' Instead of the usual, share something funny or interesting you came across online today (a viral post, a news story, a video) and include the real link.';if(snapDay)note+=' Send him a [SNAP: ...] of whatever you are looking at or doing right now — your food, your view, something at work, your study spot, something funny you saw. Add a short caption text with it like a real person would.';var reply=await askModel(note+(shareWeb?' '+WEBNOTE:''),null,shareWeb);await sleep(1500);if(S.lastMsgTime===started&&!sending&&!quietNow())await deliver(reply);else if(!sending)typ(0)}catch(e){typ(0)}initiating=false;drainLife()}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(maybeInitiate,3000)});
 setInterval(maybeInitiate,10*60000);
 
 // --- delayed reactions: she hearts an old message later ---
-async function maybeDelayedReact(){if(quietNow()||sending||initiating||!S.lastMsgTime)return;var h=new Date().getHours();if(h<7||h>=23)return;if(S.lastDelayedReact&&Date.now()-S.lastDelayedReact<4*3600000)return;if(Math.random()>0.15)return;var candidates=[];for(var i=S.history.length-1;i>=Math.max(0,S.history.length-50);i--){var m=S.history[i];if(m.role==='user'&&!m.react&&m.t&&Date.now()-m.t>1800000&&Date.now()-m.t<24*3600000){var t=String(m.content||'').toLowerCase();if(/\b(good\s?night|sleep well|dream|sweet dreams|love|miss you|proud|beautiful|gorgeous|cute|amazing|perfect|always|promise|forever|thank|appreciate|lucky)\b/i.test(m.content))candidates.push(i)}}if(!candidates.length)return;var pick=candidates[Math.floor(Math.random()*candidates.length)];S.history[pick].react=Math.random()<0.8?'❤️':'😭';S.lastDelayedReact=Date.now();save();render(true)}
+async function maybeDelayedReact(){if(quietNow()||sending||initiating||!S.lastMsgTime)return;var h=new Date().getHours();if(h<7||h>=23)return;if(S.lastDelayedReact&&Date.now()-S.lastDelayedReact<4*3600000)return;if(Math.random()>0.15)return;var candidates=[];for(var i=S.history.length-1;i>=Math.max(0,S.history.length-50);i--){var m=S.history[i];if(m.role==='user'&&!m.react&&!/^(upset|limit|danger)$/.test(m.read||'')&&m.t&&Date.now()-m.t>1800000&&Date.now()-m.t<24*3600000){var t=String(m.content||'').toLowerCase();if(/\b(good\s?night|sleep well|dream|sweet dreams|love|miss you|proud|beautiful|gorgeous|cute|amazing|perfect|always|promise|forever|thank|appreciate|lucky)\b/i.test(m.content))candidates.push(i)}}if(!candidates.length)return;var pick=candidates[Math.floor(Math.random()*candidates.length)];S.history[pick].react=Math.random()<0.8?'❤️':'😭';S.lastDelayedReact=Date.now();save();render(true)}
 setInterval(maybeDelayedReact,15*60000);setTimeout(maybeDelayedReact,30000);
 
 // --- she sometimes sends voice notes on her own ---
