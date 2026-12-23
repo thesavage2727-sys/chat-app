@@ -318,6 +318,7 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
   ok('her own description of the place comes before her day',spotOf(napDay,'fresh out of the shower, hair wet')==='bath|'&&spotOf(napDay,'selfie in the car')==='away|'&&spotOf(napDay,'home from the gym, sweaty')==='gym|'&&spotOf(napDay,'in my gym shorts, hair up')==='bed|in her bedroom'&&spotOf(napDay,'in my bathrobe with my glasses on')==='bed|in her bedroom'&&spotOf(homeDay,'thinking about you')==='home|at home',spotOf(napDay,'in my gym shorts, hair up'));
   ok('a bathrobe is clothing, so it is not forced nude',run(`nudeTag('in my bathrobe')===''&&nudeTag('lying in bed')!==''`));
   // An earlier check pins Math.random to one value. These need real variety, the same on every run.
+  run('var warnWas=console.warn;console.warn=()=>{}');
   run(`Math.random=(s=>()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296})(20261223);var adultCap=[],adultSent=[],keysWere=[S.repKey,S.veniceKey,S.loraUrl,isSpicyContext];S.repKey='r8_test';S.veniceKey='v_test';S.loraUrl='https://example.com/l.safetensors';isSpicyContext=()=>true;
     function adultJob(desc){const j={photo:{origin:S.history[1],slot:0,key:'k',desc},attempts:[],check(){},saving(){},done(){},wait:()=>Promise.resolve(),error:'',reason:'',fetch:async(url,init)=>{adultCap.push({url,body:init&&init.body});return {ok:false,status:500,text:async()=>'',json:async()=>({})}}};
       Object.defineProperty(j,'sent',{set(v){adultSent.push(v)},get(){return adultSent.at(-1)}});return j}`);
@@ -343,6 +344,27 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
   const igLog=JSON.parse(store['photo.activity']||Object.entries(store).filter(([k])=>/activity/i.test(k)).map(([,v])=>v)[0]||'[]')[0]||{};
   ok('her private highlight asks for a photo again',run('igCap.length')===1&&/predictions$/.test(run('igCap[0]'))&&igLog.kind==='Private story photo'&&/ohwx woman/.test(igLog.sent||''),igLog);
   ok('the adult test box sends his words as typed, first, with nothing taken out',html.includes("const prompt=nudeTag(poseDesc)+poseDesc+', photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', ohwx woman face, face in focus, natural lighting';")&&!/plainLook\(poseDesc|adultSpot\(poseDesc/.test(html));
+  // Adult chat photos come from her trained model alone: no Venice key needed, one more try on a quick failure, and no Venice stand-in
+  run(`var FileReaderWas=FileReader;FileReader=function(){this.readAsDataURL=()=>{this.result='data:image/jpeg;base64,AAAA';this.onload()}};
+    function routeJob(desc,works){const j=adultJob(desc);j.done=()=>{j.finished=true};j.fetch=async(url,init)=>{adultCap.push({url:String(url),body:init&&init.body});
+      if(works&&/predictions$/.test(url))return {ok:true,status:200,text:async()=>'',json:async()=>({output:['https://img.example/x.jpg']})};
+      if(works)return {ok:true,status:200,blob:async()=>({}),json:async()=>({})};
+      return {ok:false,status:500,text:async()=>'',json:async()=>({})}};return j}`);
+  const route=async(keys,works)=>{
+    run(`adultCap=[];adultSent=[];S.close=85;S._lastPoses=[];clockAt('2026-12-23T08:10');scheduleAt=()=>(${JSON.stringify({driving:false,minutes:60,next:'',...napDay})});S.doing=null;S.outfit={slot:'morning',text:WARDROBE.morning[2],at:NOW,manual:true};
+      S.history=[{role:'user',content:'come here',t:NOW-3000},{role:'assistant',content:'one sec',t:NOW-1000,photoKeys:['k']}];[S.repKey,S.loraUrl,S.veniceKey]=${JSON.stringify(keys)};var routeJ=routeJob('thinking about you',${works})`);
+    await run(`generatePhoto('thinking about you',1,routeJ)`);
+    return JSON.parse(run(`JSON.stringify({replicate:adultCap.filter(c=>/predictions$/.test(c.url)).map(c=>{try{return JSON.parse(c.body).input.prompt}catch(e){return ''}}),venice:adultCap.filter(c=>/venice/.test(c.url)).length,failed:!!S.history[1].photoFailed,finished:!!routeJ.finished})`));
+  };
+  const lora='https://example.com/l.safetensors',noVenice=await route(['r8_test',lora,''],false),down=await route(['r8_test',lora,'v_test'],false),fine=await route(['r8_test',lora,''],true),veniceOnly=await route(['','','v_test'],false);
+  // An adult request: the adult wording and one of the adult poses, never the everyday "fully clothed" wording or her tracked outfit
+  const isAdult=p=>/^(?:completely naked, no clothing, bare skin, )?photo taken with iPhone of ohwx woman, ohwx body proportions, /.test(p||'')&&run(`POSES_SPICY.some(x=>${JSON.stringify(p||'')}.includes(x.p))`)&&!/fully clothed|raw photorealistic|wearing towel-dried/.test(p);
+  ok('no Venice key saved: a flirty moment still gives an adult photo from her trained model, not a clothed one',isAdult(noVenice.replicate[0]),noVenice.replicate[0]);
+  ok('a quick failure gets one more try with the same request',down.replicate.length===2&&down.replicate[0]===down.replicate[1]&&isAdult(down.replicate[0]),down.replicate.length);
+  ok('if it still fails, Venice does not stand in, and she is told the photo never arrived',down.venice===0&&down.failed&&!down.finished&&noVenice.venice===0&&noVenice.failed,down);
+  ok('when it works the photo is delivered, with no second photo request and nothing from Venice',fine.finished&&!fine.failed&&fine.venice===0&&fine.replicate.filter(isAdult).length===1,fine);
+  ok('a setup with only a Venice key still gets its adult photo from Venice',veniceOnly.venice===1&&veniceOnly.replicate.length===0,veniceOnly);
+  run(`FileReader=FileReaderWas;console.warn=warnWas`);
   run(`window.fetch=fetchWas;[S.repKey,S.veniceKey,S.loraUrl,isSpicyContext]=keysWere;scheduleAt=scheduleReal`);
   console.log(bad?bad+' of '+n+' failed':'All '+n+' checks passed');process.exit(bad?1:0);
 })().catch(e=>{console.log('CRASH',e);process.exit(1)});

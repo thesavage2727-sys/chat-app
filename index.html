@@ -753,7 +753,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='190';
+const APP_VERSION='191';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -5093,7 +5093,10 @@ if(!sceneActive&&regular?.enabled())return regular(desc,mi2,job);
 // An adult photo is set in the room she is really in, and her jokes about how she looks are not sent word for word.
 if(sceneActive){const at=adultSpot(desc);job.photo.spot=at.spot;desc=plainLook(desc).slice(0,270)+(at.place?', '+at.place:'')}
 else desc=desc+', '+t.outfit+', '+(t.place==='home'?'at home':'at '+t.place);
-var p=desc;if(S.charAppear){p=S.charAppear.slice(0,500)+', '+desc.slice(0,300)+', selfie, slightly messy background, uneven indoor lighting'}else{p='photo of person, '+desc.slice(0,500)+', selfie'}p=p.slice(0,1400);if(sceneActive&&S.veniceKey){var chatCtx=await recentPhotoContext(mi2);var sp=BODY_DESC+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+chatCtx+', setting matches: '+currentOutfit()+', amateur iPhone photo, faceless, cropped at the chin, head out of frame, no face visible, slightly messy background, uneven indoor lighting';if(S.madeFace!==false){var mf=MADE_FACE+', '+BODY_DESC+', '+desc.slice(0,300)+chatCtx+', setting matches: '+currentOutfit()+', amateur iPhone photo, face visible, natural head size, slightly messy background, uneven indoor lighting';return gpV(desc,mi2,mf.slice(0,1400),false,job)}return gpV(desc,mi2,sp.slice(0,1400),true,job)}
+var p=desc;if(S.charAppear){p=S.charAppear.slice(0,500)+', '+desc.slice(0,300)+', selfie, slightly messy background, uneven indoor lighting'}else{p='photo of person, '+desc.slice(0,500)+', selfie'}p=p.slice(0,1400);
+// Her trained model makes adult photos by itself. It used to need a Venice key saved as well, or the photo came out as an ordinary clothed one.
+if(sceneActive&&S.repKey&&String(S.loraUrl||'').trim())return gpV(desc,mi2,p,false,job);
+if(sceneActive&&S.veniceKey){var chatCtx=await recentPhotoContext(mi2);var sp=BODY_DESC+', '+(S.charAppear?S.charAppear.slice(0,300)+', ':'')+desc.slice(0,300)+chatCtx+', setting matches: '+currentOutfit()+', amateur iPhone photo, faceless, cropped at the chin, head out of frame, no face visible, slightly messy background, uneven indoor lighting';if(S.madeFace!==false){var mf=MADE_FACE+', '+BODY_DESC+', '+desc.slice(0,300)+chatCtx+', setting matches: '+currentOutfit()+', amateur iPhone photo, face visible, natural head size, slightly messy background, uneven indoor lighting';return gpV(desc,mi2,mf.slice(0,1400),false,job)}return gpV(desc,mi2,sp.slice(0,1400),true,job)}
 
 if(S.repKey&&S.loraUrl){try{var chatState=await selfieDetails(mi2,desc);if(chatState)chatState=', '+chatState;var sceneInfo=photoScene(desc,mi2);var bodyTxt=', wearing '+(sceneInfo?sceneInfo.outfit:currentOutfit());var SELFIE_FRAMES=['arm\'s-length selfie, phone held out at arm\'s length, head, shoulders and upper body in frame','high-angle selfie, phone held slightly above her, looking up into the lens, head and shoulders in frame','casual selfie from a little further back, head to waist in frame','mirror selfie, phone in hand, waist up in frame'];var frame=/mirror/i.test(desc)?SELFIE_FRAMES[3]:SELFIE_FRAMES[Math.floor(Math.random()*3)];var pose=everydayPose(desc);var fp='raw photorealistic iPhone photo of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+frame+', looking directly into the camera lens, eye contact with the viewer, face fully visible, '+pose+desc.slice(0,300)+chatState+bodyTxt+(sceneInfo?', '+sceneInfo.angle:'')+', casual, ohwx woman face, not a close-up, natural head size, natural camera distance, realistic skin texture, slightly messy background, uneven indoor lighting, not anime, not illustration';var du=await repGenerate(fp,job);if(du){job.saving();photoRatings.tag(du,pose);await storeChatPhoto(job,du);job.done()}else{photoFailed(job,'Replicate generation failed')}}catch(e){job.check();photoFailed(job,e.message)}}else{return gpV(desc,mi2,p,false,job)}}
 
@@ -5866,18 +5869,25 @@ var outfitTag='';
 var lp=nsfwTag+'photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', ohwx woman face, face in focus, looking at camera, head in frame, '+mirrorHint+', '+desc.slice(0,300)+outfitTag+', natural lighting';
 job.sent=lp;// shown under this photo in Photo activity
 
+var trained=!!(S.repKey&&String(S.loraUrl||'').trim());// her trained model is set up
 if(S.repKey){
 try{
 st('Generating with Replicate...');
-var du3=await repGenerate(lp,job,poseTier>=2?{noSeed:true,scale:1.3}:undefined);
+var repOpt=poseTier>=2?{noSeed:true,scale:1.3}:undefined,began=Date.now();
+var du3=await repGenerate(lp,job,repOpt);
+// A quick failure is usually a hiccup at the service, so it gets one more try with the same request.
+if(!du3&&trained&&Date.now()-began<45000){await job.wait(3000);st('Trying once more...');du3=await repGenerate(lp,job,repOpt)}
 if(du3){
 du3=await adultFace(du3,job);
 job.saving();
 await storeChatPhoto(job,du3);
 job.done();st('');return;
 }
-st('Replicate failed, falling back to Venice...');
-}catch(e){job.check();st('Replicate error: '+e.message+', trying Venice...')}
+st(trained?'Photo failed':'Replicate failed, falling back to Venice...');
+}catch(e){job.check();st('Replicate error: '+e.message+(trained?'':', trying Venice...'))}
+// With her trained model set up, Venice no longer stands in: it does not know her face or body, and it dressed her.
+// The photo fails instead, and she is told it never arrived.
+if(trained){photoFailed(job,job.error||'Replicate generation failed');return}
 }
 }
 
