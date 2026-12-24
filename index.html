@@ -401,6 +401,12 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <div id="seedreamAdultRef" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
 <button type="button" id="seedreamAdultClear" hidden style="background:none;border:0;color:#64b5ff;padding:10px 0;font-size:14px">Remove adult reference photos</button>
 <output id="seedreamAdultStatus" aria-live="polite" style="display:block;white-space:pre-line;margin-top:8px;font-size:13px;color:#ccc"></output>
+<label for="seedreamAdultPrompt" style="margin-top:12px;display:block">Adult side: test prompt</label>
+<textarea id="seedreamAdultPrompt" rows="3" placeholder="What the photo shows" autocomplete="off"></textarea>
+<button class="ref-btn" id="seedreamAdultTest" type="button" style="margin-top:8px">Test adult photo</button>
+<p style="color:#aaa;font-size:13px">Made by Seedream the same way as her private chat photos, and the same as NSFW Test when Seedream is on: your words go inside the lock and the phone wording, with the adult reference photos above (or her regular ones when none are there). Photo activity shows exactly what was sent. A request Venice refuses is shown as refused and is not sent again another way.</p>
+<output id="seedreamAdultTestStatus" aria-live="polite" style="display:block;white-space:pre-line;margin-top:8px;font-size:13px;color:#ccc"></output>
+<img id="seedreamAdultImg" alt="Adult test" style="display:none;width:100%;border-radius:12px;margin-top:8px">
 </div>
 </div></div>
 
@@ -841,7 +847,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='203';
+const APP_VERSION='204';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -7030,7 +7036,8 @@ async function ask(job,prompt,images,shape){
   const size=sizeNow(),basic={resolution:'1K'},want={resolution:size,...(shape?{aspect_ratio:shape}:{})},extra=size!=='1K'||!!shape;
   const held=extra&&Date.now()-plainAt<6*3600000;
   let sizing=extra&&!held?want:basic,r=await send(sizing),fell=held;
-  if(!r.ok&&(r.status===400||r.status===422)&&sizing===want){
+  // Only a turned-down size or shape gets the second, plain try. A request refused for what it asks for is refused: it is shown as that and not sent again.
+  if(!r.ok&&(r.status===400||r.status===422)&&sizing===want&&!/content policy/i.test(job.error||'')){
     const why=job.error;job.error='';
     const again=await send(basic);
     if(again.ok){plainAt=Date.now();r=again;sizing=basic;fell=true}
@@ -7069,6 +7076,25 @@ async function chatPhoto(shows,clothed,job,opt){
 chatPhoto.enabled=chatOn;chatPhoto.lock=lockLine;chatPhoto.grain=grain;chatPhoto.again=()=>{plainAt=0};
 chatPhoto.adult=v=>{if(v!==undefined)adult=[].concat(v||[]).filter(Boolean).slice(0,ADULT_MAX);return adult.slice()};// read or set the adult reference photos (used by the checks)
 window.seedreamChatPhoto=chatPhoto;
+// The adult side's own prompt window, next to its reference photos, so he does not have to find the NSFW prompt box in another section.
+// It makes the same request NSFW Test makes when Seedream is on: his words go inside the lock and the phone wording, behind the same opening words that box has always put in front of them.
+const adultField=el('seedreamAdultPrompt'),adultTest=el('seedreamAdultTest'),adultTestStatus=el('seedreamAdultTestStatus'),adultImg=el('seedreamAdultImg');
+try{adultField.value=localStorage.getItem('seedream_adult_prompt')||''}catch(e){}
+adultField.oninput=()=>{try{localStorage.setItem('seedream_adult_prompt',adultField.value)}catch(e){}};
+adultTest.onclick=()=>photoJobs.run('seedream-adult','Adult test',async job=>{
+  const note=m=>{adultTestStatus.textContent=m};
+  adultTest.disabled=true;adultImg.style.display='none';adultImg.removeAttribute('src');
+  try{
+    const words=adultField.value.trim();
+    if(!words){note('Type what the photo shows first. An empty prompt is not sent.');job.error='No prompt';return}
+    note('Generating with Seedream\u2026');
+    const made=await chatPhoto(nudeTag(words)+words,false,job);
+    if(!made){const why=chatPhoto.why||job.error||'no image returned';if(!job.error)job.error=why;note('No image returned by Seedream: '+why);return}
+    job.saving();adultImg.src=made;adultImg.style.display='block';job.done();
+    note('Ready \u00b7 Seedream \u00b7 the same reference photos, lock and wording as her private chat photos');
+  }catch(e){const reason=job.reason||job.error||'The adult test failed.';job.error=reason;note(reason)}
+  finally{adultTest.disabled=false}
+});
 try{field.value=localStorage.getItem('seedream_prompt')||''}catch(e){}
 field.oninput=()=>{try{localStorage.setItem('seedream_prompt',field.value)}catch(e){}};
 el('catSeedream').querySelector('.s-cat-head').addEventListener('click',load);
