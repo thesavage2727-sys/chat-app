@@ -317,7 +317,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <div id="mergeBox">
 <button class="ref-btn" id="mGenFace" type="button">Generate face from LoRA model</button>
 <p class="small">With a face LoRA, fal.ai generates selfies using your trained model. The first selfie creates a portrait and saves it on this device. Each selfie uses a paid edit. Compare the result with the portrait below.</p>
-<div id="trainedPreview" hidden><img id="trainedThumb" alt="Face LoRA portrait" style="width:68px;border-radius:12px;vertical-align:middle"> Selfie face reference</div>
+<div id="trainedPreview" hidden><img id="trainedThumb" alt="Face LoRA portrait" style="width:68px;border-radius:12px;vertical-align:middle"> Selfie face reference<span id="trainedNote"></span></div>
 <input type="file" id="mFaceFile" accept="image/*" style="display:none">
 <button class="ref-btn" id="mFaceBtn" type="button" style="margin-top:8px;opacity:0.6;font-size:12px">Or upload a photo instead</button>
 <label style="margin-top:8px;display:block;font-size:13px;opacity:0.7">Test pose (optional)</label>
@@ -793,7 +793,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='196';
+const APP_VERSION='197';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -6455,16 +6455,32 @@ const portraitSlot='selfie-trained-portrait-v1';
 let portraitMemory=null;
 function portraitModel(){return String(S.loraUrl||'').trim()}
 function showPortrait(entry){
-  const box=gid('trainedPreview'),thumb=gid('trainedThumb');
-  box.hidden=!entry||entry.model!==portraitModel();
+  const box=gid('trainedPreview'),thumb=gid('trainedThumb'),note=gid('trainedNote');
+  box.hidden=!entry||(!entry.own&&entry.model!==portraitModel());
   if(box.hidden)thumb.removeAttribute('src');else thumb.src=entry.src;
+  if(note)note.textContent=box.hidden?'':entry.own?' \u00b7 your photo, saved on this device':' \u00b7 made by her trained model';
 }
+// The saved face reference. A photo he chose himself (own) stays the reference whatever model is set.
+// A portrait her trained model made only counts for the model that made it.
 async function readPortrait(model){
   let entry=portraitMemory;
   if(!entry&&db)try{entry=await dbGet('images',portraitSlot)}catch{}
-  if(entry?.model!==model||!entry.src?.startsWith('data:image/'))return null;
+  if(!entry?.src?.startsWith('data:image/')||(!entry.own&&entry.model!==model))return null;
   try{await formImage(entry.src);return entry}catch{return null}
 }
+// "Or upload a photo instead": his own photo becomes the saved face reference. It used to go only into the older face-swap copy,
+// while this screen and the face repair read the portrait slot, so the upload vanished from the screen and was never used.
+// It is kept in the portrait slot on this device until he picks another photo or taps "Generate face from LoRA model".
+async function saveOwnFace(du){
+  const entry={model:portraitModel(),src:du,own:true};
+  if(!db)await Promise.race([openDB(),new Promise(res=>setTimeout(res,4000))]);
+  if(!db)throw Error('this device would not open its photo storage');
+  await dbPut('images',portraitSlot,entry);
+  portraitMemory=entry;
+  try{localStorage.setItem('merge_face',du)}catch(e){}// the older face-swap copy; the portrait slot above is the one that counts
+  return entry;
+}
+window.saveOwnFace=saveOwnFace;window.readFacePortrait=readPortrait;
 async function facePortrait(model,job,refresh=false){
   const cached=!refresh&&await readPortrait(model);
   job.check();
@@ -6609,7 +6625,7 @@ window.standardChatPhoto.enabled=()=>!!portraitModel()||regular.regularChat?.che
 function bindUI2(){
 var file=gid('mFaceFile'),btn=gid('mFaceBtn'),test=gid('mFaceTest');
 if(!file)return;
-  readPortrait(portraitModel()).then(showPortrait).catch(()=>{});
+  (db?Promise.resolve():openDB().catch(()=>{})).then(()=>readPortrait(portraitModel())).then(showPortrait).catch(()=>{});
 var genFace=gid('mGenFace');
 if(genFace)genFace.onclick=()=>photoJobs.run('face','Face preview',async job=>{
 if(!S.falKey||!S.loraUrl){st('Need fal.ai key and LoRA URL first');return}
@@ -6627,9 +6643,8 @@ comparisonPlan=null;gid('standardCaption').textContent='Face portrait';gid('face
 if(btn)btn.onclick=function(){file.click()};
 if(file)file.onchange=async function(e){
 var f=e.target.files[0];e.target.value='';if(!f)return;
-if(!S.falKey){st('Enter your fal.ai key first');return}
-st('Saving face...');
-try{var du=await shrink(f);if(!du)throw Error('could not read that image');localStorage.setItem('merge_face',du);mergeDiag();var thumb=gid('trainedThumb'),box=gid('trainedPreview');if(thumb){thumb.src=du;if(box)box.hidden=false}st('Face saved. Tap Test selfie.')}catch(err){st('Could not save face: '+err.message)}
+st('Saving your photo...');
+try{var du=await shrink(f);if(!du)throw Error('could not read that image');showPortrait(await saveOwnFace(du));mergeDiag();st('Your photo is saved as the face reference.')}catch(err){st('Could not save your photo: '+err.message)}
 };
 const direct=gid('faceOnlyBtn');
 gid('fillBodyTest').onclick=()=>{gid('mTestPose').value=fullBodyPreset};

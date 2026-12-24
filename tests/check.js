@@ -494,6 +494,13 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
   const dreamClose=await dreamSelfie(true,true,true,'lying in bed, lamp light'),dreamCloseAsk=dreamClose.venice[0]||{};
   ok('a private moment keeps the same lock and camera words, with only what she described',String(dreamCloseAsk.prompt).startsWith(lockStart+'Casual iPhone front-camera selfie of the same woman, lying in bed, lamp light, held at arm\'s length')&&!/fully clothed|wearing/.test(dreamCloseAsk.prompt)&&dreamClose.replicate.length===0,dreamCloseAsk.prompt);
   run(`localStorage.removeItem('seedream_chat');db=dbWas;dbGet=dbGetWas`);
+  // His own photo as the face reference: saved where the screen and the face repair read it, and kept when the model changes
+  run(`var dbWas2=db,putWas=dbPut,getWas=dbGet,faceStore={},ImageWas=Image;db={};dbPut=async(s,k,v)=>{faceStore[k]=v};dbGet=async(s,k)=>faceStore[k];Image=function(){this.decode=async()=>{};this.width=600;this.height=600};S.loraUrl='https://example.com/l.safetensors';S.falKey=''`);
+  await run(`window.saveOwnFace('data:image/jpeg;base64,OWN')`);
+  const ownFace=await run(`(async()=>{const a=await window.readFacePortrait('https://example.com/l.safetensors');S.loraUrl='https://example.com/other.safetensors';const b=await window.readFacePortrait('https://example.com/other.safetensors'),kept=faceStore['selfie-trained-portrait-v1'];return JSON.stringify([a&&a.src,b&&b.src,kept&&kept.own,localStorage.getItem('merge_face')])})()`);
+  ok('his own photo is saved as the face reference, with no fal.ai key, and stays when the model changes',ownFace===JSON.stringify(['data:image/jpeg;base64,OWN','data:image/jpeg;base64,OWN',true,'data:image/jpeg;base64,OWN']),ownFace);
+  ok('the upload no longer asks for a fal.ai key and the screen says whose picture is saved',!html.includes("if(!S.falKey){st('Enter your fal.ai key first');return}")&&/id="trainedNote"/.test(html)&&/your photo, saved on this device/.test(html));
+  run(`db=dbWas2;dbPut=putWas;dbGet=getWas;Image=ImageWas;localStorage.removeItem('merge_face')`);
   run(`FileReader=FileReaderWas;console.warn=warnWas`);
   run(`window.fetch=fetchWas;[S.repKey,S.veniceKey,S.loraUrl,isSpicyContext]=keysWere;scheduleAt=scheduleReal`);
   // Seedream test in Settings: only ever the exact model he asked for
