@@ -16,6 +16,9 @@ const w={console,document:{getElementById:el,querySelector:el,querySelectorAll:(
   matchMedia:()=>({matches:false,addEventListener(){}}),fetch:async()=>{throw Error('offline')},Image:function(){},FileReader:function(){},Audio:el,Option:function(){},JSZip:function(){},
   URL,URLSearchParams,AbortController,AbortSignal,Response,Blob,File:Blob,crypto,performance,TextEncoder,TextDecoder,atob,btoa,structuredClone,MutationObserver:seen,IntersectionObserver:seen};
 w.window=w.self=w.globalThis=w;vm.createContext(w);
+// The checks run on a fixed day (Wednesday December 23 2026, from noon), so today's real date and hour cannot decide any of them:
+// a holiday keeps her at her family's, late evening keeps her in, and the "days away" check fills in the last three real days.
+vm.runInContext(`(()=>{const R=Date,start=R.now(),fixed=+new R('2026-12-23T12:00:00');Date=class extends R{constructor(...a){a.length?super(...a):super(fixed+R.now()-start)}static now(){return fixed+R.now()-start}}})()`,w);
 for(const s of scripts)vm.runInContext(s,w);
 const run=c=>vm.runInContext(c,w);w.html_=()=>html;
 let bad=0,n=0;const ok=(name,pass,got)=>{n++;if(!pass){bad++;console.log('FAIL  '+name+(got===undefined?'':'  ->  '+JSON.stringify(got)))}};
@@ -189,7 +192,8 @@ run(`igReady=ready;delete S.ig`);
 // Her choices follow from her day, never from dice
 run(`var keepRandom=Math.random,rolls=0;nextOccasion=()=>'';Math.random=()=>{rolls++;return .5};initNPCs();function dayLike(o={}){S.rhythm={social:o.social??65,at:Date.now()-3*36e5,homeRun:o.home||0,leans:[]};S.mood={d:new Date().toDateString(),base:'x',m:'x',v:o.mood||0,lean:0};S.outings=[];bodyState=()=>({energy:o.energy||'normal',swings:[]});S.npcs.forEach(p=>p.lastContact=todayKey());budgetTick();S.budget.balance=600;rolls=0}var keepBody=bodyState`);
 ok('exhausted: she rests',run(`dayLike({energy:'exhausted'});freeTimeChoice(bodyState(),calendarInfo()).lean`).startsWith('quiet time'));
-ok('home for days: she gets out',run(`dayLike({home:5});S.weather={temp:72,desc:'clear sky'};const x=freeTimeChoice(bodyState(),calendarInfo()).lean;delete S.weather;x`).startsWith('get out of the house'));
+// An ordinary day is meant here. On a holiday she is at her family's in Ballinger and stays in, which is right, so today's real calendar is not allowed to decide this check.
+ok('home for days: she gets out',run(`dayLike({home:5});S.weather={temp:72,desc:'clear sky'};const x=freeTimeChoice(bodyState(),{...calendarInfo(),home:false,holiday:''}).lean;delete S.weather;x`).startsWith('get out of the house'));
 ok('invites: yes on a normal day, no when her social battery is empty',run(`dayLike();conflict=()=>'';weighInvite({with:'Mariana',at:Date.now()+36e5*5,cost:0}).yes`)&&!run(`dayLike({social:10});weighInvite({with:'Mariana',at:Date.now()+36e5*5,cost:0}).yes`));
 ok('and none of it rolled dice',run('rolls')===0);
 ok('leaves him on seen only mid-something, once',run(`fresh();S.waitedFor='';S.history=[{role:'user',content:'k',t:Date.now()-41e5},{role:'assistant',content:'Ok',t:Date.now()-4e6},{role:'user',content:'wyd',t:Date.now()}];const s0=scheduleAt;scheduleAt=()=>({mode:'free',driving:false,what:'playing Terraria',place:'home',minutes:60,next:''});const a=makesHimWait();a&&a();const b=makesHimWait();scheduleAt=s0;const c=makesHimWait();!!a&&!b&&!c`));
@@ -260,7 +264,8 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
   ok('5 AM without sleep: she is exhausted',run('bodyState().energy')==='exhausted',run('bodyState().energy'));
   ok('the draft check gets it in the third person',!/\byou\b/i.test(run('truthSheet().time')),run('truthSheet().time'));
   ok('woken up: she knows she slept a little',/you have slept about \d hours/.test(run(`clockAt('2026-12-23T05:12');texting('2026-12-22T21:30','2026-12-22T23:30');timeNote()`)),run('timeNote()'));
-  const due=(t,f)=>run(`clockAt('${t}');S.life={d:'Tue Dec 22 2026',v:2,items:['x']};S.worldDay='2026-12-22';${f}`);
+  // The "days away" check above leaves the last three real days behind as already told. They are cleared here so they cannot cover the fixed dates these checks use.
+  const due=(t,f)=>run(`clockAt('${t}');delete S.away;S.life={d:'Tue Dec 22 2026',v:2,items:['x']};S.worldDay='2026-12-22';${f}`);
   ok('one list for every date',due('2026-12-23T00:10','lifeDue()')&&!due('2026-12-22T23:50','lifeDue()'));
   ok('nothing "happened today" before the afternoon',due('2026-12-23T00:10','worldDay()')===''&&due('2026-12-23T09:00','worldDay()')===''&&due('2026-12-23T16:05','worldDay()')==='2026-12-23');
   ok('her mood does not change at midnight',run(`clockAt('2026-12-22T23:50');S.mood=null;var mood0=todayMood();NOW=+new RealDate('2026-12-23T00:10');_bsCache={v:null,at:0};mood0===todayMood()`));
