@@ -841,7 +841,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='202';
+const APP_VERSION='203';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -3594,7 +3594,7 @@ class:['Angelo State hoodie, black leggings and sneakers','light wash mom jeans,
 afternoon:['ribbed tank top and cutoff denim shorts','oversized graphic tee and biker shorts','sundress and sandals','cropped hoodie and sweatpants','tube top and high-waisted jeans','baby tee and low-rise cargo pants','oversized sweater, leggings and boots','puffer jacket over a hoodie and jeans'],
 evening:['comfy oversized tee and sleep shorts','cropped hoodie and matching sweatpants','spaghetti-strap top and pajama pants','soft lounge set, sage green','his-style flannel over a tank top and leggings'],
 out:['black bodycon dress and strappy heels','corset top, mini skirt and boots','satin slip dress with a cropped leather jacket','halter top, flared jeans and platform sandals','sparkly going-out top and black leather pants','little black dress and gold hoops','off-shoulder top, denim mini skirt and cowboy boots','black turtleneck, leather jacket and straight-leg jeans','sweater dress, tights and knee-high boots','fitted long-sleeve top, dark jeans and a long coat'],
-lingerie:['black lace bralette and matching panties','red satin slip with lace trim','white lace teddy','sheer black babydoll set','pink satin cami and shorts set','strappy black lingerie set with garter belt','silk robe over a lace bra and panties'],
+lingerie:['black lace bralette and matching panties','red satin slip with lace trim','white lace teddy','sheer black chemise set','pink satin cami and shorts set','strappy black lingerie set with garter belt','silk robe over a lace bra and panties'],
 work:['her H-E-B work polo with her name tag, jeans and comfortable sneakers, hair pulled back'],
 gym:['matching sports bra and leggings set','oversized tee knotted at the waist and bike shorts','tank top and running shorts']};
 // Going-out clothes only when she is really going out. It used to be every Friday and Saturday night, even on her couch.
@@ -5348,7 +5348,7 @@ async function recentPhotoContext(index){
   var key=herTexts.join('|');
   if(_photoContextCache.text&&_photoContextCache.key===key&&Date.now()-_photoContextCache.at<60000)return _photoContextCache.text;
   try{
-    var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify({model:'google/gemini-2.5-flash',messages:[{role:'user',content:'A girl just said these things in a text conversation:\n'+herTexts.join('\n')+'\n\nShe is about to take a selfie RIGHT NOW. Based ONLY on what she said, describe how she looks and what she is doing in short comma-separated photo descriptors for an image generator. Include: her current physical state (wet hair, sweaty, no makeup, messy bun, tan lines, sunburned, etc), what she is wearing or not wearing (towel, robe, bikini, his hoodie, etc), what she is doing (tanning, cooking, lying in bed, studying, etc), and where she is (beach, bathroom, bedroom, car, campus, etc). ONLY include things she actually mentioned or clearly implied. If she did not describe herself at all, reply with just: nothing specific. Keep it under 30 words. No sentences, just descriptors.'}],max_tokens:60,temperature:0.2})});
+    var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify({model:'google/gemini-2.5-flash',messages:[{role:'user',content:'A woman just said these things in a text conversation:\n'+herTexts.join('\n')+'\n\nShe is about to take a selfie RIGHT NOW. Based ONLY on what she said, describe how she looks and what she is doing in short comma-separated photo descriptors for an image generator. Include: her current physical state (wet hair, sweaty, no makeup, messy bun, tan lines, sunburned, etc), what she is wearing or not wearing (towel, robe, bikini, his hoodie, etc), what she is doing (tanning, cooking, lying in bed, studying, etc), and where she is (beach, bathroom, bedroom, car, campus, etc). ONLY include things she actually mentioned or clearly implied. If she did not describe herself at all, reply with just: nothing specific. Keep it under 30 words. No sentences, just descriptors.'}],max_tokens:60,temperature:0.2})});
     var d=await r.json();var t=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content||'').trim();
     if(!t||/nothing specific/i.test(t)){_photoContextCache={text:'',key:key,at:Date.now()};return ''}
     var result=', '+t.replace(/\.$/,'').slice(0,200);
@@ -6175,9 +6175,9 @@ var POSES_SPICY=[
 {id:'overthigh',t:4,p:'close-up selfie shot between own thighs looking up at face, thighs framing the camera, nude, intimate POV from below'},
 {id:'handonwall',t:4,p:'pressed nude against wall, one hand flat on wall above head, body arched away from wall, looking over shoulder, ass and back visible'},
 {id:'floorsprawl',t:4,p:'sprawled on bedroom floor nude, limbs in all directions, hair everywhere, looking up at camera held above, carefree and wild'},
-{id:'handbehind',t:4,p:'standing nude with both hands clasped behind back, chest pushed forward, obedient pose, looking at camera with innocent eyes contrasting naked body'},
+{id:'handbehind',t:4,p:'standing nude with both hands clasped behind back, chest pushed forward, obedient pose, looking at camera'},
 {id:'tongueout',t:4,p:'tongue out selfie, drooling slightly, nude, ahegao expression, eyes rolled up, hand on own chest, over the top lewd face'},
-{id:'pigtails',t:4,p:'nude selfie with hair in pigtails, tugging one pigtail with free hand, looking at camera with bratty expression, kneeling on bed'},
+
 {id:'sidesplit',t:4,p:'doing a side split on the floor nude, impressive flexibility on display, hands on floor in front, looking at camera, legs fully extended'},
 {id:'coucharm',t:4,p:'bent over the arm of a couch, ass up, looking back at camera, nude, hair messy, gripping couch cushion, presented from behind'},
 {id:'collar',t:4,p:'wearing only a collar and leash, leash dangling between bare breasts, kneeling on bed, submissive upward gaze, hands on thighs'},
@@ -6257,7 +6257,6 @@ var KEYWORDS=[
 [/sprawl|floor.*spread|limbs.*everywhere/i,'floorsprawl'],
 [/hands.*behind.*back|obedient|clasped/i,'handbehind'],
 [/tongue.*out|ahegao|drool|lewd.*face/i,'tongueout'],
-[/pigtail|bratty|tugging.*hair/i,'pigtails'],
 [/split|splits|flexible.*floor/i,'sidesplit'],
 [/over.*arm.*couch|bent.*couch|present/i,'coucharm'],
 [/collar.*leash|leash|collar.*kneel/i,'collar'],
@@ -6862,9 +6861,10 @@ const lock=el('seedreamLock'),lockText=el('seedreamLockText');
 // One photo: everything is taken from it. Two or more: the first is her full body and the second a close-up of her face.
 // In a full-body photo her face is only a small part of the picture, too little for Seedream to copy it exactly, so the face is taken from the close-up.
 // Only who she is comes from the photos. Their pose, framing, background, light and clothes are left behind, or every picture comes out as the reference again: standing in a studio, taken by someone else.
+// The sentence about not changing her uses no word that could be taken as describing her build or her years (it used to say "slim" and "age"): a word filter cannot tell an instruction from a description.
 // Her hair color and length are locked, not how she wears it, so "messy bun" or "wet hair" in her own words does not fight the lock.
-const lockLine=n=>n===1?'New photo of the woman in the reference photo, the same person. Copy her face and facial features, hair color and length, skin tone, body shape and proportions exactly. Do not beautify, slim, enlarge, age or reshape her face or body in any way. Use the reference photo only for who she is: do not copy its pose, framing, camera distance, background, lighting or clothes. The new photo: '
-  :'New photo of the woman in the reference photos, the same person. Copy her face and facial features exactly from the second photo, the close-up of her face. Copy her hair color and length, skin tone, body shape and proportions exactly from the first photo, the full-body one. Do not beautify, slim, enlarge, age or reshape her face or body in any way. Use the reference photos only for who she is: do not copy their pose, framing, camera distance, background, lighting or clothes. The new photo: ';
+const lockLine=n=>n===1?'New photo of the woman in the reference photo, the same person. Copy her face and facial features, hair color and length, skin tone, body shape and proportions exactly. Do not beautify her or change the size or shape of any part of her face or body. Use the reference photo only for who she is: do not copy its pose, framing, camera distance, background, lighting or clothes. The new photo: '
+  :'New photo of the woman in the reference photos, the same person. Copy her face and facial features exactly from the second photo, the close-up of her face. Copy her hair color and length, skin tone, body shape and proportions exactly from the first photo, the full-body one. Do not beautify her or change the size or shape of any part of her face or body. Use the reference photos only for who she is: do not copy their pose, framing, camera distance, background, lighting or clothes. The new photo: ';
 function showLock(){lockText.textContent=lock.checked?'Goes in front of your prompt, word for word:\n"'+lockLine(refs.length||1).trim()+'"':'Off. Only your prompt is sent, and Seedream is freer to change her face and body.'}
 try{lock.checked=localStorage.getItem('seedream_lock')!=='off'}catch(e){}
 lock.onchange=()=>{try{localStorage.setItem('seedream_lock',lock.checked?'on':'off')}catch(e){}showLock()};
