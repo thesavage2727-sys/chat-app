@@ -847,7 +847,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='205';
+const APP_VERSION='206';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -7056,8 +7056,9 @@ async function chatPhoto(shows,clothed,job,opt){
   // Her full body, then the close-up of her face when he has added one. A private photo takes her from the adult reference photos instead, when he has added them:
   // the adult full-body photo goes first, then the adult close-up of her face (or, without one, her regular close-up, or her regular photo).
   const grown=!clothed&&adult.length>0,use=grown?[adult[0],adult[1]||refs[1]||refs[0]]:refs.slice(0,2),named=count(use.length)+(grown?', her adult reference'+(adult[1]?'s':' first'):'');
-  // A private photo names her as a grown woman of 26 in the words Seedream gets; an everyday selfie is worded as before.
-  const prompt=lockLine(use.length)+phoneSelfie(clothed?'the same woman':'the same 26 year old woman',shows,clothed,true,opt&&opt.kind);
+  // A private photo opens with "26 year old woman", the first words Venice reads. The lock that keeps her face and body the same comes right after it, then the phone wording.
+  // An everyday selfie is worded as before.
+  const prompt=(clothed?'':'26 year old woman. ')+lockLine(use.length)+phoneSelfie('the same woman',shows,clothed,true,opt&&opt.kind);
   if(prompt.length>LIMIT)return fail('The photo description is too long for Seedream');
   job.sent=MODEL+' · '+named+' · '+prompt;// shown in Photo activity
   const got=await ask(job,prompt,use.map(r=>r.slice(r.indexOf(',')+1)),SHAPE),r=got.r;
