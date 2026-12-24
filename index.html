@@ -372,7 +372,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <div class="s-cat closed" id="catSeedream">
 <div class="s-cat-head" onclick="this.parentElement.classList.toggle('closed')">Seedream Test (Venice)</div>
 <div class="s-cat-body">
-<p style="color:#aaa;font-size:13px">Sends the reference photos you choose and the prompt you type to Venice model <b id="seedreamModel"></b> (Seedream V5.5). Your prompt goes exactly as typed. With the lock on, one fixed line goes in front of it, shown under the prompt box. Write the scene, pose and clothes, and leave her looks out of the prompt: the reference photos carry those. The photos go whole, in the order shown, and the first one is the main reference. About $0.03 a test plus about $0.012 per reference photo, from your Venice key. Her chat photos, trained model and face merge are not changed by this.</p>
+<p style="color:#aaa;font-size:13px">Sends the reference photos you choose and the prompt you type to Venice model <b id="seedreamModel"></b> (Seedream V5.5). Your prompt goes exactly as typed. With the lock on, one fixed line goes in front of it, shown under the prompt box. Write the scene, pose and clothes, and leave her looks out of the prompt: the reference photos carry those. The photos go whole, in the order shown. The first one is her full body. Add a close-up of her face as the second one and the lock copies her face from it: in a full-body photo her face is too small to copy exactly. About $0.03 a test plus about $0.012 per reference photo, from your Venice key. Her chat photos, trained model and face merge are not changed by this.</p>
 <input type="file" id="seedreamFiles" accept="image/*" multiple style="display:none">
 <button class="ref-btn" id="seedreamPick" type="button">Choose reference photos (up to 10)</button>
 <div id="seedreamRefs" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
@@ -676,6 +676,16 @@ var PHONE_LOOK='natural ambient light, on-device HDR processing with slightly fl
 // A mirror selfie, a propped-up phone, or a photo someone else took is not held at arm's length, so those keep his camera look without the arm's-length part.
 // Kinds: arm (the usual selfie), mirror, propped (her own phone set down because both her hands are busy, still her front camera), other (someone else took it).
 // It is a mirror selfie only when the words say so ("mirror selfie", "in the bathroom mirror"). A mirror that is merely mentioned ("mirror behind me") is not one.
+// What a real phone photo of each kind looks like, from comparing a generated mirror selfie with a real one:
+// the phone is the camera, she is the right distance away (smaller and further off in a mirror or propped shot), she looks at her screen in a mirror,
+// the mirror is off-center with the wall around it, and the room is an ordinary lived-in one. These follow her own words in every photo of that kind.
+var PHONE_REAL='ordinary lived-in surroundings with everyday things around her, nothing staged';
+var PHONE_HOW={
+  arm:PHONE_ARM+', '+PHONE_VIEW+', her face and shoulders close to the camera with the room behind her further away',
+  mirror:'a photo of her reflection in a mirror, taken with the phone she holds up in front of her and points at the mirror, a normal full-size smartphone seen from the back in the reflection, she is looking at her phone screen, taken from a few steps back so she looks smaller and further away with most of her body in the picture, the mirror off-center with its frame and the wall around it showing, her body turned slightly to one side',
+  propped:PHONE_PROPPED+', she looks smaller in the picture with the room around her showing'
+};
+function phoneHow(kind){return PHONE_HOW[kind]?PHONE_HOW[kind]+', '+PHONE_REAL+', ':''}
 function phoneKind(text){text=String(text||'');return /\bmirror (?:selfie|pic|picture|photo|shot)\b|\b(?:in|into|in front of|at|facing|through) (?:the|a|my|her) (?:[a-z-]+ ){0,2}mirror\b(?! light)/i.test(text)?'mirror':/\b(?:propped|timer photo|self[- ]timer|on a timer|tripod)\b|\bphone (?:is )?(?:leaning|leaned|set|sitting|resting|standing|balanced)(?: up)? (?:against|on)\b/i.test(text)?'propped':/\b(?:took (?:this|it|the (?:photo|picture|pic)) of (?:me|her)|taken by (?:a|her|my|someone) )/i.test(text)?'other':'arm'}
 // Does this text name a light? "lamp light", "bathroom mirror light", "TV glow", "window daylight" do. "light blue hoodie" and "light makeup" do not.
 function namesLight(text){return /\b(?:lamp|lamplight|sunlight|daylight|sunshine|candlelight|candles?|fluorescent|neon|golden hour|overcast|dim|dimly|in the dark|lit by|backlit)\b|\b(?:light|lights|lighting|glow)\b(?! (?:blue|pink|green|gr[ae]y|brown|purple|yellow|red|wash|makeup|colou?red|sweater|hoodie|shirt|top|jeans))/i.test(String(text||''))}
@@ -685,16 +695,18 @@ function phoneSelfie(who,shows,clothed){
   shows=String(shows||'').replace(/\s+/g,' ').replace(/^[\s,.;]+|[\s,.;]+$/g,'');
   var kind=phoneKind(shows);
   var lead='Casual '+(clothed?'fully clothed ':'')+(kind==='mirror'?'iPhone mirror selfie of ':kind==='other'?'iPhone photo of ':'iPhone front-camera selfie of ');
-  var hold=kind==='mirror'?'taken in a mirror, holding a normal full-size smartphone in one hand, the phone visible in the reflection, ':kind==='arm'?PHONE_ARM+', '+PHONE_VIEW+', ':kind==='propped'?PHONE_PROPPED+', ':'';
+  var hold=phoneHow(kind);
   return lead+who+(shows?', '+shows:'')+', '+hold+phoneLook(shows);
 }
 // His camera words for a photo with nobody in it (what she sees: food, a view, her desk). The same words, without the part about skin.
+// A photo of a thing is taken from where she is, with the phone in her hand.
+var PHONE_POV='taken from her own point of view with the phone in her hand, slightly tilted';
 var PHONE_SCENE='natural ambient light, on-device HDR processing with slightly flat contrast, mild sensor noise and JPEG compression, slightly imperfect framing, no bokeh, looks like an unedited phone photo';
 // The place she is in, for a phone selfie. The old framing and lighting words are left out: "candid framing" reads as a photo someone else took, and his prompt sets the light.
 function selfiePlace(angle){var kept=String(angle||'').split(/,\s*/).filter(function(x){return x&&!/\bframing\b|\blight\b/i.test(x)}).join(', ');return kept?kept+', ':''}
 // A private photo from her trained model, by the kind of pose: an arm's-length selfie gets his opening and the arm's-length part, a mirror selfie the mirror opening,
 // and any other pose keeps the opening and framing it had. All of them end with his camera words.
-function phonePose(pose,said){var kind=/\bselfie\b/i.test(pose)?phoneKind(pose):'photo';if(kind!=='arm'&&kind!=='mirror')kind='photo';return {kind:kind,lead:kind==='arm'?'Casual iPhone front-camera selfie of ':kind==='mirror'?'Casual iPhone mirror selfie of ':'photo taken with iPhone of ',tail:(kind==='arm'?PHONE_ARM+', '+PHONE_VIEW+', ':'')+phoneLook(said)}}
+function phonePose(pose,said){var kind=/\bselfie\b/i.test(pose)?phoneKind(pose):'photo';if(kind!=='arm'&&kind!=='mirror')kind='photo';return {kind:kind,lead:kind==='arm'?'Casual iPhone front-camera selfie of ':kind==='mirror'?'Casual iPhone mirror selfie of ':'photo taken with iPhone of ',tail:(kind==='arm'||kind==='mirror'?phoneHow(kind):'')+phoneLook(said)}}
 function wireWave(audio,fill){
   const bar=fill.parentElement;
   const seek=document.createElement('input');
@@ -804,7 +816,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='199';
+const APP_VERSION='200';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -4144,7 +4156,7 @@ function igImage(scene,opts={}){
     let good;
     if(opts.subject==='surroundings'&&opts.selfie===false){
       if(!S.veniceKey)return null;
-      const r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'flux-2-max',prompt:'Candid rear camera phone photo, no people, no hands, no reflections of people, natural lighting. '+scene.slice(0,260)+', '+PHONE_SCENE})});
+      const r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'flux-2-max',prompt:'Candid rear camera phone photo, no people, no hands, no reflections of people, natural lighting. '+scene.slice(0,260)+', '+PHONE_POV+', '+PHONE_SCENE})});
       if(!r.ok)return null;
       const d=await r.json();
       if(!d.images?.[0])return null;
@@ -5417,7 +5429,7 @@ function photoFailed(job,err){var m=job.photo?.origin;if(m&&S.history.includes(m
 function gpSnap(desc,mi2,slot=0){
   return runPhoto(desc,mi2,slot,'Snapshot',generateSnap);
 }
-async function generateSnap(desc,mi2,job){try{typ(1);scr()}catch(e){}var w=S.weather?', '+S.weather.desc+' weather':'';var p='amateur iPhone photo, no people, '+desc.slice(0,300)+w+', casual snapshot, '+PHONE_SCENE+', realistic';var du=null,err='';if(S.veniceKey){for(var mdl of ['flux-2-max','flux-dev','venice-sd35']){try{var r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:mdl,prompt:p})});var d=await r.json();if(d.images&&d.images[0]){du='data:image/jpeg;base64,'+d.images[0];break}err=(d.error&&(d.error.message||d.error))||d.message||('Venice '+r.status)}catch(e){err=e.message}}}if(!du&&S.falKey){try{var r2=await job.fetch('https://fal.run/fal-ai/flux/dev',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:p,image_size:'portrait_4_3',enable_safety_checker:true})});var d2=await r2.json();var u2=d2.images&&d2.images[0]&&d2.images[0].url;if(u2&&!(d2.has_nsfw_concepts&&d2.has_nsfw_concepts[0])){var bl=await (await job.fetch(u2)).blob();du=await new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.readAsDataURL(bl)})}else err=err||(d2.detail&&JSON.stringify(d2.detail).slice(0,120))||'fal error'}catch(e){err=err||e.message}}if(job.reason){typ(0);return}if(du){job.saving();try{typ(0)}catch(e){}await storeChatPhoto(job,du);job.done()}else{try{typ(0)}catch(e){}photoFailed(job,err)}}
+async function generateSnap(desc,mi2,job){try{typ(1);scr()}catch(e){}var w=S.weather?', '+S.weather.desc+' weather':'';var p='amateur iPhone photo, no people, '+desc.slice(0,300)+w+', casual snapshot, '+PHONE_POV+', '+PHONE_SCENE+', realistic';var du=null,err='';if(S.veniceKey){for(var mdl of ['flux-2-max','flux-dev','venice-sd35']){try{var r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:mdl,prompt:p})});var d=await r.json();if(d.images&&d.images[0]){du='data:image/jpeg;base64,'+d.images[0];break}err=(d.error&&(d.error.message||d.error))||d.message||('Venice '+r.status)}catch(e){err=e.message}}}if(!du&&S.falKey){try{var r2=await job.fetch('https://fal.run/fal-ai/flux/dev',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:p,image_size:'portrait_4_3',enable_safety_checker:true})});var d2=await r2.json();var u2=d2.images&&d2.images[0]&&d2.images[0].url;if(u2&&!(d2.has_nsfw_concepts&&d2.has_nsfw_concepts[0])){var bl=await (await job.fetch(u2)).blob();du=await new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.readAsDataURL(bl)})}else err=err||(d2.detail&&JSON.stringify(d2.detail).slice(0,120))||'fal error'}catch(e){err=err||e.message}}if(job.reason){typ(0);return}if(du){job.saving();try{typ(0)}catch(e){}await storeChatPhoto(job,du);job.done()}else{try{typ(0)}catch(e){}photoFailed(job,err)}}
 async function gv(text,mi2){var txt=text.slice(0,220);if(!S.elKey||!S.elVoice)return;var vid='v-'+Date.now();var ex=document.getElementById('vn-'+hc(text+mi2));if(ex)vid=ex.id;var last=document.querySelectorAll('.msg.them');last=last[last.length-1];if(!ex&&last){var vn=document.createElement('div');vn.className='voice-note';vn.id=vid;vn.innerHTML='<button>&#9654;</button><div class="vn-bar"><div class="vn-fill"></div></div><div class="vn-time">...</div>';last.appendChild(vn);scr()}try{var r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+S.elVoice,{method:'POST',headers:{'xi-api-key':S.elKey,'Content-Type':'application/json'},body:JSON.stringify({text:txt,model_id:'eleven_v4',voice_settings:{stability:0.5,similarity_boost:0.75}})});if(!r.ok){r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+S.elVoice,{method:'POST',headers:{'xi-api-key':S.elKey,'Content-Type':'application/json'},body:JSON.stringify({text:txt,model_id:'eleven_v3',voice_settings:{stability:0.5,similarity_boost:0.75}})})}if(!r.ok){r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+S.elVoice,{method:'POST',headers:{'xi-api-key':S.elKey,'Content-Type':'application/json'},body:JSON.stringify({text:txt.replace(/\[(laughs|sighs|giggles|whispers|yawns)\]/gi,''),model_id:'eleven_multilingual_v2',voice_settings:{stability:0.4,similarity_boost:0.75}})})}if(!r.ok){var el=document.getElementById(vid);if(el)el.querySelector('.vn-time').textContent='err';var et='';try{et=await r.text()}catch(x){}var msg=et;try{var ej=JSON.parse(et);msg=(ej.detail&&(ej.detail.message||ej.detail.status))||ej.message||et}catch(x){}sm('Voice note failed ('+r.status+'): '+String(msg).slice(0,160));return}var blob=await r.blob();var url=URL.createObjectURL(blob);var ck=hc(text+mi2);if(db){try{var reader=new FileReader();reader.onload=function(){dbPut('audio',String(ck),reader.result).catch(function(){})};reader.readAsDataURL(blob)}catch(e){}}var el=document.getElementById(vid);if(el){var audio=new Audio(url);var btn=el.querySelector('button'),fill=el.querySelector('.vn-fill'),time=el.querySelector('.vn-time');wireWave(audio,fill);audio.onloadedmetadata=function(){time.textContent=Math.ceil(audio.duration)+'s'};btn.onclick=function(){if(audio.paused){audio.play();btn.innerHTML='&#9646;&#9646;'}else{audio.pause();btn.innerHTML='&#9654;'}};audio.ontimeupdate=function(){if(audio.duration)fill.style.width=(audio.currentTime/audio.duration*100)+'%'};audio.onended=function(){btn.innerHTML='&#9654;';fill.style.width='0'}}}catch(e){var el=document.getElementById(vid);if(el)el.querySelector('.vn-time').textContent='err'}}
 
 function sm(t){var d=document.createElement('div');d.style.cssText='text-align:center;padding:8px;color:#ff6b6b;font-size:12px';d.textContent=t;$('messages').insertBefore(d,$('typing'));scr()}
@@ -6690,6 +6702,18 @@ function runComparison(only){
       if(only&&(!S.repKey||!portraitModel())){st('Save your Replicate key and face LoRA URL first.');return}
       const plan=comparisonInputs();
       gid('standardCaption').textContent='Test selfie';
+      const dream=window.seedreamChatPhoto;
+      if(!only&&dream?.enabled()){
+        // Her chat selfies are on Seedream, so the test is too: the same reference photos, lock and wording that chat sends.
+        const shot=gid('mergeTestImg');shot.style.display='none';shot.removeAttribute('src');
+        st('Generating with Seedream\u2026');
+        const shows=(selfiePlace(plan.scene?.angle)||plan.angle||'')+plainLook(plan.desc).slice(0,300)+', wearing '+plan.clothes;
+        const made=await dream(shows,true,job);
+        if(!made)throw Error('No image returned by Seedream. Check your Venice key and reference photos.');
+        job.saving();shot.src=made;shot.style.display='block';job.done();
+        st('Ready \u00b7 Seedream \u00b7 the same reference photos and wording as chat');
+        return;
+      }
       if(!only)return await standardPhoto(plan.desc,undefined,job,{button:test,preview:gid('mergeTestImg'),status,plan});
       direct.disabled=true;
       const preview=gid('faceOnlyImg');
@@ -6782,7 +6806,10 @@ const say=m=>{status.textContent=m};
 const cost=n=>'about $'+(BASE_USD+REF_USD*n).toFixed(2);
 // The lock. His own words can pull her face or body away from the photos, so this fixed line goes in front of them. It is shown to him word for word and he can switch it off.
 const lock=el('seedreamLock'),lockText=el('seedreamLockText');
-const lockLine=n=>'Keep the woman from the reference photo'+(n===1?'':'s')+' exactly as she is: the same face and facial features, the same hair, the same skin tone, the same body shape and proportions. Do not beautify, slim, enlarge, age or reshape her face or body in any way. Change only what this describes: ';
+// One photo: everything is taken from it. Two or more: the first is her full body and the second a close-up of her face.
+// In a full-body photo her face is only a small part of the picture, too little for Seedream to copy it exactly, so the face is taken from the close-up.
+const lockLine=n=>n===1?'Keep the woman from the reference photo exactly as she is: the same face and facial features, the same hair, the same skin tone, the same body shape and proportions. Do not beautify, slim, enlarge, age or reshape her face or body in any way. Change only what this describes: '
+  :'Keep the woman exactly as she is in the reference photos. Her face and facial features come from the second photo, the close-up of her face: copy that face exactly. Her hair, skin tone, body shape and proportions come from the first photo, the full-body one. Do not beautify, slim, enlarge, age or reshape her face or body in any way. Change only what this describes: ';
 function showLock(){lockText.textContent=lock.checked?'Goes in front of your prompt, word for word:\n"'+lockLine(refs.length||1).trim()+'"':'Off. Only your prompt is sent, and Seedream is freer to change her face and body.'}
 try{lock.checked=localStorage.getItem('seedream_lock')!=='off'}catch(e){}
 lock.onchange=()=>{try{localStorage.setItem('seedream_lock',lock.checked?'on':'off')}catch(e){}showLock()};
@@ -6872,7 +6899,7 @@ button.onclick=test;
 // and the fixed phone-selfie wording around what she said the photo shows. Gives back the picture, or null so her trained model makes it as before.
 const chatBox=el('seedreamChat'),chatText=el('seedreamChatText');
 const chatOn=()=>{try{return localStorage.getItem('seedream_chat')==='on'}catch(e){return false}};
-function showChat(){chatText.textContent=chatOn()?'On. Every selfie she sends in chat is made by '+MODEL+' from your first reference photo, with her face and body locked to it and the same phone-camera wording around what she says the photo shows ('+cost(1)+' each). If Seedream cannot make one, her trained model makes it as before.':'Off. Her trained model makes her chat selfies, as before.'}
+function showChat(){chatText.textContent=chatOn()?'On. Every selfie she sends in chat, and "Test selfie", is made by '+MODEL+' from your first reference photo (her full body) and, when you have added one, your second (a close-up of her face). Her face and body are locked to them, with the same phone-camera wording around what she says the photo shows ('+cost(Math.min(refs.length||1,2))+' each). If Seedream cannot make one, her trained model makes it as before.':'Off. Her trained model makes her chat selfies, as before.'}
 chatBox.checked=chatOn();
 chatBox.onchange=()=>{try{localStorage.setItem('seedream_chat',chatBox.checked?'on':'off')}catch(e){}chatBox.checked=chatOn();showChat();if(chatOn())load().then(()=>{if(!refs.length)say('Choose a reference photo first. Until then her trained model makes her chat selfies.')})};
 showChat();
@@ -6880,11 +6907,12 @@ async function chatPhoto(shows,clothed,job){
   // Her reference photo is read from this device. If that never answers, her photo is not held up for it.
   await Promise.race([load(),new Promise(res=>setTimeout(res,4000))]);
   if(!S.veniceKey||!refs.length)return null;
-  const prompt=lockLine(1)+phoneSelfie('the same woman',shows,clothed);
+  const use=refs.slice(0,2);// her full body, then the close-up of her face when he has added one
+  const prompt=lockLine(use.length)+phoneSelfie('the same woman',shows,clothed);
   if(prompt.length>LIMIT)return null;
-  job.sent=MODEL+' · 1 reference photo · '+prompt;// shown in Photo activity
+  job.sent=MODEL+' · '+count(use.length)+' · '+prompt;// shown in Photo activity
   const r=await job.fetch(API+'/image/multi-edit',{method:'POST',headers:{Authorization:'Bearer '+S.veniceKey,'Content-Type':'application/json'},
-    body:JSON.stringify({modelId:MODEL,prompt,images:[refs[0].slice(refs[0].indexOf(',')+1)],resolution:'1K',output_format:'jpeg',safe_mode:false})});
+    body:JSON.stringify({modelId:MODEL,prompt,images:use.map(r=>r.slice(r.indexOf(',')+1)),resolution:'1K',output_format:'jpeg',safe_mode:false})});
   if(!r.ok)return null;
   // A picture Venice blurred or flagged is not sent to him. Her trained model makes the photo instead.
   if(r.headers.get('x-venice-is-blurred')==='true'||r.headers.get('x-venice-is-content-violation')==='true')return null;
@@ -6893,7 +6921,7 @@ async function chatPhoto(shows,clothed,job){
   if(!/^image\//.test(blob.type)||!blob.size)return null;
   return await new Promise(res=>{const f=new FileReader();f.onerror=()=>res(null);f.onload=()=>res(f.result);f.readAsDataURL(blob)});
 }
-chatPhoto.enabled=()=>chatOn()&&!!S.veniceKey;
+chatPhoto.enabled=()=>chatOn()&&!!S.veniceKey;chatPhoto.lock=lockLine;
 window.seedreamChatPhoto=chatPhoto;
 try{field.value=localStorage.getItem('seedream_prompt')||''}catch(e){}
 field.oninput=()=>{try{localStorage.setItem('seedream_prompt',field.value)}catch(e){}};
