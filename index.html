@@ -393,6 +393,15 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <p style="color:#aaa;font-size:13px">A bigger picture keeps her face sharp when she is further from the camera, as in a mirror selfie. Each reference photo adds about $0.012. Used for the test above and for her photos below.</p>
 <label style="display:block;margin-top:10px"><input type="checkbox" id="seedreamChat" style="width:auto"> Use Seedream for her chat selfies</label>
 <p id="seedreamChatText" style="color:#aaa;font-size:13px"></p>
+<div style="margin-top:14px;border-top:1px solid #333;padding-top:10px">
+<label style="display:block">Adult side: her reference photos (optional)</label>
+<p style="color:#aaa;font-size:13px">The same setup as above, for the adult side: the first photo is her full body and the second a close-up of her face. When photos are here, her private chat photos, her private highlight and NSFW Test take her from them instead of from the photos above. With only a full-body photo here, her face still comes from the close-up above. Only who she is comes from them, not their pose, room or light. They are saved on this device only, and sent to Venice only when one of those photos is made. Her everyday selfies never use them.</p>
+<input type="file" id="seedreamAdultFile" accept="image/*" multiple style="display:none">
+<button class="ref-btn" id="seedreamAdultPick" type="button">Choose adult reference photos (up to 2)</button>
+<div id="seedreamAdultRef" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
+<button type="button" id="seedreamAdultClear" hidden style="background:none;border:0;color:#64b5ff;padding:10px 0;font-size:14px">Remove adult reference photos</button>
+<output id="seedreamAdultStatus" aria-live="polite" style="display:block;white-space:pre-line;margin-top:8px;font-size:13px;color:#ccc"></output>
+</div>
 </div></div>
 
 <div class="s-cat closed" id="catNotif">
@@ -832,7 +841,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='201';
+const APP_VERSION='202';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -6839,6 +6848,11 @@ const SIZES={'1K':0.03,'1.5K':0.04,'2K':0.06},SIZE='1.5K',SHAPE='3:4';// 3:4 is 
 const sizeNow=()=>{let v='';try{v=localStorage.getItem('seedream_size')||''}catch(e){}return SIZES[v]?v:SIZE};
 const el=id=>document.getElementById(id);
 const pick=el('seedreamPick'),files=el('seedreamFiles'),strip=el('seedreamRefs'),clear=el('seedreamClear'),field=el('seedreamPrompt'),button=el('seedreamTest'),status=el('seedreamStatus'),preview=el('seedreamImg');
+// The adult side has reference photos of its own, when he adds them: the same setup, her full body first and then a close-up of her face.
+// Her private photos take her from them; her everyday selfies never see them.
+const ADULT='seedreamAdultRefs',ADULT_MAX=2,adultPick=el('seedreamAdultPick'),adultFile=el('seedreamAdultFile'),adultBox=el('seedreamAdultRef'),adultClear=el('seedreamAdultClear'),adultStatus=el('seedreamAdultStatus');
+let adult=[];
+const adultSay=m=>{adultStatus.textContent=m};
 el('seedreamModel').textContent=MODEL;
 let refs=[],loading=null;
 const say=m=>{status.textContent=m};
@@ -6871,7 +6885,8 @@ function show(){
   pick.textContent=refs.length?'Add reference photos ('+refs.length+' of '+MAX+')':'Choose reference photos (up to '+MAX+')';
 }
 // Saved on this device only, next to her other pictures.
-function load(){return loading||(loading=(async()=>{try{if(!db)await openDB();const saved=await dbGet('images',KEY);if(Array.isArray(saved)&&!refs.length)refs=saved.filter(x=>typeof x==='string'&&x.indexOf('data:image')===0).slice(0,MAX)}catch(e){}show()})())}
+function load(){return loading||(loading=(async()=>{try{if(!db)await openDB();const saved=await dbGet('images',KEY);if(Array.isArray(saved)&&!refs.length)refs=saved.filter(x=>typeof x==='string'&&x.indexOf('data:image')===0).slice(0,MAX)}catch(e){}
+  try{const kept=await dbGet('images',ADULT);if(!adult.length&&Array.isArray(kept))adult=kept.filter(x=>typeof x==='string'&&x.indexOf('data:image')===0).slice(0,ADULT_MAX)}catch(e){}show();showAdult()})())}
 async function keep(){try{if(!db)await openDB();await dbPut('images',KEY,refs);return true}catch(e){return false}}
 // The whole picture is sent, never cropped. Venice takes pictures between about 256x256 and 33 megapixels, so a big phone photo is scaled down to 2048 on its long side.
 function fit(file){return new Promise(res=>{const r=new FileReader();r.onerror=()=>res(null);r.onload=()=>{const im=new Image();im.onerror=()=>res(null);im.onload=()=>{
@@ -6889,6 +6904,34 @@ files.onchange=async()=>{
   say(count(refs.length)+(saved?' saved on this device.':' ready. They could not be saved, so choose them again after closing the app.')+(bad?'\n'+bad+' could not be read or '+(bad===1?'was':'were')+' too small.':'')+(skipped?'\n'+skipped+' left out, the limit is '+MAX+'.':''));
 };
 clear.onclick=async()=>{await load();refs=[];await keep();show();say('Reference photos removed from this device.'+bare())};
+function showAdult(){
+  adultBox.textContent='';
+  adult.forEach((src,i)=>{
+    const box=document.createElement('span'),im=document.createElement('img'),x=document.createElement('button');
+    box.style.cssText='position:relative;display:inline-block';
+    im.src=src;im.alt='Adult reference photo '+(i+1);im.style.cssText='width:56px;height:56px;object-fit:cover;border-radius:8px;display:block';
+    x.type='button';x.textContent='\u00d7';x.setAttribute('aria-label','Remove adult reference photo '+(i+1));
+    x.style.cssText='position:absolute;top:-7px;right:-7px;width:24px;min-width:0;height:24px;margin:0;padding:0;border:0;border-radius:50%;background:#555;color:#fff;font-size:15px;line-height:24px';
+    x.onclick=async()=>{adult.splice(i,1);const saved=await keepAdult();showAdult();adultSay((adult.length?adultNow():'Adult reference photos removed from this device. Her private photos use the photos above again.')+(saved?'':'\nThe change could not be saved.'))};
+    box.append(im,x);adultBox.appendChild(box);
+  });
+  adultClear.hidden=!adult.length;
+  adultPick.textContent=adult.length?'Add adult reference photos ('+adult.length+' of '+ADULT_MAX+')':'Choose adult reference photos (up to '+ADULT_MAX+')';
+  try{showChat()}catch(e){}
+}
+const adultNow=()=>adult.length===1?'1 adult reference photo: her full body. Add a close-up of her face as the second one, or her face comes from the close-up above.':adult.length+' adult reference photos: her full body, then her face.';
+async function keepAdult(){try{if(!db)await openDB();await dbPut('images',ADULT,adult);return true}catch(e){return false}}
+adultPick.onclick=async()=>{await load();if(adult.length>=ADULT_MAX){adultSay('You already have '+ADULT_MAX+' adult reference photos. Remove them to choose new ones.');return}adultFile.click()};
+adultFile.onchange=async()=>{
+  await load();
+  const chosen=[...adultFile.files];adultFile.value='';if(!chosen.length)return;
+  const room=ADULT_MAX-adult.length;let skipped=Math.max(0,chosen.length-room),bad=0;
+  adultSay('Reading photos...');
+  for(const f of chosen.slice(0,room)){const src=await fit(f);if(src)adult.push(src);else bad++}
+  const saved=await keepAdult();showAdult();
+  adultSay((adult.length?adultNow()+(saved?' Saved on this device.':' They could not be saved, so choose them again after closing the app.'):'')+(bad?'\n'+bad+' could not be read or '+(bad===1?'was':'were')+' too small.':'')+(skipped?'\n'+skipped+' left out, the limit is '+ADULT_MAX+'.':''));
+};
+adultClear.onclick=async()=>{await load();adult=[];const saved=await keepAdult();showAdult();adultSay('Adult reference photos removed from this device. Her private photos use the photos above again.'+(saved?'':'\nThe change could not be saved.'))};
 // Free check before anything is paid for. If Venice cannot be asked, the request still names the exact model and Venice refuses a name it does not have.
 async function listed(){
   try{
@@ -6940,7 +6983,7 @@ button.onclick=test;
 const chatBox=el('seedreamChat'),chatText=el('seedreamChatText'),sizeBox=el('seedreamSize');
 const chatOn=()=>{try{return localStorage.getItem('seedream_chat')==='on'}catch(e){return false}};
 const bare=()=>chatOn()&&!refs.length?'\nSeedream is switched on for her chat selfies, so her photos will fail until you choose a reference photo or switch it off.':'';
-function showChat(){chatText.textContent=chatOn()?'On. Her chat photos, her private highlight, "Test selfie" and "NSFW Test" are made by '+MODEL+' from your first reference photo (her full body) and, when you have added one, your second (a close-up of her face). Only who she is comes from them: her face and body are locked, and the pose, room, light and clothes come from what the photo is said to show, with the same phone-camera wording around it. The app adds a light phone grain to the finished picture. '+cost(Math.min(refs.length||1,2)).replace(/^a/,'A')+' each at '+sizeNow()+'. If Seedream cannot make one, the photo fails and Photo activity says why. Her trained model never steps in, so you never get a different face.':'Off. Her trained model makes her chat photos, as before.'}
+function showChat(){chatText.textContent=chatOn()?'On. Her chat photos, her private highlight, "Test selfie" and "NSFW Test" are made by '+MODEL+' from your first reference photo (her full body) and, when you have added one, your second (a close-up of her face). Only who she is comes from them: her face and body are locked, and the pose, room, light and clothes come from what the photo is said to show, with the same phone-camera wording around it. '+(adult.length?'Her private photos take her from the adult reference photos below instead'+(adult.length<2?', with her face from the close-up above':'')+'. ':'')+'The app adds a light phone grain to the finished picture. '+cost(Math.min(refs.length||1,2)).replace(/^a/,'A')+' each at '+sizeNow()+'. If Seedream cannot make one, the photo fails and Photo activity says why. Her trained model never steps in, so you never get a different face.':'Off. Her trained model makes her chat photos, as before.'}
 chatBox.checked=chatOn();
 chatBox.onchange=async()=>{
   // It can only be switched on with a Venice key and a reference photo in place: once it is on, nothing else makes her photos.
@@ -7003,12 +7046,14 @@ async function chatPhoto(shows,clothed,job,opt){
   await Promise.race([load(),new Promise(res=>setTimeout(res,4000))]);
   if(!S.veniceKey)return fail('No Venice key saved (Settings, API Keys)');
   if(!refs.length)return fail('No reference photos on this device (Settings, Seedream Test)');
-  const use=refs.slice(0,2);// her full body, then the close-up of her face when he has added one
+  // Her full body, then the close-up of her face when he has added one. A private photo takes her from the adult reference photos instead, when he has added them:
+  // the adult full-body photo goes first, then the adult close-up of her face (or, without one, her regular close-up, or her regular photo).
+  const grown=!clothed&&adult.length>0,use=grown?[adult[0],adult[1]||refs[1]||refs[0]]:refs.slice(0,2),named=count(use.length)+(grown?', her adult reference'+(adult[1]?'s':' first'):'');
   const prompt=lockLine(use.length)+phoneSelfie('the same woman',shows,clothed,true,opt&&opt.kind);
   if(prompt.length>LIMIT)return fail('The photo description is too long for Seedream');
-  job.sent=MODEL+' · '+count(use.length)+' · '+prompt;// shown in Photo activity
+  job.sent=MODEL+' · '+named+' · '+prompt;// shown in Photo activity
   const got=await ask(job,prompt,use.map(r=>r.slice(r.indexOf(',')+1)),SHAPE),r=got.r;
-  job.sent=MODEL+' · '+count(use.length)+' · '+got.size+(got.shape?' at '+got.shape:', in the shape of the first photo')+(got.fell?' (Venice did not take '+sizeNow()+' at '+SHAPE+')':'')+' · '+prompt;
+  job.sent=MODEL+' · '+named+' · '+got.size+(got.shape?' at '+got.shape:', in the shape of the first photo')+(got.fell?' (Venice did not take '+sizeNow()+' at '+SHAPE+')':'')+' · '+prompt;
   if(!r.ok)return fail(job.error||'HTTP '+r.status);
   // A picture Venice blurred or flagged is not sent to him, and nothing else is made in its place.
   if(r.headers.get('x-venice-is-blurred')==='true')return fail('Venice blurred this photo, so it was not sent');
@@ -7022,6 +7067,7 @@ async function chatPhoto(shows,clothed,job,opt){
   return out||src;
 }
 chatPhoto.enabled=chatOn;chatPhoto.lock=lockLine;chatPhoto.grain=grain;chatPhoto.again=()=>{plainAt=0};
+chatPhoto.adult=v=>{if(v!==undefined)adult=[].concat(v||[]).filter(Boolean).slice(0,ADULT_MAX);return adult.slice()};// read or set the adult reference photos (used by the checks)
 window.seedreamChatPhoto=chatPhoto;
 try{field.value=localStorage.getItem('seedream_prompt')||''}catch(e){}
 field.oninput=()=>{try{localStorage.setItem('seedream_prompt',field.value)}catch(e){}};
