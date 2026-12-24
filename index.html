@@ -384,6 +384,8 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <button class="ref-btn" id="seedreamTest" type="button" style="margin-top:8px">Test Seedream</button>
 <output id="seedreamStatus" aria-live="polite" style="display:block;white-space:pre-line;margin-top:8px;font-size:13px;color:#ccc"></output>
 <img id="seedreamImg" alt="Seedream test" style="display:none;width:100%;border-radius:12px;margin-top:8px">
+<label style="display:block;margin-top:14px;border-top:1px solid #333;padding-top:10px"><input type="checkbox" id="seedreamChat" style="width:auto"> Use Seedream for her chat selfies</label>
+<p id="seedreamChatText" style="color:#aaa;font-size:13px"></p>
 </div></div>
 
 <div class="s-cat closed" id="catNotif">
@@ -661,6 +663,27 @@ function plainLook(text){
   t=t.replace(/\b(?:(?:dark|heavy|big|huge|deep|purple) )?(?:circles|bags) under (?:my|her|the) eyes\b|\b(?:dark|under[- ]?eye) circles\b|\beye ?bags\b|\b(?:bloodshot|puffy|swollen|sunken|red[- ]rimmed|raccoon|tired|heavy|droopy|baggy|sleepy|glassy|crusty|watery|red)(?:[- ]looking)? eyes\b/gi,'sleepy');
   return t.replace(/\bsleepy\b(?:(?:\s*,\s*|\s+and\s+|\s+)sleepy\b)+/gi,'sleepy').replace(/\s*,(?:\s*,)+/g,',').replace(/\s{2,}/g,' ').replace(/^[\s,]+|[\s,]+$/g,'');
 }
+// One fixed phone-camera wording for every selfie she sends in chat. It is his prompt, word for word, with "with mild edge distortion" left out (he chose that, so nothing asks the model to warp her):
+// "Casual iPhone front-camera selfie of [subject/action], held at arm's length slightly above eye level, ~24mm wide-angle selfie perspective, natural ambient light, ... looks like an unedited phone photo"
+// She fills in [subject/action] herself (her [PHOTO: ...] tag). "who" tells the model who she is: her trained-model words on Flux, the reference photo on Seedream.
+var PHONE_ARM='held at arm\'s length slightly above eye level, ~24mm wide-angle selfie perspective';
+var PHONE_LOOK='natural ambient light, on-device HDR processing with slightly flat contrast, visible skin texture and pores, no beauty filter, mild sensor noise and JPEG compression, slightly imperfect framing, no bokeh, looks like an unedited phone photo';
+// A mirror selfie, a propped-up phone, or a photo someone else took is not held at arm's length, so those keep his camera look without the arm's-length part.
+function phoneKind(text){text=String(text||'');return /\bmirror\b/i.test(text)?'mirror':/\b(?:propped|timer photo|self[- ]timer|tripod|took (?:this|it|the (?:photo|picture|pic)) of (?:me|her)|taken by (?:a|her|my|someone) )/i.test(text)?'photo':'arm'}
+function phoneSelfie(who,shows,clothed){
+  shows=String(shows||'').replace(/\s+/g,' ').replace(/^[\s,.;]+|[\s,.;]+$/g,'');
+  var kind=phoneKind(shows);
+  var lead='Casual '+(clothed?'fully clothed ':'')+(kind==='mirror'?'iPhone mirror selfie of ':kind==='arm'?'iPhone front-camera selfie of ':'iPhone photo of ');
+  var hold=kind==='mirror'?'taken in a mirror, holding a normal full-size smartphone in one hand, the phone visible in the reflection, ':kind==='arm'?PHONE_ARM+', ':'';
+  return lead+who+(shows?', '+shows:'')+', '+hold+PHONE_LOOK;
+}
+// His camera words for a photo with nobody in it (what she sees: food, a view, her desk). The same words, without the part about skin.
+var PHONE_SCENE='natural ambient light, on-device HDR processing with slightly flat contrast, mild sensor noise and JPEG compression, slightly imperfect framing, no bokeh, looks like an unedited phone photo';
+// The place she is in, for a phone selfie. The old framing and lighting words are left out: "candid framing" reads as a photo someone else took, and his prompt sets the light.
+function selfiePlace(angle){var kept=String(angle||'').split(/,\s*/).filter(function(x){return x&&!/\bframing\b|\blight\b/i.test(x)}).join(', ');return kept?kept+', ':''}
+// A private photo from her trained model, by the kind of pose: an arm's-length selfie gets his opening and the arm's-length part, a mirror selfie the mirror opening,
+// and any other pose keeps the opening and framing it had. All of them end with his camera words.
+function phonePose(pose){var kind=/\bselfie\b/i.test(pose)?phoneKind(pose):'photo';return {kind:kind,lead:kind==='arm'?'Casual iPhone front-camera selfie of ':kind==='mirror'?'Casual iPhone mirror selfie of ':'photo taken with iPhone of ',tail:(kind==='arm'?PHONE_ARM+', ':'')+PHONE_LOOK}}
 function wireWave(audio,fill){
   const bar=fill.parentElement;
   const seek=document.createElement('input');
@@ -770,7 +793,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='195';
+const APP_VERSION='196';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -4110,7 +4133,7 @@ function igImage(scene,opts={}){
     let good;
     if(opts.subject==='surroundings'&&opts.selfie===false){
       if(!S.veniceKey)return null;
-      const r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'flux-2-max',prompt:'Candid rear camera phone photo, no people, no hands, no reflections of people, natural lighting. '+scene.slice(0,260)})});
+      const r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'flux-2-max',prompt:'Candid rear camera phone photo, no people, no hands, no reflections of people, natural lighting. '+scene.slice(0,260)+', '+PHONE_SCENE})});
       if(!r.ok)return null;
       const d=await r.json();
       if(!d.images?.[0])return null;
@@ -4337,7 +4360,9 @@ function igSpicyPhoto(){
     var angle=angles[Math.floor(Math.random()*angles.length)];
     var mood=moods[Math.floor(Math.random()*moods.length)];
     var nsfwTag=nudeTag(pose.p);
-    var prompt=nsfwTag+'photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', '+pose.p+', '+angle+', '+mood+', ohwx woman face, face in focus, natural lighting';
+    // His phone prompt, by the kind of pose (phonePose). An arm's-length selfie takes its camera height from his prompt, so the random angle is left off there.
+    var ph=phonePose(pose.p);
+    var prompt=nsfwTag+ph.lead+'ohwx woman, ohwx body proportions, '+BODY_SFW+', '+pose.p+', '+(ph.kind==='arm'?'':angle+', ')+mood+', ohwx woman face, face in focus, natural lighting, '+ph.tail;
     job.sent=prompt;// shown under this photo in Photo activity
     var du=await window.repGenerate(prompt,job,pose.t>=2?{noSeed:true,scale:1.3}:undefined);
     if(!du)return null;
@@ -4871,7 +4896,7 @@ function birthdayNote(at=new Date()){
 function datesNote(){var out=[];var n=new Date(),t=new Date(Date.now()+864e5);(S.facts&&S.facts.dates||[]).forEach(function(d){if(d.month===n.getMonth()+1&&d.day===n.getDate())out.push('TODAY is '+d.label);else if(d.month===t.getMonth()+1&&d.day===t.getDate())out.push('tomorrow is '+d.label)});if(S.firstTalk){var days=Math.floor((Date.now()-S.firstTalk)/864e5);if(days>0)out.push('you two have been talking for '+days+' day'+(days>1?'s':''));if(days>0&&(days===30||days===100||days%365===0))out.push('that is a little milestone');}return out.join('; ')}
 
 function ago(ms){var m=Math.round(ms/60000);if(m<60)return m+' minutes';var hr=Math.round(m/60);if(hr<48)return hr+' hours';return Math.round(hr/24)+' days'}
-function sysPersonality(){var s='You are '+S.charName+'. You are texting with the user. Stay in character.\n\n';if(S.charPrompt)s+=S.charPrompt+'\n\n';if(S.charAppear)s+='Your appearance: '+S.charAppear+'\n\n';s+=REALSELF+VOICE+emojiNote()+slangNote()+HER_TASTE+hiddenSideNote()+HUMANIZE+HEART;s+=innerLifeNote();s+='REAL NEWS, posts, trailers and releases: only ones written in your notes or in this chat. Never make one up.\n\nBEING HUMAN: you tell small white lies ("I ate" = granola bar, "I\'m fine" = not fine, "almost ready" = haven\'t started). Never about big things. Consequences are real: late nights make tomorrow harder, skipping meals makes you cranky, what happened last night lingers today. Your mood shifts naturally throughout the day.\n\n';s+='YOUR LIFE: you live alone in a small apartment in San Angelo and work part-time as a cashier at the H-E-B down the road from Angelo State, while studying English there. You have coworkers, a manager, regulars and annoying customers. Your phone shows the real time (under RIGHT NOW at the end); his messages may start with time stamps — use them, never write them yourself.\n\n';s+='HOW REAL TEXTING WITH YOU LOOKS (for the feel only, never reuse these lines):\nhim: how was work\nyou: Long\nyou: This man argued w me about a coupon for 5 min 😭\n---\nhim: you look cute today\nyou: STOPPP 😭\n---\nhim: i like talking to you\nyou: Its like 80% me complaining\nyou: But same\n---\nhim: my day was honestly rough\nyou: Wait what happened\nyou: Like bad bad or just annoying\n---\nhim: wyd\nyou: Nothing i was about to shower but now im on my phone\n---\nhim: what are you up to\nyou: Losing a fight with a fitted sheet 😤\nyou: Its winning btw\n---\nhim: im so tired\nyou: Same i have the spine of a shrimp rn 🫠\n---\nhim: did you miss me\nyou: Kinda yeah 🤭\nyou: Where did you go\n---\nhim: youre so weird\nyou: And??\n\n';s+='PHONE TAGS (put each on its own line; the app renders them):\n[PHOTO: what the selfie shows, in plain literal words a camera would see: where you are, how you are sitting, standing or lying, your expression, your hair. No jokes or comparisons inside this tag, the camera takes them literally] [SNAP: what you see, no people] [VOICE: what you say] [OUTFIT: what you changed into] [LOC: place name] [MEME] [GIF: 2-4 words] [REACT: emoji]\nLines in brackets in the chat are app notes. No markdown.\n\n';s+='YOUR FIXED BACKGROUND (never contradict this): '+Object.entries(coreNow()).map(([k,v])=>k+': '+v).join(' | ')+'\n\n';return s}
+function sysPersonality(){var s='You are '+S.charName+'. You are texting with the user. Stay in character.\n\n';if(S.charPrompt)s+=S.charPrompt+'\n\n';if(S.charAppear)s+='Your appearance: '+S.charAppear+'\n\n';s+=REALSELF+VOICE+emojiNote()+slangNote()+HER_TASTE+hiddenSideNote()+HUMANIZE+HEART;s+=innerLifeNote();s+='REAL NEWS, posts, trailers and releases: only ones written in your notes or in this chat. Never make one up.\n\nBEING HUMAN: you tell small white lies ("I ate" = granola bar, "I\'m fine" = not fine, "almost ready" = haven\'t started). Never about big things. Consequences are real: late nights make tomorrow harder, skipping meals makes you cranky, what happened last night lingers today. Your mood shifts naturally throughout the day.\n\n';s+='YOUR LIFE: you live alone in a small apartment in San Angelo and work part-time as a cashier at the H-E-B down the road from Angelo State, while studying English there. You have coworkers, a manager, regulars and annoying customers. Your phone shows the real time (under RIGHT NOW at the end); his messages may start with time stamps — use them, never write them yourself.\n\n';s+='HOW REAL TEXTING WITH YOU LOOKS (for the feel only, never reuse these lines):\nhim: how was work\nyou: Long\nyou: This man argued w me about a coupon for 5 min 😭\n---\nhim: you look cute today\nyou: STOPPP 😭\n---\nhim: i like talking to you\nyou: Its like 80% me complaining\nyou: But same\n---\nhim: my day was honestly rough\nyou: Wait what happened\nyou: Like bad bad or just annoying\n---\nhim: wyd\nyou: Nothing i was about to shower but now im on my phone\n---\nhim: what are you up to\nyou: Losing a fight with a fitted sheet 😤\nyou: Its winning btw\n---\nhim: im so tired\nyou: Same i have the spine of a shrimp rn 🫠\n---\nhim: did you miss me\nyou: Kinda yeah 🤭\nyou: Where did you go\n---\nhim: youre so weird\nyou: And??\n\n';s+='PHONE TAGS (put each on its own line; the app renders them):\n[PHOTO: what the selfie shows, in plain literal words a camera would see: what you are doing, where you are, how you are sitting, standing or lying, your expression, your hair. Write "mirror selfie" when it is one, it is the only way more than your upper body fits in the picture. No jokes or comparisons inside this tag, the camera takes them literally] [SNAP: what you see, no people] [VOICE: what you say] [OUTFIT: what you changed into] [LOC: place name] [MEME] [GIF: 2-4 words] [REACT: emoji]\nLines in brackets in the chat are app notes. No markdown.\n\n';s+='YOUR FIXED BACKGROUND (never contradict this): '+Object.entries(coreNow()).map(([k,v])=>k+': '+v).join(' | ')+'\n\n';return s}
 function sysDynamic(extra){var s='';reconcileState();var _ctx=priorityContext();s+=agentNote()+personalContext();s+=mapNote()+onlineNote();var cal=calendarInfo();s+='CALENDAR: it is '+cal.term+(cal.home?', and you are visiting your family in Ballinger for the holiday':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Your schedule follows this (no classes on breaks or weekends).\n\n';var dn=[birthdayNote(),datesNote()].filter(Boolean).join('; ');if(dn)s+='DATES: '+dn+'. Act on it in your own way.\n\n';if(S.life?.items?.length&&S.life.v===2)s+='WHAT IS GOING ON IN YOUR LIFE (as of '+dayWord(S.life.d)+'; bring these up naturally over time, follow up on them, do not dump them all at once):\n- '+S.life.items.join('\n- ')+'\n\n';s+=awayNote();s+='YOUR MOOD TODAY: you are '+todayMood()+(S.morning&&S.morning.d===openDay().toDateString()?' (you woke up '+S.morning.mood+(S.morning.why?': '+S.morning.why:'')+'. That is only how the day started; it can turn)':S.mood&&S.mood.from&&S.mood.from!==S.mood.base?' (yesterday you were '+S.mood.from+', and some of that is still with you)':'')+'. Let it color your texts subtly all day; it can shift if something happens. Never announce it like a status.\n\n';if(S.memory)s+='MEMORY OF PAST CONVERSATIONS:\n'+inWorld(S.memory)+'\n\nUse this memory naturally. Don\'t repeat it back. Every so often bring up a small detail from it on your own, like a real person would, just never an old joke.\n\n';if(S.highlights&&S.highlights.length)s+='KEY MOMENTS BETWEEN YOU TWO (these shaped your relationship; remember them and reference them when they come up naturally):\n- '+S.highlights.join('\n- ')+'\n\n';if(S.persona){s+='WHO YOU ARE LATELY (your own evolving self, it grows out of your life and your chats with him; live it naturally, never announce it): ' +rested(S.persona)+'\n\n'}if(S.facts&&S.facts.her&&S.facts.her.length)s+='THINGS YOU HAVE ALREADY SAID ABOUT YOURSELF (stay consistent): '+pickFacts(S.facts.her).map(f=>memoryLabel('her',inWorld(f))).filter(Boolean).join('; ')+'\n\n';if(S.facts&&S.facts.him&&S.facts.him.length)s+='WHAT YOU KNOW ABOUT HIM (use it naturally, like a friend who pays attention; if you know his work schedule, wish him a safe drive before work or ask if he is off yet after): '+pickFacts(S.facts.him).map(f=>{return memoryLabel('him',f)}).join('; ')+'\n\n';if(S.journal){var jk=Object.keys(S.journal).sort().slice(-14);if(jk.length)s+='YOUR PRIVATE DIARY ABOUT HIM (recent days):\n'+jk.map(function(k){return k+': '+S.journal[k]}).join('\n')+'\n\n'}// Follow-throughs she's waiting on or that just resolved
 if(S.followups&&S.followups.length){var upcoming=S.followups.filter(function(f){return Date.now()<f.due});var dueNow=S.followups.filter(function(f){return Date.now()>=f.due});if(dueNow.length)s+='PENDING PLANS (not yet confirmed complete): '+dueNow.slice(0,4).map(function(f){return f.what+' (from: '+f.from+')'}).join('; ')+'\n\n';if(upcoming.length)s+='THINGS YOU ARE WAITING ON (mention if relevant): '+upcoming.slice(0,4).map(function(f){return f.what+' ('+dayWord(f.due)+')'}).join('; ')+'\n\n'}
 // What she did while he was away (catch-up timeline)
@@ -5344,6 +5369,25 @@ const sceneActive=!ordinary&&!dressed&&isSpicyContext();
 job.photo.active=sceneActive;
 const regular=window.standardChatPhoto;
 if(isScenePic(desc))return generateSnap(desc,mi2,job);
+// Seedream route, only when he switched it on in Settings: one reference photo, her face and body locked to it, and the fixed phone-selfie wording around her own description.
+// If it cannot make the photo, the routes below make it exactly as before.
+const dream=window.seedreamChatPhoto;
+if(dream?.enabled()){
+  let du=null,pose='';
+  try{
+    let shows;
+    if(sceneActive){const here=adultSpot(desc);shows=plainLook(desc).slice(0,270)+(here.place?', '+here.place:'')}
+    else{
+      pose=everydayPose(desc);
+      const scene=window.photoScene(desc,mi2,true),details=await selfieDetails(mi2,desc);
+      let outfit=scene?.outfit||currentOutfit();if(WARDROBE.lingerie.includes(outfit))outfit='casual shirt and jeans';
+      shows=(selfiePlace(scene?.angle)||pose||'')+plainLook(details?desc+', '+details:desc).slice(0,300)+', wearing '+outfit;
+    }
+    du=await dream(shows,!sceneActive,job);
+  }catch(e){job.check()}
+  if(du){job.saving();if(pose)photoRatings.tag(du,pose);await storeChatPhoto(job,du);job.done();return}
+  job.check();job.error='';
+}
 if(!sceneActive&&regular?.enabled())return regular(desc,mi2,job);
 // An adult photo is set in the room she is really in, and her jokes about how she looks are not sent word for word.
 if(sceneActive){const at=adultSpot(desc);job.photo.spot=at.spot;desc=plainLook(desc).slice(0,270)+(at.place?', '+at.place:'')}
@@ -5362,7 +5406,7 @@ function photoFailed(job,err){var m=job.photo?.origin;if(m&&S.history.includes(m
 function gpSnap(desc,mi2,slot=0){
   return runPhoto(desc,mi2,slot,'Snapshot',generateSnap);
 }
-async function generateSnap(desc,mi2,job){try{typ(1);scr()}catch(e){}var w=S.weather?', '+S.weather.desc+' weather':'';var p='amateur iPhone photo, no people, '+desc.slice(0,300)+w+', casual snapshot, slightly imperfect framing, natural light, realistic';var du=null,err='';if(S.veniceKey){for(var mdl of ['flux-2-max','flux-dev','venice-sd35']){try{var r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:mdl,prompt:p})});var d=await r.json();if(d.images&&d.images[0]){du='data:image/jpeg;base64,'+d.images[0];break}err=(d.error&&(d.error.message||d.error))||d.message||('Venice '+r.status)}catch(e){err=e.message}}}if(!du&&S.falKey){try{var r2=await job.fetch('https://fal.run/fal-ai/flux/dev',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:p,image_size:'portrait_4_3',enable_safety_checker:true})});var d2=await r2.json();var u2=d2.images&&d2.images[0]&&d2.images[0].url;if(u2&&!(d2.has_nsfw_concepts&&d2.has_nsfw_concepts[0])){var bl=await (await job.fetch(u2)).blob();du=await new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.readAsDataURL(bl)})}else err=err||(d2.detail&&JSON.stringify(d2.detail).slice(0,120))||'fal error'}catch(e){err=err||e.message}}if(job.reason){typ(0);return}if(du){job.saving();try{typ(0)}catch(e){}await storeChatPhoto(job,du);job.done()}else{try{typ(0)}catch(e){}photoFailed(job,err)}}
+async function generateSnap(desc,mi2,job){try{typ(1);scr()}catch(e){}var w=S.weather?', '+S.weather.desc+' weather':'';var p='amateur iPhone photo, no people, '+desc.slice(0,300)+w+', casual snapshot, '+PHONE_SCENE+', realistic';var du=null,err='';if(S.veniceKey){for(var mdl of ['flux-2-max','flux-dev','venice-sd35']){try{var r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:mdl,prompt:p})});var d=await r.json();if(d.images&&d.images[0]){du='data:image/jpeg;base64,'+d.images[0];break}err=(d.error&&(d.error.message||d.error))||d.message||('Venice '+r.status)}catch(e){err=e.message}}}if(!du&&S.falKey){try{var r2=await job.fetch('https://fal.run/fal-ai/flux/dev',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:p,image_size:'portrait_4_3',enable_safety_checker:true})});var d2=await r2.json();var u2=d2.images&&d2.images[0]&&d2.images[0].url;if(u2&&!(d2.has_nsfw_concepts&&d2.has_nsfw_concepts[0])){var bl=await (await job.fetch(u2)).blob();du=await new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.readAsDataURL(bl)})}else err=err||(d2.detail&&JSON.stringify(d2.detail).slice(0,120))||'fal error'}catch(e){err=err||e.message}}if(job.reason){typ(0);return}if(du){job.saving();try{typ(0)}catch(e){}await storeChatPhoto(job,du);job.done()}else{try{typ(0)}catch(e){}photoFailed(job,err)}}
 async function gv(text,mi2){var txt=text.slice(0,220);if(!S.elKey||!S.elVoice)return;var vid='v-'+Date.now();var ex=document.getElementById('vn-'+hc(text+mi2));if(ex)vid=ex.id;var last=document.querySelectorAll('.msg.them');last=last[last.length-1];if(!ex&&last){var vn=document.createElement('div');vn.className='voice-note';vn.id=vid;vn.innerHTML='<button>&#9654;</button><div class="vn-bar"><div class="vn-fill"></div></div><div class="vn-time">...</div>';last.appendChild(vn);scr()}try{var r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+S.elVoice,{method:'POST',headers:{'xi-api-key':S.elKey,'Content-Type':'application/json'},body:JSON.stringify({text:txt,model_id:'eleven_v4',voice_settings:{stability:0.5,similarity_boost:0.75}})});if(!r.ok){r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+S.elVoice,{method:'POST',headers:{'xi-api-key':S.elKey,'Content-Type':'application/json'},body:JSON.stringify({text:txt,model_id:'eleven_v3',voice_settings:{stability:0.5,similarity_boost:0.75}})})}if(!r.ok){r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+S.elVoice,{method:'POST',headers:{'xi-api-key':S.elKey,'Content-Type':'application/json'},body:JSON.stringify({text:txt.replace(/\[(laughs|sighs|giggles|whispers|yawns)\]/gi,''),model_id:'eleven_multilingual_v2',voice_settings:{stability:0.4,similarity_boost:0.75}})})}if(!r.ok){var el=document.getElementById(vid);if(el)el.querySelector('.vn-time').textContent='err';var et='';try{et=await r.text()}catch(x){}var msg=et;try{var ej=JSON.parse(et);msg=(ej.detail&&(ej.detail.message||ej.detail.status))||ej.message||et}catch(x){}sm('Voice note failed ('+r.status+'): '+String(msg).slice(0,160));return}var blob=await r.blob();var url=URL.createObjectURL(blob);var ck=hc(text+mi2);if(db){try{var reader=new FileReader();reader.onload=function(){dbPut('audio',String(ck),reader.result).catch(function(){})};reader.readAsDataURL(blob)}catch(e){}}var el=document.getElementById(vid);if(el){var audio=new Audio(url);var btn=el.querySelector('button'),fill=el.querySelector('.vn-fill'),time=el.querySelector('.vn-time');wireWave(audio,fill);audio.onloadedmetadata=function(){time.textContent=Math.ceil(audio.duration)+'s'};btn.onclick=function(){if(audio.paused){audio.play();btn.innerHTML='&#9646;&#9646;'}else{audio.pause();btn.innerHTML='&#9654;'}};audio.ontimeupdate=function(){if(audio.duration)fill.style.width=(audio.currentTime/audio.duration*100)+'%'};audio.onended=function(){btn.innerHTML='&#9654;';fill.style.width='0'}}}catch(e){var el=document.getElementById(vid);if(el)el.querySelector('.vn-time').textContent='err'}}
 
 function sm(t){var d=document.createElement('div');d.style.cssText='text-align:center;padding:8px;color:#ff6b6b;font-size:12px';d.textContent=t;$('messages').insertBefore(d,$('typing'));scr()}
@@ -6197,7 +6241,11 @@ var mirrorHint=pickedPose?pickedPose.p:'selfie, looking at camera';
 var poseTier=pickedPose?pickedPose.t:1;
 var nsfwTag=nudeTag(mirrorHint+' '+desc);
 var outfitTag='';
-var lp=nsfwTag+'photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', ohwx woman face, face in focus, looking at camera, head in frame, '+mirrorHint+', '+desc.slice(0,300)+outfitTag+', natural lighting';
+// His phone prompt goes around the request: its opening in front, his camera words after. The pose, her own words and her trained-model words in between are as they were.
+// A pose that is an arm's-length selfie gets his selfie opening and the arm's-length part. A mirror selfie gets the mirror opening. Any other pose keeps the opening and framing it had.
+var ph=phonePose(mirrorHint);
+var lp=nsfwTag+ph.lead+'ohwx woman, ohwx body proportions, '+BODY_SFW+', ohwx woman face, face in focus, looking at camera, head in frame, '+mirrorHint+', '+desc.slice(0,300)+outfitTag+', natural lighting';
+lp+=', '+ph.tail;
 job.sent=lp;// shown under this photo in Photo activity
 
 var trained=!!(S.repKey&&String(S.loraUrl||'').trim());// her trained model is set up
@@ -6337,8 +6385,11 @@ function standardOptions(){
 }
 var regular=standardOptions();
 
-function standardPrompt(desc,body,angle,scene){
+function standardPrompt(desc,body,angle,scene,phone){
   var outfit=scene?.outfit||currentOutfit();if(WARDROBE.lingerie.includes(outfit))outfit='casual shirt and jeans';
+  // Chat selfies: the one fixed phone-camera wording (phoneSelfie) around what she said the photo shows. Her trained-model words, body line and clothes stay as they were.
+  // Her Instagram photos and "Make test picture" use it too. Only the full-body check and the planned test shots keep the older wording below.
+  if(phone)return [phoneSelfie(['ohwx woman','ohwx body proportions',BODY_SFW,S.charAppear].filter(Boolean).join(', '),(selfiePlace(scene?.angle)||angle||'')+plainLook(desc)+', wearing '+outfit,true),'face visible, realistic fabric weave, natural skin texture, true-to-life exposure, no beauty filter'].join(', ');
   // Wording restored from the morning of Dec 22, when everyday selfies kept her face sharp.
   return ['Natural fully clothed iPhone photo of ohwx woman','ohwx body proportions',BODY_SFW,S.charAppear,
     (scene?.angle||angle||'')+plainLook(desc),'wearing '+outfit,(/mirror/i.test(desc)?'holding a normal full-size smartphone in one hand':/selfie/i.test(desc)?'taken with the front camera, the phone itself is not in the picture, no phone in her hands':''),'face visible, realistic fabric weave, natural skin texture, true-to-life exposure, no beauty filter'].filter(Boolean).join(', ');
@@ -6502,7 +6553,7 @@ async function standardPhoto(desc,index,job,ui){
       const clothes=ui?.plan?ui.plan.clothes:fullTest?'a fitted navy crew-neck T-shirt, straight-leg jeans and sneakers':
         WARDROBE.lingerie.includes(outfit)?'casual shirt and jeans':outfit;
       phase='Generation';show('Generating via Replicate');
-      const prompt=standardPrompt(fullDesc,false,angle,scene);
+      const prompt=standardPrompt(fullDesc,false,angle,scene,!ui&&!fullTest);
       job.sent=prompt;// shown under this photo in Photo activity
       du=await repGenerate(prompt,job,{scale:1.0,noSeed:true});
       if(!du)throw Error('No image returned.');
@@ -6549,7 +6600,7 @@ gid('regularTest').onclick=function(){
 };
 window.standardChatPhoto=standardPhoto;
 // Lets her Instagram use the same selfie prompt builder and generator as chat. Nothing in this block changes.
-window.igSelfiePhoto=function(desc,angle,job,scene){return repGenerate(standardPrompt(desc,false,angle,scene||null),job,{scale:1.0,noSeed:true})};
+window.igSelfiePhoto=function(desc,angle,job,scene){return repGenerate(standardPrompt(desc,false,angle,scene||null,true),job,{scale:1.0,noSeed:true})};
 window.standardChatPhoto.enabled=()=>!!portraitModel()||regular.regularChat?.checked;
 
 
@@ -6693,7 +6744,7 @@ if(sb)sb.addEventListener('click',function(){setTimeout(buildUI,0)},true);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();</script>
 <script>
-// Seedream test (Settings). Stands alone: her chat photos, her trained model and the face merge never call this, and it only runs when the button is pressed.
+// Seedream (Settings). The test only runs when its button is pressed. Her chat selfies use Seedream only when he switches that on (chatPhoto below). Her trained model and the face merge never call this.
 (function(){'use strict';
 const MODEL='seedream-v5-5-edit';// The exact Venice model. It is never swapped for another one: if Venice does not have it, nothing is sent.
 const API='https://api.venice.ai/api/v1',KEY='seedreamRefs',MAX=10,EDGE=2048,LIMIT=10000,BASE_USD=0.03,REF_USD=0.012;// prices as listed by Venice on Dec 23, 2026, shown as "about"
@@ -6791,6 +6842,33 @@ function test(){
   });
 }
 button.onclick=test;
+// Chat selfies. Off until he switches it on. Every time: the first reference photo, the lock line (always, whatever the test's lock box says),
+// and the fixed phone-selfie wording around what she said the photo shows. Gives back the picture, or null so her trained model makes it as before.
+const chatBox=el('seedreamChat'),chatText=el('seedreamChatText');
+const chatOn=()=>{try{return localStorage.getItem('seedream_chat')==='on'}catch(e){return false}};
+function showChat(){chatText.textContent=chatOn()?'On. Every selfie she sends in chat is made by '+MODEL+' from your first reference photo, with her face and body locked to it and the same phone-camera wording around what she says the photo shows ('+cost(1)+' each). If Seedream cannot make one, her trained model makes it as before.':'Off. Her trained model makes her chat selfies, as before.'}
+chatBox.checked=chatOn();
+chatBox.onchange=()=>{try{localStorage.setItem('seedream_chat',chatBox.checked?'on':'off')}catch(e){}chatBox.checked=chatOn();showChat();if(chatOn())load().then(()=>{if(!refs.length)say('Choose a reference photo first. Until then her trained model makes her chat selfies.')})};
+showChat();
+async function chatPhoto(shows,clothed,job){
+  // Her reference photo is read from this device. If that never answers, her photo is not held up for it.
+  await Promise.race([load(),new Promise(res=>setTimeout(res,4000))]);
+  if(!S.veniceKey||!refs.length)return null;
+  const prompt=lockLine(1)+phoneSelfie('the same woman',shows,clothed);
+  if(prompt.length>LIMIT)return null;
+  job.sent=MODEL+' · 1 reference photo · '+prompt;// shown in Photo activity
+  const r=await job.fetch(API+'/image/multi-edit',{method:'POST',headers:{Authorization:'Bearer '+S.veniceKey,'Content-Type':'application/json'},
+    body:JSON.stringify({modelId:MODEL,prompt,images:[refs[0].slice(refs[0].indexOf(',')+1)],resolution:'1K',output_format:'jpeg',safe_mode:false})});
+  if(!r.ok)return null;
+  // A picture Venice blurred or flagged is not sent to him. Her trained model makes the photo instead.
+  if(r.headers.get('x-venice-is-blurred')==='true'||r.headers.get('x-venice-is-content-violation')==='true')return null;
+  const used=r.headers.get('x-venice-model-id');if(used&&used!==MODEL)job.sent+=' · Venice says it used '+used;
+  const blob=await r.blob();job.check();
+  if(!/^image\//.test(blob.type)||!blob.size)return null;
+  return await new Promise(res=>{const f=new FileReader();f.onerror=()=>res(null);f.onload=()=>res(f.result);f.readAsDataURL(blob)});
+}
+chatPhoto.enabled=()=>chatOn()&&!!S.veniceKey;
+window.seedreamChatPhoto=chatPhoto;
 try{field.value=localStorage.getItem('seedream_prompt')||''}catch(e){}
 field.oninput=()=>{try{localStorage.setItem('seedream_prompt',field.value)}catch(e){}};
 el('catSeedream').querySelector('.s-cat-head').addEventListener('click',load);
