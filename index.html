@@ -847,7 +847,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='213';
+const APP_VERSION='214';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -4424,7 +4424,7 @@ function igSpicyPhoto(){
       if(!made)return null;
       job.saving();if(!db)await openDB();await dbPut('images',key,made);job.done();return key;
     }
-    var prompt=nsfwTag+ph.lead+'ohwx woman, ohwx body proportions, '+BODY_SFW+', '+pose.p+', '+(ph.kind==='arm'?'':angle+', ')+mood+', ohwx woman face, face in focus, natural lighting, '+ph.tail;
+    var prompt=window.seedreamChatPhoto.fluxPrompt(nsfwTag+pose.p+', '+(ph.kind==='arm'?'':angle+', ')+mood,ph.kind==='photo'?(phoneKind(pose.p)==='propped'?'propped':'other'):ph.kind);
     job.sent=prompt;// shown under this photo in Photo activity
     var du=await window.repGenerate(prompt,job,pose.t>=2?{noSeed:true,scale:1.3}:undefined);
     if(!du)return null;
@@ -6332,8 +6332,7 @@ var outfitTag='';
 // His phone prompt goes around the request: its opening in front, his camera words after. The pose, her own words and her trained-model words in between are as they were.
 // A pose that is an arm's-length selfie gets his selfie opening and the arm's-length part. A mirror selfie gets the mirror opening. Any other pose keeps the opening and framing it had.
 var ph=phonePose(mirrorHint,desc);// when her own words name the light, the fixed light words step aside
-var lp=nsfwTag+ph.lead+'ohwx woman, ohwx body proportions, '+BODY_SFW+', ohwx woman face, face in focus, looking at camera, head in frame, '+mirrorHint+', '+desc.slice(0,300)+outfitTag+(namesLight(desc)?'':', natural lighting');
-lp+=', '+ph.tail;
+var lp=window.seedreamChatPhoto.fluxPrompt(nsfwTag+mirrorHint+', '+desc.slice(0,300)+outfitTag,ph.kind==='photo'?(phoneKind(mirrorHint+', '+desc)==='propped'?'propped':'other'):ph.kind);
 job.sent=lp;// shown under this photo in Photo activity
 
 var trained=!!(S.repKey&&String(S.loraUrl||'').trim());// her trained model is set up
@@ -6821,7 +6820,7 @@ function runNsfwTest(){
         return;
       }
       if(!S.repKey||!S.loraUrl){st('Save your Replicate key and face LoRA URL first.');return}
-      const prompt=nudeTag(poseDesc)+poseDesc+', photo taken with iPhone of ohwx woman, ohwx body proportions, '+BODY_SFW+', ohwx woman face, face in focus, natural lighting';
+      const prompt=window.seedreamChatPhoto.fluxPrompt(nudeTag(poseDesc)+poseDesc);
       job.sent=prompt;// recorded as typed, shown in Photo activity
       st('Generating NSFW with Replicate flux-nsfw...');
       var inp={prompt:prompt,hf_lora:S.loraUrl,lora_scale:1.2,disable_safety_checker:true,aspect_ratio:'3:4',num_outputs:1,output_format:'jpg',output_quality:95,num_inference_steps:40,guidance_scale:7.5,megapixels:'1'};
@@ -7195,20 +7194,13 @@ const ADULT_BEHIND={'':'',fullbody:'',doorway:'',hiplow:'',freehand:'',kneel:'kn
 const ADULT_CROP={neckdown:'the picture cropped at her chin so that it shows her from the neck down',waistdown:'the camera aimed lower so that the picture shows her from the waist down',chestup:'the picture showing her from the chest up',faceclose:'the phone brought in close so that her face fills the picture'};
 // One label for what was read (used by the checks): the position, then "+behind", then the crop.
 function adultShot(kind,text){const r=adultRead(kind,text);return r.pos+(r.behind?'+behind':'')+(r.crop?'+'+r.crop:'')}
-// The adult side's prompt, in his own words (December 24): who she is in words, her build, the setting, then the camera look. One full-body reference photo goes with it.
-// Three places take what the photo is of: [ANGLE / POSE] (how it is taken, by position, then his or her own words), [SETTING] (the room the words name), and the phone sentence,
-// which is his for a phone held at arm's length and otherwise comes from the position (a propped phone, a mirror, the back camera).
-const ADULT_ROOM={bed:'her bedroom',bath:'her bathroom',kitchen:'her kitchen',couch:'her living room',balcony:'her balcony',pool:'by the pool',stairs:'the stairs in her apartment',laundry:'her laundry room',gym:'the gym'};
-function adultPrompt(n,shows,kind){
-  shows=String(shows||'').replace(/\s+/g,' ').replace(/^[\s,.;]+|[\s,.;]+$/g,'');
-  // His prompt opens with "Nude", so the opening words the adult boxes used to put in front are not repeated.
-  const tagged=/^(?:completely naked, no clothing, bare skin|NSFW, bare skin, exposed body)(?:, |$)/.test(shows);
-  shows=shows.replace(/^(?:completely naked, no clothing, bare skin|NSFW, bare skin, exposed body)(?:, |$)/,'');
-  kind=kind||phoneKind(shows);
+// How an adult photo is taken, from the words: the position, seen from behind or not, and how much of her shows, as one piece of wording. Both adult prompts use it.
+function adultGeo(shows,kind){
   const r=adultRead(kind,shows),own=ADULT_OWN.test(r.pos),hides=r.crop==='neckdown'||r.crop==='waistdown';
-  let how=r.pos||(kind==='arm'&&phoneHigh(shows)?'high':kind),geo=ADULT_HOW[how]||PHONE_HOW[how]||'';
+  let how=r.pos||(kind==='arm'&&phoneHigh(shows)?'high':kind),geo=ADULT_HOW[how]||PHONE_HOW[how]||'',propped=kind==='propped'||ADULT_PROPPED.test(how);
   if(r.behind){
     const doing=ADULT_BEHIND[r.pos];
+    if(doing!=='stomach')propped=true;
     geo=doing==='stomach'?ADULT_HOW.stomachback:!doing?ADULT_HOW.backcam:'taken on the front camera of her own phone, which is propped a short distance behind her, she is not holding the phone, the phone itself is not in the picture, she is '+doing+', seen from behind, her face turned back over her shoulder toward it';
   }
   // How much of her is in the picture goes on top of the position. A plain arm's-length selfie has its own wording for each crop.
@@ -7222,6 +7214,19 @@ function adultPrompt(n,shows,kind){
   }
   // Her own words win over the position's: a light she names replaces the position's light, and hair she describes replaces "wet hair".
   if(geo&&(namesLight(shows)||/\bhair\b/i.test(shows)))geo=geo.split(', ').filter(x=>!(namesLight(shows)&&/\blight\b/.test(x))&&!(/\bhair\b/i.test(shows)&&/\b(?:wet|damp) hair\b/.test(x))).join(', ');
+  return {geo,own,propped};
+}
+// The adult side's prompt, in his own words (December 24): who she is in words, her build, the setting, then the camera look. One full-body reference photo goes with it.
+// Three places take what the photo is of: [ANGLE / POSE] (how it is taken, by position, then his or her own words), [SETTING] (the room the words name), and the phone sentence,
+// which is his for a phone held at arm's length and otherwise comes from the position (a propped phone, a mirror, the back camera).
+const ADULT_ROOM={bed:'her bedroom',bath:'her bathroom',kitchen:'her kitchen',couch:'her living room',balcony:'her balcony',pool:'by the pool',stairs:'the stairs in her apartment',laundry:'her laundry room',gym:'the gym'};
+function adultPrompt(n,shows,kind){
+  shows=String(shows||'').replace(/\s+/g,' ').replace(/^[\s,.;]+|[\s,.;]+$/g,'');
+  // His prompt opens with "Nude", so the opening words the adult boxes used to put in front are not repeated.
+  const tagged=/^(?:completely naked, no clothing, bare skin|NSFW, bare skin, exposed body)(?:, |$)/.test(shows);
+  shows=shows.replace(/^(?:completely naked, no clothing, bare skin|NSFW, bare skin, exposed body)(?:, |$)/,'');
+  kind=kind||phoneKind(shows);
+  let {geo,own}=adultGeo(shows,kind);
   // A phone held at arm's length gets his sentence about the arm and the phone, so the position's own words for that are left out. Any other way of taking the photo keeps the position's words and his sentence is left out.
   const held=/\bher arm reaching\b/.test(geo);
   if(held)geo=geo.split(', ').filter(x=>!/^her arm reaching|^the phone itself is not in the picture$|^seen through the phone's own front camera$/.test(x)).join(', ');
@@ -7237,6 +7242,18 @@ function adultPrompt(n,shows,kind){
     'Hips: each hip flares out at least a head\'s width past her waist on both sides, hip span much wider than her shoulders, thigh tops so thick they press together from crotch to knee, tapering to slim calves.\n'+
     'Setting: '+room+', lived-in and unstyled.\n'+
     light+'iPhone HDR, real skin texture, no beauty filter, no retouching, no bokeh, slightly off-level framing.';
+}
+// The trained model's adult prompt (Flux on Replicate), in the layout he chose for it: her age, then who she is, how the photo is taken, the words, then the camera look.
+// The trained model is sent no reference photos, so its own words for her ("ohwx woman", "ohwx body proportions") stand where the sentences about Image 1 and Image 2 were.
+function adultFlux(shows,kind){
+  shows=String(shows||'').replace(/\s+/g,' ').replace(/^[\s,.;]+|[\s,.;]+$/g,'');
+  const bare=shows.replace(/^(?:completely naked, no clothing, bare skin|NSFW, bare skin, exposed body)(?:, |$)/,'');
+  kind=kind||phoneKind(bare);
+  const {geo,own,propped}=adultGeo(bare,kind);
+  const shot=(own?'casual iPhone photo she took of her own body':kind==='mirror'?'casual iPhone mirror selfie of her':kind==='other'?'casual iPhone photo of her':propped?'casual iPhone front-camera photo of her':'casual iPhone front-camera selfie of her')+(geo?', '+geo:'');
+  return 'A 26-year-old mature adult woman, ohwx woman, ohwx body proportions, ohwx woman face. Do not beautify her or change the size or shape of any part of her face or body. The new photo: '+shot+(shows?', '+shows:'')+
+    ', ordinary lived-in room with everyday things around her, '+(kind==='other'?'':'she took it herself, ')+'nothing staged, '+(namesLight(shows)?'':'natural ambient light, ')+
+    'shot on iPhone, on-device HDR with slightly flat contrast, natural skin with no beauty filter or retouching, slightly off-level framing, no bokeh, looks like an unedited phone photo';
 }
 // opt.kind: for a preset pose whose kind is already known (her private highlight). Otherwise the kind of photo is read from the words.
 async function chatPhoto(shows,clothed,job,opt){
@@ -7267,7 +7284,7 @@ async function chatPhoto(shows,clothed,job,opt){
   const out=await chatPhoto.grain(src,/\b(?:dim|dimly|dark|lamp|lamplight|candles?|candlelight|tv glow|nightlight|at night)\b/i.test(shows));job.check();
   return out||src;
 }
-chatPhoto.enabled=chatOn;chatPhoto.lock=lockLine;chatPhoto.adultPrompt=adultPrompt;chatPhoto.adultShot=adultShot;chatPhoto.adultRead=adultRead;chatPhoto.grain=grain;chatPhoto.again=()=>{plainAt=0};
+chatPhoto.enabled=chatOn;chatPhoto.lock=lockLine;chatPhoto.adultPrompt=adultPrompt;chatPhoto.fluxPrompt=adultFlux;chatPhoto.adultShot=adultShot;chatPhoto.adultRead=adultRead;chatPhoto.grain=grain;chatPhoto.again=()=>{plainAt=0};
 chatPhoto.adult=v=>{if(v!==undefined)adult=[].concat(v||[]).filter(Boolean).slice(0,ADULT_MAX);return adult.slice()};// read or set the adult reference photos (used by the checks)
 window.seedreamChatPhoto=chatPhoto;
 // The adult side's own prompt window, next to its reference photos, so he does not have to find the NSFW prompt box in another section.
