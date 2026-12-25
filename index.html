@@ -395,16 +395,16 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <p id="seedreamChatText" style="color:#aaa;font-size:13px"></p>
 <div style="margin-top:14px;border-top:1px solid #333;padding-top:10px">
 <label style="display:block">Adult side: her reference photos (optional)</label>
-<p style="color:#aaa;font-size:13px">The same setup as above, for the adult side: the first photo is her full body and the second a close-up of her face. When photos are here, her private chat photos, her private highlight and NSFW Test take her from them instead of from the photos above. With only a full-body photo here, her face still comes from the close-up above. Only who she is comes from them, not their pose, room or light. They are saved on this device only, and sent to Venice only when one of those photos is made. Her everyday selfies never use them.</p>
+<p style="color:#aaa;font-size:13px">For the adult side: one photo only, her full body. It is the only photo sent with her private chat photos, her private highlight, NSFW Test and Test adult photo. No close-up of her face is ever sent with those. With no photo here, the first photo above (her full body) is sent alone. The adult wording describes her in words. They are saved on this device only, and sent to Venice only when one of those photos is made. Her everyday selfies never use them.</p>
 <input type="file" id="seedreamAdultFile" accept="image/*" multiple style="display:none">
-<button class="ref-btn" id="seedreamAdultPick" type="button">Choose adult reference photos (up to 2)</button>
+<button class="ref-btn" id="seedreamAdultPick" type="button">Choose the adult reference photo (her full body)</button>
 <div id="seedreamAdultRef" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
 <button type="button" id="seedreamAdultClear" hidden style="background:none;border:0;color:#64b5ff;padding:10px 0;font-size:14px">Remove adult reference photos</button>
 <output id="seedreamAdultStatus" aria-live="polite" style="display:block;white-space:pre-line;margin-top:8px;font-size:13px;color:#ccc"></output>
 <label for="seedreamAdultPrompt" style="margin-top:12px;display:block">Adult side: test prompt</label>
 <textarea id="seedreamAdultPrompt" rows="3" placeholder="What the photo shows" autocomplete="off"></textarea>
 <button class="ref-btn" id="seedreamAdultTest" type="button" style="margin-top:8px">Test adult photo</button>
-<p style="color:#aaa;font-size:13px">Made by Seedream the same way as her private chat photos, and the same as NSFW Test when Seedream is on: your words go inside the lock and the phone wording, with the adult reference photos above (or her regular ones when none are there). Photo activity shows exactly what was sent. A request Venice refuses is shown as refused and is not sent again another way.</p>
+<p style="color:#aaa;font-size:13px">Made by Seedream the same way as her private chat photos, and the same as NSFW Test when Seedream is on: your words go into the adult wording as the pose, with the full-body adult reference photo above (or her regular full-body photo when none is there). Photo activity shows exactly what was sent. A request Venice refuses is shown as refused and is not sent again another way.</p>
 <output id="seedreamAdultTestStatus" aria-live="polite" style="display:block;white-space:pre-line;margin-top:8px;font-size:13px;color:#ccc"></output>
 <img id="seedreamAdultImg" alt="Adult test" style="display:none;width:100%;border-radius:12px;margin-top:8px">
 </div>
@@ -847,7 +847,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='212';
+const APP_VERSION='213';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -6881,7 +6881,7 @@ const el=id=>document.getElementById(id);
 const pick=el('seedreamPick'),files=el('seedreamFiles'),strip=el('seedreamRefs'),clear=el('seedreamClear'),field=el('seedreamPrompt'),button=el('seedreamTest'),status=el('seedreamStatus'),preview=el('seedreamImg');
 // The adult side has reference photos of its own, when he adds them: the same setup, her full body first and then a close-up of her face.
 // Her private photos take her from them; her everyday selfies never see them.
-const ADULT='seedreamAdultRefs',ADULT_MAX=2,adultPick=el('seedreamAdultPick'),adultFile=el('seedreamAdultFile'),adultBox=el('seedreamAdultRef'),adultClear=el('seedreamAdultClear'),adultStatus=el('seedreamAdultStatus');
+const ADULT='seedreamAdultRefs',ADULT_MAX=1,adultPick=el('seedreamAdultPick'),adultFile=el('seedreamAdultFile'),adultBox=el('seedreamAdultRef'),adultClear=el('seedreamAdultClear'),adultStatus=el('seedreamAdultStatus');
 let adult=[];
 const adultSay=m=>{adultStatus.textContent=m};
 el('seedreamModel').textContent=MODEL;
@@ -6944,16 +6944,16 @@ function showAdult(){
     im.src=src;im.alt='Adult reference photo '+(i+1);im.style.cssText='width:56px;height:56px;object-fit:cover;border-radius:8px;display:block';
     x.type='button';x.textContent='\u00d7';x.setAttribute('aria-label','Remove adult reference photo '+(i+1));
     x.style.cssText='position:absolute;top:-7px;right:-7px;width:24px;min-width:0;height:24px;margin:0;padding:0;border:0;border-radius:50%;background:#555;color:#fff;font-size:15px;line-height:24px';
-    x.onclick=async()=>{adult.splice(i,1);const saved=await keepAdult();showAdult();adultSay((adult.length?adultNow():'Adult reference photos removed from this device. Her private photos use the photos above again.')+(saved?'':'\nThe change could not be saved.'))};
+    x.onclick=async()=>{adult.splice(i,1);const saved=await keepAdult();showAdult();adultSay((adult.length?adultNow():'Adult reference photo removed from this device. Her private photos go with the first photo above (her full body) alone.')+(saved?'':'\nThe change could not be saved.'))};
     box.append(im,x);adultBox.appendChild(box);
   });
   adultClear.hidden=!adult.length;
-  adultPick.textContent=adult.length?'Add adult reference photos ('+adult.length+' of '+ADULT_MAX+')':'Choose adult reference photos (up to '+ADULT_MAX+')';
+  adultPick.textContent=adult.length?'Adult reference photo chosen (her full body)':'Choose the adult reference photo (her full body)';
   try{showChat()}catch(e){}
 }
-const adultNow=()=>adult.length===1?'1 adult reference photo: her full body. Add a close-up of her face as the second one, or her face comes from the close-up above.':adult.length+' adult reference photos: her full body, then her face.';
+const adultNow=()=>'Adult reference photo: her full body. It is the only photo sent with her private photos; no close-up of her face is sent.';
 async function keepAdult(){try{if(!db)await openDB();await dbPut('images',ADULT,adult);return true}catch(e){return false}}
-adultPick.onclick=async()=>{await load();if(adult.length>=ADULT_MAX){adultSay('You already have '+ADULT_MAX+' adult reference photos. Remove them to choose new ones.');return}adultFile.click()};
+adultPick.onclick=async()=>{await load();if(adult.length>=ADULT_MAX){adultSay('You already have the adult reference photo. Remove it to choose a new one.');return}adultFile.click()};
 adultFile.onchange=async()=>{
   await load();
   const chosen=[...adultFile.files];adultFile.value='';if(!chosen.length)return;
@@ -6963,7 +6963,7 @@ adultFile.onchange=async()=>{
   const saved=await keepAdult();showAdult();
   adultSay((adult.length?adultNow()+(saved?' Saved on this device.':' They could not be saved, so choose them again after closing the app.'):'')+(bad?'\n'+bad+' could not be read or '+(bad===1?'was':'were')+' too small.':'')+(skipped?'\n'+skipped+' left out, the limit is '+ADULT_MAX+'.':''));
 };
-adultClear.onclick=async()=>{await load();adult=[];const saved=await keepAdult();showAdult();adultSay('Adult reference photos removed from this device. Her private photos use the photos above again.'+(saved?'':'\nThe change could not be saved.'))};
+adultClear.onclick=async()=>{await load();adult=[];const saved=await keepAdult();showAdult();adultSay('Adult reference photo removed from this device. Her private photos go with the first photo above (her full body) alone.'+(saved?'':'\nThe change could not be saved.'))};
 // Free check before anything is paid for. If Venice cannot be asked, the request still names the exact model and Venice refuses a name it does not have.
 async function listed(){
   try{
@@ -7015,7 +7015,7 @@ button.onclick=test;
 const chatBox=el('seedreamChat'),chatText=el('seedreamChatText'),sizeBox=el('seedreamSize');
 const chatOn=()=>{try{return localStorage.getItem('seedream_chat')==='on'}catch(e){return false}};
 const bare=()=>chatOn()&&!refs.length?'\nSeedream is switched on for her chat selfies, so her photos will fail until you choose a reference photo or switch it off.':'';
-function showChat(){chatText.textContent=chatOn()?'On. Her chat photos, her private highlight, "Test selfie" and "NSFW Test" are made by '+MODEL+' from your first reference photo (her full body) and, when you have added one, your second (a close-up of her face). Only who she is comes from them: her face and body are locked, and the pose, room, light and clothes come from what the photo is said to show, with the same phone-camera wording around it. '+(adult.length?'Her private photos take her from the adult reference photos below instead'+(adult.length<2?', with her face from the close-up above':'')+'. ':'')+'The app adds a light phone grain to the finished picture. '+cost(Math.min(refs.length||1,2)).replace(/^a/,'A')+' each at '+sizeNow()+'. If Seedream cannot make one, the photo fails and Photo activity says why. Her trained model never steps in, so you never get a different face.':'Off. Her trained model makes her chat photos, as before.'}
+function showChat(){chatText.textContent=chatOn()?'On. Her chat photos, her private highlight, "Test selfie" and "NSFW Test" are made by '+MODEL+' from your first reference photo (her full body) and, when you have added one, your second (a close-up of her face). Only who she is comes from them: her face and body are locked, and the pose, room, light and clothes come from what the photo is said to show, with the same phone-camera wording around it. '+'Her private photos go with one full-body photo only'+(adult.length?', the first adult reference photo below':', the first photo above')+', and their own wording that describes her. '+'The app adds a light phone grain to the finished picture. '+cost(Math.min(refs.length||1,2)).replace(/^a/,'A')+' each at '+sizeNow()+'. If Seedream cannot make one, the photo fails and Photo activity says why. Her trained model never steps in, so you never get a different face.':'Off. Her trained model makes her chat photos, as before.'}
 chatBox.checked=chatOn();
 chatBox.onchange=async()=>{
   // It can only be switched on with a Venice key and a reference photo in place: once it is on, nothing else makes her photos.
@@ -7195,34 +7195,48 @@ const ADULT_BEHIND={'':'',fullbody:'',doorway:'',hiplow:'',freehand:'',kneel:'kn
 const ADULT_CROP={neckdown:'the picture cropped at her chin so that it shows her from the neck down',waistdown:'the camera aimed lower so that the picture shows her from the waist down',chestup:'the picture showing her from the chest up',faceclose:'the phone brought in close so that her face fills the picture'};
 // One label for what was read (used by the checks): the position, then "+behind", then the crop.
 function adultShot(kind,text){const r=adultRead(kind,text);return r.pos+(r.behind?'+behind':'')+(r.crop?'+'+r.crop:'')}
+// The adult side's prompt, in his own words (December 24): who she is in words, her build, the setting, then the camera look. One full-body reference photo goes with it.
+// Three places take what the photo is of: [ANGLE / POSE] (how it is taken, by position, then his or her own words), [SETTING] (the room the words name), and the phone sentence,
+// which is his for a phone held at arm's length and otherwise comes from the position (a propped phone, a mirror, the back camera).
+const ADULT_ROOM={bed:'her bedroom',bath:'her bathroom',kitchen:'her kitchen',couch:'her living room',balcony:'her balcony',pool:'by the pool',stairs:'the stairs in her apartment',laundry:'her laundry room',gym:'the gym'};
 function adultPrompt(n,shows,kind){
   shows=String(shows||'').replace(/\s+/g,' ').replace(/^[\s,.;]+|[\s,.;]+$/g,'');
+  // His prompt opens with "Nude", so the opening words the adult boxes used to put in front are not repeated.
+  const tagged=/^(?:completely naked, no clothing, bare skin|NSFW, bare skin, exposed body)(?:, |$)/.test(shows);
+  shows=shows.replace(/^(?:completely naked, no clothing, bare skin|NSFW, bare skin, exposed body)(?:, |$)/,'');
   kind=kind||phoneKind(shows);
-  const two=n>1,r=adultRead(kind,shows),own=ADULT_OWN.test(r.pos),hides=r.crop==='neckdown'||r.crop==='waistdown';
-  let how=r.pos||(kind==='arm'&&phoneHigh(shows)?'high':kind),geo=ADULT_HOW[how]||PHONE_HOW[how]||'',propped=kind==='propped'||ADULT_PROPPED.test(how);
+  const r=adultRead(kind,shows),own=ADULT_OWN.test(r.pos),hides=r.crop==='neckdown'||r.crop==='waistdown';
+  let how=r.pos||(kind==='arm'&&phoneHigh(shows)?'high':kind),geo=ADULT_HOW[how]||PHONE_HOW[how]||'';
   if(r.behind){
     const doing=ADULT_BEHIND[r.pos];
-    if(doing==='stomach')geo=ADULT_HOW.stomachback;
-    else if(!doing){geo=ADULT_HOW.backcam;propped=true}
-    else{geo='taken on the front camera of her own phone, which is propped a short distance behind her, she is not holding the phone, the phone itself is not in the picture, she is '+doing+', seen from behind, her face turned back over her shoulder toward it';propped=true}
+    geo=doing==='stomach'?ADULT_HOW.stomachback:!doing?ADULT_HOW.backcam:'taken on the front camera of her own phone, which is propped a short distance behind her, she is not holding the phone, the phone itself is not in the picture, she is '+doing+', seen from behind, her face turned back over her shoulder toward it';
   }
   // How much of her is in the picture goes on top of the position. A plain arm's-length selfie has its own wording for each crop.
-  // When the crop leaves her face out, the position's words about her face and hair go too, so the two never disagree.
+  // The position's words about how much of her shows go, and when the crop leaves her face out its words about her face and hair go too, so the two never disagree.
   if(r.crop&&!own){
     if(!r.pos&&!r.behind&&kind==='arm'&&how==='arm')geo=ADULT_HOW[r.crop];
     else{
-      const parts=geo?geo.split(', '):[];
       const drop=x=>/\bwhole body\b|\bmost of her body\b|\bhead to feet\b/.test(x)||(hides&&/\bher face (?:nearest|closest|and |above|at the|filling|turned|furthest|close)|\bher hair\b|\b(?:wet|damp) hair\b|\blooking at her phone screen\b|\blooking down at the phone\b/.test(x))||(!hides&&/\b(?:knees|legs|feet|hips|thighs)\b[^,]*\bnearest\b/.test(x));
-      geo=parts.filter(x=>!drop(x)).concat(ADULT_CROP[r.crop]+(hides?', her face out of the frame':'')).join(', ');
+      geo=(geo?geo.split(', '):[]).filter(x=>!drop(x)).concat(ADULT_CROP[r.crop]+(hides?', her face out of the frame':'')).join(', ');
     }
   }
   // Her own words win over the position's: a light she names replaces the position's light, and hair she describes replaces "wet hair".
   if(geo&&(namesLight(shows)||/\bhair\b/i.test(shows)))geo=geo.split(', ').filter(x=>!(namesLight(shows)&&/\blight\b/.test(x))&&!(/\bhair\b/i.test(shows)&&/\b(?:wet|damp) hair\b/.test(x))).join(', ');
-  const who='A 26-year-old mature adult woman. '+(two?'Same woman as Image 2, the close-up of her face: copy her face and facial features exactly. Copy her hair colour and length, skin tone, body shape and proportions exactly from Image 1, the full-body photo.':'Same woman as Image 1: copy her face and facial features, hair colour and length, skin tone, body shape and proportions exactly.')+
-    ' Do not beautify her or change the size or shape of any part of her face or body. Use the reference'+(two?'s':'')+' only for who she is: do not copy '+(two?'their':'its')+' pose, framing, camera distance, background, lighting or clothes. The new photo: ';
-  const shot=(own?'casual iPhone photo she took of her own body':kind==='mirror'?'casual iPhone mirror selfie of her':kind==='other'?'casual iPhone photo of her':propped?'casual iPhone front-camera photo of her':'casual iPhone front-camera selfie of her')+(geo?', '+geo:'');
-  return who+shot+(shows?', '+shows:'')+', ordinary lived-in room with everyday things around her, '+(kind==='other'?'':'she took it herself, ')+'nothing staged, '+(namesLight(shows)?'':'natural ambient light, ')+
-    'shot on iPhone, on-device HDR with slightly flat contrast, natural skin with no beauty filter or retouching, slightly off-level framing, no bokeh, looks like an unedited phone photo';
+  // A phone held at arm's length gets his sentence about the arm and the phone, so the position's own words for that are left out. Any other way of taking the photo keeps the position's words and his sentence is left out.
+  const held=/\bher arm reaching\b/.test(geo);
+  if(held)geo=geo.split(', ').filter(x=>!/^her arm reaching|^the phone itself is not in the picture$|^seen through the phone's own front camera$/.test(x)).join(', ');
+  const label=own||kind==='other'?'':kind==='mirror'?'mirror selfie':held?'front-camera selfie':'';
+  const pose=[label,geo,shows].filter(Boolean).join(', ');
+  // "Nude" is his opening. A pose that names clothes and no nudity (her bra-and-jeans photos) is not called nude.
+  const dressed=!tagged&&CLOTHING_WORDS.test(shows)&&!NUDITY_WORDS.test(shows);
+  const room=ADULT_ROOM[roomsIn(shows)[0]]||'her apartment',hour=new Date().getHours();
+  const light=namesLight(shows)?'':hour>=20||hour<6?'Soft indoor lamp light, ':'Flat ambient daylight, ';
+  return (dressed?'Phone photo':'Nude phone photo')+' of a 26-year-old woman'+(pose?', '+pose:'')+'. '+(held?'Her arm is cut off at the frame edge and the phone is out of shot. ':'')+'Freckles across nose and cheeks, no makeup, long wavy light-brown hair with blonde ends, pale skin.\n'+
+    'Bust: enormous, each breast about the size of her head and wider than her ribcage, full and heavy with a soft forward hang and a slight droop, deep narrow cleavage line, large pale areola, breasts covering the ribs down to the top of her waist. Her waist is narrower than one of her breasts. The bust still reads heavy from this angle.\n'+
+    'Waist: sharply pinched, flat stomach with a soft lower belly.\n'+
+    'Hips: each hip flares out at least a head\'s width past her waist on both sides, hip span much wider than her shoulders, thigh tops so thick they press together from crotch to knee, tapering to slim calves.\n'+
+    'Setting: '+room+', lived-in and unstyled.\n'+
+    light+'iPhone HDR, real skin texture, no beauty filter, no retouching, no bokeh, slightly off-level framing.';
 }
 // opt.kind: for a preset pose whose kind is already known (her private highlight). Otherwise the kind of photo is read from the words.
 async function chatPhoto(shows,clothed,job,opt){
@@ -7232,9 +7246,9 @@ async function chatPhoto(shows,clothed,job,opt){
   await Promise.race([load(),new Promise(res=>setTimeout(res,4000))]);
   if(!S.veniceKey)return fail('No Venice key saved (Settings, API Keys)');
   if(!refs.length)return fail('No reference photos on this device (Settings, Seedream Test)');
-  // Her full body, then the close-up of her face when he has added one. A private photo takes her from the adult reference photos instead, when he has added them:
-  // the adult full-body photo goes first, then the adult close-up of her face (or, without one, her regular close-up, or her regular photo).
-  const grown=!clothed&&adult.length>0,use=grown?[adult[0],adult[1]||refs[1]||refs[0]]:refs.slice(0,2),named=count(use.length)+(grown?', her adult reference'+(adult[1]?'s':' first'):'');
+  // An everyday selfie: her full body, then the close-up of her face when he has added one.
+  // A private photo goes with one full-body photo only: the adult one when he has added it, otherwise her regular one. His prompt describes her in words.
+  const grown=!clothed&&adult.length>0,use=clothed?refs.slice(0,2):[grown?adult[0]:refs[0]],named=count(use.length)+(grown?', her adult full-body reference':'');
     // A private photo has its own wording (adultPrompt, above). An everyday selfie is worded as before.
   const prompt=clothed?lockLine(use.length)+phoneSelfie('the same woman',shows,true,true,opt&&opt.kind):adultPrompt(use.length,shows,opt&&opt.kind);
   if(prompt.length>LIMIT)return fail('The photo description is too long for Seedream');
