@@ -847,7 +847,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='214';
+const APP_VERSION='215';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -7236,7 +7236,7 @@ function adultPrompt(n,shows,kind){
   const dressed=!tagged&&CLOTHING_WORDS.test(shows)&&!NUDITY_WORDS.test(shows);
   const room=ADULT_ROOM[roomsIn(shows)[0]]||'her apartment',hour=new Date().getHours();
   const light=namesLight(shows)?'':hour>=20||hour<6?'Soft indoor lamp light, ':'Flat ambient daylight, ';
-  return (dressed?'Phone photo':'Nude phone photo')+' of a 26-year-old woman'+(pose?', '+pose:'')+'. '+(held?'Her arm is cut off at the frame edge and the phone is out of shot. ':'')+'Freckles across nose and cheeks, no makeup, long wavy light-brown hair with blonde ends, pale skin.\n'+
+  return (dressed?'Phone photo':'Nude phone photo')+' of a 26-year-old woman'+(pose?', '+pose:'')+'. '+(held?'Her arm is cut off at the frame edge and the phone is out of shot. ':'')+'Freckles across nose and cheeks, no makeup, long wavy light-brown hair with blonde ends, tan freckled skin.\n'+
     'Bust: enormous, each breast about the size of her head and wider than her ribcage, full and heavy with a soft forward hang and a slight droop, deep narrow cleavage line, large pale areola, breasts covering the ribs down to the top of her waist. Her waist is narrower than one of her breasts. The bust still reads heavy from this angle.\n'+
     'Waist: sharply pinched, flat stomach with a soft lower belly.\n'+
     'Hips: each hip flares out at least a head\'s width past her waist on both sides, hip span much wider than her shoulders, thigh tops so thick they press together from crotch to knee, tapering to slim calves.\n'+
