@@ -662,5 +662,34 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
   run(`window.fetch=fetchWas;[S.repKey,S.veniceKey,S.loraUrl,isSpicyContext]=keysWere;scheduleAt=scheduleReal`);
   // Seedream test in Settings: only ever the exact model he asked for
   ok('the Seedream test names seedream-v5-5-edit and no other Seedream model',/const MODEL='seedream-v5-5-edit'/.test(html)&&/modelId:MODEL/.test(html)&&(html.match(/seedream-v[\w-]*edit/g)||[]).every(x=>x==='seedream-v5-5-edit'));
+  // She dresses herself, in any combination she can think of. The model's answer is played by a stand-in here.
+  {
+    run(`var orChatReal=orChat,slotReal=outfitSlot,askedFit=[],fitAnswer='';orChat=async function(m){askedFit.push(m);if(fitAnswer==='THROW')throw Error('offline');return {text:typeof fitAnswer==='function'?fitAnswer():fitAnswer,urls:[]}};clockAt('2026-12-25T08:30')`);
+    const had='old jeans and a faded tee';
+    const start=(answer,extra='')=>{run(`fitAnswer=${answer};askedFit=[];fresh();S.apiKey='k';S.worn={};outfitThought=null;S.history=[{role:'user',content:'hi',t:Date.now()}];S.outfit={slot:'none',text:'${had}',at:1,manual:false};${extra}`);return run('currentOutfit()')};
+    const after=async()=>{await run('outfitSettled()');return {text:run('S.outfit.text'),notes:JSON.parse(run(`JSON.stringify(S.history.filter(m=>m.note).map(m=>m.content))`)),asked:run('askedFit.length'),said:run('S.outfit.unsaid===undefined'),own:run('!!S.outfit.own')}};
+    let usual=start(`'"Red plaid christmas pajama set, fuzzy socks, messy bun."\\nbecause it is christmas morning'`),got=await after();
+    const q=run('askedFit[0][1].content'),rules=run('askedFit[0][0].content');
+    ok('she dresses herself: one of her usual outfits is there at once, then her own answer replaces it and the change is said once; she is asked with the day, the holiday, where she is and what she has on',
+      run(`WARDROBE.morning.includes(${JSON.stringify(usual)})`)&&got.text==='Red plaid christmas pajama set, fuzzy socks, messy bun'&&got.notes.length===1&&got.notes[0]==='[changed into Red plaid christmas pajama set, fuzzy socks, messy bun]'&&got.asked===1&&got.said&&got.own&&
+      /Today is Christmas Day\./.test(q)&&/at her family's house in Ballinger/.test(q)&&q.includes('She has on: '+had+'.')&&/This part of her day: the morning at home\./.test(q)&&/any combination she can think of/.test(rules)&&/answer exactly: same/.test(rules),[usual,got,q.slice(0,160)]);
+    const kept=[];for(const bad of [`''`,`'completely naked'`,`'just a towel'`,`'lace lingerie set'`,`'santa hat and nothing else'`,`'oversized tee, no pants'`,`'${'very long answer '.repeat(12)}'`,`'THROW'`]){usual=start(bad);got=await after();kept.push(got.text===usual&&got.notes.length===1&&got.notes[0]==='[changed into '+usual+']'&&!got.own&&got.said)}
+    ok('an answer that is empty, bare, underwear only, far too long, or no answer at all leaves her usual outfit, said once as before',kept.every(Boolean),kept);
+    start(`'same'`);got=await after();
+    ok('when she would stay in what she has on, she does, and nothing is announced',got.text===had&&got.notes.length===0&&got.said,got);
+    start(`function(){S.outfit={slot:outfitSlot(),text:'black dress and boots',at:Date.now()+7,manual:true};return 'grey sweats and a hoodie'}`);got=await after();
+    ok('if she changes on her own while she is being asked, her own change stands',got.text==='black dress and boots'&&got.notes.length===0,got);
+    usual=start(`'pink tutu and rain boots'`,`outfitSlot=()=>'work';`);got=await after();run('outfitSlot=slotReal');
+    ok('her work uniform is never up for choice',got.asked===0&&/H-E-B work polo/.test(got.text)&&got.notes.length===1,got);
+    usual=start(`'pink tutu and rain boots'`,`S.apiKey='';`);got=await after();
+    ok('with no key she is not asked and her usual outfit is used, as before',got.asked===0&&got.text===usual&&got.notes.length===1&&run('S.outfit.unsaid===undefined'),got);
+    run(`fresh();S.apiKey='k';outfitThought=null;askedFit=[];S.history=[{role:'user',content:'hi',t:Date.now()}];S.outfit={slot:outfitSlot(),text:'crewneck sweatshirt and pajama shorts',at:5,manual:false,unsaid:'${had}'};currentOutfit()`);
+    ok('a change that was never announced (the app closed while she was choosing) is announced the next time her outfit is read, without asking again',run(`S.history.filter(m=>m.note).map(m=>m.content).join()`)==='[changed into crewneck sweatshirt and pajama shorts]'&&run('S.outfit.unsaid===undefined')&&run('askedFit.length')===0);
+    ok('her reply and her photos wait for her to finish dressing, she is told she dresses herself, and every usual outfit would pass as her own answer',
+      html.includes("try{do{pendingReply=false;try{currentOutfit();await outfitSettled()}catch(e){}if(epoch!==lifeEpoch")&&/async function generatePhoto\(desc,mi2,job\)\{\ntry\{currentOutfit\(\);await outfitSettled\(\)\}catch\(e\)\{\}/.test(html)&&
+      html.includes("You dress yourself, in any combination you can think of. When you really change clothes")&&run(`Object.keys(WARDROBE).filter(k=>k!=='lingerie').every(k=>WARDROBE[k].every(x=>outfitClean(x)===x))`)&&
+      run(`outfitClean('  "Outfit: green velvet dress, tights and boots."  ')`)==='green velvet dress, tights and boots'&&run(`outfitClean('Same.')`)==='same');
+    run(`orChat=orChatReal;outfitSlot=slotReal;S.apiKey='';outfitThought=null`);
+  }
   console.log(bad?bad+' of '+n+' failed':'All '+n+' checks passed');process.exit(bad?1:0);
 })().catch(e=>{console.log('CRASH',e);process.exit(1)});
