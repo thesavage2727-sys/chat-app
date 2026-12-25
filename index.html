@@ -847,7 +847,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='208';
+const APP_VERSION='209';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -7057,19 +7057,35 @@ const ADULT_HOW={
   sitlow:'the phone held low at arm\'s length, around lap or chest height, and tilted up at her, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', seen from slightly below, her face above the camera with the wall and ceiling behind her',
   pov:'taken with the back camera of the phone in her own hand, pointed down her body from her eye level, her face is not in the picture, her body seen from her own point of view looking down, the parts of her nearest the phone largest in the frame',
   mirrorback:'a photo of her reflection in a mirror, she stands with her back to the mirror and looks back over her shoulder at her phone, which she holds up beside her and points at the mirror, a normal full-size smartphone seen from the back in the reflection, her back toward the mirror, taken from a few steps back so most of her body is in the picture, the mirror off-center with its frame and the wall around it showing',
+  neckdown:'the phone held at arm\'s length in front of her and aimed below her face, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', the picture cropped at her chin so her face is out of the frame, her body from the neck down filling the picture',
+  tub:'she is sitting back in the bathtub, the phone held up high at arm\'s length and pointed down at her, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', her face nearest the camera, wet skin and damp hair, the water, the edge of the tub and the bathroom tile around her',
+  shower:'she is standing in the shower, the phone held up high at arm\'s length and pointed down at her, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', her face nearest the camera, wet skin and wet hair, water running, wet tile and fogged glass around her',
+  kneel:'she is kneeling upright, the phone held out in front of her at arm\'s length at chest height, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', her face and upper body nearest the camera with her thighs and knees lower in the picture, what she is kneeling on and the room behind her',
+  kneelprop:'taken on the front camera of her own phone, which leans against something a short distance in front of her at the level she is kneeling on, she is not holding the phone, the phone itself is not in the picture, she is kneeling upright facing it, most of her body in the picture with the room around her showing',
+  allfours:'taken on the front camera of her own phone, which is propped a short distance behind her and to one side, at the level she is on, she is not holding the phone, the phone itself is not in the picture, she is on her hands and knees and looks back over her shoulder at it, the back of her body nearest the camera',
+  legs:'taken on the front camera of her own phone, which is propped low a short distance in front of her, she is not holding the phone, the phone itself is not in the picture, she is sitting with her legs stretched out toward it, her feet and legs nearest the lens and larger in the frame, her upper body and face further back',
+  fullbody:'taken on a timer on the front camera of her own phone, which is propped at about chest height across the room, she is not holding the phone, the phone itself is not in the picture, her whole body from head to feet in the picture, she looks smaller with the room around her showing',
   low:'taken on the front camera of her own phone, which is propped on the floor or a low surface a few steps away and tilted up at her, she is not holding the phone, the phone itself is not in the picture, seen from below so she looks taller, with the upper walls and ceiling showing behind her'
 };
 function adultShot(kind,text){
   text=String(text||'');
   const stomach=/\bon (?:my|her) (?:stomach|belly|tummy|front)\b|\bface[- ]?down\b/i.test(text);
   if(kind==='mirror')return /\b(?:back (?:is )?(?:to|toward|towards|facing)|turned away from|facing away from) the mirror\b|\bover (?:my|her) shoulder\b|\bfrom behind\b|\bback view\b/i.test(text)?'mirrorback':'';
-  if(kind==='propped')return stomach?'stomach':/\bon the (?:floor|ground|carpet|rug)\b|\blow[- ]angle\b|\bfrom below\b|\blooking up at (?:me|her)\b/i.test(text)?'low':'';
+  const fours=/\bon all fours\b|\b(?:on )?(?:my |her )?hands and knees\b/i.test(text),legs=/\b(?:legs|feet)\b[^,.]{0,24}\b(?:toward|towards|at|facing) the (?:camera|phone|lens)\b/i.test(text),kneel=/\bkneeling\b|\bon (?:my|her) knees\b/i.test(text);
+  if(kind==='propped')return fours?'allfours':legs?'legs':stomach?'stomach':kneel?'kneelprop':/\bon the (?:floor|ground|carpet|rug)\b|\blow[- ]angle\b|\bfrom below\b|\blooking up at (?:me|her)\b/i.test(text)?'low':'';
   if(kind!=='arm')return '';
   if(/\bpov\b|\bpoint of view\b|\blooking down at (?:my|her)(?: own)? (?:body|chest|legs|thighs|stomach|lap|feet)\b|\bdown (?:my|her)(?: own)? body\b/i.test(text))return 'pov';
+  if(/\bneck down\b|\bno face\b|\bfaceless\b|\bface (?:is )?(?:not in|out of|cropped|cut off)\b|\bbelow (?:my|her) (?:face|chin)\b|\bcropped at (?:the|my|her) (?:chin|neck|lips|mouth)\b/i.test(text))return 'neckdown';
+  if(fours)return 'allfours';
+  if(legs)return 'legs';
+  if(/\b(?:bath|bathtub|tub)\b/i.test(text))return 'tub';
+  if(/\bshower\b/i.test(text))return 'shower';
   if(stomach)return 'stomach';
   if(/\bon (?:my|her) side\b|\bcurled up\b/i.test(text))return 'side';
   if(/\bon (?:my|her) back\b|\b(?:lying|laying|laid|lay|sprawled|stretched out)\b/i.test(text))return 'back';
   if(/\b(?:phone|camera)[^,.]{0,24}\b(?:low|in (?:my|her) lap|(?:lap|chest|waist) height)\b|\bfrom (?:my|her) lap\b|\blow[- ]angle\b|\bfrom below\b/i.test(text))return 'sitlow';
+  if(kneel)return 'kneel';
+  if(/\bfull[- ]body\b|\bhead to toe\b|\b(?:my|her) whole body\b/i.test(text))return 'fullbody';
   return '';
 }
 function adultPrompt(n,shows,kind){
@@ -7078,7 +7094,7 @@ function adultPrompt(n,shows,kind){
   const two=n>1,pos=adultShot(kind,shows),how=pos||(kind==='arm'&&phoneHigh(shows)?'high':kind),geo=ADULT_HOW[how]||PHONE_HOW[how]||'';
   const who='A 26-year-old mature adult woman. '+(two?'Same woman as Image 2, the close-up of her face: copy her face and facial features exactly. Copy her hair colour and length, skin tone, body shape and proportions exactly from Image 1, the full-body photo.':'Same woman as Image 1: copy her face and facial features, hair colour and length, skin tone, body shape and proportions exactly.')+
     ' Do not beautify her or change the size or shape of any part of her face or body. Use the reference'+(two?'s':'')+' only for who she is: do not copy '+(two?'their':'its')+' pose, framing, camera distance, background, lighting or clothes. The new photo: ';
-  const shot=(how==='pov'?'casual iPhone photo she took of her own body':kind==='mirror'?'casual iPhone mirror selfie of her':kind==='other'?'casual iPhone photo of her':kind==='propped'?'casual iPhone front-camera photo of her':'casual iPhone front-camera selfie of her')+(geo?', '+geo:'');
+  const shot=(how==='pov'?'casual iPhone photo she took of her own body':kind==='mirror'?'casual iPhone mirror selfie of her':kind==='other'?'casual iPhone photo of her':kind==='propped'||/^(?:allfours|legs|fullbody|kneelprop|low)$/.test(how)?'casual iPhone front-camera photo of her':'casual iPhone front-camera selfie of her')+(geo?', '+geo:'');
   return who+shot+(shows?', '+shows:'')+', ordinary lived-in room with everyday things around her, '+(kind==='other'?'':'she took it herself, ')+'nothing staged, '+(namesLight(shows)?'':'natural ambient light, ')+
     'shot on iPhone, on-device HDR with slightly flat contrast, natural skin with no beauty filter or retouching, slightly off-level framing, no bokeh, looks like an unedited phone photo';
 }
