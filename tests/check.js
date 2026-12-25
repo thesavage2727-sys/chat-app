@@ -355,6 +355,47 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
   ok('her day goes on from the chat',(await next('{"what":"laying on the couch full of taquito","place":"home","spent":0}',49))==='laying on the couch full of taquito'&&/WHAT THEY TEXTED[^]*\(9:43 AM, 50 minutes ago\)\nhim: go get out of bed\nher: ok fixin to head out\nIf she said she was about to do something, she did it/.test(run('asked[0]')),run('asked[0]||""').slice(0,400));
   ok('nothing that takes her phone away while they are texting',(await next('{"what":"taking a nap","place":"home","spent":0}',3))==='getting a taquito at Whataburger'&&/They are texting right now/.test(run('asked[0]')));
   ok('nothing gets picked while what she said still holds',(await next('{"what":"going to the gym","place":"home","spent":0}',3,'S.doing.ok=NOW-3*6e4'))==='getting a taquito at Whataburger'&&run('asked.length')===0);
+  // THE DAYS WITH HER FAMILY: what she is doing fits where she is (he saw "Watching New Girl" on Christmas afternoon at her parents' house)
+  {
+    const xmas=(extra='')=>run(`clockAt('2026-12-25T13:20');S.toldAt=0;S.herActive=0;lifeLocks.clear();S.lifeHealth={};asked=[];initNPCs();${extra}`);
+    xmas();
+    const stay=run('familyStay()');
+    ok('on a day with her family the app can say where she is: not in San Angelo, at her parents\' house in Ballinger with her mom and dad, on which holiday and until when; on an ordinary day it says nothing',
+      /^WHERE SHE IS\. This comes before everything else: she is NOT in San Angelo right now\. Today is Christmas Day\. She is staying at her parents' house in Ballinger, the house she grew up in, with her mom and her dad, and she is there through tomorrow\./.test(stay)&&/No H-E-B, no campus, no San Angelo places/.test(stay)&&stay.endsWith('\n')&&
+      (run(`clockAt('2026-12-26T10:00')`),/Today is the day after Christmas\.[^]*she is there through today/.test(run('familyStay()')))&&(run(`clockAt('2026-11-26T12:00')`),/Today is Thanksgiving\./.test(run('familyStay()')))&&
+      (run(`clockAt('2026-12-23T13:20')`),run('familyStay()')==='')&&run(`familyStay(new Date('2026-12-25T12:00'))`).startsWith('WHERE SHE IS'),stay.slice(0,200));
+    xmas();
+    ok('the line under her name says she is at her parents\' house on those days, and stays as it was on an ordinary day',
+      run(`S.doing=null;scheduleAt().what`)==="At her parents' house"&&run('herLine()')==="At her parents' house"&&
+      run(`S.doing={what:'Watching New Girl',place:'home',at:NOW-5*6e4};setShort('Watching New Girl');herLine()`)==="Watching New Girl at her parents'"&&
+      run(`S.doing={what:'Helping her mom put away the leftovers',place:'home',at:NOW-5*6e4};setShort('Helping her mom');herLine()`)==='Helping her mom'&&
+      run(`S.doing={what:'Playing a long board game with everyone',place:'home',at:NOW-5*6e4};setShort('Playing a long board game');herLine()`)==='Playing a long board game'&&
+      (run(`clockAt('2026-12-23T13:20')`),run(`S.doing=null;scheduleAt().what`)==='At home')&&run(`S.doing={what:'Watching New Girl',place:'home',at:NOW-5*6e4};setShort('Watching New Girl');herLine()`)==='Watching New Girl',
+      [run(`clockAt('2026-12-25T13:20');S.doing=null;herLine()`)]);
+    xmas(`SAYS='{"what":"helping her mom put away the Christmas lunch leftovers","short":"Helping her mom","place":"her parents house","spent":0}';S.doing={what:'Watching New Girl',place:'home',at:NOW-50*6e4};`);
+    await run('decideNextActivity()');
+    const told=run('asked[0]||""');
+    ok('on Christmas Day the activity engine is told where she is and what her days there are made of, not her everyday list or San Angelo places, and what it picks at her parents\' house is taken',
+      /lives alone, works part-time at H-E-B\.\n\nWHERE SHE IS\. This comes before everything else: she is NOT in San Angelo right now\. Today is Christmas Day\./.test(told)&&/Her days at her parents' house are made of ALL of this:\n- FAMILY: /.test(told)&&!/Her life includes ALL of this|REAL PLACES IN SAN ANGELO|Search the web|use a REAL place name/.test(told)&&
+      run('S.doing.what')==='helping her mom put away the Christmas lunch leftovers'&&run('S.doing.place')==='home'&&run('herLine()')==='Helping her mom',[told.slice(0,260),run('S.doing&&S.doing.what')]);
+    xmas(`SAYS='{"what":"getting a taquito at Whataburger","short":"Getting a taquito","place":"Whataburger","spent":4}';S.doing={what:'Watching New Girl',place:'home',at:NOW-50*6e4};`);
+    await run('decideNextActivity()');
+    ok('a place from her San Angelo life is still turned down on those days',run('S.doing.what')==='Watching New Girl'&&run('asked.length')===1);
+    run(`clockAt('2026-12-23T13:20');S.toldAt=0;S.herActive=0;lifeLocks.clear();S.lifeHealth={};asked=[];SAYS='{"what":"playing Terraria on the couch","short":"Playing Terraria","place":"home","spent":0}';S.doing={what:'Watching New Girl',place:'home',at:NOW-50*6e4};`);
+    await run('decideNextActivity()');
+    const plain=run('asked[0]||""');
+    ok('on an ordinary day the activity engine is asked exactly as before',/lives alone, works part-time at H-E-B\.\n\nRight now: /.test(plain)&&/Hard constraints come first\.\n\nHer life includes ALL of this \(not just going out\):\n- GAMES: /.test(plain)&&/When she goes out, use a REAL place name\.\n\nSet spent to actual cost/.test(plain)&&!/WHERE SHE IS|parents' house/.test(plain)&&run('S.doing.what')==='playing Terraria on the couch',plain.slice(0,200));
+    // he comes back after hours away on Christmas Day: the filled-in time and what she is doing now are at her parents' house
+    xmas(`S.lastSeenAt=NOW-4.5*36e5;S.lastMsgTime=NOW-4.5*36e5;S.caughtUntil=0;delete S.catchFrom;_catchingUp=false;S.doing={what:'Watching New Girl',place:'home',at:NOW-4.5*36e5};
+      SAYS=JSON.stringify({timeline:[{time:'9 AM to 1 PM',did:'opened presents with her mom and dad, then helped get lunch on the table',spent:0,drove:false}],highlight:'x',currentActivity:'washing dishes with her mom after Christmas lunch',currentShort:'Washing dishes',currentPlace:'the kitchen at her parents',social:false,impulse:false,changed:false,finished:[]});`);
+    await run('catchUp()');
+    const away=run('asked.find(x=>/did while the guy she has been texting was away/.test(x))||""');
+    ok('after hours away on Christmas Day, the time he missed is filled in at her parents\' house, and so is what she is doing now',
+      /was away\. \nWHERE SHE IS\. This comes before everything else: she is NOT in San Angelo right now\. Today is Christmas Day\.[^]*\nHer schedule during this time:/.test(away)&&/She stays at her parents' house the whole time\./.test(away)&&!/Use real San Angelo places/.test(away)&&
+      run('S.doing.what')==='washing dishes with her mom after Christmas lunch'&&run('S.doing.place')==='home'&&run('herLine()')==="Washing dishes at her parents'",[away.slice(0,200),run('S.doing&&S.doing.what'),run('herLine()')]);
+    ok('her world events know about the stay too, and the wording for an ordinary day is untouched',html.includes("living alone in San Angelo, TX.\\n\\n'+familyStay(keyDay(today))+'Her world right now:")&&html.includes("'+(calendarInfo().home?'She stays at her parents\\' house the whole time.':'Use real San Angelo places when she goes out.')+'")&&html.includes("was away. '+(familyStay()?'\\n'+familyStay():'')+'Her schedule during this time:"));
+    run(`clockAt('2026-12-23T10:33');S.doing=null;S.lastSeenAt=0;S.caughtUntil=0;delete S.catchFrom;lifeLocks.clear();S.lifeHealth={};asked=[]`);
+  }
   // JOKES STAY IN THE CHAT THEY WERE MADE IN
   const ghoul=(gap,last='user')=>run(`clockAt('2026-12-23T10:33');S.history=[{role:'user',content:'maybe a ghoul',t:NOW-${gap}*6e4-6e4},{role:'assistant',content:'its GHOUL now',t:NOW-${gap}*6e4}];${last==='user'?`S.history.push({role:'user',content:'did you make it back',t:NOW})`:''};dialogueNote()`);
   ok('he comes back later: that joke is over',/This chat started at 10:33 AM\. What you two joked about before that is over/.test(ghoul(49)));
