@@ -847,7 +847,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='210';
+const APP_VERSION='211';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -7052,7 +7052,7 @@ async function ask(job,prompt,images,shape){
 // a mirror selfie can be with her back to the mirror; a propped phone can be on the floor or a low surface, or in front of her while she lies on her stomach.
 const MIRROR_SELF='a photo of her reflection in a mirror, taken with the phone she holds up in front of her and points at the mirror, a normal full-size smartphone seen from the back in the reflection, she is looking at her phone screen',MIRROR_WALL='the mirror off-center with its frame and the wall around it showing';
 // Which opening words each position takes: a photo from her propped-up phone, or a photo of her own body with her face out of it. Everything else is a selfie (or a mirror selfie).
-const ADULT_PROPPED=/^(?:allfours|legs|fullbody|kneelprop|low|edge|bentfwd|bentback|doorway|backcam|crosslegged|chair|below|videocall)$/,ADULT_OWN=/^(?:pov|lappov|behindwaist)$/;
+const ADULT_PROPPED=/^(?:allfours|legs|fullbody|kneelprop|low|edge|bentfwd|bentback|doorway|backcam|crosslegged|chair|below|videocall)$/,ADULT_OWN=/^(?:pov|lappov)$/;
 const ADULT_HOW={
   back:'she is lying on her back, the phone held above her face at arm\'s length and pointed straight down at her, ~24mm wide-angle selfie perspective, '+PHONE_VIEW.replace('reaching toward','reaching up toward')+', her face nearest the camera, her hair spread out under her head, what she is lying on filling the frame around her with no room behind her',
   side:'she is lying on her side with her head resting on the pillow, the phone held out beside her at arm\'s length at the level of her face, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', her face close to the camera, what she is lying on filling much of the frame',
@@ -7100,64 +7100,101 @@ const ADULT_HOW={
   videocall:'taken on the front camera of her own phone, which is propped at the foot of the bed a few steps away, she is not holding the phone, the phone itself is not in the picture, framed wide like a video call, she is facing it from the bed, most of her body in the picture with the room around her',
   low:'taken on the front camera of her own phone, which is propped on the floor or a low surface a few steps away and tilted up at her, she is not holding the phone, the phone itself is not in the picture, seen from below so she looks taller, with the upper walls and ceiling showing behind her'
 };
-function adultShot(kind,text){
+// Three things are read from the words separately, so they add up instead of one pushing another out:
+// where she is and where the phone is (pos), whether she is seen from behind (behind), and how much of her is in the picture (crop).
+// "lying in bed, no face" is lying on her back AND from the neck down. "kneeling on the bed, from behind" is kneeling AND seen from behind.
+// A word only counts in the setting it belongs to: a towel on the bed is not the bathroom, legs up on a table is not lying down, a phone that was laid somewhere is not her lying down.
+function adultRead(kind,text){
   text=String(text||'');
   const has=re=>re.test(text);
-  if(kind==='mirror')return has(/\b(?:back (?:is )?(?:to|toward|towards|facing)|turned away from|facing away from) the mirror\b|\bover (?:my|her) shoulder\b|\bfrom behind\b|\bback view\b/i)?'mirrorback':
-    has(/\b(?:leaning|bent|bending) (?:in|forward|over|toward|towards)\b|\bclose to the (?:mirror|glass)\b|\bup close\b/i)?'mirrorclose':has(/\bsquat(?:ting)?\b|\bcrouch(?:ed|ing)?\b/i)?'mirrorsquat':has(/\bkneeling\b|\bon (?:my|her) knees\b/i)?'mirrorkneel':
-    has(/\bon the (?:floor|ground|carpet|rug)\b/i)?'mirrorsit':has(/\bside[- ]on\b|\bsideways\b|\bprofile\b|\bside view\b|\bturned to the side\b/i)?'mirrorside':'';
-  if(kind!=='arm'&&kind!=='propped')return '';
+  const crop=has(/\bclose[- ]?up of (?:my|her) (?:face|lips|eyes|mouth)\b|\b(?:face|lips|eyes) (?:only|close[- ]?up)\b|\bextreme close[- ]?up\b|\bjust (?:my|her) (?:face|lips|eyes)\b/i)?'faceclose':
+    has(/\bwaist[- ]down\b|\bhips down\b|\bbelow the waist\b/i)?'waistdown':
+    has(/\bneck down\b|\bno face\b|\bfaceless\b|\bface (?:is )?(?:not in|out of|cropped|cut off)\b|\bbelow (?:my|her) (?:face|chin)\b|\bcropped at (?:the|my|her) (?:chin|neck|lips|mouth)\b/i)?'neckdown':
+    has(/\bchest[- ]up\b|\bshoulders up\b|\bbust shot\b/i)?'chestup':'';
+  const back=has(/\bfrom behind\b|\bback view\b|\bbehind (?:me|her)\b|\bback (?:is )?(?:to|toward|towards|facing) the (?:camera|phone|lens)\b|\bfacing away\b|\bturned away\b|\blooking back\b|\bover (?:my|her) shoulder\b/i);
+  const kneel=has(/\bkneeling\b|\bon (?:my|her) knees\b/i);
+  if(kind==='mirror'){
+    const pos=back||has(/\bback (?:is )?(?:to|toward|towards|facing) the mirror\b/i)?'mirrorback':
+      has(/\b(?:leaning|bent|bending) (?:in|forward|over|toward|towards)\b|\bclose to the (?:mirror|glass)\b|\bup close\b/i)?'mirrorclose':has(/\bsquat(?:ting)?\b|\bcrouch(?:ed|ing)?\b/i)?'mirrorsquat':kneel?'mirrorkneel':
+      has(/\b(?:sitting|sat|seated|sit) on the (?:floor|ground|carpet|rug)\b|\bon the (?:floor|ground|carpet|rug) in front of\b/i)?'mirrorsit':has(/\bside[- ]on\b|\bsideways\b|\bprofile\b|\bside view\b|\bturned to the side\b/i)?'mirrorside':'';
+    return {pos,behind:false,crop};
+  }
+  if(kind!=='arm'&&kind!=='propped')return {pos:'',behind:false,crop};
   const lowWords=has(/\blow[- ]angle\b|\bfrom below\b/i);
-  const got=(()=>{
-    const stomach=has(/\bon (?:my|her) (?:stomach|belly|tummy|front)\b|\bface[- ]?down\b/i),lying=has(/\bon (?:my|her) back\b|\b(?:lying|laying|laid|lay|sprawled|stretched out)\b/i),behind=has(/\bfrom behind\b|\bback view\b|\bbehind (?:me|her)\b/i),
-      waist=has(/\bwaist[- ]down\b|\bhips down\b|\bbelow the waist\b/i),pov=has(/\bpov\b|\bpoint of view\b|\blooking down at (?:my|her)(?: own)? (?:body|chest|legs|thighs|stomach|lap|feet)\b|\bdown (?:my|her)(?: own)? body\b|\blap shot\b/i),
-      phoneLow=has(/\b(?:phone|camera)[^,.]{0,24}\b(?:low|in (?:my|her) lap|(?:lap|chest|waist|hip) height)\b|\bfrom (?:my|her) lap\b/i)||lowWords,phoneAtHips=has(/\b(?:phone|camera)[^,.]{0,24}\b(?:at|by|near|between|down by) (?:my|her) (?:hips?|waist|side|knees|thighs|legs|feet)\b/i);
+  const stomach=has(/\bon (?:my|her) (?:stomach|belly|tummy|front)\b|\bface[- ]?down\b/i),
+    lying=has(/\bon (?:my|her) back\b|\b(?:lying|laying)\b(?! (?:my|her|the) (?:phone|camera))|\b(?:laid|lay) (?:back|down|out)\b|\b(?:sprawled|stretched out)\b/i),
+    inBedroom=has(/\b(?:bed|bedroom|couch|sofa)\b/i)||lying,
+    phoneLow=has(/\b(?:phone|camera)[^,.]{0,24}\b(?:low|in (?:my|her) lap|(?:lap|chest|waist|hip) height)\b|\bfrom (?:my|her) lap\b/i)||lowWords,phoneAtHips=has(/\b(?:phone|camera)[^,.]{0,24}\b(?:at|by|near|between|down by) (?:my|her) (?:hips?|waist|side|knees|thighs|legs|feet)\b/i);
+  let pos=(()=>{
     if(has(/\b(?:phone|camera) (?:is )?(?:face[- ]up|lying|laying|flat) on the (?:bed|floor|table|couch|mattress)\b|\b(?:leaning|bent|hovering|kneeling) over (?:the|my|her) (?:phone|camera)\b|\bfrom directly below\b|\bfrom underneath\b/i))return 'below';
     if(has(/\bvideo[- ]?call\b|\bfacetime\b|\bon a call\b/i))return 'videocall';
-    if(has(/\bclose[- ]?up of (?:my|her) (?:face|lips|eyes|mouth)\b|\b(?:face|lips|eyes) (?:only|close[- ]?up)\b|\bextreme close[- ]?up\b|\bjust (?:my|her) (?:face|lips|eyes)\b/i))return 'faceclose';
-    if(waist)return behind?'behindwaist':'waistdown';
-    if(has(/\bchest[- ]up\b|\bshoulders up\b|\bbust shot\b/i))return 'chestup';
-    if(pov)return has(/\bsitting\b|\bsat\b|\blap\b|\bthighs\b/i)?'lappov':'pov';
-    if(has(/\bneck down\b|\bno face\b|\bfaceless\b|\bface (?:is )?(?:not in|out of|cropped|cut off)\b|\bbelow (?:my|her) (?:face|chin)\b|\bcropped at (?:the|my|her) (?:chin|neck|lips|mouth)\b/i))return 'neckdown';
+    if(has(/\bpov\b|\bpoint of view\b|\blooking down at (?:my|her)(?: own)? (?:body|chest|legs|thighs|stomach|lap|feet)\b|\bdown (?:my|her)(?: own)? body\b|\blap shot\b/i))return has(/\bsitting\b|\bsat\b|\blap\b|\bthighs\b/i)?'lappov':'pov';
     if(has(/\bon all fours\b|\b(?:on )?(?:my |her )?hands and knees\b/i))return 'allfours';
     if(has(/\barmrest\b|\blegs (?:over|on|across|up on) the (?:arm|back) of the couch\b/i))return 'couchlegs';
-    if(has(/\blegs (?:up|in the air|raised|against the wall)\b|\bfeet (?:up|in the air)\b/i))return 'legsup';
+    if(has(/\blegs (?:up )?(?:in the air|(?:up |against |on )the wall|raised)\b|\bfeet in the air\b/i)||(lying&&has(/\b(?:legs|feet) up\b/i)))return 'legsup';
     if(has(/\b(?:legs|feet)\b[^,.]{0,24}\b(?:toward|towards|at|facing) the (?:camera|phone|lens)\b/i))return 'legs';
-    if(has(/\btowel\b|\bout of the shower\b|\bafter (?:a|my|her|the) shower\b/i))return 'towel';
+    if(has(/\bout of the shower\b/i)||(!inBedroom&&has(/\btowel\b|\bafter (?:a|my|her|the) shower\b/i)))return 'towel';
     if(has(/\b(?:bath|bathtub|tub)\b/i))return 'tub';
-    if(has(/\bshower\b/i))return 'shower';
+    if(has(/\bshower\b/i)&&!has(/\bafter (?:a|my|her|the) shower\b/i))return 'shower';
     if(has(/\bunder the (?:covers|blankets?|sheets?|duvet|comforter)\b/i))return 'covers';
-    if(stomach)return has(/\bover (?:my|her) shoulder\b|\blooking back\b/i)||behind?'stomachback':'stomach';
+    if(stomach)return 'stomach';
     if(has(/\bup (?:my|her) body\b/i)||(phoneAtHips&&lying))return 'upbody';
     if(has(/\bon (?:one|my|her) (?:elbow|forearm)\b|\breclin(?:ing|ed)\b/i))return 'elbow';
     if(has(/\bon (?:my|her) side\b|\bcurled up\b/i))return 'side';
     if(has(/\bheadboard\b|\bsitting up in bed\b|\bagainst (?:the|my|her) pillows\b/i))return 'headboard';
     if(has(/\bedge of (?:the|my|her) bed\b|\bleaning back on (?:my|her) hands\b/i))return 'edge';
-    if(has(/\b(?:sitting|sat|perched|up) on (?:the|a|my|her) (?:kitchen |bathroom )?(?:counter|countertop|desk|table|vanity|sink|dresser)\b/i))return 'counter';
+    if(has(/\b(?:sitting|sat|perched|up) on (?:the|a|my|her) (?:kitchen |bathroom )?(?:counter|countertop|desk|vanity|sink|dresser)\b/i))return 'counter';
     if(has(/\bstraddling\b|\bbackwards? on (?:a|the|my|her) chair\b|\bchair backwards?\b/i))return 'chair';
     if(has(/\bcross[- ]?legged\b|\bcriss[- ]cross\b/i))return 'crosslegged';
     if(has(/\bdoorway\b|\bdoor ?frame\b|\bagainst (?:the|a|my|her) (?:wall|door)\b/i))return 'doorway';
-    if(has(/\b(?:bent|bending|leaning) (?:forward |over |down |in )?(?:toward|towards|to|into) the (?:camera|phone|lens)\b|\bleaning (?:in|forward)\b/i))return 'bentfwd';
+    if(has(/\b(?:bent|bending|leaning) (?:forward |over |down |in )?(?:toward|towards|to|into) the (?:camera|phone|lens)\b/i))return 'bentfwd';
     if(has(/\bbent over\b|\bbending over\b/i))return 'bentback';
-    if(has(/\bback (?:is )?(?:to|toward|towards|facing) the (?:camera|phone|lens)\b|\bfacing away\b|\bturned away\b/i)||behind)return 'backcam';
     if(lying)return 'back';
-    if(has(/\bkneeling\b|\bon (?:my|her) knees\b/i))return 'kneel';
+    if(kneel)return 'kneel';
     if(phoneLow||phoneAtHips)return has(/\bstanding\b/i)||(phoneAtHips&&!phoneLow)?'hiplow':'sitlow';
     if(has(/\bfull[- ]body\b|\bhead to toe\b|\b(?:my|her) whole body\b/i))return 'fullbody';
     if(has(/\b(?:pulling|tugging|sliding|lifting) (?:(?:down|up|off|aside) )?(?:my|her|the|a) [a-z ]{0,16}(?:strap|waistband|shirt|top|hem)\b|\bholding (?:my|her) hair up\b|\bcovering (?:myself|herself|my|her)\b|\bhands? (?:over|covering) (?:my|her)\b/i))return 'freehand';
     return '';
   })();
-  if(kind==='arm')return got;
-  // The words say the phone is propped up, so only a position that has it propped (or lying on her stomach, which allows either, or "propped up" on her elbow or the pillows, which is about her and not the phone) is taken; kneeling and a low phone get their propped wording.
-  return got==='kneel'?'kneelprop':got==='sitlow'||got==='hiplow'?'low':ADULT_PROPPED.test(got)||/^(?:stomach|elbow|headboard)$/.test(got)?got:has(/\bon the (?:floor|ground|carpet|rug)\b|\blooking up at (?:me|her)\b/i)||lowWords?'low':'';
+  // The words say the phone is propped up, so only a position that has it propped is taken (or lying on her stomach, which allows either, or "propped up" on her elbow or the pillows, which is about her and not the phone);
+  // kneeling and a low phone get their propped wording.
+  if(kind==='propped')pos=pos==='kneel'?'kneelprop':pos==='sitlow'||pos==='hiplow'?'low':ADULT_PROPPED.test(pos)||/^(?:stomach|elbow|headboard)$/.test(pos)?pos:has(/\bon the (?:floor|ground|carpet|rug)\b|\blooking up at (?:me|her)\b/i)||lowWords?'low':'';
+  // Seen from behind only where that can be: standing, kneeling, sitting, on her side or stomach, in the bath or shower. On her back, or in a position that already has its own view, the position stands.
+  return {pos,behind:back&&pos in ADULT_BEHIND,crop};
 }
+// What she is doing when she is seen from behind, by position ('' is standing). Lying on her stomach keeps its own wording, with the phone held out behind her.
+const ADULT_BEHIND={'':'',fullbody:'',doorway:'',hiplow:'',freehand:'',kneel:'kneeling upright with her back to it',kneelprop:'kneeling upright with her back to it',side:'lying on her side with her back to it',
+  edge:'sitting with her back to it',crosslegged:'sitting with her back to it',counter:'sitting with her back to it',chair:'sitting with her back to it',headboard:'sitting with her back to it',sitlow:'sitting with her back to it',low:'standing with her back to it',
+  tub:'sitting in the bathtub with her back to it, the water and bathroom tile around her',shower:'standing in the shower with her back to it, water running and wet tile around her',towel:'standing in the bathroom with her back to it, a towel in her hand, damp skin',stomach:'stomach'};
+const ADULT_CROP={neckdown:'the picture cropped at her chin so that it shows her from the neck down',waistdown:'the camera aimed lower so that the picture shows her from the waist down',chestup:'the picture showing her from the chest up',faceclose:'the phone brought in close so that her face fills the picture'};
+// One label for what was read (used by the checks): the position, then "+behind", then the crop.
+function adultShot(kind,text){const r=adultRead(kind,text);return r.pos+(r.behind?'+behind':'')+(r.crop?'+'+r.crop:'')}
 function adultPrompt(n,shows,kind){
   shows=String(shows||'').replace(/\s+/g,' ').replace(/^[\s,.;]+|[\s,.;]+$/g,'');
   kind=kind||phoneKind(shows);
-  const two=n>1,pos=adultShot(kind,shows),how=pos||(kind==='arm'&&phoneHigh(shows)?'high':kind),geo=ADULT_HOW[how]||PHONE_HOW[how]||'';
+  const two=n>1,r=adultRead(kind,shows),own=ADULT_OWN.test(r.pos),hides=r.crop==='neckdown'||r.crop==='waistdown';
+  let how=r.pos||(kind==='arm'&&phoneHigh(shows)?'high':kind),geo=ADULT_HOW[how]||PHONE_HOW[how]||'',propped=kind==='propped'||ADULT_PROPPED.test(how);
+  if(r.behind){
+    const doing=ADULT_BEHIND[r.pos];
+    if(doing==='stomach')geo=ADULT_HOW.stomachback;
+    else if(!doing){geo=ADULT_HOW.backcam;propped=true}
+    else{geo='taken on the front camera of her own phone, which is propped a short distance behind her, she is not holding the phone, the phone itself is not in the picture, she is '+doing+', seen from behind, her face turned back over her shoulder toward it';propped=true}
+  }
+  // How much of her is in the picture goes on top of the position. A plain arm's-length selfie has its own wording for each crop.
+  // When the crop leaves her face out, the position's words about her face and hair go too, so the two never disagree.
+  if(r.crop&&!own){
+    if(!r.pos&&!r.behind&&kind==='arm'&&how==='arm')geo=ADULT_HOW[r.crop];
+    else{
+      const parts=geo?geo.split(', '):[];
+      const drop=x=>/\bwhole body\b|\bmost of her body\b|\bhead to feet\b/.test(x)||(hides&&/\bher face (?:nearest|closest|and |above|at the|filling|turned|furthest|close)|\bher hair\b|\b(?:wet|damp) hair\b|\blooking at her phone screen\b|\blooking down at the phone\b/.test(x))||(!hides&&/\b(?:knees|legs|feet|hips|thighs)\b[^,]*\bnearest\b/.test(x));
+      geo=parts.filter(x=>!drop(x)).concat(ADULT_CROP[r.crop]+(hides?', her face out of the frame':'')).join(', ');
+    }
+  }
+  // Her own words win over the position's: a light she names replaces the position's light, and hair she describes replaces "wet hair".
+  if(geo&&(namesLight(shows)||/\bhair\b/i.test(shows)))geo=geo.split(', ').filter(x=>!(namesLight(shows)&&/\blight\b/.test(x))&&!(/\bhair\b/i.test(shows)&&/\b(?:wet|damp) hair\b/.test(x))).join(', ');
   const who='A 26-year-old mature adult woman. '+(two?'Same woman as Image 2, the close-up of her face: copy her face and facial features exactly. Copy her hair colour and length, skin tone, body shape and proportions exactly from Image 1, the full-body photo.':'Same woman as Image 1: copy her face and facial features, hair colour and length, skin tone, body shape and proportions exactly.')+
     ' Do not beautify her or change the size or shape of any part of her face or body. Use the reference'+(two?'s':'')+' only for who she is: do not copy '+(two?'their':'its')+' pose, framing, camera distance, background, lighting or clothes. The new photo: ';
-  const shot=(ADULT_OWN.test(how)?'casual iPhone photo she took of her own body':kind==='mirror'?'casual iPhone mirror selfie of her':kind==='other'?'casual iPhone photo of her':kind==='propped'||ADULT_PROPPED.test(how)?'casual iPhone front-camera photo of her':'casual iPhone front-camera selfie of her')+(geo?', '+geo:'');
+  const shot=(own?'casual iPhone photo she took of her own body':kind==='mirror'?'casual iPhone mirror selfie of her':kind==='other'?'casual iPhone photo of her':propped?'casual iPhone front-camera photo of her':'casual iPhone front-camera selfie of her')+(geo?', '+geo:'');
   return who+shot+(shows?', '+shows:'')+', ordinary lived-in room with everyday things around her, '+(kind==='other'?'':'she took it herself, ')+'nothing staged, '+(namesLight(shows)?'':'natural ambient light, ')+
     'shot on iPhone, on-device HDR with slightly flat contrast, natural skin with no beauty filter or retouching, slightly off-level framing, no bokeh, looks like an unedited phone photo';
 }
@@ -7190,7 +7227,7 @@ async function chatPhoto(shows,clothed,job,opt){
   const out=await chatPhoto.grain(src,/\b(?:dim|dimly|dark|lamp|lamplight|candles?|candlelight|tv glow|nightlight|at night)\b/i.test(shows));job.check();
   return out||src;
 }
-chatPhoto.enabled=chatOn;chatPhoto.lock=lockLine;chatPhoto.adultPrompt=adultPrompt;chatPhoto.adultShot=adultShot;chatPhoto.grain=grain;chatPhoto.again=()=>{plainAt=0};
+chatPhoto.enabled=chatOn;chatPhoto.lock=lockLine;chatPhoto.adultPrompt=adultPrompt;chatPhoto.adultShot=adultShot;chatPhoto.adultRead=adultRead;chatPhoto.grain=grain;chatPhoto.again=()=>{plainAt=0};
 chatPhoto.adult=v=>{if(v!==undefined)adult=[].concat(v||[]).filter(Boolean).slice(0,ADULT_MAX);return adult.slice()};// read or set the adult reference photos (used by the checks)
 window.seedreamChatPhoto=chatPhoto;
 // The adult side's own prompt window, next to its reference photos, so he does not have to find the NSFW prompt box in another section.
