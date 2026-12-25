@@ -847,7 +847,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='219';
+const APP_VERSION='220';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -1615,7 +1615,17 @@ $('pushCheck').onclick=async function(){
 document.addEventListener('visibilitychange',()=>{traceEvent(document.hidden?'App hidden':'App visible')});
 
 function srv(){return(S.serverUrl||'').replace(/\/+$/,'')}
-function syncData(){return{facts:S.facts||null,core:coreNow(),journal:S.journal?Object.keys(S.journal).sort().slice(-7).map(function(k){return k+': '+S.journal[k]}):[],outfit:S.outfit?S.outfit.text:'',apiKey:S.apiKey,model:MODELS[S.model].id,charName:S.charName,life:{note:LIFENOTE,goals:S.goals||[]},workLog:S.workLog||null,workCast:S.workCast||null,charPrompt:(S.charPrompt||'')+'\n\n'+VOICE2+emojiNote()+slangNote()+HER_TASTE+feedNote()+hiddenSideNote()+(S.persona?'\n\nWHO YOU ARE LATELY (your evolving self): '+rested(S.persona):'')+emotionalContext()+dialogueNote(true)+'\nRespect silence. No nudges for a reply.',memory:inWorld(S.memory),history:S.history.slice(-30).map(function(m){return{role:m.role,content:apiText(m),t:m.t}}),lateDue:S.lateDue||0,lastMsgTime:S.lastMsgTime||0,lastInitiate:S.lastInitiate||0,tz:Intl.DateTimeFormat().resolvedOptions().timeZone}}
+// Her server writes her texts while the app is closed and cannot see her day. So every sync tells it where she is, what she is doing and what she has on at that moment,
+// plus her fixed schedule from there on (work, class, a stay with her family, a holiday), so that hours later it still knows by the clock.
+function serverNow(){
+  try{
+    const now=Date.now(),yours=t=>String(t||'').replace(/\bher\b/g,'your').replace(/\bHer\b/g,'Your'),plans=[];
+    for(let i=0;i<2;i++){const d=new Date();d.setDate(d.getDate()+i);const plan=dayPlan(dayStart(d),now,now+36*36e5);if(plan)plans.push(plan.name+': '+yours(plan.text))}
+    return '\n\nRIGHT NOW, as of '+getTimeStr()+': you are at '+yours(herPlace().n)+'. What you are doing: '+yours(herNow())+'. What you have on: '+(S.outfit?S.outfit.text:currentOutfit())+'.'+(tripNote()?' '+tripNote().replace(/[.\s]*$/,'.'):'')+
+      (plans.length?'\nYOUR FIXED SCHEDULE FROM HERE:\n'+plans.join('\n')+'\nGo by the clock. When time has passed since that moment you have moved on to what the schedule says for that hour, and you may have changed clothes. Never say you are somewhere, or doing something, that the schedule rules out.':'');
+  }catch(e){return ''}
+}
+function syncData(){return{facts:S.facts||null,core:coreNow(),journal:S.journal?Object.keys(S.journal).sort().slice(-7).map(function(k){return k+': '+S.journal[k]}):[],outfit:S.outfit?S.outfit.text:'',apiKey:S.apiKey,model:MODELS[S.model].id,charName:S.charName,life:{note:LIFENOTE,goals:S.goals||[]},workLog:S.workLog||null,workCast:S.workCast||null,charPrompt:(S.charPrompt||'')+'\n\n'+VOICE2+emojiNote()+slangNote()+HER_TASTE+feedNote()+hiddenSideNote()+(S.persona?'\n\nWHO YOU ARE LATELY (your evolving self): '+rested(S.persona):'')+emotionalContext()+dialogueNote(true)+serverNow()+'\nRespect silence. No nudges for a reply.',memory:inWorld(S.memory),history:S.history.slice(-30).map(function(m){return{role:m.role,content:apiText(m),t:m.t}}),lateDue:S.lateDue||0,lastMsgTime:S.lastMsgTime||0,lastInitiate:S.lastInitiate||0,tz:Intl.DateTimeFormat().resolvedOptions().timeZone}}
 async function syncNow(sub){if(!srv()||!S.pushToken)return;var body={token:S.pushToken,data:syncData()};if(sub)body.sub=sub;try{var r=await fetch(srv()+'/sync',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await r.json();traceEvent('Sync · '+(r.ok&&result?.ok?'saved':r.status===403?'device token rejected':'failed HTTP '+r.status));return result}catch(e){traceEvent('Sync · '+traceFailure(e));throw e}}
 var syncT=null;function syncSoon(){if(!srv()||!S.pushToken)return;clearTimeout(syncT);syncT=setTimeout(function(){syncNow().catch(function(){})},4000)}
 let pulling=null;
@@ -3640,10 +3650,12 @@ const OUTFIT_FOR={sleep:'going to bed',morning:'the morning at home',class:'a cl
 function outfitSettled(){return outfitThought?Promise.race([outfitThought.done,new Promise(function(r){setTimeout(r,9000)})]).catch(function(){}):Promise.resolve()}
 function outfitSay(before){if(before&&S.outfit&&before!==S.outfit.text&&S.history.length>0)S.history.push({role:'assistant',content:'[changed into '+S.outfit.text+']',t:Date.now(),note:true})}
 function outfitWorn(text){S.worn=S.worn||{};S.worn[text]=Date.now();var ks=Object.keys(S.worn);if(ks.length>80)ks.sort(function(a,b){return S.worn[a]-S.worn[b]}).slice(0,ks.length-60).forEach(function(k){delete S.worn[k]})}
+// Bare or underwear only: not something an everyday, fully clothed photo can be asked to show.
+function outfitBare(t){return NUDITY_WORDS.test(t)||/\b(?:lingerie|thong|g-string|underwear|panties|just a towel|only a towel|nothing (?:on|at all|but|else|under(?:neath)?)|no (?:pants|shirt|top|bra|bottoms)|braless|shirtless|pantsless|bottomless|see[- ]through)\b/i.test(t)}
 // Her answer, kept only when it is one plain line of clothes. Something bare or underwear-only is not an everyday outfit, so then the usual one stays.
 function outfitClean(v){var t=(String(v||'').split('\n').map(function(x){return x.trim()}).filter(Boolean)[0]||'').replace(/^["'“”‘’\s*-]+|["'“”‘’\s.*]+$/g,'').replace(/^(?:outfit|answer|she (?:wears|puts on|is wearing|changes into)|wearing)\s*[:\-]?\s*/i,'').replace(/[\[\]{}<>]/g,'').replace(/\s+/g,' ').trim();
   if(/^same\b/i.test(t)&&t.length<14)return 'same';
-  if(t.length<6||t.length>120||t.split(' ').length>20||NUDITY_WORDS.test(t)||/\b(?:lingerie|thong|g-string|underwear|panties|just a towel|only a towel|nothing (?:on|at all|but|else|under(?:neath)?)|no (?:pants|shirt|top|bra|bottoms)|braless|shirtless|pantsless|bottomless|see[- ]through)\b/i.test(t))return '';
+  if(t.length<6||t.length>120||t.split(' ').length>20||NUDITY_WORDS.test(t)||outfitBare(t))return '';
   return t}
 function outfitAsk(slot,before){var cal=calendarInfo(),now=scheduleAt(),next=nextOccasion(),lately=Object.keys(S.worn||{}).sort(function(a,b){return S.worn[b]-S.worn[a]}).slice(0,6);
   return [{role:'system',content:'You decide what '+S.charName+' puts on. She is '+herAge()+', a college student in San Angelo, Texas who works part-time as a cashier. Answer with the outfit only: one line, lowercase, under 16 words, just the clothes (her hair or shoes too if they matter). No sentence, no quotes, no reasons, no jokes. It can be any combination she can think of. It only has to be something she would really put on for this moment: the day it is, the weather, where she is, what she is doing and how she feels. If she would simply stay in what she already has on, answer exactly: same'},
@@ -5483,7 +5495,7 @@ if(dream?.enabled()){
     pose=everydayPose(desc);
     let scene=null,details='';
     try{scene=window.photoScene(desc,mi2,true);details=await selfieDetails(mi2,desc)}catch(e){job.check()}
-    let outfit=scene?.outfit||currentOutfit();if(WARDROBE.lingerie.includes(outfit))outfit='casual shirt and jeans';
+    let outfit=scene?.outfit||currentOutfit();if((WARDROBE.lingerie.includes(outfit)||outfitBare(outfit)))outfit='casual shirt and jeans';
     shows=(selfiePlace(scene?.angle)||pose||'')+plainLook(details?desc+', '+details:desc).slice(0,300)+', wearing '+outfit;
   }
   let du=null;
@@ -5590,22 +5602,32 @@ function startDoing(j,told=false){
   if(away&&(!told||moved)){S.placeVisits=S.placeVisits||{};const k=place.toLowerCase();S.placeVisits[k]=(S.placeVisits[k]||0)+1}
   if(away)setLoc(place);
 }
+// Words that can mean she is saying what she has on, so her texts get the same look as when she says what she is doing.
+const SAYS_WEARING=/\b(?:wearing|changed (?:into|out of|clothes)|changing (?:into|clothes)|put(?:ting)? on|threw on|slipped on|got dressed|in (?:my|these|this) [a-z ]{0,24}(?:pjs|pajamas|jammies|sweats|sweatpants|uniform|hoodie|dress|jeans|shorts|robe|bathrobe|sweater|shirt|leggings|outfit)|outfit|fit check)\b/i;
+// What she plainly says she has on, taken as her outfit the same way an outfit note is. Nothing when she did not say, said the same clothes again, or changed with a note a moment ago.
+function outfitHeard(v){
+  const t=String(v||'').replace(/[\[\]\n"]+/g,' ').replace(/\s+/g,' ').replace(/^[\s.,]+|[\s.,]+$/g,'').trim(),old=S.outfit?S.outfit.text:'';
+  if(t.length<4||t.length>90||/^(?:none|empty|n\/?a|unknown|nothing|same|not said|no change)$/i.test(t)||t.toLowerCase()===old.toLowerCase())return false;
+  if(S.outfit&&S.outfit.manual&&Date.now()-S.outfit.at<2*6e4)return false;
+  S.outfit={slot:outfitSlot(),text:t,at:Date.now(),manual:true};S.history.push({role:'assistant',content:'[changed into '+t+']',t:Date.now(),note:true});return true;
+}
 function heardHer(text,sure){
   if(!S.apiKey||!EASY_MODES.includes(scheduleAt().mode))return;
   const x=String(text||'').replace(/\[[A-Z]+:[^\]]*\]/g,' ');
-  if(!sure&&!SAYS_DOING.test(x)&&!ASKS_DOING.test(lastText('user')?.content||'')&&Date.now()-Math.max(doingAt(),S.lookedAt||0)<10*6e4)return;
+  if(!sure&&!SAYS_DOING.test(x)&&!SAYS_WEARING.test(x)&&!ASKS_DOING.test(lastText('user')?.content||'')&&Date.now()-Math.max(doingAt(),S.lookedAt||0)<10*6e4)return;
   S.toldAt=Date.now();return herWords();
 }
 const herWords=lifeJob('her words','words',async()=>{
   const at=S.toldAt,a=scheduleAt(),epoch=lifeEpoch;if(!at)return;
   if(Date.now()-at>30*6e4||!EASY_MODES.includes(a.mode)){delete S.toldAt;return}
   const d=S.doing,was=herNow(),same=!!d&&(was===d.what||a.what===d.what),chat=chatLately(10,3);if(!chat){delete S.toldAt;return}
-  const o=await orChat([{role:'system',content:'You keep track of what '+S.charName+' is doing, going only by what she tells him in this chat. It is '+getTimeStr()+'.\nUp to now: '+was+', at '+(same&&d.place||a.place)+(same?' (since '+clockOf(d.at)+')':'')+'.\n\nWhat is she doing right now, going by her newest texts? "changed" is true when they show something else than that line: she is heading out, got somewhere, got back, is on the couch and not in bed, or she started, stopped or finished something. What she is "fixin to", "about to" or "gonna" do right away is what she is doing now. If that line has to be over by now, say what fits instead and keep her where she last said she was.\n"changed" is false when her texts say nothing about it, and for a joke, an exaggeration, a feeling or a reaction (dying, crying, blushing), something from earlier or something for later. Texting him is not an activity.\nReply with JSON only: {"changed":true or false,"what":"what she is doing now in a few words, starting with an -ing word, like laying on the couch or getting a taquito at Whataburger","short":"the same in 2 to 4 words, one thing only, like On the couch or Getting Whataburger","place":"exact place name, or home"}'},{role:'user',content:chat}],false,120,.2);
+  const o=await orChat([{role:'system',content:'You keep track of what '+S.charName+' is doing, going only by what she tells him in this chat. It is '+getTimeStr()+'.\nUp to now: '+was+', at '+(same&&d.place||a.place)+(same?' (since '+clockOf(d.at)+')':'')+'. She has on: '+(S.outfit?S.outfit.text:currentOutfit())+'.\n\nWhat is she doing right now, going by her newest texts? "changed" is true when they show something else than that line: she is heading out, got somewhere, got back, is on the couch and not in bed, or she started, stopped or finished something. What she is "fixin to", "about to" or "gonna" do right away is what she is doing now. If that line has to be over by now, say what fits instead and keep her where she last said she was.\n"changed" is false when her texts say nothing about it, and for a joke, an exaggeration, a feeling or a reaction (dying, crying, blushing), something from earlier or something for later. Texting him is not an activity.\nReply with JSON only: {"changed":true or false,"what":"what she is doing now in a few words, starting with an -ing word, like laying on the couch or getting a taquito at Whataburger","short":"the same in 2 to 4 words, one thing only, like On the couch or Getting Whataburger","place":"exact place name, or home","wearing":"empty, unless her newest texts plainly say that she herself now has on something else than the clothes above: then those clothes in a few words. A joke, a wish, the same clothes in other words, something from earlier or something for later stays empty"}'},{role:'user',content:chat}],false,150,.2);
   if(epoch!==lifeEpoch)return;
   const j=grabJSON(o.text);if(!j||typeof j.changed!=='boolean')throw Error('Invalid answer');
   S.lookedAt=Date.now();if(S.toldAt===at)delete S.toldAt;else setTimeout(herWords,400);// she said more in the meantime, so one more look
   if(!EASY_MODES.includes(scheduleAt().mode))return;
   const what=inWorld(j.what).replace(/[\[\]\n]+/g,' ').trim();
+  if(outfitHeard(inWorld(j.wearing)))lifeLog('outfit','she said so',S.outfit.text);
   if(j.changed&&what.length>3){startDoing({what,short:j.short,place:j.place},true);lifeLog('activity','she said so',S.doing.what)}
   else if(same&&S.doing===d&&d.at<=at)d.ok=Date.now();
   save();updStatus();return true;
@@ -6456,6 +6478,8 @@ function photoScene(desc,index,live){
     if(/^at home$/i.test(what))return;
     if(/\b(couch|sofa|recliner)\b/i.test(what)&&/^at home/.test(named||''))return 'at home on the couch, relaxed candid framing, ambient room light';
     if(named)return named;
+    // On a day with her family the picture is taken at her parents' house, also when what she is doing names no room.
+    if(/^family home in Ballinger$/i.test(where))return 'at her parents\' house, relaxed candid framing, ambient room light';
     if(where&&!/^(home|family home in Ballinger)$/i.test(where)){
       // Say what kind of place it is, from her city map. A bare business name can be drawn literally ("Stripes", "Subway").
       const low=where.toLowerCase(),list=S.cityMap?.list||[],name=p=>String(p?.name||'').toLowerCase();
@@ -6516,7 +6540,7 @@ function standardOptions(){
 var regular=standardOptions();
 
 function standardPrompt(desc,body,angle,scene,phone){
-  var outfit=scene?.outfit||currentOutfit();if(WARDROBE.lingerie.includes(outfit))outfit='casual shirt and jeans';
+  var outfit=scene?.outfit||currentOutfit();if((WARDROBE.lingerie.includes(outfit)||outfitBare(outfit)))outfit='casual shirt and jeans';
   // Chat selfies: the one fixed phone-camera wording (phoneSelfie) around what she said the photo shows. Her trained-model words, body line and clothes stay as they were.
   // Her Instagram photos and the test buttons ("Test selfie" in Settings) use it too, so a test shows what chat sends. Only the full-body check keeps the older wording below.
   if(phone)return [phoneSelfie(['ohwx woman','ohwx body proportions',BODY_SFW,S.charAppear].filter(Boolean).join(', '),(selfiePlace(scene?.angle)||angle||'')+plainLook(desc)+', wearing '+outfit,true),'face visible, realistic fabric weave, natural skin texture, true-to-life exposure, no beauty filter'].join(', ');
@@ -6697,7 +6721,7 @@ async function standardPhoto(desc,index,job,ui){
       if(model!==portraitModel())throw Error('Face model changed. Try again.');
       const outfit=scene?.outfit||currentOutfit();
       const clothes=ui?.plan?ui.plan.clothes:fullTest?'a fitted navy crew-neck T-shirt, straight-leg jeans and sneakers':
-        WARDROBE.lingerie.includes(outfit)?'casual shirt and jeans':outfit;
+        (WARDROBE.lingerie.includes(outfit)||outfitBare(outfit))?'casual shirt and jeans':outfit;
       phase='Generation';show('Generating via Replicate');
       const prompt=standardPrompt(fullDesc,false,angle,scene,!fullTest);
       job.sent=prompt;// shown under this photo in Photo activity
@@ -6797,7 +6821,7 @@ function comparisonInputs(){
   const scene=full?null:photoScene(desc),angle=full?'':everydayPose(desc);
   const outfit=scene?.outfit||currentOutfit();
   const clothes=full?'a fitted navy crew-neck T-shirt, straight-leg jeans and sneakers':
-    WARDROBE.lingerie.includes(outfit)?'casual shirt and jeans':outfit;
+    (WARDROBE.lingerie.includes(outfit)||outfitBare(outfit))?'casual shirt and jeans':outfit;
   return comparisonPlan={desc,model,angle,scene,clothes};
 }
 function runComparison(only){

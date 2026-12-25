@@ -396,6 +396,40 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
     ok('her world events know about the stay too, and the wording for an ordinary day is untouched',html.includes("living alone in San Angelo, TX.\\n\\n'+familyStay(keyDay(today))+'Her world right now:")&&html.includes("'+(calendarInfo().home?'She stays at her parents\\' house the whole time.':'Use real San Angelo places when she goes out.')+'")&&html.includes("was away. '+(familyStay()?'\\n'+familyStay():'')+'Her schedule during this time:"));
     run(`clockAt('2026-12-23T10:33');S.doing=null;S.lastSeenAt=0;S.caughtUntil=0;delete S.catchFrom;lifeLocks.clear();S.lifeHealth={};asked=[]`);
   }
+  // THE SYSTEM ALWAYS KNOWS WHAT SHE IS DOING, WEARING AND WHERE SHE IS (his wish, December 25)
+  {
+    // what she plainly says she has on becomes her outfit, the same way an outfit note does
+    const fitNow=()=>({text:run('S.outfit.text'),manual:run('!!S.outfit.manual'),notes:JSON.parse(run(`JSON.stringify(S.history.filter(m=>m.note).map(m=>m.content))`))});
+    const wore=async(text,answer,setup='')=>{run(`S.outfit={slot:'morning',text:'messy bun, oversized hoodie and leggings',at:1,manual:false};${setup}`);await says(text,answer);return fitNow()};
+    let w=await wore('ok i finally changed into my christmas pajamas','{"changed":false,"wearing":"red plaid christmas pajamas"}');
+    ok('she says what she changed into, with no outfit note: that is her outfit now, said once in the chat, and the look at her texts is told what she had on',
+      w.text==='red plaid christmas pajamas'&&w.manual&&w.notes.length===1&&w.notes[0]==='[changed into red plaid christmas pajamas]'&&run('currentOutfit()')==='red plaid christmas pajamas'&&
+      /\(since [^)]*\)\. She has on: messy bun, oversized hoodie and leggings\.\n\nWhat is she doing right now/.test(run('asked[0]'))&&/"wearing":"empty, unless her newest texts plainly say that she herself now has on something else/.test(run('asked[0]')),[w,run('asked[0]||""').slice(0,220)]);
+    const same=[];for(const ans of ['{"changed":false}','{"changed":false,"wearing":""}','{"changed":false,"wearing":"same"}','{"changed":false,"wearing":"Messy bun, oversized hoodie and leggings"}','{"changed":false,"wearing":"x"}']){w=await wore('christmas pajama-adjacent, not my finest',ans);same.push(w.text==='messy bun, oversized hoodie and leggings'&&!w.manual&&w.notes.length===0)}
+    ok('a joke, nothing said, or the same clothes again leaves her outfit alone',same.every(Boolean),same);
+    w=await wore('ok changed, one sec','{"changed":false,"wearing":"plaid christmas pjs"}',`S.outfit={slot:'morning',text:'red plaid christmas pajamas',at:+new RealDate('2026-12-23T10:41:30'),manual:true};`);
+    ok('when she changed with an outfit note a moment ago, the same change in other words is not counted twice',w.text==='red plaid christmas pajamas'&&w.notes.length===0,w);
+    run(`clockAt('2026-12-23T10:42');S.toldAt=0;S.lookedAt=NOW-6e4;S.doing={what:'laying on the couch',place:'home',at:NOW-3*6e4};asked=[];lifeLocks.clear();S.lifeHealth={};SAYS='{"changed":false}';S.history=[{role:'user',content:'lol nice',t:NOW-6e4},{role:'assistant',content:'im wearing the ugliest sweater known to man',t:NOW}]`);
+    await run(`heardHer('im wearing the ugliest sweater known to man')`);const lookedFit=run('asked.length');
+    run(`S.toldAt=0;S.lookedAt=NOW-6e4;asked=[];lifeLocks.clear();S.history=[{role:'user',content:'lol nice',t:NOW-6e4},{role:'assistant',content:'fr thank u',t:NOW}]`);await run(`heardHer('fr thank u')`);
+    ok('a text about what she has on gets a look even when it says nothing about what she is doing; small talk still does not',lookedFit===1&&run('asked.length')===0);
+    // an everyday photo never asks for a bare or underwear-only outfit, also when she put it in her own words
+    ok('an everyday photo swaps a bare or underwear-only outfit for plain clothes, however it was worded',run(`outfitBare('black lace lingerie set')&&outfitBare('just a towel')&&!outfitBare('messy bun, oversized hoodie and leggings')&&!outfitBare('sports bra under an open zip hoodie and joggers')`)&&(html.match(/\(WARDROBE\.lingerie\.includes\(outfit\)\|\|outfitBare\(outfit\)\)/g)||[]).length===4);
+    // her server, which writes her texts while the app is closed
+    run(`clockAt('2026-12-25T13:20');lifeLocks.clear();S.lifeHealth={};S.herActive=0;initNPCs();S.doing={what:'peeling potatoes with her mom',place:'home',at:NOW-5*6e4};setShort('');S.outfit={slot:outfitSlot(),text:'red plaid christmas pajamas',at:NOW,manual:true}`);
+    const srvNow=run('serverNow()'),sent=run('syncData().charPrompt');
+    ok('her server is told where she is, what she is doing and what she has on at that moment, the stay with her family, and her fixed schedule from there on',
+      /\n\nRIGHT NOW, as of Friday, December 25, 1:20 PM: you are at your family.s house in Ballinger\. What you are doing: peeling potatoes with your mom\. What you have on: red plaid christmas pajamas\. You are at your family's in Ballinger through tomorrow\.\nYOUR FIXED SCHEDULE FROM HERE:\nFriday, December 25: 2pm to 11pm: free time; [^\n]*Also true: Christmas Day\. with your family in Ballinger\nSaturday, December 26: /.test(srvNow)&&/Go by the clock\./.test(srvNow)&&
+      sent.includes(srvNow+'\nRespect silence. No nudges for a reply.')&&(run(`clockAt('2027-01-13T09:40');S.outfit=null`),/you are at H-E-B \(at work\)\. What you are doing: Working at H-E-B\.[^]*Wednesday, January 13: 10am to 2pm: Working at H-E-B/.test(run('serverNow()'))),srvNow.slice(0,300));
+    // a photo on a day with her family says where she is, also when what she is doing names no room
+    run(`clockAt('2026-12-25T13:20');S.doing={what:'peeling potatoes with her mom',place:'home',at:NOW-5*6e4};setShort('');S.outfit={slot:outfitSlot(),text:'red plaid christmas pajamas',at:NOW,manual:true}`);
+    const sceneFam=JSON.parse(run(`JSON.stringify(photoScene('','',true))`)),sceneIdle=JSON.parse(run(`S.doing=null;JSON.stringify(photoScene('','',true))`));
+    ok('a photo on a day with her family is taken at her parents\' house and shows what she has on; on an ordinary day at home nothing changes',
+      /^at her parents' house, /.test(sceneFam.angle)&&sceneFam.outfit==='red plaid christmas pajamas'&&/^at her parents' house, /.test(sceneIdle.angle)&&
+      (run(`clockAt('2026-12-22T20:10');S.doing=null;S.outfit={slot:outfitSlot(),text:'red plaid christmas pajamas',at:NOW,manual:true}`),run(`photoScene('','',true)`)===null)&&
+      JSON.parse(run(`S.doing={what:'playing Terraria on the couch',place:'home',at:NOW-5*6e4};JSON.stringify(photoScene('','',true))`)).angle.startsWith('at home on the couch'),[sceneFam,sceneIdle]);
+    run(`clockAt('2026-12-23T10:33');S.doing=null;S.outfit=null;S.toldAt=0;S.lookedAt=0;lifeLocks.clear();S.lifeHealth={};asked=[]`);
+  }
   // JOKES STAY IN THE CHAT THEY WERE MADE IN
   const ghoul=(gap,last='user')=>run(`clockAt('2026-12-23T10:33');S.history=[{role:'user',content:'maybe a ghoul',t:NOW-${gap}*6e4-6e4},{role:'assistant',content:'its GHOUL now',t:NOW-${gap}*6e4}];${last==='user'?`S.history.push({role:'user',content:'did you make it back',t:NOW})`:''};dialogueNote()`);
   ok('he comes back later: that joke is over',/This chat started at 10:33 AM\. What you two joked about before that is over/.test(ghoul(49)));
