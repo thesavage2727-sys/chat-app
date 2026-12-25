@@ -847,7 +847,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='211';
+const APP_VERSION='212';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -4420,7 +4420,7 @@ function igSpicyPhoto(){
     // No trained model and no face repair then. If Seedream cannot make it, nothing is posted.
     var dream=window.seedreamChatPhoto;
     if(dream&&dream.enabled()){
-      var made=await dream(nsfwTag+pose.p+', '+(ph.kind==='arm'?'':angle+', ')+mood,false,job,{kind:ph.kind==='photo'?'other':ph.kind});
+      var made=await dream(nsfwTag+pose.p+', '+(ph.kind==='arm'?'':angle+', ')+mood,false,job,{kind:ph.kind==='photo'?(phoneKind(pose.p)==='propped'?'propped':'other'):ph.kind});
       if(!made)return null;
       job.saving();if(!db)await openDB();await dbPut('images',key,made);job.done();return key;
     }
@@ -6197,7 +6197,33 @@ var POSES_SPICY=[
 {id:'bedpost',t:4,p:'gripping bedpost with one hand, body pressed against it, nude, one leg wrapped around post, riding it suggestively, hair wild'},
 {id:'floorhump',t:4,p:'lying face down on floor humping a pillow, ass clenching, looking sideways at camera, flushed face, desperate expression, nude'},
 {id:'laundry',t:4,p:'sitting on top of running washing machine, nude, legs dangling, biting lip from the vibrations, hands gripping edge, laundry room setting'},
-{id:'scissors',t:4,p:'lying on bed with legs in scissors position, one leg up high, nude, flexible pose showing everything, looking at camera playfully'}
+{id:'scissors',t:4,p:'lying on bed with legs in scissors position, one leg up high, nude, flexible pose showing everything, looking at camera playfully'},
+// His own poses (December 24), in his words, each with where the phone is so it reads as a photo she took herself.
+{id:'j_longstretch',t:3,p:'flat on her back, arms overhead, one knee bent, phone propped up beside the bed'},
+{id:'j_sidesweep',t:3,p:'lying on one side, hips rotated toward the camera, top leg forward, phone propped up at the level of the bed'},
+{id:'j_bellyarch',t:3,p:'face down, chest lifted on her forearms, back arched, feet crossed at the ankle, phone propped up in front of her'},
+{id:'j_sprawl',t:3,p:'sprawled on the bed, limbs flung wide, loose and unposed, phone propped up at the foot of the bed'},
+{id:'j_sheetdrape',t:2,p:'reclining with fabric pulled across her hips, one breast or thigh exposed, phone propped up beside the bed'},
+{id:'j_kneetuck',t:3,p:'on her side, knees drawn up toward her chest, one arm trailing behind, phone propped up at the level of the bed'},
+{id:'j_walllean',t:3,p:'back or shoulder against the wall, one foot flat, hips pushed out, phone propped up across the room'},
+{id:'j_handsoverhead',t:3,p:'arms up gripping the doorframe or wrists crossed above her head, full frontal, phone propped up across the room'},
+{id:'j_overshoulder',t:3,p:'turned mostly away, head swiveled back toward the camera, phone propped up behind her'},
+{id:'j_step',t:3,p:'caught mid-stride, one leg forward, weight on the back foot, phone propped up across the room'},
+{id:'j_undressing',t:2,p:'bra strap down one shoulder, waistband halfway, hands paused in the act, phone propped up on the dresser'},
+{id:'j_backbend',t:3,p:'hands behind her on a low surface, hips forward, chest open, phone propped up across the room'},
+{id:'j_chairstraddle',t:3,p:'seated backwards on a chair, chest to the backrest, knees apart, phone propped up in front of her'},
+{id:'j_bededge',t:3,p:'sitting on the edge of the bed, legs crossed, leaning back on both hands, phone propped up in front of her'},
+{id:'j_kneesapart',t:3,p:'upright on both knees, thighs open, hands on her thighs, phone propped up in front of her'},
+{id:'j_sitback',t:3,p:'kneeling, weight settled onto her heels, chest lifted, chin down, phone propped up in front of her'},
+{id:'j_stairsit',t:3,p:'sitting on the stairs, one step up, one down, elbows on the higher tread, phone propped up at the bottom of the stairs'},
+{id:'j_classicarch',t:4,p:'on hands and knees, back dipped, head up, phone propped up beside her'},
+{id:'j_hipshigh',t:4,p:'face down, chest low to the surface, hips raised, phone propped up beside her'},
+{id:'j_elbowsdown',t:4,p:'forearms flat, hips rocking back toward her heels, phone propped up beside her'},
+{id:'j_lookingback',t:4,p:'on hands and knees, head turned, looking back at the camera with a direct gaze, phone propped up behind her'},
+{id:'j_glancedown',t:3,p:'selfie, chin dropped, eyes up through her lashes'},
+{id:'j_fingertips',t:3,p:'selfie, fingers resting against or between her lips'},
+{id:'j_mirrorpose',t:3,p:'mirror selfie, posed to the mirror, shot over the shoulder so both her body and the reflection show'},
+{id:'j_halfhidden',t:3,p:'half hidden by a curtain, a sheet or the edge of a door blocking part of the frame, phone propped up across the room'}
 ];
 
 // POSES_SPICY is used by igSpicyPhoto and gpV for chat generation.
@@ -7063,9 +7089,9 @@ const ADULT_HOW={
   neckdown:'the phone held at arm\'s length in front of her and aimed below her face, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', the picture cropped at her chin so her face is out of the frame, her body from the neck down filling the picture',
   tub:'she is sitting back in the bathtub, the phone held up high at arm\'s length and pointed down at her, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', her face nearest the camera, wet skin and damp hair, the water, the edge of the tub and the bathroom tile around her',
   shower:'she is standing in the shower, the phone held up high at arm\'s length and pointed down at her, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', her face nearest the camera, wet skin and wet hair, water running, wet tile and fogged glass around her',
-  kneel:'she is kneeling upright, the phone held out in front of her at arm\'s length at chest height, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', her face and upper body nearest the camera with her thighs and knees lower in the picture, what she is kneeling on and the room behind her',
-  kneelprop:'taken on the front camera of her own phone, which leans against something a short distance in front of her at the level she is kneeling on, she is not holding the phone, the phone itself is not in the picture, she is kneeling upright facing it, most of her body in the picture with the room around her showing',
-  allfours:'taken on the front camera of her own phone, which is propped a short distance behind her and to one side, at the level she is on, she is not holding the phone, the phone itself is not in the picture, she is on her hands and knees and looks back over her shoulder at it, the back of her body nearest the camera',
+  kneel:'she is kneeling, the phone held out in front of her at arm\'s length at chest height, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', her face and upper body nearest the camera with her thighs and knees lower in the picture, what she is kneeling on and the room behind her',
+  kneelprop:'taken on the front camera of her own phone, which leans against something a short distance in front of her at the level she is kneeling on, she is not holding the phone, the phone itself is not in the picture, she is kneeling facing it, most of her body in the picture with the room around her showing',
+  allfours:'taken on the front camera of her own phone, which is propped a short distance away at the level she is on, she is not holding the phone, the phone itself is not in the picture, she is on her hands and knees, most of her body in the picture',
   legs:'taken on the front camera of her own phone, which is propped low a short distance in front of her, she is not holding the phone, the phone itself is not in the picture, she is sitting with her legs stretched out toward it, her feet and legs nearest the lens and larger in the frame, her upper body and face further back',
   fullbody:'taken on a timer on the front camera of her own phone, which is propped at about chest height across the room, she is not holding the phone, the phone itself is not in the picture, her whole body from head to feet in the picture, she looks smaller with the room around her showing',
   headboard:'she is sitting up in bed against the headboard, the phone held out in front of her at arm\'s length at chest height, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', her face and upper body nearest the camera, the pillows and headboard behind her',
@@ -7079,7 +7105,7 @@ const ADULT_HOW={
   bentback:'taken on the front camera of her own phone, which is propped behind her at about hip height, she is not holding the phone, the phone itself is not in the picture, she is bent forward away from it and looks back over her shoulder at it, the back of her body nearest the camera',
   doorway:'taken on a timer on the front camera of her own phone, which is propped at about chest height across the room, she is not holding the phone, the phone itself is not in the picture, she is standing leaning against the doorway or wall, her whole body in the picture, she looks smaller with the room around her showing',
   hiplow:'she is standing, the phone held low at her hip at arm\'s length and pointed up at her, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', seen from below, her body rising above the camera with her face at the top of the picture looking down at the phone, the ceiling behind her',
-  backcam:'taken on a timer on the front camera of her own phone, which is propped behind her at about chest height across the room, she is not holding the phone, the phone itself is not in the picture, she is standing with her back to it, her whole body seen from behind, her face turned to one side or not shown',
+  backcam:'taken on a timer on the front camera of her own phone, which is propped behind her at about chest height across the room, she is not holding the phone, the phone itself is not in the picture, she is standing with her back to it, her whole body seen from behind',
   towel:'she has just stepped out of the shower with a towel in her hand, the phone held at arm\'s length slightly above eye level, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', wet hair and damp skin, steam in the air and bathroom tile behind her',
   crosslegged:'taken on the front camera of her own phone, which is propped on the floor a short distance in front of her, she is not holding the phone, the phone itself is not in the picture, she is sitting cross-legged facing it, seen from floor level, her knees nearest the camera and her face above them',
   chair:'taken on the front camera of her own phone, which is propped in front of her at about chest height, she is not holding the phone, the phone itself is not in the picture, she is sitting astride a chair turned backwards with her arms resting on its back, facing the phone, most of her body in the picture',
@@ -7111,8 +7137,8 @@ function adultRead(kind,text){
     has(/\bwaist[- ]down\b|\bhips down\b|\bbelow the waist\b/i)?'waistdown':
     has(/\bneck down\b|\bno face\b|\bfaceless\b|\bface (?:is )?(?:not in|out of|cropped|cut off)\b|\bbelow (?:my|her) (?:face|chin)\b|\bcropped at (?:the|my|her) (?:chin|neck|lips|mouth)\b/i)?'neckdown':
     has(/\bchest[- ]up\b|\bshoulders up\b|\bbust shot\b/i)?'chestup':'';
-  const back=has(/\bfrom behind\b|\bback view\b|\bbehind (?:me|her)\b|\bback (?:is )?(?:to|toward|towards|facing) the (?:camera|phone|lens)\b|\bfacing away\b|\bturned away\b|\blooking back\b|\bover (?:my|her) shoulder\b/i);
-  const kneel=has(/\bkneeling\b|\bon (?:my|her) knees\b/i);
+  const back=has(/\bfrom behind\b|\bback view\b|\b(?:phone|camera|propped|shot|taken|seen|view)[^,.]{0,24}\bbehind (?:me|her)\b|\bback (?:is )?(?:to|toward|towards|facing) the (?:camera|phone|lens)\b|\bfacing away\b|\bturned away\b|\blooking back\b|\bover (?:my|her) shoulder\b/i);
+  const kneel=has(/\bkneeling\b|\bon (?:my|her|both) knees\b/i);
   if(kind==='mirror'){
     const pos=back||has(/\bback (?:is )?(?:to|toward|towards|facing) the mirror\b/i)?'mirrorback':
       has(/\b(?:leaning|bent|bending) (?:in|forward|over|toward|towards)\b|\bclose to the (?:mirror|glass)\b|\bup close\b/i)?'mirrorclose':has(/\bsquat(?:ting)?\b|\bcrouch(?:ed|ing)?\b/i)?'mirrorsquat':kneel?'mirrorkneel':
@@ -7121,7 +7147,7 @@ function adultRead(kind,text){
   }
   if(kind!=='arm'&&kind!=='propped')return {pos:'',behind:false,crop};
   const lowWords=has(/\blow[- ]angle\b|\bfrom below\b/i);
-  const stomach=has(/\bon (?:my|her) (?:stomach|belly|tummy|front)\b|\bface[- ]?down\b/i),
+  const stomach=has(/\bon (?:my|her) (?:stomach|belly|tummy|front)\b|\bface[- ]?down\b/i)&&!has(/\bhips (?:raised|high|up|in the air)\b/i),
     lying=has(/\bon (?:my|her) back\b|\b(?:lying|laying)\b(?! (?:my|her|the) (?:phone|camera))|\b(?:laid|lay) (?:back|down|out)\b|\b(?:sprawled|stretched out)\b/i),
     inBedroom=has(/\b(?:bed|bedroom|couch|sofa)\b/i)||lying,
     phoneLow=has(/\b(?:phone|camera)[^,.]{0,24}\b(?:low|in (?:my|her) lap|(?:lap|chest|waist|hip) height)\b|\bfrom (?:my|her) lap\b/i)||lowWords,phoneAtHips=has(/\b(?:phone|camera)[^,.]{0,24}\b(?:at|by|near|between|down by) (?:my|her) (?:hips?|waist|side|knees|thighs|legs|feet)\b/i);
@@ -7158,12 +7184,12 @@ function adultRead(kind,text){
   })();
   // The words say the phone is propped up, so only a position that has it propped is taken (or lying on her stomach, which allows either, or "propped up" on her elbow or the pillows, which is about her and not the phone);
   // kneeling and a low phone get their propped wording.
-  if(kind==='propped')pos=pos==='kneel'?'kneelprop':pos==='sitlow'||pos==='hiplow'?'low':ADULT_PROPPED.test(pos)||/^(?:stomach|elbow|headboard)$/.test(pos)?pos:has(/\bon the (?:floor|ground|carpet|rug)\b|\blooking up at (?:me|her)\b/i)||lowWords?'low':'';
+  if(kind==='propped')pos=pos==='kneel'?'kneelprop':pos==='sitlow'||pos==='hiplow'?'low':ADULT_PROPPED.test(pos)||pos==='stomach'||(/^(?:elbow|headboard)$/.test(pos)&&!has(/\b(?:phone|camera)\b[^,.]{0,24}\bpropped\b|\bpropped\b[^,.]{0,12}\b(?:phone|camera)\b|\btimer\b|\btripod\b/i))?pos:has(/\bon the (?:floor|ground|carpet|rug)\b|\blooking up at (?:me|her)\b/i)||lowWords?'low':'';
   // Seen from behind only where that can be: standing, kneeling, sitting, on her side or stomach, in the bath or shower. On her back, or in a position that already has its own view, the position stands.
   return {pos,behind:back&&pos in ADULT_BEHIND,crop};
 }
 // What she is doing when she is seen from behind, by position ('' is standing). Lying on her stomach keeps its own wording, with the phone held out behind her.
-const ADULT_BEHIND={'':'',fullbody:'',doorway:'',hiplow:'',freehand:'',kneel:'kneeling upright with her back to it',kneelprop:'kneeling upright with her back to it',side:'lying on her side with her back to it',
+const ADULT_BEHIND={'':'',fullbody:'',doorway:'',hiplow:'',freehand:'',kneel:'kneeling with her back to it',kneelprop:'kneeling with her back to it',allfours:'on her hands and knees, facing away from it',side:'lying on her side with her back to it',
   edge:'sitting with her back to it',crosslegged:'sitting with her back to it',counter:'sitting with her back to it',chair:'sitting with her back to it',headboard:'sitting with her back to it',sitlow:'sitting with her back to it',low:'standing with her back to it',
   tub:'sitting in the bathtub with her back to it, the water and bathroom tile around her',shower:'standing in the shower with her back to it, water running and wet tile around her',towel:'standing in the bathroom with her back to it, a towel in her hand, damp skin',stomach:'stomach'};
 const ADULT_CROP={neckdown:'the picture cropped at her chin so that it shows her from the neck down',waistdown:'the camera aimed lower so that the picture shows her from the waist down',chestup:'the picture showing her from the chest up',faceclose:'the phone brought in close so that her face fills the picture'};
