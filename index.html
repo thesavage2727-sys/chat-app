@@ -847,7 +847,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='207';
+const APP_VERSION='208';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -7047,13 +7047,38 @@ async function ask(job,prompt,images,shape){
 }
 // The adult side's own prompt, in the order he set: who she is (her age first, then the lock on her face and body by reference photo),
 // then how the photo is taken (by the kind of shot), then his or her own words (what she has on or not, what she is doing and where), then the fixed camera look.
+// Where the phone is for the positions the usual wording does not fit. Each is read from the words, within the kind of shot already known:
+// an arm's-length selfie can be lying on her back, on her side or on her stomach, held low and tilted up, or pointed down her own body;
+// a mirror selfie can be with her back to the mirror; a propped phone can be on the floor or a low surface, or in front of her while she lies on her stomach.
+const ADULT_HOW={
+  back:'she is lying on her back, the phone held above her face at arm\'s length and pointed straight down at her, ~24mm wide-angle selfie perspective, '+PHONE_VIEW.replace('reaching toward','reaching up toward')+', her face nearest the camera, her hair spread out under her head, what she is lying on filling the frame around her with no room behind her',
+  side:'she is lying on her side with her head resting on the pillow, the phone held out beside her at arm\'s length at the level of her face, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', her face close to the camera, what she is lying on filling much of the frame',
+  stomach:'she is lying on her stomach, up on her elbows, the phone just in front of her face, leaning against something on the bed or held low in one hand, taken on its front camera, the phone itself is not in the picture, her face nearest the camera with her shoulders, back and legs stretching away behind her',
+  sitlow:'the phone held low at arm\'s length, around lap or chest height, and tilted up at her, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', seen from slightly below, her face above the camera with the wall and ceiling behind her',
+  pov:'taken with the back camera of the phone in her own hand, pointed down her body from her eye level, her face is not in the picture, her body seen from her own point of view looking down, the parts of her nearest the phone largest in the frame',
+  mirrorback:'a photo of her reflection in a mirror, she stands with her back to the mirror and looks back over her shoulder at her phone, which she holds up beside her and points at the mirror, a normal full-size smartphone seen from the back in the reflection, her back toward the mirror, taken from a few steps back so most of her body is in the picture, the mirror off-center with its frame and the wall around it showing',
+  low:'taken on the front camera of her own phone, which is propped on the floor or a low surface a few steps away and tilted up at her, she is not holding the phone, the phone itself is not in the picture, seen from below so she looks taller, with the upper walls and ceiling showing behind her'
+};
+function adultShot(kind,text){
+  text=String(text||'');
+  const stomach=/\bon (?:my|her) (?:stomach|belly|tummy|front)\b|\bface[- ]?down\b/i.test(text);
+  if(kind==='mirror')return /\b(?:back (?:is )?(?:to|toward|towards|facing)|turned away from|facing away from) the mirror\b|\bover (?:my|her) shoulder\b|\bfrom behind\b|\bback view\b/i.test(text)?'mirrorback':'';
+  if(kind==='propped')return stomach?'stomach':/\bon the (?:floor|ground|carpet|rug)\b|\blow[- ]angle\b|\bfrom below\b|\blooking up at (?:me|her)\b/i.test(text)?'low':'';
+  if(kind!=='arm')return '';
+  if(/\bpov\b|\bpoint of view\b|\blooking down at (?:my|her)(?: own)? (?:body|chest|legs|thighs|stomach|lap|feet)\b|\bdown (?:my|her)(?: own)? body\b/i.test(text))return 'pov';
+  if(stomach)return 'stomach';
+  if(/\bon (?:my|her) side\b|\bcurled up\b/i.test(text))return 'side';
+  if(/\bon (?:my|her) back\b|\b(?:lying|laying|laid|lay|sprawled|stretched out)\b/i.test(text))return 'back';
+  if(/\b(?:phone|camera)[^,.]{0,24}\b(?:low|in (?:my|her) lap|(?:lap|chest|waist) height)\b|\bfrom (?:my|her) lap\b|\blow[- ]angle\b|\bfrom below\b/i.test(text))return 'sitlow';
+  return '';
+}
 function adultPrompt(n,shows,kind){
   shows=String(shows||'').replace(/\s+/g,' ').replace(/^[\s,.;]+|[\s,.;]+$/g,'');
   kind=kind||phoneKind(shows);
-  const two=n>1,how=kind==='arm'&&phoneHigh(shows)?'high':kind;
+  const two=n>1,pos=adultShot(kind,shows),how=pos||(kind==='arm'&&phoneHigh(shows)?'high':kind),geo=ADULT_HOW[how]||PHONE_HOW[how]||'';
   const who='A 26-year-old mature adult woman. '+(two?'Same woman as Image 2, the close-up of her face: copy her face and facial features exactly. Copy her hair colour and length, skin tone, body shape and proportions exactly from Image 1, the full-body photo.':'Same woman as Image 1: copy her face and facial features, hair colour and length, skin tone, body shape and proportions exactly.')+
     ' Do not beautify her or change the size or shape of any part of her face or body. Use the reference'+(two?'s':'')+' only for who she is: do not copy '+(two?'their':'its')+' pose, framing, camera distance, background, lighting or clothes. The new photo: ';
-  const shot=(kind==='mirror'?'casual iPhone mirror selfie of her':kind==='other'?'casual iPhone photo of her':kind==='propped'?'casual iPhone front-camera photo of her':'casual iPhone front-camera selfie of her')+(PHONE_HOW[how]?', '+PHONE_HOW[how]:'');
+  const shot=(how==='pov'?'casual iPhone photo she took of her own body':kind==='mirror'?'casual iPhone mirror selfie of her':kind==='other'?'casual iPhone photo of her':kind==='propped'?'casual iPhone front-camera photo of her':'casual iPhone front-camera selfie of her')+(geo?', '+geo:'');
   return who+shot+(shows?', '+shows:'')+', ordinary lived-in room with everyday things around her, '+(kind==='other'?'':'she took it herself, ')+'nothing staged, '+(namesLight(shows)?'':'natural ambient light, ')+
     'shot on iPhone, on-device HDR with slightly flat contrast, natural skin with no beauty filter or retouching, slightly off-level framing, no bokeh, looks like an unedited phone photo';
 }
@@ -7086,7 +7111,7 @@ async function chatPhoto(shows,clothed,job,opt){
   const out=await chatPhoto.grain(src,/\b(?:dim|dimly|dark|lamp|lamplight|candles?|candlelight|tv glow|nightlight|at night)\b/i.test(shows));job.check();
   return out||src;
 }
-chatPhoto.enabled=chatOn;chatPhoto.lock=lockLine;chatPhoto.adultPrompt=adultPrompt;chatPhoto.grain=grain;chatPhoto.again=()=>{plainAt=0};
+chatPhoto.enabled=chatOn;chatPhoto.lock=lockLine;chatPhoto.adultPrompt=adultPrompt;chatPhoto.adultShot=adultShot;chatPhoto.grain=grain;chatPhoto.again=()=>{plainAt=0};
 chatPhoto.adult=v=>{if(v!==undefined)adult=[].concat(v||[]).filter(Boolean).slice(0,ADULT_MAX);return adult.slice()};// read or set the adult reference photos (used by the checks)
 window.seedreamChatPhoto=chatPhoto;
 // The adult side's own prompt window, next to its reference photos, so he does not have to find the NSFW prompt box in another section.
