@@ -847,7 +847,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='223';
+const APP_VERSION='224';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -4296,11 +4296,18 @@ function igImage(scene,opts={}){
     let good;
     if(opts.subject==='surroundings'&&opts.selfie===false){
       if(!S.veniceKey)return null;
+      // With Seedream switched on for her photos, a post with nobody in it is made by Seedream too, worded like a snapshot in chat. If it cannot be made, nothing is posted.
+      const dreamS=window.seedreamChatPhoto;
+      if(dreamS&&dreamS.enabled()&&dreamS.scene){
+        good=await dreamS.scene(scene,job);job.check();
+        if(!good){traceEvent('Feed photo \u00b7 '+(dreamS.scene.why||'Seedream did not return a photo'));return null}
+      }else{
       const r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:'flux-2-max',prompt:'Candid rear camera phone photo, no people, no hands, no reflections of people, natural lighting. '+scene.slice(0,260)+', '+PHONE_POV+', '+PHONE_SCENE})});
       if(!r.ok)return null;
       const d=await r.json();
       if(!d.images?.[0])return null;
       good='data:image/jpeg;base64,'+d.images[0];
+      }
       await formImageIG(good);
       if(await igLooksReal(good)===false)return null;
     }else{
@@ -5635,7 +5642,19 @@ function photoFailed(job,err){var m=job.photo?.origin;if(m&&S.history.includes(m
 function gpSnap(desc,mi2,slot=0){
   return runPhoto(desc,mi2,slot,'Snapshot',generateSnap);
 }
-async function generateSnap(desc,mi2,job){try{typ(1);scr()}catch(e){}var w=S.weather?', '+S.weather.desc+' weather':'';var p='amateur iPhone photo, no people, '+desc.slice(0,300)+w+', casual snapshot, '+PHONE_POV+', '+PHONE_SCENE+', realistic';var du=null,err='';if(S.veniceKey){for(var mdl of ['flux-2-max','flux-dev','venice-sd35']){try{var r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:mdl,prompt:p})});var d=await r.json();if(d.images&&d.images[0]){du='data:image/jpeg;base64,'+d.images[0];break}err=(d.error&&(d.error.message||d.error))||d.message||('Venice '+r.status)}catch(e){err=e.message}}}if(!du&&S.falKey){try{var r2=await job.fetch('https://fal.run/fal-ai/flux/dev',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:p,image_size:'portrait_4_3',enable_safety_checker:true})});var d2=await r2.json();var u2=d2.images&&d2.images[0]&&d2.images[0].url;if(u2&&!(d2.has_nsfw_concepts&&d2.has_nsfw_concepts[0])){var bl=await (await job.fetch(u2)).blob();du=await new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.readAsDataURL(bl)})}else err=err||(d2.detail&&JSON.stringify(d2.detail).slice(0,120))||'fal error'}catch(e){err=err||e.message}}if(job.reason){typ(0);return}if(du){job.saving();try{typ(0)}catch(e){}await storeChatPhoto(job,du);job.done()}else{try{typ(0)}catch(e){}photoFailed(job,err)}}
+async function generateSnap(desc,mi2,job){try{typ(1);scr()}catch(e){}
+// With Seedream switched on for her photos, a photo with nobody in it is made by Seedream too, with its own wording for things (scenePrompt).
+// It makes the photo or the photo fails and Photo activity says why. No other model steps in.
+var dream=window.seedreamChatPhoto;
+if(dream&&dream.enabled()&&dream.scene){
+  var made=null;
+  try{made=await dream.scene(desc,job)}catch(e){job.check();if(!job.error)job.error='Seedream request failed'}
+  try{typ(0)}catch(e){}
+  if(job.reason)return;
+  if(made){job.saving();await storeChatPhoto(job,made);job.done()}else{if(!job.error)job.error=dream.scene.why||'Seedream did not return a photo';photoFailed(job,job.error)}
+  return;
+}
+var w=S.weather?', '+S.weather.desc+' weather':'';var p='amateur iPhone photo, no people, '+desc.slice(0,300)+w+', casual snapshot, '+PHONE_POV+', '+PHONE_SCENE+', realistic';var du=null,err='';if(S.veniceKey){for(var mdl of ['flux-2-max','flux-dev','venice-sd35']){try{var r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify({model:mdl,prompt:p})});var d=await r.json();if(d.images&&d.images[0]){du='data:image/jpeg;base64,'+d.images[0];break}err=(d.error&&(d.error.message||d.error))||d.message||('Venice '+r.status)}catch(e){err=e.message}}}if(!du&&S.falKey){try{var r2=await job.fetch('https://fal.run/fal-ai/flux/dev',{method:'POST',headers:{'Authorization':'Key '+S.falKey,'Content-Type':'application/json'},body:JSON.stringify({prompt:p,image_size:'portrait_4_3',enable_safety_checker:true})});var d2=await r2.json();var u2=d2.images&&d2.images[0]&&d2.images[0].url;if(u2&&!(d2.has_nsfw_concepts&&d2.has_nsfw_concepts[0])){var bl=await (await job.fetch(u2)).blob();du=await new Promise(function(res){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.readAsDataURL(bl)})}else err=err||(d2.detail&&JSON.stringify(d2.detail).slice(0,120))||'fal error'}catch(e){err=err||e.message}}if(job.reason){typ(0);return}if(du){job.saving();try{typ(0)}catch(e){}await storeChatPhoto(job,du);job.done()}else{try{typ(0)}catch(e){}photoFailed(job,err)}}
 async function gv(text,mi2){var txt=text.slice(0,220);if(!S.elKey||!S.elVoice)return;var vid='v-'+Date.now();var ex=document.getElementById('vn-'+hc(text+mi2));if(ex)vid=ex.id;var last=document.querySelectorAll('.msg.them');last=last[last.length-1];if(!ex&&last){var vn=document.createElement('div');vn.className='voice-note';vn.id=vid;vn.innerHTML='<button>&#9654;</button><div class="vn-bar"><div class="vn-fill"></div></div><div class="vn-time">...</div>';last.appendChild(vn);scr()}try{var r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+S.elVoice,{method:'POST',headers:{'xi-api-key':S.elKey,'Content-Type':'application/json'},body:JSON.stringify({text:txt,model_id:'eleven_v4',voice_settings:{stability:0.5,similarity_boost:0.75}})});if(!r.ok){r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+S.elVoice,{method:'POST',headers:{'xi-api-key':S.elKey,'Content-Type':'application/json'},body:JSON.stringify({text:txt,model_id:'eleven_v3',voice_settings:{stability:0.5,similarity_boost:0.75}})})}if(!r.ok){r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+S.elVoice,{method:'POST',headers:{'xi-api-key':S.elKey,'Content-Type':'application/json'},body:JSON.stringify({text:txt.replace(/\[(laughs|sighs|giggles|whispers|yawns)\]/gi,''),model_id:'eleven_multilingual_v2',voice_settings:{stability:0.4,similarity_boost:0.75}})})}if(!r.ok){var el=document.getElementById(vid);if(el)el.querySelector('.vn-time').textContent='err';var et='';try{et=await r.text()}catch(x){}var msg=et;try{var ej=JSON.parse(et);msg=(ej.detail&&(ej.detail.message||ej.detail.status))||ej.message||et}catch(x){}sm('Voice note failed ('+r.status+'): '+String(msg).slice(0,160));return}var blob=await r.blob();var url=URL.createObjectURL(blob);var ck=hc(text+mi2);if(db){try{var reader=new FileReader();reader.onload=function(){dbPut('audio',String(ck),reader.result).catch(function(){})};reader.readAsDataURL(blob)}catch(e){}}var el=document.getElementById(vid);if(el){var audio=new Audio(url);var btn=el.querySelector('button'),fill=el.querySelector('.vn-fill'),time=el.querySelector('.vn-time');wireWave(audio,fill);audio.onloadedmetadata=function(){time.textContent=Math.ceil(audio.duration)+'s'};btn.onclick=function(){if(audio.paused){audio.play();btn.innerHTML='&#9646;&#9646;'}else{audio.pause();btn.innerHTML='&#9654;'}};audio.ontimeupdate=function(){if(audio.duration)fill.style.width=(audio.currentTime/audio.duration*100)+'%'};audio.onended=function(){btn.innerHTML='&#9654;';fill.style.width='0'}}}catch(e){var el=document.getElementById(vid);if(el)el.querySelector('.vn-time').textContent='err'}}
 
 function sm(t){var d=document.createElement('div');d.style.cssText='text-align:center;padding:8px;color:#ff6b6b;font-size:12px';d.textContent=t;$('messages').insertBefore(d,$('typing'));scr()}
@@ -7068,6 +7087,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 // Seedream (Settings). The test only runs when its button is pressed. Her chat selfies use Seedream only when he switches that on (chatPhoto below). Her trained model and the face merge never call this.
 (function(){'use strict';
 const MODEL='seedream-v5-5-edit';// The exact Venice model. It is never swapped for another one: if Venice does not have it, nothing is sent.
+// Photos with nobody in them have no reference photo to work from, so they go to the same Seedream's text-to-image model (Venice: seedream-v5-5 on /image/generate).
+const SCENE_MODEL='seedream-v5-5';
 const API='https://api.venice.ai/api/v1',KEY='seedreamRefs',MAX=10,EDGE=2048,LIMIT=10000,REF_USD=0.012;
 // The picture sizes Venice lists for this model, each with its price for one picture (Dec 24, 2026), shown as "about". A bigger picture keeps her face sharp when she is further from the camera.
 const SIZES={'1K':0.03,'1.5K':0.04,'2K':0.06},SIZE='1.5K',SHAPE='3:4';// 3:4 is the shape of an iPhone photo
@@ -7210,7 +7231,7 @@ button.onclick=test;
 const chatBox=el('seedreamChat'),chatText=el('seedreamChatText'),sizeBox=el('seedreamSize');
 const chatOn=()=>{try{return localStorage.getItem('seedream_chat')==='on'}catch(e){return false}};
 const bare=()=>chatOn()&&!refs.length?'\nSeedream is switched on for her photos, so they will fail until you choose a reference photo or switch it off.':'';
-function showChat(){chatText.textContent=chatOn()?'On. Every photo with her in it is made by '+MODEL+': her chat photos, her Instagram posts and stories, her private highlight, "Test selfie" and "NSFW Test". They come from your first reference photo (her full body) and, when you have added one, your second (a close-up of her face). Only who she is comes from them: her face and body are locked, and the pose, room, light and clothes come from what the photo is said to show, with the same phone-camera wording around it. '+'Her private photos go with one full-body photo only'+(adult.length?', the first adult reference photo below':', the first photo above')+', and their own wording that describes her. '+'The app adds a light phone grain to the finished picture. '+cost(Math.min(refs.length||1,2)).replace(/^a/,'A')+' each at '+sizeNow()+'. If Seedream cannot make one, the photo fails and Photo activity says why. Her trained model never steps in, so you never get a different face. Photos with nobody in them (food, a view, her desk) are still made by Flux: this Seedream model only works from a reference photo.':'Off. Her trained model makes her photos, as before.'}
+function showChat(){chatText.textContent=chatOn()?'On. Every photo with her in it is made by '+MODEL+': her chat photos, her Instagram posts and stories, her private highlight, "Test selfie" and "NSFW Test". They come from your first reference photo (her full body) and, when you have added one, your second (a close-up of her face). Only who she is comes from them: her face and body are locked, and the pose, room, light and clothes come from what the photo is said to show, with the same phone-camera wording around it. '+'Her private photos go with one full-body photo only'+(adult.length?', the first adult reference photo below':', the first photo above')+', and their own wording that describes her. '+'The app adds a light phone grain to the finished picture. '+cost(Math.min(refs.length||1,2)).replace(/^a/,'A')+' each at '+sizeNow()+'. If Seedream cannot make one, the photo fails and Photo activity says why. Her trained model never steps in, so you never get a different face. Photos with nobody in them (her food, her desk, a view) are made by '+SCENE_MODEL+', the same Seedream with no reference photo, about $'+SIZES[sizeNow()].toFixed(2)+' each.':'Off. Her trained model makes her photos, as before.'}
 chatBox.checked=chatOn();
 chatBox.onchange=async()=>{
   // It can only be switched on with a Venice key and a reference photo in place: once it is on, nothing else makes her photos.
@@ -7481,6 +7502,56 @@ async function chatPhoto(shows,clothed,job,opt){
   return out||src;
 }
 chatPhoto.enabled=chatOn;chatPhoto.lock=lockLine;chatPhoto.adultPrompt=adultPrompt;chatPhoto.fluxPrompt=adultFlux;chatPhoto.adultShot=adultShot;chatPhoto.adultRead=adultRead;chatPhoto.grain=grain;chatPhoto.again=()=>{plainAt=0};
+// === PHOTOS WITH NOBODY IN THEM ===
+// Her food, her desk, a view, a pet, something in a store: what she sees, taken with the phone in her hand. He wants these through Seedream too.
+// The wording is laid out like his own prompt for her photos: what the photo is of, how it is taken, where, then the camera look.
+// Seedream follows a prompt closely, so no flaws are asked for here either: the app adds its light grain to the finished picture.
+const OTHERS=/\b(?:mom|dad|parents|brother|sister|friends?|coworkers?|customers?|people|crowd|guys?|girls?|kids?|baby|family|grandma|grandpa|someone|everyone|mari(?:ana)?|nicole|tyler)\b/i;
+const ELSEWHERE=/\b(?:car|truck|store|h-?e-?b|walmart|target|restaurant|cafe|coffee shop|whataburger|sonic|drive.?thru|class(?:room)?|library|campus|gym|work|register|break ?room|office|mall|theater|church|bar|salon|(?:friend|mari|mariana|nicole)'?s)\b/i;
+const OUTSIDE=/\b(?:outside|outdoors?|sky|sunset|sunrise|clouds?|street|road|highway|parking|yard|porch|patio|balcony|park|lake|river|field|campus|rain|snow|drive.?thru|windshield|dashboard)\b/i;
+function scenePrompt(shows){
+  shows=String(shows||'').replace(/\[[^\]]*\]/g,' ').replace(/\s+/g,' ').replace(/^[\s,.;]+|[\s,.;]+$/g,'').replace(/^(?:a |an |the )?(?:quick |random )?(?:photo|picture|pic|snap|snapshot|shot|image)s? of /i,'').replace(/\b(?:my|our)\b/gi,'her').replace(/\p{Extended_Pictographic}\uFE0F?/gu,'').replace(/\s*\b(?:rn|lol|lmao|tbh|fr|omg)\b/gi,'').replace(/\s+/g,' ').trim().slice(0,400);
+  const hour=new Date().getHours(),night=hour>=20||hour<6,out=OUTSIDE.test(shows),hand=/\b(?:hands?|holding|held|fingers?|nails?|thumb)\b/i.test(shows);
+  let sky='',where='';
+  try{sky=out&&!night&&S.weather&&S.weather.desc?String(S.weather.desc).replace(/^./,c=>c.toUpperCase())+', daylight, ':''}catch(e){}
+  // Her home is named as the setting only when the photo is taken there: not outdoors, and not when her words put it somewhere else.
+  try{if(!out&&!ELSEWHERE.test(shows))where=calendarInfo().home?'her parents\' house':/apartment/i.test(herPlace().n)?'her apartment':''}catch(e){}
+  // The light: hers when her words name one. Otherwise outdoors by the hour and the weather, indoors lamp light at night and plain daylight by day.
+  const light=namesLight(shows)||/\b(?:sunset|sunrise|dusk|dawn|twilight)\b/i.test(shows)?'':out?(night?'Night, lit only by the lights that are really there, ':sky||'Daylight, '):night?'Soft indoor lamp light, ':'Flat ambient daylight, ';
+  return 'Phone photo of '+shows+'. '+(OTHERS.test(shows)?'She is not in the picture herself: not her face, not her body, not her reflection.':'There are no people in it: no person, no face, no body, '+(hand?'':'no hands, ')+'no reflection of anyone.'+(hand?' Only her own hand is in the frame.':''))+'\n'+
+    'Taken handheld with the main rear camera of an iPhone at 1x, from her own point of view: what she sees from where she is, at the distance she really is from it. The phone itself is not in the picture.\n'+
+    'Setting: '+(where?where+', lived-in and unstyled':'a real, ordinary place, unstyled')+', with the everyday things that are really around it.\n'+
+    light+'iPhone HDR, true-to-life color and texture, no portrait mode, no bokeh, no studio lighting, nothing staged or styled, slightly off-level framing, looks like an unedited photo from a camera roll.';
+}
+// Seedream makes the photo, or it fails and Photo activity says why. No other model steps in.
+async function scenePhoto(shows,job){
+  scenePhoto.why='';
+  const fail=why=>{scenePhoto.why=why;if(!job.error)job.error=why;return null};
+  if(!S.veniceKey)return fail('No Venice key saved (Settings, API Keys)');
+  const prompt=scenePrompt(shows);
+  if(prompt.length>LIMIT)return fail('The photo description is too long for Seedream');
+  const send=sizing=>job.fetch(API+'/image/generate',{method:'POST',headers:{Authorization:'Bearer '+S.veniceKey,'Content-Type':'application/json'},
+    body:JSON.stringify({model:SCENE_MODEL,prompt,...sizing,format:'jpeg',safe_mode:false})});
+  const want={resolution:sizeNow(),aspect_ratio:SHAPE},basic={resolution:'1K',aspect_ratio:SHAPE};
+  job.sent=SCENE_MODEL+' \u00b7 no reference photo \u00b7 '+prompt;// shown in Photo activity
+  let sizing=want,r=await send(want);
+  // Only a turned-down size gets the second, plain try, as with her own photos.
+  if(!r.ok&&(r.status===400||r.status===422)&&want.resolution!=='1K'&&!/content policy/i.test(job.error||'')){
+    const why=job.error;job.error='';
+    const again=await send(basic);
+    if(again.ok){r=again;sizing=basic}else job.error=why||job.error;
+  }
+  job.sent=SCENE_MODEL+' \u00b7 no reference photo \u00b7 '+sizing.resolution+' at '+sizing.aspect_ratio+' \u00b7 '+prompt;
+  if(!r.ok)return fail(job.error||'HTTP '+r.status);
+  let d=null;try{d=await r.json()}catch(e){}
+  job.check();
+  const pic=d&&d.images&&d.images[0];
+  if(!pic||typeof pic!=='string')return fail(d&&d.error&&(d.error.message||d.error)||'No image returned by Seedream');
+  const src='data:image/jpeg;base64,'+pic;
+  const out=await chatPhoto.grain(src,/\b(?:dim|dimly|dark|lamp|lamplight|candles?|candlelight|tv glow|nightlight|at night)\b/i.test(shows));job.check();
+  return out||src;
+}
+chatPhoto.scene=scenePhoto;chatPhoto.scenePrompt=scenePrompt;
 chatPhoto.adult=v=>{if(v!==undefined)adult=[].concat(v||[]).filter(Boolean).slice(0,ADULT_MAX);return adult.slice()};// read or set the adult reference photos (used by the checks)
 window.seedreamChatPhoto=chatPhoto;
 // The adult side's own prompt window, next to its reference photos, so he does not have to find the NSFW prompt box in another section.
