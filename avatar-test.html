@@ -83,7 +83,7 @@ document.getElementById('mic').onclick=async function(){
 setInterval(()=>{const n=calls-lastCalls;lastCalls=calls;if(calls)say('Running: '+n+' pictures a second. Mood: '+mood+(voice.on?'. Mouth follows the microphone.':'.')+(window.headMoves===false?' Her head could not be moved on this phone.':''))},1000);
 try{
   const G=await import('./avatar/lam-renderer.js');
-  R=await G.GaussianSplatRenderer.getInstance(document.getElementById('r'),SAMPLE+'arkit/p2-1.zip',{getChatState:()=>state,getExpressionData:face,backgroundColor:'0x111111',alpha:1});window.R=R;window.headMoves=turnHead();
+  R=await G.GaussianSplatRenderer.getInstance(document.getElementById('r'),SAMPLE+'arkit/p2-1.zip',{getChatState:()=>state,getExpressionData:face,backgroundColor:'0x111111',alpha:1});window.R=R;window.headMoves=turnHead()||null;if(!window.headMoves){let n=0;const iv=setInterval(()=>{const ok=turnHead();if(ok||++n>40){clearInterval(iv);window.headMoves=ok}},500)}// on a slow connection her skeleton can arrive a moment later: keep trying for 20 seconds
 }catch(e){say('It did not start on this phone:\n'+String(e&&e.message||e))}
 </script>
 </body></html>
