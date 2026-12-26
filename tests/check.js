@@ -969,5 +969,50 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
     run(`[BIG.me.wait,BIG.me.healthy,BIG.me.mirrorAt,BIG.me.legacy,BIG.me.size,BIG.me.day,S.history,S.savedAt,toast,memOpen,memWrite,S.charName]=bigWas`);
     for(const [k,v] of [['chat_permanent_keys',keysKept],['chat_permanent_char',charKept]])if(v===undefined)delete store[k];else store[k]=v;
   }
+  { // 227: she finds old memories by what they mean. The stand-in model below knows that some words belong together, the way the real one does.
+    run(`var recWas=[MEM,new Set(memKeys),S.history,S.facts,S.highlights,S.recaps,S.apiKey,globalThis.fetch,REC.opening,S.lifeHealth],recSent=[],recFail=null;
+      var REC_CONCEPT={truck:0,peterbilt:0,rig:0,sleeper:0,cab:0,running:0,sister:1,sibling:1,kayla:1,denver:1,colorado:1,moving:1,heading:1,dog:2,puppy:2,vet:2,pizza:3,lunch:3,eating:3,movie:4,film:4,work:5,shift:5,boss:5,rain:6,weather:6,xbox:7,game:7};
+      function recFakeVec(text){const v=new Array(64).fill(0);for(const w of String(text).toLowerCase().match(/[a-z]+/g)||[]){if(w in REC_CONCEPT)v[REC_CONCEPT[w]]+=1;else{let h=0;for(const c of w)h=(h*31+c.charCodeAt(0))%977;v[8+h%56]+=.15}}return v}
+      globalThis.fetch=async(url,opt)=>{if(!String(url).includes('/embeddings'))throw new Error('offline');const b=JSON.parse(opt.body);recSent.push({url:String(url),body:b});if(recFail)return{ok:false,status:recFail.status,json:async()=>({error:{message:recFail.message}})};return{ok:true,status:200,json:async()=>({data:b.input.map((x,i)=>({index:i,embedding:recFakeVec(x)})).reverse()})}};
+      var recDay=864e5,recAt=Date.now(),recOld=(d,m,r,x)=>({t:recAt-d*recDay+m*6e4,r,x});
+      var recFill=['the rain will not stop today','this weather is so gross','that movie was way too long','i want to see that film again','my boss moved my shift again','work was dead all night','the xbox update took an hour','that game is impossible','we got pizza for lunch','i am eating way too much pizza','the puppy chewed my charger','took the dog to the vet','rain again this weekend i guess','the movie theater was packed'];
+      MEM=[recOld(20,0,'u','i finally bought the peterbilt, the 2019 with the sleeper cab'),recOld(20,1,'h','omg congrats!! you wanted that one forever'),recOld(20,2,'u','send nudes to celebrate lol'),
+        recOld(18,0,'u','my sister kayla is moving to denver in march'),recOld(18,1,'h','wait what, that is so far'),
+        ...recFill.flatMap((x,i)=>[recOld(16-i*.5,0,i%2?'h':'u',x),recOld(16-i*.5,1,i%2?'u':'h','haha yeah for real')])].sort((a,b)=>a.t-b.t);
+      memKeys=new Set(MEM.map(memKey));S.apiKey='x';S.recaps=[];S.highlights=[];S.lifeHealth={};lifeLocks.clear();lifeWaiting.clear();REC.opening=Promise.resolve(null);recErase();REC.err='';REC.errAt=0;
+      S.facts={him:[...Array(40)].map((_,i)=>i===10?'has a 2019 Peterbilt with a sleeper':'likes thing number '+i),her:['grew up in Ballinger'],dates:[]};
+      function recSays(x){S.history=[{role:'assistant',content:'hey you',t:recAt-5*6e4},{role:'user',content:x,t:recAt-6e4+S.history.length}]}recSays("how's the truck running these days, any trouble");`);
+    const before=run(`(()=>{const g=recall();return [g.hits.length,g.deep.length,pickFacts(S.facts.him).some(f=>/Peterbilt/.test(f))]})()`);
+    await run('recIndex()');
+    const sent=run(`recSent.map(r=>r.body)`),all=run(`recSent.flatMap(r=>r.body.input)`),kinds=run(`(()=>{const c={};for(const it of REC.items.values())c[it.k]=(c[it.k]||0)+1;return c})()`);
+    ok('her past is indexed once: stretches of old chat, the facts on both sides, and nothing the word search already leaves out',kinds.p===16&&kinds.fh===40&&kinds.fs===1&&run('recLeft()')===0&&sent.every(b=>b.model==='openai/text-embedding-3-small'&&b.dimensions===512&&b.encoding_format==='float'&&Array.isArray(b.input))&&run(`recSent.every(r=>r.url==='https://openrouter.ai/api/v1/embeddings')`)&&!all.some(x=>/nudes/.test(x))&&all.some(x=>x==='He: i finally bought the peterbilt, the 2019 with the sleeper cab\nShe: omg congrats!! you wanted that one forever'),[kinds,run('recLeft()'),sent.length]);
+    const n1=run('recSent.length');await run('recIndex()');
+    ok('what is indexed is not sent again',run('recSent.length')===n1);
+    await run('recallPrep()');
+    const found=run(`(()=>{const g=recall(),note=recallNote();return{words:g.hits.length,deep:g.deep.map(d=>d.it.x.slice(0,40)),note,shown:REC.shown.map(x=>x.by),fact:pickFacts(S.facts.him).some(f=>/Peterbilt/.test(f)),ask:recSent.at(-1).body.input}})()`);
+    ok('he says "truck", she is shown the chat about the Peterbilt: found by meaning, not by a shared word',before.join()==='0,0,false'&&found.words===0&&found.deep.length===1&&/peterbilt/.test(found.deep[0])&&/^THINGS YOU TWO REALLY SAID BEFORE that connect to his message/.test(found.note)&&/\(20 days ago\) him: i finally bought the peterbilt, the 2019 with the sleeper cab \/ you: omg congrats/.test(found.note)&&found.shown.join()==='by meaning'&&found.ask.length===1&&found.ask[0]==="He: how's the truck running these days, any trouble",[before,found.deep,found.shown,found.ask]);
+    ok('and the fact about it is among the ones she is shown, though it sits in the middle of forty',found.fact===true);
+    run(`recSays('lol ok whatever')`);await run('recallPrep()');
+    const idle=run(`(()=>{const g=recall();return [g.deep.length,recallNote(),recSent.at(-1).body.input[0]]})()`);
+    ok('an everyday text drags in nothing, and a short one is read together with the text before it',idle[0]===0&&idle[1]===''&&idle[2]==='She: hey you\nHe: lol ok whatever',idle);
+    run(`recSays('do you remember that thing about my sibling heading to colorado')`);await run('recallPrep()');
+    const asked=run(`(()=>{const g=recall();return{asked:g.asked,words:g.hits.length,deep:g.deep.map(d=>d.it.x.slice(0,30)),note:recallNote()}})()`);
+    ok('when he asks about the past outright the bar is lower, and she finds his sister moving to Denver',asked.asked===true&&asked.words===0&&asked.deep.length>=1&&/sister kayla/.test(asked.deep[0])&&/him: my sister kayla is moving to denver in march/.test(asked.note),[asked.deep]);
+    run(`recSays("how's the truck running these days, any trouble at all");S.history[0].t=recAt-30*recDay`);await run('recallPrep()');
+    const inView=run('recall().deep.length');run('S.history[0].t=recAt-5*6e4');
+    ok('a chat she can still see is not handed to her again as a memory',inView===0&&run('recall().deep.length')===1,[inView]);
+    const ids=run(`recPassages().map(p=>p.id).join()`);run(`MEM.push({t:recAt-2*6e4,r:'u',x:'new text one about the truck'},{t:recAt-6e4,r:'h',x:'new text two'})`);
+    ok('the stretch still going on waits until it has gone quiet, and the older ones keep their names',run(`recPassages().map(p=>p.id).join()`)===ids&&run('recPassages().length')===16);
+    run(`MEM.length-=2;recFail={status:402,message:'Insufficient credits'};recSays('what about the rig, is it still pulling fine out there')`);const n2=run('recSent.length');
+    const failed=await run('recallPrep()'),n3=run('recSent.length');run(`recSays('and the sleeper, still comfortable on long runs out there')`);await run('recallPrep()');
+    run(`S.facts.him.push('wants a new tarp for the flatbed')`);await run('recIndex()');
+    ok('when the model cannot be reached she looks by words again, the reason is kept where he can see it, and it is not hammered',failed===null&&n3===n2+1&&run('recSent.length')===n3+1&&run('REC.err')==='Insufficient credits'&&run('recall().deep.length')===0&&run('recStatus()').includes('could not be reached: Insufficient credits. Until it can, she looks by words.')&&run(`S.lifeHealth.recall.state`)==='retry',[failed,n2,n3,run('recSent.length'),run('REC.err'),run('S.lifeHealth.recall&&S.lifeHealth.recall.state')]);
+    run(`recFail=null;REC.err='';REC.errAt=0;S.lifeHealth={};lifeLocks.clear()`);await run('recIndex()');
+    const tried=await run(`recTry('is the truck doing ok')`),priv=await run(`recTry('send nudes')`),n4=run('recSent.length');
+    ok('"Try it" shows what she would remember and how close it is, and never sends what the word search leaves out',/^Usual closeness 0\.\d\d\. The closest old chats:\n\u2713 0\.\d\d  [A-Z][a-z]{2} \d+  He: i finally bought the peterbilt/.test(tried)&&/never sent/.test(priv)&&run('recSent.length')===n4&&run(`recSent.at(-1).body.input[0]`)==='He: is the truck doing ok',[tried.slice(0,160),priv]);
+    run('memErase()');
+    ok('erasing her memory on purpose empties the index too',run('REC.items.size')===0&&run('REC.now')===null&&html.includes("try{recErase()}catch{}")&&html.includes("const remembering=recallPrep().catch(()=>null);")&&html.includes("await Promise.race([remembering,new Promise(r=>setTimeout(r,1500))]);")&&html.includes("if(recLeft())recIndex();")&&html.includes("b+=lifeSec('How she finds old memories',recStatus());"));
+    run(`[MEM,memKeys,S.history,S.facts,S.highlights,S.recaps,S.apiKey,globalThis.fetch,REC.opening,S.lifeHealth]=recWas;REC.err='';REC.errAt=0;REC.shown=[];lifeLocks.clear();lifeWaiting.clear()`);
+  }
   console.log(bad?bad+' of '+n+' failed':'All '+n+' checks passed');process.exit(bad?1:0);
 })().catch(e=>{console.log('CRASH',e);process.exit(1)});

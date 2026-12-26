@@ -950,7 +950,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='226';
+const APP_VERSION='227';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -1185,6 +1185,7 @@ b+=lifeSec('Her goals <span style="font-weight:400;color:#888">(one per line)</s
 if(S.emoLog?.length)b+=lifeSec('Recent feelings',S.emoLog.slice(-5).reverse().map(e=>'<div style="margin-bottom:8px">'+esc(new Date(e.at).toLocaleDateString()+' · '+e.f+(e.why?' — '+e.why:''))+'</div>').join(''));
 if(S.highlights&&S.highlights.length)b+=lifeSec('Key moments','<div style="font-size:13px">'+S.highlights.map(function(h){return'\u2764\ufe0f '+esc(h)}).join('<br>')+'</div>');
 if(S.recaps&&S.recaps.length)b+=lifeSec('Her notes on your chats ('+S.recaps.length+')','<div style="font-size:13px">'+S.recaps.slice(-40).reverse().map(function(r){return'<div style="margin-bottom:8px"><span style="color:#888">'+esc(recapLabel(r.a))+' \u00b7 <a href="#" style="color:#0a84ff" onclick="recapDrop('+r.a+');return false">remove</a></span><br>'+esc(r.x)+'</div>'}).join('')+(S.recaps.length>40?'<div style="color:#888">and '+(S.recaps.length-40)+' older ones</div>':'')+'</div>');
+b+=lifeSec('How she finds old memories',recStatus());
 if(steps().length)b+=lifeSec('Recent progress','<div style="white-space:pre-line">'+esc(progressNote())+'</div>');
 b+=lifeSec('Things she has said about herself <span style="font-weight:400;color:#888">(one per line)</span>','<textarea id="lfHer" rows="4" style="width:100%;background:#111;color:#eee;border:1px solid #333;border-radius:10px;padding:8px">'+esc(((S.facts&&S.facts.her)||[]).join('\n'))+'</textarea>');
 b+=lifeSec('What she knows about you <span style="font-weight:400;color:#888">(one per line)</span>','<textarea id="lfHim" rows="4" style="width:100%;background:#111;color:#eee;border:1px solid #333;border-radius:10px;padding:8px">'+esc(((S.facts&&S.facts.him)||[]).join('\n'))+'</textarea>');
@@ -1242,6 +1243,7 @@ dbg+='<br><button class="ref-btn" id="sysReset" type="button" style="margin-top:
 dbg+='</div>';
 b+=lifeSec('🔧 Debug panel',dbg);
 $('lifeBody').innerHTML=b;
+if($('recTryBtn'))$('recTryBtn').onclick=async function(){this.disabled=true;$('recTryOut').textContent='Looking...';try{$('recTryOut').textContent=await recTry($('recTryIn').value)}finally{this.disabled=false}};
 $('roomTest').onclick=async function(){this.disabled=true;try{await testRooms($('roomTestOut'))}finally{this.disabled=false}};
 if($('fixClear'))$('fixClear').onclick=function(){if(confirm('Forget how you meant those texts?')){S.readFix=[];save();lifeRender()}};$('trClear').onclick=function(){if(confirm('Clear all of her training (likes, fixes and dislikes)?')){S.train={good:[],bad:[],fix:[]};save();lifeRender()}};
 $('sysReset').onclick=function(){if(confirm('Reset all systems? This keeps your chat history and her memory, but resets:\n• Activity/doing state\n• Preferences & interests\n• Inner life (will re-seed)\n• Follow-ups\n• Day timeline\n• Money state\n• Reality check log\n\nAre you sure?')){lifeEpoch++;lifeWaiting.clear();_lastMonologue={};for(const key of ['lifeHealth','heartbeat','lifeLog','decisionLog','emotionalTrace','caughtUntil','evidence','catchFrom','intentions','factSources','lastIssues','reflectDay','locOverride'])delete S[key];delete S.rhythm;delete S.quirk;delete S.doing;delete S.preferences;delete S.inner;delete S.followups;delete S.dayTimeline;delete S.dayHighlight;delete S.dayHighlightAt;delete S.dayHighlightOf;delete S.todo;delete S.nightNotes;delete S.money;delete S.budget;delete S.worldEvents;delete S.worldDay;delete S.npcs;delete S.peopleVersion;delete S.outings;delete S.rcLog;delete S.reflectDay;delete S.possessions;delete S.habits;delete S.npcText;save();this.textContent='Reset done!';var t=this;setTimeout(function(){t.textContent='Reset systems (keeps chat & memory)';lifeRender()},1500)}};$('lfCap').onchange=function(){S.ig=S.ig||{posts:[],stories:[]};S.ig.cap=Number(this.value);save();toast('Saved')};
@@ -2228,6 +2230,7 @@ function lifeResume(){
   if(needWays())findWays();
   leavingCheck();
   if(recapSegments().length)recapChats();
+  if(recLeft())recIndex();
   if(storageUse()>=.7&&S.storeWarn!==new Date().toDateString()){S.storeWarn=new Date().toDateString();try{toast('Her saved chat fills '+Math.round(storageUse()*100)+'% of the room this phone gives it. Back it up in Settings before it is full.')}catch(e){}}
   if(S.roomWarn!==new Date().toDateString())storageRoom().then(function(r){if(r&&r.used/r.room>=.9){S.roomWarn=new Date().toDateString();try{toast('This phone is almost out of room for the app. Free some space so her chat keeps saving.')}catch(e){}}});
   if(lifeMode()==='free'&&(Date.now()-doingAt()>=40*6e4||S.lifeHealth?.activity?.failures&&!lifeLocks.has('doing')))decideNextActivity();// waits its turn when something else is busy
@@ -2862,7 +2865,7 @@ function memSync(all){
   if(fresh.length)MEM.sort((a,b)=>a.t-b.t);
   return memWrite(fresh);
 }
-function memErase(){MEM=[];memKeys.clear();if(memDB)try{memDB.transaction('msgs','readwrite').objectStore('msgs').clear()}catch{}}
+function memErase(){MEM=[];memKeys.clear();if(memDB)try{memDB.transaction('msgs','readwrite').objectStore('msgs').clear()}catch{}try{recErase()}catch{}}
 // "yesterday", "last week", "on friday" and so on
 function memWhen(t){
   const d=new Date();d.setHours(0,0,0,0);const day=864e5,z=+d;let m;
@@ -2875,7 +2878,7 @@ function memWhen(t){
   return null;
 }
 const memPrivate=/\b(naked|nudes?|sexy?|horny|pussy|dick|cock|boobs?|tits|lingerie|orgasm|cum|fuck(ing)? me)\b/i;
-function recall(){
+function recallWords(){
   const asks=S.history.filter(m=>m.role==='user'&&!m.note).slice(-2),last=String(asks.at(-1)?.content||'');
   if(!last||!MEM.length)return {hits:[],asked:false};
   const asked=/\b(remember|remind|last time|you (said|told|mentioned)|i (said|told|mentioned)|what did (i|you)|did i (ever )?tell|forgot)\b/i.test(last);
@@ -2898,14 +2901,161 @@ function recall(){
   if(!hits.length&&span)hits.push(...pool.filter(m=>m.r==='u').sort((a,b)=>b.x.length-a.x.length).slice(0,3));
   return {hits:hits.sort((a,b)=>a.t-b.t),asked};
 }
+// === SHE FINDS OLD MEMORIES BY WHAT THEY MEAN ===
+// Looking up old texts by his words finds "truck" when he says "truck", but not "the Peterbilt". So her past is also indexed by
+// meaning: each stretch of old chat, each note on a chat, each fact and each key moment is turned once into a list of numbers by a
+// small model at OpenRouter (an embedding), and those numbers stay on this phone. Before she answers, his message is turned into
+// numbers the same way and the memories closest to it are put in front of her.
+// Lines the word search already leaves out (memPrivate) are never sent. If the model cannot be reached she looks by words, as before,
+// and the Life screen says so.
+const REC_MODEL='openai/text-embedding-3-small',REC_DIM=512,REC_GAP=20*6e4,REC_ROWS=8,REC_CHARS=900;
+// How far a stretch of old chat must stand out from the rest before she is shown it. Closeness runs from 0 to 1. "usual" is the middle
+// closeness of all her old chat to his message; z = how many usual spreads above that a stretch is, gap = how far above it outright.
+// With a hundred stretches, one is 2.5 spreads above the middle by chance alone, so the bar sits above that. It is lower when he asks
+// about the past in so many words. These four numbers are the ones to tune if she recalls too much or too little.
+const REC_BAR={z:3,gap:.13,zAsk:1.8,gapAsk:.07};
+var REC={items:new Map(),db:null,opening:null,now:null,shown:[],err:'',errAt:0,okAt:0};
+function recHash(t){let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
+// Her old chat cut into stretches: a new one starts after 20 quiet minutes, or once it holds 8 texts or 900 letters.
+// The stretch still going on waits until it has gone quiet. A stretch is named by when it starts and by what it says, so it is only redone if its texts change.
+function recPassages(){
+  const out=[];let cur=null;
+  const close=()=>{if(cur){const x=cur.rows.map(m=>(m.r==='u'?'He: ':'She: ')+m.x.slice(0,300)).join('\n');if(x.length>=40)out.push({id:'p'+cur.rows[0].t+'.'+recHash(x),k:'p',t:cur.rows[0].t,e:cur.rows.at(-1).t,x})}cur=null};
+  for(const m of MEM){
+    if(memPrivate.test(m.x))continue;
+    if(cur&&(m.t-cur.rows.at(-1).t>REC_GAP||cur.rows.length>=REC_ROWS||cur.n>=REC_CHARS))close();
+    cur||={rows:[],n:0};cur.rows.push(m);cur.n+=Math.min(300,m.x.length);
+  }
+  if(cur&&Date.now()-cur.rows.at(-1).t>REC_GAP)close();
+  return out;
+}
+const recIds={fh:f=>'fh.'+recHash(f),fs:f=>'fs.'+recHash(f),m:f=>'m.'+recHash(f),n:r=>'n'+r.a+'.'+recHash(r.x)};
+// Everything that should be findable by meaning: the stretches of old chat, her notes on past chats, the facts on both sides and the key moments.
+function recWanted(){
+  const list=recPassages();
+  for(const r of S.recaps||[])if(r&&r.x&&!memPrivate.test(r.x))list.push({id:recIds.n(r),k:'n',t:r.a,e:r.b,x:r.x});
+  const add=(k,arr)=>{for(const f of arr||[])if(typeof f==='string'&&f.length>3&&!memPrivate.test(f))list.push({id:recIds[k](f),k,t:0,e:0,x:f})};
+  add('fh',S.facts&&S.facts.him);add('fs',S.facts&&S.facts.her);add('m',S.highlights);
+  return list;
+}
+function recUnit(a){if(!Array.isArray(a)||a.length<8)throw new Error('unexpected answer');const n=Math.min(a.length,REC_DIM),v=new Float32Array(n);let q=0;for(let i=0;i<n;i++){v[i]=a[i];q+=a[i]*a[i]}q=Math.sqrt(q)||1;for(let i=0;i<n;i++)v[i]/=q;return v}
+// Turns texts into numbers. It throws with the reason when the model cannot be reached or refuses, so a failure is never taken for "nothing found".
+async function recEmbed(texts,ms){
+  const ac=new AbortController(),tmo=setTimeout(()=>ac.abort(),ms||30000);
+  try{
+    const r=await fetch('https://openrouter.ai/api/v1/embeddings',{signal:ac.signal,method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify({model:REC_MODEL,input:texts,dimensions:REC_DIM,encoding_format:'float'})});
+    let d=null;try{d=await r.json()}catch(e){}
+    if(!r.ok||!d||d.error)throw new Error(String(d&&d.error&&d.error.message||'HTTP '+r.status));
+    if(!Array.isArray(d.data)||d.data.length!==texts.length)throw new Error('unexpected answer');
+    return d.data.slice().sort((x,y)=>(x.index||0)-(y.index||0)).map(x=>recUnit(x.embedding));
+  }catch(e){throw e&&e.name==='AbortError'?new Error('no answer in time'):e}
+  finally{clearTimeout(tmo)}
+}
+// The numbers are kept on the phone (their own storage, beside her texts), so nothing is paid for twice.
+function recOpen(){return REC.opening||(REC.opening=new Promise(res=>{
+  try{const q=indexedDB.open('herRecall',1);
+    q.onupgradeneeded=()=>q.result.createObjectStore('v');
+    q.onerror=()=>res(null);
+    q.onsuccess=()=>{REC.db=q.result;const g=REC.db.transaction('v').objectStore('v').getAll();
+      g.onsuccess=()=>{for(const it of g.result)if(it&&it.id&&it.m===REC_MODEL&&it.v&&it.v.length&&!REC.items.has(it.id))REC.items.set(it.id,it);res(REC.db)};g.onerror=()=>res(REC.db)};
+  }catch(e){res(null)}
+}))}
+function recStore(put,del){if(!REC.db)return;try{const st=REC.db.transaction('v','readwrite').objectStore('v');for(const it of put||[])st.put(it,it.id);for(const id of del||[])st.delete(id)}catch(e){}}
+function recErase(){REC.items.clear();REC.now=null;REC.shown=[];if(REC.db)try{REC.db.transaction('v','readwrite').objectStore('v').clear()}catch(e){}}
+const recLeft=()=>{try{return recWanted().filter(w=>!REC.items.has(w.id)).length}catch(e){return 0}};
+// Indexes what is not indexed yet, a batch at a time, and forgets what no longer exists. A failure is kept with its reason and tried again later.
+const recIndex=lifeJob('recall','recall',async function(){
+  try{
+    await Promise.race([recOpen(),new Promise(r=>setTimeout(r,3000))]);
+    if(!MEM.length)await Promise.race([memOpen(),new Promise(r=>setTimeout(r,3000))]);
+    const want=recWanted(),ids=new Set(want.map(w=>w.id));
+    const gone=[...REC.items.keys()].filter(id=>!ids.has(id)&&(MEM.length||id[0]!=='p'));// her texts not loaded yet: the stretches are left alone
+    for(const id of gone)REC.items.delete(id);if(gone.length)recStore(null,gone);
+    const todo=want.filter(w=>!REC.items.has(w.id));let made=0,calls=0;
+    while(made<todo.length&&calls<6){
+      const batch=[];let n=0;while(made+batch.length<todo.length&&batch.length<64&&n<24000){const w=todo[made+batch.length];batch.push(w);n+=w.x.length}
+      const vecs=await recEmbed(batch.map(w=>w.x)),put=batch.map((w,i)=>({...w,m:REC_MODEL,v:vecs[i]}));
+      for(const it of put)REC.items.set(it.id,it);recStore(put);made+=batch.length;calls++;
+    }
+    if(made){REC.err='';REC.okAt=Date.now();traceEvent('Recall · indexed '+made+(made<todo.length?' · '+(todo.length-made)+' to go':''))}
+    if(made<todo.length)setTimeout(recIndex,4000);
+    return made>0||gone.length>0;
+  }catch(e){REC.err=String(e&&e.message||e).slice(0,160);REC.errAt=Date.now();traceEvent('Recall · '+REC.err);throw e}
+});
+// What his message is about, written the way the stretches of old chat are written, so like is compared with like.
+// A message of six words or more stands by itself; a shorter one ("what about that?") is read together with the two texts before it.
+function recAsk(){
+  const turns=S.history.filter(m=>!m.note&&typeof m.content==='string').slice(-3);let i=turns.length-1;while(i>=0&&turns[i].role!=='user')i--;
+  if(i<0)return null;const last=turns[i],mine=(memRow(last)||{}).x||'';if(mine.length<2||memPrivate.test(mine))return null;
+  const before=mine.split(/\s+/).length>=6?[]:turns.slice(0,i).map(m=>(m.role==='user'?'He: ':'She: ')+((memRow(m)||{}).x||'').slice(0,160)).filter(l=>l.length>8&&!memPrivate.test(l));
+  return{key:last.t+':'+recHash(mine),text:before.concat('He: '+mine.slice(0,300)).join('\n')};
+}
+// Before she answers: his message becomes numbers, and every indexed memory gets a closeness to it. Asked once per message.
+async function recallPrep(){
+  const ask=recAsk();if(!ask||!S.apiKey||!REC.items.size)return null;
+  if(REC.now&&REC.now.key===ask.key)return REC.now;
+  if(REC.err&&Date.now()-REC.errAt<10*6e4)return null;// it just failed: she looks by words for ten minutes before it is tried again
+  try{
+    const [q]=await recEmbed([ask.text],6000),sim=new Map();
+    for(const [id,it] of REC.items){const v=it.v;if(v.length!==q.length)continue;let d=0;for(let k=0;k<q.length;k++)d+=q[k]*v[k];sim.set(id,d)}
+    REC.err='';REC.okAt=Date.now();
+    return REC.now={key:ask.key,q:ask.text,at:Date.now(),sim};
+  }catch(e){REC.err=String(e&&e.message||e).slice(0,160);REC.errAt=Date.now();traceEvent('Recall · '+REC.err);return null}
+}
+const recFresh=()=>{const a=recAsk();return a&&REC.now&&REC.now.key===a.key?REC.now:null};
+// The stretches of old chat closest in meaning to his message. Only ones that clearly stand out from the rest are used, so an everyday
+// text does not drag in something unrelated. Texts she can still see in the chat are left out: she does not need reminding of those.
+function recRank(sim,easy,keep){
+  const pool=[];for(const [id,it] of REC.items)if(it.k==='p'&&sim.has(id)&&(!keep||keep(it)))pool.push([it,sim.get(id)]);
+  if(!pool.length)return{all:[],usual:0};
+  // The middle and the usual spread are taken from the middle of the pack, so one very close memory does not hide itself by widening the spread.
+  const sorted=pool.map(x=>x[1]).sort((a,b)=>a-b),mid=a=>a.length%2?a[(a.length-1)/2]:(a[a.length/2-1]+a[a.length/2])/2,usual=mid(sorted),spread=1.4826*mid(sorted.map(x=>Math.abs(x-usual)).sort((a,b)=>a-b))||1e-6;
+  const all=pool.map(([it,s])=>{const z=(s-usual)/spread;return{it,s,z,ok:pool.length<12?s>=(easy?.3:.42):z>=(easy?REC_BAR.zAsk:REC_BAR.z)&&s-usual>=(easy?REC_BAR.gapAsk:REC_BAR.gap)}}).sort((a,b)=>b.s-a.s);
+  return{all,usual};
+}
+function recClosest(asked,span,inPrompt){
+  const now=recFresh();if(!now)return [];
+  const easy=asked||!!span,got=recRank(now.sim,easy,it=>it.e<inPrompt&&(!span||it.e>=span[0]&&it.t<span[1])),best=got.all[0];
+  if(best&&now.said!==now.key){now.said=now.key;traceEvent('Recall · closest '+best.s.toFixed(2)+' · usual '+got.usual.toFixed(2)+' · '+got.all.filter(x=>x.ok).length+' stand out')}
+  return got.all.filter(x=>x.ok).slice(0,easy?3:2);
+}
+// "Try it" on the Life screen: what she would remember if he said this now, with how close each memory is and whether it clears the bar.
+async function recTry(text){
+  const mine=String(text||'').trim();if(mine.length<2)return 'Type something first.';
+  if(memPrivate.test(mine))return 'That kind of text is never sent to the model that indexes her memories.';
+  if(!REC.items.size)return 'Nothing is indexed yet.';
+  try{
+    const [q]=await recEmbed(['He: '+mine.slice(0,300)],8000),sim=new Map();
+    for(const [id,it] of REC.items){const v=it.v;if(v.length!==q.length)continue;let d=0;for(let k=0;k<q.length;k++)d+=q[k]*v[k];sim.set(id,d)}
+    const easy=/\b(remember|remind|last time|you (said|told|mentioned)|i (said|told|mentioned)|what did (i|you)|did i (ever )?tell|forgot)\b/i.test(mine),got=recRank(sim,easy);
+    if(!got.all.length)return 'No stretches of old chat are indexed yet.';
+    return 'Usual closeness '+got.usual.toFixed(2)+'. The closest old chats:\n'+got.all.slice(0,5).map(x=>(x.ok?'\u2713 ':'\u2717 ')+x.s.toFixed(2)+'  '+new Date(x.it.t).toLocaleDateString('en-US',{month:'short',day:'numeric'})+'  '+x.it.x.replace(/\n/g,' / ').slice(0,150)).join('\n')+'\n\u2713 = she would be shown it. Stretches still in the chat are left out when she really answers.';
+  }catch(e){return 'The model could not be reached: '+String(e&&e.message||e)}
+}
+function recall(){
+  const got=recallWords(),last=String(S.history.filter(m=>m.role==='user'&&!m.note).at(-1)?.content||'');let deep=[];
+  try{deep=recClosest(got.asked,memWhen(last),S.history.slice(-CHAT_SEEN)[0]?.t||Date.now())}catch(e){console.warn('recall',e)}
+  return{hits:got.hits,asked:got.asked,deep};
+}
 function recallNote(){
   let got;try{got=recall()}catch(e){console.warn('recall',e);return ''}
-  if(!got.hits.length)return got.asked?'HE IS ASKING ABOUT SOMETHING FROM BEFORE and nothing in your memory clearly matches. Unless it is in this chat, do not make it up. Say you do not remember exactly and ask him.\n\n':'';
-  const lines=got.hits.map(m=>{
+  const deep=got.deep||[],words=got.hits.filter(m=>!deep.some(d=>m.t>=d.it.t&&m.t<=d.it.e)).slice(0,Math.max(0,3-deep.length));// a text already inside a stretch she is shown is not listed twice
+  if(!deep.length&&!words.length){REC.shown=[];return got.asked?'HE IS ASKING ABOUT SOMETHING FROM BEFORE and nothing in your memory clearly matches. Unless it is in this chat, do not make it up. Say you do not remember exactly and ask him.\n\n':''}
+  const day=t=>new Date(t).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+' ('+ago(Date.now()-t)+' ago) ';
+  const rows=deep.map(d=>({t:d.it.t,by:'by meaning',line:day(d.it.t)+d.it.x.split('\n').map(l=>l.replace(/^He: /,'him: ').replace(/^She: /,'you: ')).join(' / ').slice(0,420)})).concat(words.map(m=>{
     const i=MEM.indexOf(m),next=MEM[i+1],pair=next&&next.t-m.t<10*60000&&!memPrivate.test(next.x)?' / '+(next.r==='u'?'him':'you')+': '+next.x.slice(0,110):'';
-    return new Date(m.t).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+' ('+ago(Date.now()-m.t)+' ago) '+(m.r==='u'?'him':'you')+': '+m.x.slice(0,200)+pair;
-  });
-  return 'THINGS YOU TWO REALLY SAID BEFORE that connect to his message (real memories; use one only if it fits, in your own words, never recite dates or quote them like a record):\n- '+lines.join('\n- ')+'\n\n';
+    return{t:m.t,by:'by his words',line:day(m.t)+(m.r==='u'?'him':'you')+': '+m.x.slice(0,200)+pair};
+  })).sort((a,b)=>a.t-b.t);
+  REC.shown=rows.map(r=>({by:r.by,text:r.line}));
+  return 'THINGS YOU TWO REALLY SAID BEFORE that connect to his message (real memories; use one only if it fits, in your own words, never recite dates or quote them like a record):\n- '+rows.map(r=>r.line).join('\n- ')+'\n\n';
+}
+// For the Life screen: what is indexed, whether the model answers, and what she was shown for her last reply.
+function recStatus(){
+  const c={p:0,n:0,f:0,m:0};for(const it of REC.items.values())c[it.k==='p'||it.k==='n'||it.k==='m'?it.k:'f']++;const left=recLeft();
+  return '<div style="font-size:13px">'+(REC.items.size?'By meaning: '+c.p+' stretches of old chat, '+c.n+' notes, '+c.f+' facts and '+c.m+' key moments are indexed'+(left?' ('+left+' still to do)':'')+'.':'Nothing is indexed by meaning yet'+(left?' ('+left+' to do)':'')+'.')
+    +(REC.err?'<br><span style="color:#ff9f0a">The model that indexes her memories could not be reached: '+esc(REC.err)+'. Until it can, she looks by words.</span>':'')
+    +(REC.shown.length?'<div style="margin-top:6px">For her last reply she was shown:</div>'+REC.shown.map(x=>'<div style="margin-top:4px;color:#aaa">'+esc(x.by)+': '+esc(x.text.slice(0,160))+'</div>').join(''):'')
+    +'<div style="margin-top:8px;display:flex;gap:6px"><input id="recTryIn" placeholder="Try it: say something to her" style="flex:1;min-width:0;background:#111;color:#eee;border:1px solid #333;border-radius:10px;padding:8px"><button class="ref-btn" id="recTryBtn" type="button">Try</button></div><pre id="recTryOut" style="white-space:pre-wrap;font:12px ui-monospace,monospace;color:#aaa;margin:6px 0 0"></pre></div>';
 }
 // She can know a lot about him, but each reply only needs the newest facts and the ones that fit the topic.
 // === NOTHING SHE REMEMBERS IS DROPPED ===
@@ -2913,14 +3063,17 @@ function recallNote(){
 // and the oldest are how they met and the first things he told her. Now all of them are kept.
 // What she is shown at one time is a selection: the first ones (the beginning never leaves her view), the newest, and the ones that fit what they are talking about.
 const KEEP_MAX=3000;
-function pickFrom(list,head,fit,tail,about,text=x=>x){
+function pickFrom(list,head,fit,tail,about,text=x=>x,id){
   if(list.length<=head+fit+tail)return list.slice();
   const ask=memTerms(about===undefined?S.history.filter(m=>m.role==='user'&&!m.note).slice(-3).map(m=>m.content).join(' '):about),same=ask.map(w=>MEM_MAP[w]).filter(Boolean);
-  const mid=list.slice(head,list.length-tail).map((f,i)=>{const w=memTerms(text(f));return [f,w.filter(x=>ask.includes(x)).length*2+w.filter(x=>same.includes(MEM_MAP[x])).length,i]}).sort((a,b)=>b[1]-a[1]||b[2]-a[2]).slice(0,fit).sort((a,b)=>a[2]-b[2]).map(x=>x[0]);
+  // id: the name this entry has in the index of meanings. Its closeness to his message counts 20 points for a full match; a shared word still counts 2.
+  // An entry that is not indexed yet gets the average closeness, so it is neither pushed up nor down for that.
+  const now=about===undefined&&id?recFresh():null,rows=list.slice(head,list.length-tail),near=now?rows.map(f=>now.sim.get(id(f))):[],known=near.filter(x=>x!==undefined),usual=known.length?known.reduce((a,x)=>a+x,0)/known.length:0;
+  const mid=rows.map((f,i)=>{const w=memTerms(text(f));return [f,w.filter(x=>ask.includes(x)).length*2+w.filter(x=>same.includes(MEM_MAP[x])).length+(now?20*(near[i]===undefined?usual:near[i]):0),i]}).sort((a,b)=>b[1]-a[1]||b[2]-a[2]).slice(0,fit).sort((a,b)=>a[2]-b[2]).map(x=>x[0]);
   return list.slice(0,head).concat(mid,list.slice(list.length-tail));
 }
-function pickFacts(list){return pickFrom(list,8,12,10)}
-function pickMoments(about){return pickFrom(S.highlights||[],10,10,10,about)}
+function pickFacts(list){return pickFrom(list,8,12,10,undefined,undefined,list===(S.facts&&S.facts.him)?recIds.fh:recIds.fs)}
+function pickMoments(about){return pickFrom(S.highlights||[],10,10,10,about,undefined,recIds.m)}
 // === A NOTE ON EVERY CHAT ===
 // The one summary of the two of them is rewritten every few texts, and every rewrite loses a little. So each chat also gets a short note of its own,
 // written once when that chat is over and never rewritten. All of them are kept. She is shown how it began, the latest ones, and the ones that fit what they are talking about now.
@@ -2966,7 +3119,7 @@ function recapLabel(t){const d=new Date(t),h=d.getHours();return d.toLocaleDateS
 function recapNote(){
   const seen=S.history.slice(-CHAT_SEEN)[0]?.t||Date.now(),list=(S.recaps||[]).filter(r=>r.b<seen);
   if(!list.length)return '';
-  return 'YOUR NOTES ON PAST CHATS WITH HIM (each one written when that chat ended and kept as it was. This is your own memory of them: use it the way you remember things, never recite it. A joke from an old chat stays there unless he brings it back):\n- '+pickFrom(list,2,4,5,undefined,r=>r.x).map(r=>recapLabel(r.a)+': '+r.x).join('\n- ')+'\n\n';
+  return 'YOUR NOTES ON PAST CHATS WITH HIM (each one written when that chat ended and kept as it was. This is your own memory of them: use it the way you remember things, never recite it. A joke from an old chat stays there unless he brings it back):\n- '+pickFrom(list,2,4,5,undefined,r=>r.x,recIds.n).map(r=>recapLabel(r.a)+': '+r.x).join('\n- ')+'\n\n';
 }
 // For her server: the latest few, added to the summary it already gets.
 function recapTail(){const l=(S.recaps||[]).slice(-5);return l.length?'\n\nNOTES ON THEIR LATEST CHATS:\n- '+l.map(r=>recapLabel(r.a)+': '+r.x).join('\n- '):''}
@@ -2978,7 +3131,7 @@ function mb(n){return n>=1073741824?(n/1073741824).toFixed(1)+' GB':n>=10485760?
 // Tells him once when the app did not start from her latest save.
 (function(){var from=typeof BOOT==='object'&&BOOT?BOOT.from:'',say={prev:"Her latest save could not be read, so the copy from the day before was loaded.",moved:"Her latest save could not be read, so the copy from before the move was loaded.",gone:"Her saved chat is no longer on this phone. Restore your backup in Settings."}[from];if(say)setTimeout(function(){try{toast(say)}catch(e){}},1500)})();
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}// asks the phone not to clear her memory by itself when it runs low on space
-memOpen();
+memOpen();recOpen();
 // === REAL BUDGET SYSTEM ===
 // Pay comes from her real shifts (see paycheck). Gas is $35 a tank, groceries are weekly.
 function initBudget(){
@@ -5613,12 +5766,13 @@ async function netRetry(){if(!netHold||sending||netHold.probing)return;clearTime
 window.addEventListener('online',function(){if(netHold)setTimeout(netRetry,1500)});
 document.addEventListener('visibilitychange',function(){if(netHold&&document.visibilityState==='visible')netRetry()});
 async function replyCycle(late){if(sending)return;if(netHold&&!netHold.go){if(!late)netRetry();return}if(deferTravel()){traceEvent('Reply deferred · travel');return}const origin=late?'delayed reply':'incoming text';const epoch=lifeEpoch;let round=0;sending=true;sendingSince=Date.now();try{do{pendingReply=false;try{currentOutfit();await outfitSettled()}catch(e){}if(epoch!==lifeEpoch||deferTravel())return;if(scheduleAt().mode==='sleep'){S.lateDue=+new Date().setHours(7,0,0,0);save();return}if(missedDays()&&!S.lifeHealth?.catchUp?.failures){await Promise.race([catchDays().catch(()=>{}),sleep(15000)]);if(epoch!==lifeEpoch)return}var last=S.history.filter(function(m){return m.role==='user'}).pop().content||'';const reading=readRoom();// starts right away, while his text still says Delivered
+const remembering=recallPrep().catch(()=>null);// so does looking through her memory for what his text is about
 const pace=replyPace(round++);// --- figure out how long she's been quiet ---
 var lastHerMsg=S.history.filter(function(m){return m.role==='assistant'&&!m.note}).pop();var firstWaiting=0,waiting=0;for(var gi=S.history.length-1;gi>=0;gi--){var gm=S.history[gi];if(gm.note)continue;if(gm.role!=='user')break;waiting++;if(gm.t)firstWaiting=gm.t}/* how long HE has been waiting on her, not how long since she last texted */var goneFor=lastHerMsg&&firstWaiting?Date.now()-firstWaiting:0;var sheWasGone=goneFor>5*60000;// more than 5 min
 var userDoubleTexted=sheWasGone&&waiting>=2,sheWasAsleep=sheWasGone&&scheduleAt(new Date(firstWaiting),false).mode==='sleep';if(!late)await sleep(pace.seen);if(epoch!==lifeEpoch)return;setSeen('Seen');S.herActive=Date.now();updStatus();late=false;var spicy=!ordinaryPhoto(last)&&isSpicyContext();var modelId=(isPicRequest(last)&&spicy&&S.model==='deepseek')?MODELS.venice.id:MODELS[S.model].id;var gateNote='';noPicThisTurn=false;if(isPicRequest(last)){S.picAsks=(S.picAsks||[]);S.picAsks.push(Date.now());var asks=recentPicAsks();var recent=S.lastPhotoT&&Date.now()-S.lastPhotoT<20*60000;if(emoNeg()){noPicThisTurn=true;gateNote='You are '+S.emo.f+' with him right now ('+S.emo.why+'), so you are not in the mood to send pictures. Say so in your own way, briefly.'}else{var info=(recent?'You sent him a selfie '+ago(Date.now()-S.lastPhotoT)+' ago. ':'')+(asks>=3?'He has asked for pictures '+asks+' times this hour. ':'');gateNote=info+'He is asking for a picture. Read the room like a real person: a sweet or harmless ask (your food, your outfit, "can I see you", what you are up to) is totally normal, and you can send as many as you feel like, even right after another one. Only say no if it actually does not make sense right now (you are in class, at work, in the shower, you look rough, or he is being pushy or creepy). If you send one, say yes first, then put the [PHOTO: ...] tag on its own line in this reply, and anything about the picture itself on a line after it.'}}// --- she was gone and needs to acknowledge it ---
 if(sheWasGone&&!gateNote){var goneMin=Math.round(goneFor/60000);var act=herActivity();var goneNote='You have not replied to him in '+ago(goneFor)+'. ';if(userDoubleTexted)goneNote+='He just double-texted you because you disappeared. ';if(sheWasAsleep)goneNote+='You were asleep when he texted and just saw it. No big apology needed, just answer like someone who woke up to a text.';else if(goneMin>30)goneNote+='You completely forgot to text back — feel genuinely bad about it. You got caught up in life (you were '+act.charAt(0).toLowerCase()+act.slice(1)+') and lost track. Start your reply by acknowledging you disappeared in your own way — maybe "omg i never responded", "wait i swear i sent that", "i literally typed a whole response and never hit send", or whatever feels natural. Make up your own reason. Then answer what he said.';else if(goneMin>5)goneNote+='You were busy ('+act.charAt(0).toLowerCase()+act.slice(1)+') and are just getting back. A quick "sorry" or acknowledgment is natural but keep it brief — do not over-explain.';gateNote+=goneNote}var useWeb=needsWeb(last)&&modelId===MODELS[S.model].id&&S.model!=='venice';var hasLink=/https?:\/\/\S+/i.test(last);var ffNote=friendForwardNote();if(!serious())npcTexts();
 // --- read the room before she writes a word. If there is no answer in 4 seconds she goes by his words instead. ---
-const read=await Promise.race([reading,sleep(4000).then(()=>null)]);if(pendingReply)continue;if(epoch!==lifeEpoch||deferTravel())return;settleRoom();
+const read=await Promise.race([reading,sleep(4000).then(()=>null)]);await Promise.race([remembering,new Promise(r=>setTimeout(r,1500))]);if(pendingReply)continue;if(epoch!==lifeEpoch||deferTravel())return;settleRoom();
 const again=redoNote();if(again)gateNote=again;
 const here=room(),matters=needsHer(here);
 // --- she was gone, but this is not the time for a story about why ---
