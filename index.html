@@ -391,7 +391,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <option value="2K">2K · about $0.06 a picture</option>
 </select>
 <p style="color:#aaa;font-size:13px">A bigger picture keeps her face sharp when she is further from the camera, as in a mirror selfie. Each reference photo adds about $0.012. Used for the test above and for her photos below.</p>
-<label style="display:block;margin-top:10px"><input type="checkbox" id="seedreamChat" style="width:auto"> Use Seedream for her chat selfies</label>
+<label style="display:block;margin-top:10px"><input type="checkbox" id="seedreamChat" style="width:auto"> Use Seedream for all her photos</label>
 <p id="seedreamChatText" style="color:#aaa;font-size:13px"></p>
 <div style="margin-top:14px;border-top:1px solid #333;padding-top:10px">
 <label style="display:block">Adult side: her reference photos (optional)</label>
@@ -847,7 +847,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='221';
+const APP_VERSION='222';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -1209,7 +1209,7 @@ setTimeout(cacheRoutes,15000); // run 15s after load
 async function placeCoords(name){var m=S.cityMap&&S.cityMap.list?S.cityMap.list.filter(function(x){return x.name.toLowerCase()===String(name).toLowerCase()})[0]:null;var c=null;if(m)c=await geoFind(m.name+' '+m.street+' San Angelo TX');if(!c)c=await geoFind(name+' San Angelo TX');if(!c&&m)c=await geoFind(m.name+' San Angelo');return c}
 function classAt(d){return calendarInfo(d).inClassTerm&&d.getDay()>=1&&d.getDay()<=5&&[9,10,13].includes(d.getHours())}
 function inClassNow(){return !workNow()&&classAt(new Date())}
-function herPlace(){var now=Date.now(),h=new Date().getHours();if(calendarInfo().home)return{n:'her family\u2019s house in Ballinger',lat:31.7382,lon:-99.9473};if(workNow())return{n:'H-E-B (at work)',lat:(S.hebLoc||{}).lat||31.4417,lon:(S.hebLoc||{}).lon||-100.4683,key:'work'};const a=scheduleAt(),o=S.locOverride;if(['class','campus'].includes(a.mode))return ASU;
+function herPlace(){var now=Date.now(),h=new Date().getHours();if(onRoadHome())return{n:'the highway between Ballinger and San Angelo, on the drive back',lat:null,lon:null};if(calendarInfo().home)return{n:'her family\u2019s house in Ballinger',lat:31.7382,lon:-99.9473};if(workNow())return{n:'H-E-B (at work)',lat:(S.hebLoc||{}).lat||31.4417,lon:(S.hebLoc||{}).lon||-100.4683,key:'work'};const a=scheduleAt(),o=S.locOverride;if(['class','campus'].includes(a.mode))return ASU;
 if(a.place===o?.n&&o.until>now&&o.lat)return o;
 if(a.place!=='home')return {n:a.place,lat:null,lon:null};
 return HOME}
@@ -1718,8 +1718,8 @@ function doingIt(x){return x.study?'Cramming for '+x.what.replace(/^an? |^the /,
 // Being tired, an early start or a late night yesterday send her to bed.
 function lateNight(d=new Date(),back=0){
   const day=new Date(d);if(day.getHours()<7)day.setDate(day.getDate()-1);day.setHours(12,0,0,0);
-  const next=new Date(day);next.setDate(next.getDate()+1);const cal=calendarInfo(day),key=lifeDate(day);
-  if(cal.home||calendarInfo(next).home)return null;
+  const next=new Date(day);next.setDate(next.getDate()+1);const cal=calendarInfo(day,true),key=lifeDate(day);// by the calendar: leaving her family's a few hours early does not turn that evening into a late night
+  if(cal.home||calendarInfo(next,true).home)return null;
   const due=schoolwork(day).find(x=>x.due.toDateString()===next.toDateString()&&x.due.getHours()<20);
   if(due)return {until:due.big?(workShift(day)?.end>17?2.75:2):.75,what:doingIt(due),school:due};
   if(S.nights&&key in S.nights)return S.nights[key];
@@ -1875,6 +1875,7 @@ function comingUp(now=new Date()){
 // What every part of the app that decides or fills in what she does is told on the days she is with her family in Ballinger (Thanksgiving and Christmas).
 // Before, those parts only knew her everyday life in San Angelo, so on Christmas Day at her parents' house she was "Watching New Girl" like on any day off.
 function familyStay(d){
+  if(leftFamily(d?+new Date(d):Date.now())){const back=tripBack();return back?'WHERE SHE IS. This comes before everything else: '+back+'\n':''}
   const now=d?new Date(d):new Date(),cal=d?calendarInfo(now):calendarInfo();if(!cal.home)return '';
   const at=n=>new Date(now.getFullYear(),now.getMonth(),now.getDate()+n,12),home=n=>calendarInfo(at(n)).home;
   let stay='she drives back to San Angelo '+dayWord(at(0));
@@ -1884,8 +1885,29 @@ function familyStay(d){
 }
 // What her days there are made of, in place of her everyday list (games, anime, San Angelo places).
 const FAMILY_DAYS='\n\nHer days at her parents\' house are made of ALL of this:\n- FAMILY: what her mom and dad are doing, and her joining in or getting pulled into it (cooking with her mom, watching whatever her dad has on, cards or a board game, old photos, a relative or neighbor stopping by)\n- THE DAY ITSELF: what this day looks like in this house at this hour\n- HELPING: the kitchen, the dishes, setting or clearing the table, wrapping, tidying before company comes\n- HER OWN CORNER: her old room or the couch with her phone, a show or a game, sketching, memes with Tyler, texting her friends, a nap\n- RIGHT OUTSIDE: the porch, the yard, a walk down the street\n\nShe is a real person, so not every hour is a family moment: some of it is lazy, and sometimes she needs a minute alone. Keep it ordinary and SPECIFIC, and say who she is with when someone is there: not "spending time with family" but "at the kitchen table peeling potatoes while her mom talks". Do not have her do the same thing she did last time.';
+// === SHE LEAVES HER FAMILY'S ===
+// The calendar says which days she is with her family in Ballinger. When she tells him she is leaving to drive back, the stay ends right then:
+// she is on the road for the drive, then back in San Angelo, and nothing puts her back at her parents' for the rest of those days.
+// S.leftFamily={at, until}. until is noon of the first day the calendar has her home again, which covers the night she gets back.
+const DRIVE_HOME=40;// minutes, Ballinger to San Angelo
+const LEAVING=/\b(?:leav\w+|driving|drive back|drove|on the road|heading (?:out|back|home)|pull(?:s|ing|ed)? out|hit(?:ting)? the road|omw|on my way)\b/i;
+const BACK_THERE=/\b(?:parents|mom|dad|family)\b.*\b(?:house|home|place)\b|\bballinger\b/i;
+function leftFamily(t=Date.now()){const l=S.leftFamily;return !!l&&t>=l.at&&t<l.until}
+function onRoadHome(t=Date.now()){return leftFamily(t)&&t-S.leftFamily.at<DRIVE_HOME*6e4}
+function leaveFamily(at=Date.now()){
+  if(!calendarInfo(new Date(at),true).home||leftFamily(at))return false;
+  const d=new Date(at);let n=1;while(n<15&&calendarInfo(new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12),true).home)n++;
+  S.leftFamily={at,until:+new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12)};delete S.locOverride;return true;
+}
+// Said to her ("You left…") or about her ("She left…").
+function tripBack(you){
+  const l=S.leftFamily;if(!leftFamily())return '';
+  const who=you?'You':'She',is=you?' are':' is',her=you?'your':'her',day=dayWord(l.at);
+  return who+' left '+her+' parents\' house in Ballinger '+(day==='today'?'':day+' ')+'at '+clockOf(l.at)+' to drive back to San Angelo, about '+DRIVE_HOME+' minutes. '+(onRoadHome()?who+is+' on the road now and get'+(you?'':'s')+' home around '+clockOf(l.at+DRIVE_HOME*6e4)+'.':who+is+' back in San Angelo now, at '+her+' own apartment, and no longer at '+her+' parents\'.');
+}
 // The days she is with her family in Ballinger.
 function tripNote(){
+  if(leftFamily())return tripBack(true).replace(/\.$/,'');// no full stop at the end: this goes into lists that add their own
   const now=new Date(),at=n=>new Date(now.getFullYear(),now.getMonth(),now.getDate()+n,12),home=n=>calendarInfo(at(n)).home,here=calendarInfo().home;
   if(here&&!home(0))return 'You drive back to San Angelo '+dayWord(at(0));
   const first=here?0:[0,1,2,3].find(home);if(first===undefined)return '';
@@ -1913,7 +1935,7 @@ function plateNote(){
 function nextUp(a){const w=isNight()&&workShift(dayBack(new Date(),0));return isNight()?'sleep, whenever you two stop texting'+(w?'. Work starts at '+hr12(w.start)+', in about '+Math.round(w.start-new Date().getHours()-new Date().getMinutes()/60)+' hours':''):a.next.replace(/^prepare/,'getting ready for work').replace(/(\d+) min$/,(_,n)=>n<90?n+' min':'about '+Math.round(n/60)+' hours')}
 function scheduleAt(d=new Date(),live=true){
   const h=d.getHours()+d.getMinutes()/60, cal=calendarInfo(d), sh=workShift(d);
-  if(h<UP_AT)cal.home=calendarInfo(dayBack(d)).home;// she wakes up where she went to bed
+  if(h<UP_AT)cal.home=calendarInfo(dayBack(d),true).home&&!leftFamily(dayStart(d)-1);// she wakes up where she went to bed
   const classes=cal.inClassTerm&&!cal.home&&d.getDay()%6!==0?[[9,11,'class'],[13,14,'class']]:[];
   const drive=driveToWork(), depart=sh&&sh.start-(drive+5)/60;
   const slots=sh?[[depart-35/60,depart,'prepare'],[depart,sh.start,'drive'],[sh.start,sh.end,'work'],[sh.end,sh.end+drive/60,'drive home']]:[];
@@ -2334,7 +2356,7 @@ function dayPlan(day,from,to){
     if(last&&last.what===what)last.end=h+1;else lines.push({what,start:h,end:h+1});
   }
   if(awake<2)return null;
-  const eve=new Date(day.getFullYear(),day.getMonth(),day.getDate(),20),up=lateNight(eve),cal=calendarInfo(day),work=schoolNote(eve),notes=[cal.holiday,cal.home?'with her family in Ballinger':'',birthdayNote(eve),work&&'school: '+work,up&&'up until '+clockHour(up.until)+' '+(up.school?'finishing it':up.game?'playing '+up.game:'watching shows')].filter(Boolean);
+  const eve=new Date(day.getFullYear(),day.getMonth(),day.getDate(),20),up=lateNight(eve),cal=calendarInfo(new Date(Math.max(+day,Math.min(Date.now(),+day+864e5-1)))),work=schoolNote(eve),notes=[cal.holiday,cal.home?'with her family in Ballinger':'',birthdayNote(eve),work&&'school: '+work,up&&'up until '+clockHour(up.until)+' '+(up.school?'finishing it':up.game?'playing '+up.game:'watching shows')].filter(Boolean);
   return {key:lifeDate(day),name:day.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),text:lines.map(l=>hr12(l.start)+' to '+hr12(l.end%24)+': '+l.what).join('; ')+(notes.length?'. Also true: '+notes.join('. '):'')};
 }
 // What she texted him while the app was closed (her server does that). Her days have to match it.
@@ -2722,7 +2744,7 @@ function recall(){
   const asks=S.history.filter(m=>m.role==='user'&&!m.note).slice(-2),last=String(asks.at(-1)?.content||'');
   if(!last||!MEM.length)return {hits:[],asked:false};
   const asked=/\b(remember|remind|last time|you (said|told|mentioned)|i (said|told|mentioned)|what did (i|you)|did i (ever )?tell|forgot)\b/i.test(last);
-  const inPrompt=S.history.slice(-42)[0]?.t||Date.now(),span=memWhen(last),pool=MEM.filter(m=>m.t<inPrompt&&!memPrivate.test(m.x)&&(!span||m.t>=span[0]&&m.t<span[1]));
+  const inPrompt=S.history.slice(-CHAT_SEEN)[0]?.t||Date.now(),span=memWhen(last),pool=MEM.filter(m=>m.t<inPrompt&&!memPrivate.test(m.x)&&(!span||m.t>=span[0]&&m.t<span[1]));
   if(!pool.length)return {hits:[],asked};
   const weigh=new Map();memTerms(String(asks.length>1?asks[0].content:'')).forEach(w=>weigh.set(w,.35));memTerms(last).forEach(w=>weigh.set(w,1));
   const want=[...weigh.keys()],alias=want.map(w=>MEM_MAP[w]),seen=want.map(()=>0),found=[];
@@ -2992,7 +3014,7 @@ serious: he means it and it matters to him. Bad news, a real talk, an apology, w
 flirting: he is flirting and means it that way
 limit: he really wants something to stop, or wants space
 upset: really hurt by her or mad at her
-off: suddenly short or cold compared to before, and not as a joke
+off: suddenly short or cold compared to before, and not as a joke. Never a text with a laugh in it: 💀, 😭 and 😂 from him mean he is laughing ("i'm dead"), also on a short text
 danger: he may really want to hurt himself
 normal: everyday talk and ordinary questions, none of these
 
@@ -3006,6 +3028,7 @@ him: they cut my hours again / him: love that for me = venting, "he is stressed 
 him: my dog died last night / him: at least i save on dog food = coping, "he is sad and joking to get through it"
 her: Sorry i forgot to call you back / him: its whatever = off, "it bothered him a little"
 her: Want to see my lunch again / him: im good = normal, "he is fine, just no"
+her: Not yet, still at my parents / him: Oh okay💀 = joking, "he is laughing that you have not even left yet"
 him: can we not talk about my dad rn = limit, "he wants that one topic left alone"
 
 ${fixNotes()}
@@ -3048,6 +3071,8 @@ async function readNow(u){
   if(prev?.room==='joking'&&u.t-prev.t<15*60000&&/^(?:(?:lo+l+|lmf?a+o+|(?:ba|mua)?(?:ha)+h?|ye+a+h*|yep|fr|ong|true|dead|[\p{Extended_Pictographic}\uFE0F\u200D.!])\s*)+$/iu.test(said))got={...prev,means:'',clue:'still laughing',thought:''};
   else got=await askRead(roomLines(S.history),roomContext(u));
   if(!got||epoch!==lifeEpoch||lastText('user')?.t!==u.t)return null;
+  // A text of his with a laugh in it (💀, 😭, lol) is not him going short on her, so she does not ask if he is good over it.
+  if(got.room==='off'&&joking(said))got={...got,room:'normal',clue:'a laugh in it'};
   // She only wonders if he is off once a day.
   if(got.room==='off'){const d=new Date().toDateString();if(S.misreadDay===d)got.room='normal';else S.misreadDay=d}
   S.read={...got,t:u.t,at:Date.now()};u.read=got.room;wayLanded(u,got.room);_lastMonologue={text:leanedOn(got.thought).length?'':got.thought,at:Date.now()};
@@ -3697,7 +3722,8 @@ function recentPicAsks(){var now=Date.now();S.picAsks=(S.picAsks||[]).filter(fun
 
 function nthDow(y,m,dow,n){var d=new Date(y,m,1),c=0;while(true){if(d.getDay()===dow){c++;if(c===n)return d}d.setDate(d.getDate()+1)}}
 var _cal={};// the calendar only depends on the date, so each day is worked out once
-function calendarInfo(dd){if(!dd&&isNight())return {...calendarInfo(new Date()),home:calendarInfo(openDay()).home};const d=dd?new Date(dd):new Date(),k=d.toDateString();if(!_cal[k]){if(Object.keys(_cal).length>500)_cal={};_cal[k]=calendarDay(d)}return {..._cal[k]}}
+// base: the calendar alone. Without it, "home" (she is with her family) also ends at the moment she left to drive back (leftFamily).
+function calendarInfo(dd,base){if(!dd&&isNight()){const n={...calendarInfo(new Date(),true),home:calendarInfo(openDay(),true).home};if(n.home&&!base&&leftFamily())n.home=false;return n}const d=dd?new Date(dd):new Date(),k=d.toDateString();if(!_cal[k]){if(Object.keys(_cal).length>500)_cal={};_cal[k]=calendarDay(d)}const c={..._cal[k]};if(c.home&&!base&&leftFamily(+d))c.home=false;return c}
 function calendarDay(dd){var d=dd?new Date(dd):new Date(),y=d.getFullYear(),m=d.getMonth(),day=d.getDate(),md=(m+1)*100+day;var term,home=false;
 // Angelo State's pattern: fall starts the 4th Monday of August and finals begin 15 weeks later. Spring starts the day after MLK Day,
 // break is the week of the 3rd Monday of March, and finals begin 16 weeks after MLK Day.
@@ -3849,7 +3875,7 @@ function hiddenSideNote(){
   else s+='RIGHT NOW (very close to him): you are open with him about it. You start things yourself, say what you want and what you have been thinking about, and trust him with it. The shyness is still you: it shows as getting flustered after you say something bold, not as hiding. In a private moment between you two you can be as explicit and filthy as you feel: you say exactly what you mean in your own words, with no hinting and no fading out. It is still your call every time, and outside those moments you text like normal.';
   return s+'\n\n';
 }
-var LIFENOTE='YOUR LIFE: you live by yourself in a small apartment in San Angelo (your own place, your own bills, your own mess). You work part-time as a cashier at the H-E-B down the road from Angelo State to pay rent and save money. This overrides anything in your background about a different job or living situation.\nWORK: you have real coworkers, a manager, regulars and annoying customers. Things happen on your shifts: someone is rude and you have to bite your tongue so you do not lose your job, a sweet old lady compliments you, a coworker drama, a long line, a weird item someone bought, a shift that drags. You remember the people and bring them up again later. Only bring work up when it fits the moment, not all the time.\nINSTAGRAM: you post on Instagram because YOU want to — it makes you feel cute and confident. You get a little self-conscious about your posts sometimes (did I post too much today? does that caption sound try-hard? should I delete that one?). You check your likes and it bothers you if a post underperforms. When he comments on your posts, it makes your day and you get a little flustered. If your closeness is high enough, you might start a private story with more intimate photos — but that is entirely YOUR choice because you feel comfortable and confident, not because anyone told you to. You get embarrassed but also a little proud when he discovers it. You might hint at it in conversation but never push it.\n';function weekSeed(d){var t=new Date(d);t.setHours(0,0,0,0);t.setDate(t.getDate()-t.getDay());return Math.floor(t.getTime()/864e5)}function srand(n){var x=Math.sin(n*9301+49297)*233280;return x-Math.floor(x)}function workShift(d){d=d||new Date();var c=calendarInfo(d);if(c.home||c.holiday==='Christmas Day'||c.holiday==='Thanksgiving')return null;var wd=d.getDay(),ws=weekSeed(d),busy=c.inClassTerm||/finals week/.test(c.term);var days=busy?[[2,4,6],[1,3,6,0],[2,5,6],[4,6,0]][Math.floor(srand(ws)*4)]:[[1,2,4,5,6],[2,3,5,6,0],[1,3,4,6,0]][Math.floor(srand(ws)*3)];if(days.indexOf(wd)<0)return null;var r=srand(ws*7+wd);var st=(wd===0||wd===6||!busy)?(r<0.5?8:r<0.8?12:15):(r<0.6?16:17);var len=st>=16?5:(r<0.5?6:8);return{start:st,end:st+len}}function workNow(){var s=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;return !!(s&&h>=s.start&&h<s.end)}function hr12(x){var a=Math.floor(x)%24;return(a%12||12)+(a<12?'am':'pm')}function workTodayNote(){var s=workShift();return s?' She works '+hr12(s.start)+' to '+hr12(s.end)+' today.':' She is off work today.'}function workNote(noLife){var s='',sh=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;if(!noLife)s+=LIFENOTE;if(sh){s+='TODAY YOU WORK '+hr12(sh.start)+' to '+hr12(sh.end)+'. ';if(h>=sh.start&&h<sh.end)s+='You are AT WORK right now. Default: your replies are a little shorter and more distracted than usual. BUT if something exciting is happening, he says something that fires you up, there is drama, or you have strong feelings about what he said — text as much as you want, double text, send a paragraph, get excited. Real people text at work all the time, especially when something matters. The only difference from being off work is that you might get cut off mid-thought ("wait hold on" then come back) or reply a little slower sometimes. Do not narrate that you are at work unless he asks. ';else if(h<sh.start)s+='You have not gone in yet. ';else s+='Your shift is over. '}else s+='You are off work today. ';var tm=new Date(Date.now()+864e5),ts=workShift(tm);s+=ts?'Tomorrow you work '+hr12(ts.start)+' to '+hr12(ts.end)+'.':'You are off tomorrow.';var ys=workShift(new Date(Date.now()-864e5));s+=ys?' Yesterday you worked '+hr12(ys.start)+' to '+hr12(ys.end)+'.':' Yesterday you were off work.';s+=' Never describe a day in a way that contradicts this schedule.\n';const wt=noLife!==true||sh&&h>=sh.start-1&&h<sh.end+3||TALK.work.test(lately(4))||smallTalk();if(wt&&S.workCast&&S.workCast.length)s+='PEOPLE AT WORK: '+S.workCast.map(function(p){return p.name+' ('+p.who+')'}).join(', ')+'\n';if(wt&&S.workLog&&S.workLog.length)s+='THINGS THAT HAPPENED AT WORK (you remember these; bring one up only if it fits): '+S.workLog.slice(-6).map(function(e){return e.d+': '+e.t}).join(' | ')+'\n';if((noLife!==true||TALK.goals.test(lately(4))||smallTalk())&&S.goals&&S.goals.length)s+='YOUR GOALS (things you are working toward; progress is slow and real, mention them now and then): '+S.goals.join(' | ')+'\n';return s+'\n'}async function workTick(){const epoch=lifeEpoch;if(!S.apiKey)return;var today=new Date().toDateString();if(!S.goals&&!S.goalsLoading){S.goalsLoading=1;try{var g=await orChat([{role:'system',content:'Make up 4 personal goals for '+S.charName+', a '+herAge()+'-year-old English major at Angelo State who wants to be an English teacher, lives alone in a small apartment in San Angelo and works as a cashier at H-E-B. Base them on her personality: '+(S.charPrompt||'').slice(0,3200)+'\nMix school or career, money, a personal dream and a small self-improvement goal. Each goal says where she is with it right now. Reply with JSON only: an array of 4 short strings.'},{role:'user',content:'go'}],false,300);var gj=grabJSON(g.text);if(epoch!==lifeEpoch){S.goalsLoading=0;return}if(Array.isArray(gj)&&gj.length)S.goals=gj.slice(0,5).map(function(x){return String(x).slice(0,160)});save()}catch(e){}S.goalsLoading=0}var sh=workShift(),h=new Date().getHours();if(srv()&&S.pushToken)return;if(!sh||S.workDay===today)return;if(!workNow()&&h<sh.start+2)return;// trigger when she's actually on shift, not just 2hrs after start
+var LIFENOTE='YOUR LIFE: you live by yourself in a small apartment in San Angelo (your own place, your own bills, your own mess). You work part-time as a cashier at the H-E-B down the road from Angelo State to pay rent and save money. This overrides anything in your background about a different job or living situation.\nWORK: you have real coworkers, a manager, regulars and annoying customers. Things happen on your shifts: someone is rude and you have to bite your tongue so you do not lose your job, a sweet old lady compliments you, a coworker drama, a long line, a weird item someone bought, a shift that drags. You remember the people and bring them up again later. Only bring work up when it fits the moment, not all the time.\nINSTAGRAM: you post on Instagram because YOU want to — it makes you feel cute and confident. You get a little self-conscious about your posts sometimes (did I post too much today? does that caption sound try-hard? should I delete that one?). You check your likes and it bothers you if a post underperforms. When he comments on your posts, it makes your day and you get a little flustered. If your closeness is high enough, you might start a private story with more intimate photos — but that is entirely YOUR choice because you feel comfortable and confident, not because anyone told you to. You get embarrassed but also a little proud when he discovers it. You might hint at it in conversation but never push it.\n';function weekSeed(d){var t=new Date(d);t.setHours(0,0,0,0);t.setDate(t.getDate()-t.getDay());return Math.floor(t.getTime()/864e5)}function srand(n){var x=Math.sin(n*9301+49297)*233280;return x-Math.floor(x)}function workShift(d){d=d||new Date();var c=calendarInfo(d,true);if(c.home||c.holiday==='Christmas Day'||c.holiday==='Thanksgiving')return null;var wd=d.getDay(),ws=weekSeed(d),busy=c.inClassTerm||/finals week/.test(c.term);var days=busy?[[2,4,6],[1,3,6,0],[2,5,6],[4,6,0]][Math.floor(srand(ws)*4)]:[[1,2,4,5,6],[2,3,5,6,0],[1,3,4,6,0]][Math.floor(srand(ws)*3)];if(days.indexOf(wd)<0)return null;var r=srand(ws*7+wd);var st=(wd===0||wd===6||!busy)?(r<0.5?8:r<0.8?12:15):(r<0.6?16:17);var len=st>=16?5:(r<0.5?6:8);return{start:st,end:st+len}}function workNow(){var s=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;return !!(s&&h>=s.start&&h<s.end)}function hr12(x){var a=Math.floor(x)%24;return(a%12||12)+(a<12?'am':'pm')}function workTodayNote(){var s=workShift();return s?' She works '+hr12(s.start)+' to '+hr12(s.end)+' today.':' She is off work today.'}function workNote(noLife){var s='',sh=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;if(!noLife)s+=LIFENOTE;if(sh){s+='TODAY YOU WORK '+hr12(sh.start)+' to '+hr12(sh.end)+'. ';if(h>=sh.start&&h<sh.end)s+='You are AT WORK right now. Default: your replies are a little shorter and more distracted than usual. BUT if something exciting is happening, he says something that fires you up, there is drama, or you have strong feelings about what he said — text as much as you want, double text, send a paragraph, get excited. Real people text at work all the time, especially when something matters. The only difference from being off work is that you might get cut off mid-thought ("wait hold on" then come back) or reply a little slower sometimes. Do not narrate that you are at work unless he asks. ';else if(h<sh.start)s+='You have not gone in yet. ';else s+='Your shift is over. '}else s+='You are off work today. ';var tm=new Date(Date.now()+864e5),ts=workShift(tm);s+=ts?'Tomorrow you work '+hr12(ts.start)+' to '+hr12(ts.end)+'.':'You are off tomorrow.';var ys=workShift(new Date(Date.now()-864e5));s+=ys?' Yesterday you worked '+hr12(ys.start)+' to '+hr12(ys.end)+'.':' Yesterday you were off work.';s+=' Never describe a day in a way that contradicts this schedule.\n';const wt=noLife!==true||sh&&h>=sh.start-1&&h<sh.end+3||TALK.work.test(lately(4))||smallTalk();if(wt&&S.workCast&&S.workCast.length)s+='PEOPLE AT WORK: '+S.workCast.map(function(p){return p.name+' ('+p.who+')'}).join(', ')+'\n';if(wt&&S.workLog&&S.workLog.length)s+='THINGS THAT HAPPENED AT WORK (you remember these; bring one up only if it fits): '+S.workLog.slice(-6).map(function(e){return e.d+': '+e.t}).join(' | ')+'\n';if((noLife!==true||TALK.goals.test(lately(4))||smallTalk())&&S.goals&&S.goals.length)s+='YOUR GOALS (things you are working toward; progress is slow and real, mention them now and then): '+S.goals.join(' | ')+'\n';return s+'\n'}async function workTick(){const epoch=lifeEpoch;if(!S.apiKey)return;var today=new Date().toDateString();if(!S.goals&&!S.goalsLoading){S.goalsLoading=1;try{var g=await orChat([{role:'system',content:'Make up 4 personal goals for '+S.charName+', a '+herAge()+'-year-old English major at Angelo State who wants to be an English teacher, lives alone in a small apartment in San Angelo and works as a cashier at H-E-B. Base them on her personality: '+(S.charPrompt||'').slice(0,3200)+'\nMix school or career, money, a personal dream and a small self-improvement goal. Each goal says where she is with it right now. Reply with JSON only: an array of 4 short strings.'},{role:'user',content:'go'}],false,300);var gj=grabJSON(g.text);if(epoch!==lifeEpoch){S.goalsLoading=0;return}if(Array.isArray(gj)&&gj.length)S.goals=gj.slice(0,5).map(function(x){return String(x).slice(0,160)});save()}catch(e){}S.goalsLoading=0}var sh=workShift(),h=new Date().getHours();if(srv()&&S.pushToken)return;if(!sh||S.workDay===today)return;if(!workNow()&&h<sh.start+2)return;// trigger when she's actually on shift, not just 2hrs after start
 if(Math.random()>0.45&&!S.lifeHealth?.work?.failures){S.workDay=today;save();return}try{var cast=(S.workCast||[]).map(function(p){return p.name+' ('+p.who+')'}).join(', ')||'none yet';var o=await orChat([{role:'system',content:'Invent one realistic moment from '+S.charName+'\u2019s cashier shift at the H-E-B near Angelo State today ('+hr12(sh.start)+' to '+hr12(sh.end)+'). Examples: a rude customer she had to bite her tongue with so she would not lose her job, a sweet compliment from a customer, a funny regular, coworker or manager drama, a crazy rush, something weird someone bought. Ordinary and believable, not dramatic every time. Usually reuse someone from the existing cast; sometimes add a new person. Existing cast: '+cast+'. Recent moments: '+((S.workLog||[]).slice(-4).map(function(e){return e.t}).join(' | ')||'none')+'. Reply with JSON only: {"moment":"one or two sentences in third person, with names","newPeople":[{"name":"first name or a nickname like the coupon lady","who":"coworker / manager / regular customer, one detail"}]}'},{role:'user',content:'go'}],false,250);var j=grabJSON(o.text);if(epoch!==lifeEpoch||today!==new Date().toDateString())return;if(!j||!j.moment)throw Error();S.workLog=S.workLog||[];S.workLog.push({d:new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}),t:String(j.moment).slice(0,260)});while(S.workLog.length>14)S.workLog.shift();S.workCast=S.workCast||[];(j.newPeople||[]).forEach(function(p){if(p&&p.name&&!S.workCast.some(function(x){return x.name.toLowerCase()===String(p.name).toLowerCase()}))S.workCast.push({name:String(p.name).slice(0,30),who:String(p.who||'').slice(0,80)})});while(S.workCast.length>12)S.workCast.shift();S.workDay=today;save();return true}catch(e){throw e}}
 // --- friends & family system ---
 var INNER_CIRCLE=[
@@ -4271,8 +4297,9 @@ function igImage(scene,opts={}){
     }else{
       // a selfie always has her in it, so it goes to her own photo model even if the subject was mislabelled
       if(opts.subject&&opts.subject!=='character'&&opts.selfie!==true)return null;
-      const model=S.loraUrl;
-      if(!S.repKey||!model?.trim())return null;
+      // With Seedream switched on for her photos, her Instagram photos are made by it too, from her reference photos, so her trained model is not needed then.
+      const model=S.loraUrl,dream=window.seedreamChatPhoto,viaDream=!!(dream&&dream.enabled());
+      if(!viaDream&&(!S.repKey||!model?.trim()))return null;
       const selfie=opts.selfie;
       // Same steps as a selfie she sends in chat: the same prompt builder (her look, a pose, what she is doing,
       // her current outfit), the same photo model, then a check that the picture opens.
@@ -4296,11 +4323,22 @@ function igImage(scene,opts={}){
         angle=frame+', ohwx woman face, full head in frame, face clearly visible and in sharp focus, natural head size, head in proportion to body, natural camera distance, '+(place&&place.angle||'');
         look={outfit:oldFit||(place&&place.outfit)||currentOutfit()};
       }
+      if(viaDream){
+        // The same steps as a chat selfie on Seedream: her reference photos, her face and body locked to them, the phone wording, the picture size and the grain.
+        // A photo someone else took of her keeps its framing and is worded as a phone photo, not a selfie. If Seedream cannot make it, nothing is posted.
+        let outfit=look?.outfit||currentOutfit();if(WARDROBE.lingerie.includes(outfit)||outfitBare(outfit))outfit='casual shirt and jeans';
+        const shows=(isSelfie?selfiePlace(look?.angle)||angle||'':frame+', '+(place&&place.angle?place.angle+', ':''))+plainLook(what).slice(0,300)+', wearing '+outfit;
+        good=await dream(shows,true,job,isSelfie?undefined:{kind:'other'});
+        job.check();
+        if(!good){traceEvent('Feed photo · '+(dream.why||'Seedream did not return a photo'));return null}
+        await formImageIG(good);
+      }else{
       if(typeof window.igSelfiePhoto!=='function')throw Error('Selfie generator not loaded');
       good=await window.igSelfiePhoto(what,angle,job,look);
       job.check();
       if(!good||model!==S.loraUrl)return null;
       await formImageIG(good);
+      }
     }
     job.check();
     const key='ig_'+Date.now();
@@ -5145,7 +5183,7 @@ function tidyCut(text){
   return !open?text:open[1]==='FEEL'&&/\|\s*\d/.test(open[0])?text+']':text.slice(0,open.index).trimEnd();
 }
 // dm: an Instagram DM ({now, turns}). She is the same person there, so it is this same call: her personality block, the same model and settings. Only the "right now" block and the turns are the DM's own.
-async function askModel2(extra,modelId,web,ac,id,origin,dm){var staticPrompt=sysStatic();var dynamicPrompt=dm?dm.now:sysDynamic(extra);var msgs=[{role:'system',content:staticPrompt},{role:'system',content:dynamicPrompt}].concat(dm?dm.turns:timedHistory());if(msgs.length>44)msgs.splice(2,msgs.length-44);if(msgs.length===1)msgs.push({role:'user',content:'(no messages yet)'});// DeepSeek thinks before she writes. Thinking shares the token limit with the reply, so the limit is 600: medium effort is about half for thinking, which leaves her usual 300 for the text.
+async function askModel2(extra,modelId,web,ac,id,origin,dm){var staticPrompt=sysStatic();var dynamicPrompt=dm?dm.now:sysDynamic(extra);var msgs=[{role:'system',content:staticPrompt},{role:'system',content:dynamicPrompt}].concat(dm?dm.turns:timedHistory());if(msgs.length>CHAT_SEEN+2)msgs.splice(2,msgs.length-CHAT_SEEN-2);if(msgs.length===1)msgs.push({role:'user',content:'(no messages yet)'});// DeepSeek thinks before she writes. Thinking shares the token limit with the reply, so the limit is 600: medium effort is about half for thinking, which leaves her usual 300 for the text.
 traceEvent(id+(origin||(CALL.on?'call':'proactive'))+' · '+(msgs.length-2)+' history · '+traceContext()+(web?' · web':'')+(dynamicPrompt.includes('YOUR PRIVATE THOUGHT RIGHT NOW')?' · reflection':'')+(extra?.length?' · extra instructions':''));
 var mid=modelId||MODELS[S.model].id,thinks=/^deepseek\//.test(mid);var ask=async function(think){var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:ac?ac.signal:undefined,method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify(Object.assign({model:mid,messages:msgs,max_tokens:300,temperature:1.05,top_p:0.95,frequency_penalty:0.4,presence_penalty:0.3},thinks?(think?{max_tokens:600,reasoning:{effort:'medium',exclude:true}}:{reasoning:{enabled:false,exclude:true}}):{},web?{plugins:[{id:'web',max_results:4}]}:{}))});if(!r.ok)traceEvent(id+'HTTP '+r.status);return await r.json()};var d=await ask(true);
 // Safety net: if thinking used the whole limit and left no text, ask once more without thinking so she never sends a blank or cut-off reply.
@@ -5640,8 +5678,10 @@ function chatLately(n=10,hours=4,before=Date.now(),dms=true){
 // === JOKES STAY IN THE CHAT THEY WERE MADE IN ===
 // A chat is over after 45 quiet minutes. When she still sees texts from an earlier one, she is told where this one starts.
 const CHAT_GAP=45*6e4;
+// How many of the newest texts she is handed word for word. It was 42, which a quick back and forth used up in about twenty minutes, so things from earlier the same hour were already out of her sight.
+const CHAT_SEEN=100;
 function chatStart(list=S.history){
-  const l=list.filter(m=>!m.note&&m.t).slice(-42);
+  const l=list.filter(m=>!m.note&&m.t).slice(-CHAT_SEEN);
   for(let i=l.length-1;i>0;i--)if(l[i].t-l[i-1].t>=CHAT_GAP)return l[i].t;
   return 0;
 }
@@ -5659,12 +5699,16 @@ function doingAt(){return Math.max(S.doing?.at||0,S.doing?.ok||0)}
 function justToldHim(){return !!S.toldAt&&Date.now()-S.toldAt<2*6e4}
 function toldDoing(){const d=S.doing,m=scheduleAt().mode;return d?.told&&EASY_MODES.includes(m)&&Date.now()-doingAt()<45*6e4&&(m==='free'||/^home$|campus|library|angelo state/i.test(d.place||'home'))?d:null}
 function herNow(hers){const t=scheduleAt().mode!=='free'&&toldDoing();return t?whileTexting(t,hers):herActivity(hers)}
+// On a day with her family her place is kept as "home" (her parents' house). out: what she is doing is somewhere else than that house,
+// so the line under her name does not say "at her parents'" for it.
+const AT_HOUSE=/^$|\b(?:home|house|family|parents?|mom|dad|grandma|room|bedroom|kitchen|bathroom|porch|yard|backyard|couch|sofa|driveway|garage|table|bed|inside)\b/i;
+const ON_THE_MOVE=/\b(?:driv\w+|leav\w+|head(?:s|ed|ing)|on the road|on (?:her|my) way|omw|pull(?:s|ed|ing) out|walk(?:s|ed|ing) to|going to|goes to|running to)\b/i;
 // One way in for everything she starts doing, whether it comes from her day or from what she just told him.
 function startDoing(j,told=false){
-  const d=S.doing=S.doing||{},now=Date.now(),what=String(j.what).trim().slice(0,80),place=calendarInfo().home?'home':String(j.place||'home').trim().slice(0,50),away=!/home|apartment|her place/i.test(place),moved=d.place!==place;
+  const d=S.doing=S.doing||{},now=Date.now(),what=String(j.what).trim().slice(0,80),said=String(j.place||'home').trim().slice(0,50),fam=calendarInfo().home,place=fam?'home':said,out=fam&&!AT_HOUSE.test(said),away=!/home|apartment|her place/i.test(place),moved=d.place!==place||!!d.out!==out;
   if(told&&d.told&&!moved&&String(d.what).toLowerCase()===what.toLowerCase()){d.ok=now;return}
   delete d.night;delete d.ok;delete S.locOverride;d.interests=d.interests||[];
-  Object.assign(d,{what,place,told,at:now,text:(j.emoji||'\u{1F3E0}')+' '+what.slice(0,60)});setShort(j.short);
+  Object.assign(d,{what,place,out,told,at:now,text:(j.emoji||'\u{1F3E0}')+' '+what.slice(0,60)});setShort(j.short);
   if(!told||away&&moved||now-(d.logged||0)>30*6e4){d.logged=now;logDay([hr12(new Date().getHours())+': '+what+(away?' ('+place+')':'')])}
   if(away&&(!told||moved)){S.placeVisits=S.placeVisits||{};const k=place.toLowerCase();S.placeVisits[k]=(S.placeVisits[k]||0)+1}
   if(away)setLoc(place);
@@ -5688,13 +5732,19 @@ const herWords=lifeJob('her words','words',async()=>{
   const at=S.toldAt,a=scheduleAt(),epoch=lifeEpoch;if(!at)return;
   if(Date.now()-at>30*6e4||!EASY_MODES.includes(a.mode)){delete S.toldAt;return}
   const d=S.doing,was=herNow(),same=!!d&&(was===d.what||a.what===d.what),chat=chatLately(10,3);if(!chat){delete S.toldAt;return}
-  const o=await orChat([{role:'system',content:'You keep track of what '+S.charName+' is doing, going only by what she tells him in this chat. It is '+getTimeStr()+'.\nUp to now: '+was+', at '+(same&&d.place||a.place)+(same?' (since '+clockOf(d.at)+')':'')+'. She has on: '+(S.outfit?S.outfit.text:currentOutfit())+'.\n\nWhat is she doing right now, going by her newest texts? "changed" is true when they show something else than that line: she is heading out, got somewhere, got back, is on the couch and not in bed, or she started, stopped or finished something. What she is "fixin to", "about to" or "gonna" do right away is what she is doing now. If that line has to be over by now, say what fits instead and keep her where she last said she was.\n"changed" is false when her texts say nothing about it, and for a joke, an exaggeration, a feeling or a reaction (dying, crying, blushing), something from earlier or something for later. Texting him is not an activity.\nReply with JSON only: {"changed":true or false,"what":"what she is doing now in a few words, starting with an -ing word, like laying on the couch or getting a taquito at Whataburger","short":"the same in 2 to 4 words, one thing only, like On the couch or Getting Whataburger","place":"exact place name, or home","wearing":"empty, unless her newest texts plainly say that she herself now has on something else than the clothes above: then those clothes in a few words. A joke, a wish, the same clothes in other words, something from earlier or something for later stays empty"}'},{role:'user',content:chat}],false,150,.2);
+  // On a day the calendar has her with her family, her texts are also read for whether she has left to drive back.
+  const fam=calendarInfo(new Date(),true).home,hers=fam?S.history.filter(m=>m.role==='assistant'&&!m.note&&m.t>=dayStart(new Date())):[];
+  const today=hers.slice(-25).map(m=>clockOf(m.t)+' '+plainText(m).replace(/\s+/g,' ').trim().slice(0,120)).filter(x=>x.length>12).join('\n');
+  const famAsk=fam?'\nShe is staying at her parents\' house in Ballinger for the holiday'+(leftFamily()?', and she already left at '+clockOf(S.leftFamily.at)+' to drive back to San Angelo':'')+'. "left" is true when her texts from today say she has left there for good, or is pulling out right now, to drive back to San Angelo. An errand, a drive with her family, anything she comes back from, and a plan for later are false.'+(today?'\nHer texts today, for "left" only:\n'+today:''):'';
+  const o=await orChat([{role:'system',content:'You keep track of what '+S.charName+' is doing, going only by what she tells him in this chat. It is '+getTimeStr()+'.\nUp to now: '+was+', at '+(same&&d.place||a.place)+(same?' (since '+clockOf(d.at)+')':'')+'. She has on: '+(S.outfit?S.outfit.text:currentOutfit())+'.\n\nWhat is she doing right now, going by her newest texts? "changed" is true when they show something else than that line: she is heading out, got somewhere, got back, is on the couch and not in bed, or she started, stopped or finished something. What she is "fixin to", "about to" or "gonna" do right away is what she is doing now. If that line has to be over by now, say what fits instead and keep her where she last said she was.\n"changed" is false when her texts say nothing about it, and for a joke, an exaggeration, a feeling or a reaction (dying, crying, blushing), something from earlier or something for later. Texting him is not an activity.'+famAsk+'\nReply with JSON only: {"changed":true or false,"what":"what she is doing now in a few words, starting with an -ing word, like laying on the couch or getting a taquito at Whataburger","short":"the same in 2 to 4 words, one thing only, like On the couch or Getting Whataburger","place":"exact place name, or home","wearing":"empty, unless her newest texts plainly say that she herself now has on something else than the clothes above: then those clothes in a few words. A joke, a wish, the same clothes in other words, something from earlier or something for later stays empty"'+(fam?',"left":true or false':'')+'}'},{role:'user',content:chat}],false,150,.2);
   if(epoch!==lifeEpoch)return;
   const j=grabJSON(o.text);if(!j||typeof j.changed!=='boolean')throw Error('Invalid answer');
   S.lookedAt=Date.now();if(S.toldAt===at)delete S.toldAt;else setTimeout(herWords,400);// she said more in the meantime, so one more look
   if(!EASY_MODES.includes(scheduleAt().mode))return;
   const what=inWorld(j.what).replace(/[\[\]\n]+/g,' ').trim();
   if(outfitHeard(inWorld(j.wearing)))lifeLog('outfit','she said so',S.outfit.text);
+  if(fam&&j.left===true&&!leftFamily()){const said=hers.filter(m=>LEAVING.test(plainText(m))).at(-1);if(leaveFamily(said?said.t:Date.now()))lifeLog('activity','she said so','left her parents\' house to drive back to San Angelo')}
+  else if(fam&&j.left===false&&j.changed&&leftFamily()&&BACK_THERE.test(String(j.place||''))){delete S.leftFamily;lifeLog('activity','she said so','back at her parents\' house')}
   if(j.changed&&what.length>3){startDoing({what,short:j.short,place:j.place},true);lifeLog('activity','she said so',S.doing.what)}
   else if(same&&S.doing===d&&d.at<=at)d.ok=Date.now();
   save();updStatus();return true;
@@ -5719,8 +5769,10 @@ function herLine(){
   if(t.length>36){const cut=t.split(/[,;(]|\s[\u2014\u2013-]\s|\s(?=(?:with|while|before|after|because|so|and|then|until|that|which)\b)/)[0].trim();if(cut.length>=9)t=cut}
   if(t.length>36)t=t.slice(0,37).replace(/\s+\S*$/,'');
   t=t.replace(/(?:\s+(?:a|an|the|her|his|on|in|at|of|for|to|and|with|real|some|by|from))+$/i,'').replace(/^./,c=>c.toUpperCase());
-  // On the days with her family the line says so, when it does not already and there is room for it.
-  return calendarInfo().home&&!/parents|family|\bmom\b|\bdad\b|ballinger/i.test(t)&&t.length<=20?t+' at her parents\'':t;
+  // On the days with her family the line says so, when it does not already and there is room for it: only while she is at that house.
+  // Not when she is out somewhere or on the move ("Driving away at her parents'"), and not once she has left to drive back.
+  const outNow=!!d&&!!d.out&&Date.now()-doingAt()<45*6e4;
+  return calendarInfo().home&&!outNow&&!ON_THE_MOVE.test(full+' '+t)&&!/parents|family|\bmom\b|\bdad\b|ballinger/i.test(t)&&t.length<=20?t+' at her parents\'':t;
 }
 // Remembers the short version together with what it belongs to.
 function setShort(short){const s=inWorld(short).replace(/[.\s]+$/,'').replace(/^(\w+ing\b.*?)\s*(?:,|;|&|\band\b|\bthen\b)\s*(?:then )?\w+ing\b.*$/i,'$1');S.doing.short=s.length>2&&s.length<=36?s:'';S.doing.shortOf=S.doing.what}
@@ -7147,8 +7199,8 @@ button.onclick=test;
 // and the fixed phone wording around what the photo is said to show. Gives back the picture, or null with the reason in chatPhoto.why. Nothing else makes the photo then.
 const chatBox=el('seedreamChat'),chatText=el('seedreamChatText'),sizeBox=el('seedreamSize');
 const chatOn=()=>{try{return localStorage.getItem('seedream_chat')==='on'}catch(e){return false}};
-const bare=()=>chatOn()&&!refs.length?'\nSeedream is switched on for her chat selfies, so her photos will fail until you choose a reference photo or switch it off.':'';
-function showChat(){chatText.textContent=chatOn()?'On. Her chat photos, her private highlight, "Test selfie" and "NSFW Test" are made by '+MODEL+' from your first reference photo (her full body) and, when you have added one, your second (a close-up of her face). Only who she is comes from them: her face and body are locked, and the pose, room, light and clothes come from what the photo is said to show, with the same phone-camera wording around it. '+'Her private photos go with one full-body photo only'+(adult.length?', the first adult reference photo below':', the first photo above')+', and their own wording that describes her. '+'The app adds a light phone grain to the finished picture. '+cost(Math.min(refs.length||1,2)).replace(/^a/,'A')+' each at '+sizeNow()+'. If Seedream cannot make one, the photo fails and Photo activity says why. Her trained model never steps in, so you never get a different face.':'Off. Her trained model makes her chat photos, as before.'}
+const bare=()=>chatOn()&&!refs.length?'\nSeedream is switched on for her photos, so they will fail until you choose a reference photo or switch it off.':'';
+function showChat(){chatText.textContent=chatOn()?'On. Every photo with her in it is made by '+MODEL+': her chat photos, her Instagram posts and stories, her private highlight, "Test selfie" and "NSFW Test". They come from your first reference photo (her full body) and, when you have added one, your second (a close-up of her face). Only who she is comes from them: her face and body are locked, and the pose, room, light and clothes come from what the photo is said to show, with the same phone-camera wording around it. '+'Her private photos go with one full-body photo only'+(adult.length?', the first adult reference photo below':', the first photo above')+', and their own wording that describes her. '+'The app adds a light phone grain to the finished picture. '+cost(Math.min(refs.length||1,2)).replace(/^a/,'A')+' each at '+sizeNow()+'. If Seedream cannot make one, the photo fails and Photo activity says why. Her trained model never steps in, so you never get a different face. Photos with nobody in them (food, a view, her desk) are still made by Flux: this Seedream model only works from a reference photo.':'Off. Her trained model makes her photos, as before.'}
 chatBox.checked=chatOn();
 chatBox.onchange=async()=>{
   // It can only be switched on with a Venice key and a reference photo in place: once it is on, nothing else makes her photos.
