@@ -894,10 +894,80 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
     run(`S.highlights=Array.from({length:60},(_,i)=>i===30?'the night his truck broke down and she stayed on the phone':'moment number '+i)`);
     const moments=JSON.parse(run('JSON.stringify(pickMoments())'));
     ok('key moments the same way: the first ten never leave her view',moments.length===30&&moments[0]==='moment number 0'&&moments[9]==='moment number 9'&&moments.includes('the night his truck broke down and she stayed on the phone')&&moments[29]==='moment number 59'&&run('sysDynamic()').includes('- moment number 0\n- moment number 1\n'),moments.slice(8,14));
-    const savedWas=store.chat_v16;store.chat_v16='x'.repeat(Math.round(.7*5*1048576/2));
-    ok('erasing her memory on purpose takes the notes with it, and a full phone is warned about before it is full',html.includes("{memErase();eraseTransferMemory();delete S.recaps;delete S.recapTo;igDrafts.clear();")&&Math.abs(run('storageUse()')-.7)<.001&&html.includes("if(storageUse()>=.7&&S.storeWarn!==new Date().toDateString())")&&html.includes("'Her saved chat uses about '+Math.round(storageUse()*100)+'% of the room this phone gives it. '"));
-    if(savedWas===undefined)delete store.chat_v16;else store.chat_v16=savedWas;
+    const sizeWas=run('BIG.me.size'),homeWas=store.chat_home;run('BIG.me.size=Math.round(.7*5*1048576/2)');delete store.chat_home;
+    const smallUse=run('storageUse()');store.chat_home='big';const bigUse=run('storageUse()');
+    ok('erasing her memory on purpose takes the notes with it, and only a phone that must keep her in the small storage is warned that it fills up',html.includes("{memErase();BIG.forget();eraseTransferMemory();delete S.recaps;delete S.recapTo;igDrafts.clear();")&&Math.abs(smallUse-.7)<.001&&bigUse===0&&html.includes("if(storageUse()>=.7&&S.storeWarn!==new Date().toDateString())")&&html.includes(`"Her saved chat takes about "+size+" and is kept in this phone's big storage. "`),[smallUse,bigUse]);
+    run('BIG.me.size='+sizeWas);if(homeWas===undefined)delete store.chat_home;else store.chat_home=homeWas;
     run(`[orChat,S.apiKey,MEM,S.recaps,S.recapTo,S.highlights,S.facts,S.memory]=was225;S.history=[];lifeLocks.clear();S.lifeHealth={}`);
+  }
+  { // 226: her saved state lives in the phone's big storage. This stand-in answers a moment later, like the real one, and can be told to fail.
+    const fakeBig=()=>{const data={},f={data,fail:0,dead:0,opens:0,commits:0,
+      open(){const q={};f.opens++;Promise.resolve().then(()=>{
+        if(f.fail>0){f.fail--;q.error=new Error('lost');if(q.onerror)q.onerror();return}
+        q.result={close(){},createObjectStore(){},transaction(){if(f.dead>0){f.dead--;throw new Error('connection lost')}const tx={commit(){f.commits++}},ops=[];let over=false;
+          const step=()=>{if(ops.length){ops.shift()();Promise.resolve().then(step)}else{over=true;if(tx.oncomplete)tx.oncomplete()}};
+          const add=fn=>{if(over)throw new Error('the transaction is over');ops.push(fn)};
+          const st={get(k){const r={};add(()=>{r.result=data[k];if(r.onsuccess)r.onsuccess()});return r},put(v,k){add(()=>{data[k]=v});return{}},delete(k){add(()=>{delete data[k]});return{}}};
+          tx.objectStore=()=>st;Promise.resolve().then(step);return tx}};
+        if(!f.made&&q.onupgradeneeded){f.made=true;q.onupgradeneeded()}
+        if(q.onsuccess)q.onsuccess()});return q}};return f};
+    const big=fakeBig(),idbWas=w.indexedDB,kept={v:store.chat_v16,h:store.chat_home},J=o=>JSON.stringify(o),tick=()=>new Promise(r=>setImmediate(r));
+    w.indexedDB=big;delete store.chat_v16;delete store.chat_home;
+    const keysKept=store.chat_permanent_keys,charKept=store.chat_permanent_char;
+    run(`var bigWas=[BIG.me.wait,BIG.me.healthy,BIG.me.mirrorAt,BIG.me.legacy,BIG.me.size,BIG.me.day,S.history,S.savedAt,toast,memOpen,memWrite,S.charName],said=[];BIG.me.wait=()=>Promise.resolve();Object.assign(BIG.me,{healthy:null,mirrorAt:null,legacy:null,day:null,db:null});toast=t=>said.push(t)`);
+    const P=(bigArg,small,marker)=>run(`(()=>{const r=BIG.pick(${bigArg},${small===null?'null':J(small)},${marker});return r.block?'block':r.older?'older':r.from+':'+(r.state?r.state.v:'')+':'+r.mirror})()`);
+    const rec=(v,at)=>`{ok:true,now:{at:${at},json:${J(J({v,savedAt:at}))}}}`,none='{ok:true,now:null}',lost='{ok:false,now:null}';
+    const picks=[P(rec('b',2000),J({v:'s',savedAt:1000}),true),P(rec('b',1000),J({v:'s',savedAt:2000}),true),P(rec('b',1000),J({v:'b',savedAt:1000}),false),P(none,J({v:'old'}),false),P(rec('b',5),null,true)];
+    ok('she starts from whichever copy was saved last, and from the big storage when both are the same',picks.join(' ')==='big:b:1000 small:s:2000 big:b:1000 small:old:0 big:b:null',picks);
+    const guards=[P(lost,null,true),P(lost,null,false),P(lost,J({v:'m',savedAt:7}),true),P(none,null,true),P('{ok:true,now:{at:1,json:"{broken"}}',J({v:'m',savedAt:7}),true)];
+    ok('a big storage that cannot be read is never taken for a new user once she has lived in it',guards.join(' ')==='block new::null small:m:7 older small:m:7',guards);
+    const legacy=J({charName:'Test',history:[{role:'user',content:'hi',t:1}],v:'legacy'});store.chat_v16=legacy;
+    const first=await run('BIG.start()');
+    ok('the first time she starts from the copy she always had, and that copy is set aside to be kept',first.from==='small'&&run('BOOT.from')==='small'&&run('BOOT.state.v')==='legacy'&&run('BIG.me.legacy')===legacy&&store.chat_home===undefined,[first.from,store.chat_home]);
+    const one=J({v:'one',savedAt:5000}),r1=await run(`BIG.save(${J(one)},5000,1)`);
+    ok('her first save goes to both storages, is read back, and the copy from before the move is kept beside it',r1.big&&r1.mirror&&big.data.now.json===one&&big.data.now.n===1&&big.data.moved.json===legacy&&store.chat_home==='big'&&store.chat_v16===one&&run('BIG.me.healthy')===true&&run('BIG.me.legacy')===null,[r1.big,r1.mirror,store.chat_home]);
+    const fat=(v,at)=>J({v,pad:'x'.repeat(1600000),savedAt:at}),f2=fat('fat',6000),r2=await run(`BIG.save(${J(f2)},6000,2)`);
+    ok('a state too big for the small storage lives in the big one alone, and no older copy is left behind in the small one',r2.big&&!r2.mirror&&big.data.now.json===f2&&!('chat_v16' in store)&&run('BIG.me.mirrorAt')===null,[r2.big,r2.mirror,'chat_v16' in store]);
+    const again=await run('BIG.start()');
+    ok('and she starts from the big storage with all of it',again.from==='big'&&again.state.v==='fat'&&again.state.pad.length===1600000&&run('BIG.size()')===f2.length,[again.from]);
+    const d3=6000+2*86400000,three=J({v:'next day',savedAt:d3});await run(`BIG.save(${J(three)},${d3},3)`);
+    ok("the last copy of the day before is kept beside today's",!!big.data.prev&&big.data.prev.json===f2&&big.data.now.json===three&&store.chat_v16===three,[!!big.data.prev]);
+    big.dead=1;big.fail=1;const f4=fat('fat4',d3+10),r4=await run(`BIG.save(${J(f4)},${d3+10},4)`);
+    ok('when the big storage does not answer, the newest save stays in the small one instead',!r4.big&&r4.mirror&&store.chat_v16===f4&&run('BIG.me.healthy')===false&&big.data.now.json===three,[r4.big,r4.mirror]);
+    const mixed=await run('BIG.start()');
+    ok('and the next start takes that newer copy, not the older one in the big storage',mixed.from==='small'&&mixed.state.v==='fat4',[mixed.from]);
+    const f5=fat('fat5',d3+20),r5=await run(`BIG.save(${J(f5)},${d3+20},5)`),gone5=!('chat_v16' in store),f6=fat('fat6',d3+30),r6=await run(`BIG.save(${J(f6)},${d3+30},6)`);
+    ok('once the big storage answers again it takes over, and the small copy goes at once',r5.big&&gone5&&big.data.now.json===f6&&r6.big&&!r6.mirror&&!('chat_v16' in store),[r5.big,gone5,r6.big,r6.mirror]);
+    const c0=big.commits,f7=fat('fat7',d3+40),r7=await run(`BIG.save(${J(f7)},${d3+40},7)`),f8=fat('fat8',d3+50),r8=await run(`BIG.save(${J(f8)},${d3+50},8,true)`);
+    ok('the usual save is one write that is sent off at once, and the last save before the app closes is also put in the small storage if it fits',r7.big&&!r7.mirror&&big.commits===c0+2&&big.data.now.json===f8&&r8.big&&r8.mirror&&store.chat_v16===f8&&html.includes("await stateFlush();location.replace(location.pathname+'?v='+v)")&&html.includes("window.addEventListener('pagehide',function(){if(_saveDirty)_saveNow(true)});"),[r7.big,r7.mirror,r8.big,r8.mirror,big.commits-c0]);
+    const f9=fat('fat9',d3+60),r9=await run(`BIG.save(${J(f9)},${d3+60},9)`);
+    ok('and that small copy goes again with the next save, so it never stays behind as an old one',r9.big&&!r9.mirror&&!('chat_v16' in store)&&big.data.now.json===f9,[r9.big,r9.mirror]);
+    big.dead=1;const o0=big.opens,f10=fat('fat10',d3+70),r10=await run(`BIG.save(${J(f10)},${d3+70},10)`);
+    ok('a connection the phone dropped is opened again and the save still lands',r10.big&&big.opens===o0+1&&big.data.now.json===f10&&run('BIG.me.healthy')===true,[r10.big,big.opens-o0]);
+    const setWas=w.localStorage.setItem;w.localStorage.setItem=(k,v)=>{if(k==='chat_v16')throw new Error('full');store[k]=String(v)};big.dead=1;big.fail=1;
+    run(`S.history=[{role:'user',content:'x',t:1}];_saveWarned=false;_saveDirty=false;said=[]`);
+    const wrote=await run('stateWrite()');w.localStorage.setItem=setWas;
+    ok('when neither storage takes a save he is told, and it stays marked as not saved',wrote===false&&run('_saveDirty')===true&&run('said.length')===1&&/could not be saved/.test(run('said[0]')),[wrote,run('said.join()')]);
+    run('_saveDirty=false;_saveWarned=false;BIG.me.db=null');big.fail=3;store.chat_home='big';delete store.chat_v16;
+    const stuck=await run('BIG.start()');
+    ok('with her state in the big storage and that storage not answering, the app does not start empty',stuck.block===true&&run('BIG.me.stuck')===true&&html.includes("p.textContent='Her saved chat could not be opened just now. Nothing is lost. Close the app fully and open it again.'"),[stuck.block]);
+    run('BIG.me.stuck=false');big.fail=0;big.data.now={at:1,json:'{broken'};
+    const older=await run('BIG.start()');
+    ok('if her latest save cannot be read she starts from the copy of the day before',older.from==='prev'&&older.state.v==='fat',[older.from]);
+    delete big.data.now;delete big.data.prev;delete big.data.moved;
+    const gone=await run('BIG.start()');
+    ok('and if nothing is left where she lived, he is told to restore his backup',gone.from==='gone'&&gone.state===null&&html.includes('gone:"Her saved chat is no longer on this phone. Restore your backup in Settings."'),[gone.from]);
+    big.data.now={at:9,json:J({v:'before'})};run(`_saveStop=false;memOpen=async()=>{};memWrite=async()=>{}`);
+    await run(`applyBackup({keys:{},char:{},state:{history:[{role:'user',content:'restored',t:2}],v:'restored'},archive:[]})`);
+    const keysWas=store.chat_permanent_keys,charWas=store.chat_permanent_char;run(`S.v='still in memory';S.charName='the one still in memory';_saveDirty=true;_saveNow()`);await tick();
+    ok('a restored backup is stored in the big storage, and nothing still in memory is saved over it, her keys and character included',JSON.parse(big.data.now.json).v==='restored'&&big.data.now.n===1&&run('_saveStop')===true&&store.chat_permanent_keys===keysWas&&store.chat_permanent_char===charWas&&charWas==='{}',[JSON.parse(big.data.now.json).v,store.chat_permanent_char]);
+    run('_saveStop=false;delete S.v');big.data.prev={json:'p'};big.data.moved={json:'m'};await run('BIG.forget()');
+    ok('erasing her memory on purpose also removes the older copies',!big.data.prev&&!big.data.moved&&!!big.data.now);
+    const tags=[...html.matchAll(/<script(?![^>]*src)([^>]*)>/g)].map(m=>m[1].trim());
+    ok("the app's own scripts wait until her state is read: the starter comes first and they are held back",tags.join('|')==='||type="text/plain" data-app|type="text/plain" data-app|type="text/plain" data-app|type="text/plain" data-app'&&html.indexOf('const BIG=(()=>{')<html.indexOf('data-app>')&&html.includes("if(typeof BOOT==='object'&&BOOT){if(BOOT.state)Object.assign(S,BOOT.state);BOOT.state=null}")&&!html.includes("localStorage.setItem('chat_v16',JSON.stringify(S))")&&/const APP_VERSION='\d+'/.test(html),tags);
+    run('BIG.me.db=null');w.indexedDB=idbWas;delete w.BOOT;for(const [k,v] of [['chat_v16',kept.v],['chat_home',kept.h]])if(v===undefined)delete store[k];else store[k]=v;
+    run(`[BIG.me.wait,BIG.me.healthy,BIG.me.mirrorAt,BIG.me.legacy,BIG.me.size,BIG.me.day,S.history,S.savedAt,toast,memOpen,memWrite,S.charName]=bigWas`);
+    for(const [k,v] of [['chat_permanent_keys',keysKept],['chat_permanent_char',charKept]])if(v===undefined)delete store[k];else store[k]=v;
   }
   console.log(bad?bad+' of '+n+' failed':'All '+n+' checks passed');process.exit(bad?1:0);
 })().catch(e=>{console.log('CRASH',e);process.exit(1)});

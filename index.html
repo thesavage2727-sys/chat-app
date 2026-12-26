@@ -659,8 +659,111 @@ const photoJobs=(()=>{
 })();
 </script>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
+// === WHERE HER SAVED CHAT LIVES ===
+// Everything she is and remembers (the chat, her facts, key moments, notes, diary, her life) is one saved state.
+// It used to sit in the browser's small text storage, which holds about 5 MB for the whole app, so a long chat would
+// one day stop saving. It now lives in the phone's big storage (IndexedDB), which has room for years of chat.
+// Reading from there takes a moment, so the app's own scripts further down are marked type="text/plain" and are only
+// run (in order, unchanged) once her state is in hand.
+// What keeps her safe:
+//  - A copy also stays in the small storage while it fits there comfortably (the mirror). The mirror is either as new as
+//    the last save or gone, never an old leftover, so starting from it can never undo newer chat.
+//  - Once her state has been in the big storage, a big storage that cannot be read is never taken for a new user:
+//    the app asks to be opened again instead of starting empty and saving over her.
+//  - Yesterday's copy and the copy from before the move stay in the big storage and are used if the latest cannot be read.
+const BIG=(()=>{
+  const DB='herState',STORE='s',KEY='chat_v16',HOME='chat_home',MIRROR_MAX=1500000;
+  const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+  // healthy: did the big storage take the last save (null = not tried yet). mirrorAt: when the copy in the small storage was saved (null = there is none).
+  // day: the day of the copy now in the big storage. busy: the save that is under way. db: the open connection to the big storage.
+  const me={healthy:null,size:0,mirrorAt:null,lastAt:0,day:null,busy:null,db:null,legacy:null,shown:false,ran:false,stuck:false,limit:[3000,3000,4000],wait:ms=>new Promise(r=>setTimeout(r,ms))};
+  const parse=j=>{try{const o=JSON.parse(j);return o&&typeof o==='object'&&!Array.isArray(o)?o:null}catch(e){return null}};
+  const timed=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('no answer')),ms))]);
+  const parsed=f=>{if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',f,{once:true});else f()};
+  function open(){return new Promise((yes,no)=>{let q;try{q=indexedDB.open(DB,1)}catch(e){no(e);return}
+    q.onupgradeneeded=()=>{try{q.result.createObjectStore(STORE)}catch(e){}};
+    q.onsuccess=()=>yes(q.result);q.onerror=()=>no(q.error||new Error('could not open'));q.onblocked=()=>no(new Error('blocked'))})}
+  // The connection stays open, so that the last save can be sent off in the same instant while the app is being closed.
+  function conn(){return me.db?Promise.resolve(me.db):open().then(d=>{me.db=d;d.onclose=d.onversionchange=()=>{try{d.close()}catch(e){}if(me.db===d)me.db=null};return d})}
+  function once(d,write,work){return new Promise((yes,no)=>{let out;const tx=write?d.transaction(STORE,'readwrite',{durability:'strict'}):d.transaction(STORE,'readonly');
+    tx.oncomplete=()=>yes(out);tx.onerror=tx.onabort=()=>no(tx.error||new Error('storage error'));
+    work(tx.objectStore(STORE),v=>{out=v},tx)})}
+  // A job runs on the open connection, and once more on a fresh one if that fails: an iPhone can drop a connection that stayed open while the app was in the background.
+  function job(write,work){if(!me.db)return conn().then(d=>once(d,write,work));
+    return once(me.db,write,work).catch(()=>{const old=me.db;me.db=null;try{old.close()}catch(e){}return conn().then(d=>once(d,write,work))})}
+  // One saved copy by name: 'now', 'prev' (the day before) or 'moved' (from before the move). null: the storage answered and has none. Throws when it cannot be read.
+  const get=(key,ms)=>timed(job(false,(st,done)=>{const g=st.get(key);g.onsuccess=()=>done(g.result||null)}),ms||me.limit[0]);
+  // The latest copy, tried three times before giving up.
+  async function read(){let err;for(let i=0;i<3;i++){try{return{ok:true,now:await get('now',me.limit[i])}}catch(e){err=e;if(i<2)await me.wait(i?900:250)}}
+    return{ok:false,now:null,err:String(err&&err.message||err)}}
+  // What the app starts from. big = what read() gave, small = the mirror's text or null, marker = her state has been in the big storage before.
+  // Gives {state,from,json,at,mirror}, or {block:true} (the app must not start), or {older:true} (look at the older copies).
+  function pick(big,small,marker){
+    const a=big&&big.now&&typeof big.now.json==='string'?big.now:null,x=a&&parse(a.json);
+    if(x&&(!small||a.json===small)){const at=x.savedAt||a.at||0;return{state:x,from:'big',json:a.json,at,mirror:small?at:null}}
+    const y=small?parse(small):null;
+    if(x&&y){const xa=x.savedAt||a.at||0,ya=y.savedAt||0;// both are there and they differ: the one saved last wins
+      return ya>xa?{state:y,from:'small',json:small,at:ya,mirror:ya}:{state:x,from:'big',json:a.json,at:xa,mirror:ya}}
+    if(x)return{state:x,from:'big',json:a.json,at:x.savedAt||a.at||0,mirror:small?0:null};
+    if(y)return{state:y,from:'small',json:small,at:y.savedAt||0,mirror:y.savedAt||0};
+    if(big&&big.ok)return{older:true,mirror:small?0:null};
+    return marker?{block:true}:{state:null,from:'new',mirror:small?0:null}}
+  // Runs the app's own scripts, in the order they are written in the page.
+  function run(){if(me.ran)return;me.ran=true;const w=document.getElementById('bigWait');if(w)w.remove();
+    for(const b of document.querySelectorAll('script[data-app]')){const el=document.createElement('script');el.text=b.text;document.body.appendChild(el)}
+    if(me.shown)try{window.dispatchEvent(new Event('pageshow'))}catch(e){}}// the page was already shown while her state was being read
+  function blocked(){me.stuck=true;parsed(()=>{const w=document.getElementById('bigWait');if(w)w.remove();const d=document.createElement('div'),p=document.createElement('p'),b=document.createElement('button');
+    d.style.cssText='position:fixed;inset:0;z-index:9999;background:#000;color:#eee;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center;font:16px -apple-system,system-ui,sans-serif';
+    p.style.cssText='max-width:320px;line-height:1.45';p.textContent='Her saved chat could not be opened just now. Nothing is lost. Close the app fully and open it again.';
+    b.type='button';b.textContent='Try again';b.style.cssText='margin-top:18px;padding:10px 22px;border-radius:12px;border:0;background:#0a84ff;color:#fff;font-size:16px';b.onclick=()=>location.reload();
+    d.appendChild(p);d.appendChild(b);document.body.appendChild(d)})}
+  async function start(){
+    const small=ls.get(KEY),marker=ls.get(HOME)==='big';let got=null;
+    setTimeout(()=>parsed(()=>{if(me.ran||me.stuck)return;const p=document.createElement('p');p.id='bigWait';p.textContent='Opening her memory…';p.style.cssText='position:fixed;left:0;right:0;top:45%;text-align:center;color:#8e8e93;font:15px -apple-system,system-ui,sans-serif;z-index:9998';document.body.appendChild(p)}),2500);
+    try{
+      const big=await read();got=pick(big,small,marker);me.day=big.now&&big.now.day||null;
+      if(got.older){let old=null;
+        for(const k of ['prev','moved']){let r=null;try{r=await get(k)}catch(e){}const o=r&&typeof r.json==='string'?parse(r.json):null;if(o){old={state:o,from:k,json:r.json,at:r.at||0};break}}
+        got=Object.assign(old||{state:null,from:marker?'gone':'new'},{mirror:got.mirror})}
+      if(!got.block&&!marker&&small&&big.ok){let m=null;try{m=await get('moved')}catch(e){m=1}if(!m)me.legacy=small}// the copy from before the move: kept once, beside the first full save
+    }catch(e){got=marker&&!small?{block:true}:null}
+    if(got&&got.block){blocked();return got}
+    if(got){me.mirrorAt=got.mirror;me.size=got.json?got.json.length:0;window.BOOT={state:got.state,from:got.from}}
+    else me.mirrorAt=small?0:null;// something unforeseen went wrong here: the app reads the small storage itself, as it used to
+    parsed(run);return got}
+  // Saves her state. json = all of it as text, at = when, n = how many texts are in the chat, last = the app is being put away or closed.
+  // The mirror is written at once (as before the move); the big storage answers a moment later. Gives {big,mirror}: who took it.
+  function save(json,at,n,last){
+    const marker=ls.get(HOME)==='big';let mirror=false;me.lastAt=at;me.size=json.length;
+    // The mirror is skipped once her state is too big to sit there comfortably, except when the big storage is not proven or not answering,
+    // and when the app is being closed (then it is tried anyway, as a second place for the very last save).
+    if(json.length<=MIRROR_MAX||me.healthy===false||!marker||last){mirror=ls.set(KEY,json);if(mirror)me.mirrorAt=at}
+    const day=new Date(at).toDateString(),rec={at,n,day,json},check=me.healthy!==true,legacy=last?null:me.legacy,plain=!!last||(!check&&!legacy&&me.day===day);
+    const work=plain?(st,done,tx)=>{st.put(rec,'now');done(true);try{tx.commit()}catch(e){}}// the usual save, and always the last one: a single write, sent off at once so it holds even while the app is closing
+      :(st,done)=>{const d=st.get('day');d.onsuccess=()=>{// the first save after opening, and the first of a new day
+        const put=()=>{st.put(rec,'now');st.put(day,'day');if(legacy)st.put({at:Date.now(),n:0,day,json:legacy},'moved');
+          if(check){const g=st.get('now');g.onsuccess=()=>done(!!g.result&&g.result.json===json)}else done(true)};// it is read back and compared
+        if(d.result&&d.result!==day){const o=st.get('now');o.onsuccess=()=>{if(o.result)st.put(o.result,'prev');put()}}else put()}};// a new day: the last copy of the day before is kept beside it
+    return me.busy=timed(job(true,work),20000).then(ok=>ok===true,()=>false).then(big=>{
+      if(big){if(!plain){me.healthy=true;me.day=day}if(legacy&&me.legacy===legacy)me.legacy=null;
+        let home=marker;// from the first save that was read back (with the old copy set aside) she lives in the big storage
+        if(!home&&me.healthy&&!me.legacy){home=ls.set(HOME,'big');if(!home){ls.del(KEY);me.mirrorAt=null;home=ls.set(HOME,'big')}}// the small storage can be too full even for this one word: then its copy goes first
+        // An older mirror would be a trap, so it goes. So does one that is too big to stay, as soon as the big storage has that very save (this frees the small storage right after the move).
+        if(home&&me.mirrorAt!=null&&(me.mirrorAt<at||(!last&&me.healthy===true&&json.length>MIRROR_MAX&&me.mirrorAt===at))){ls.del(KEY);me.mirrorAt=null}
+      }else{me.healthy=false;
+        if(!mirror&&me.lastAt===at){mirror=ls.set(KEY,json);if(mirror)me.mirrorAt=at}}// the big storage did not take it: the newest stays in the small one if it fits
+      return{big,mirror}})}
+  // Erasing her memory on purpose also removes the older copies kept here.
+  const forget=()=>job(true,(st,done)=>{st.delete('prev');st.delete('moved');done(true)}).catch(()=>false);
+  try{addEventListener('pageshow',()=>{me.shown=true})}catch(e){}
+  return{start,read,get,pick,save,forget,me,home:()=>ls.get(HOME)==='big'?'big':'small',size:()=>me.size,idle:()=>me.busy||Promise.resolve()}
+})();
+BIG.start();
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script type="text/plain" data-app>
 function everydayPose(desc){
   if(/\b(sitting|standing|lying|leaning|holding|smiling|pose|on the|at the|outside|in my|in the|car|bed|couch|office|campus|work|store|class|outdoor|gym|wearing|outfit|mirror|kitchen|bathroom|backyard|park)\b/i.test(desc))return '';
   // Only small expressions are added. A big one (a laugh, a raised eyebrow) changes her face more than anything else in a photo request.
@@ -847,7 +950,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='225';
+const APP_VERSION='226';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -856,7 +959,7 @@ async function checkUpdate(){try{
   if(v===APP_VERSION){localStorage.setItem('chat_seen',JSON.stringify({tag,at:Date.now()}));return}
   if(seen.tried===v&&Date.now()-seen.triedAt<5*60000)return;// never reload in a loop while GitHub is still publishing
   if(sending||document.querySelector('#ratePhoto[open],#ratingShelf[open]')||['mergeTestImg','testImg','regularPreview','seedreamImg'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth))return;
-  localStorage.setItem('chat_seen',JSON.stringify({...seen,tried:v,triedAt:Date.now()}));location.replace(location.pathname+'?v='+v)
+  localStorage.setItem('chat_seen',JSON.stringify({...seen,tried:v,triedAt:Date.now()}));await stateFlush();location.replace(location.pathname+'?v='+v)
 }catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -919,15 +1022,26 @@ function isSpicyContext(){
   return !r.pause&&!r.tender&&!r.stress&&bodyState().energy!=='exhausted'&&Math.min(S.close,b.trust,b.comfort)>=25&&sharedMoment().active;
 }
 
-try{var s=localStorage.getItem('chat_v16');if(s){Object.assign(S,JSON.parse(s))}}catch(e){}
+// Her saved state is handed over by the starter at the top of the page (BIG), which reads it from the phone's big storage before these scripts run.
+// Without the starter (the checks run these scripts directly) it is read from the small storage, as it always was.
+try{if(typeof BOOT==='object'&&BOOT){if(BOOT.state)Object.assign(S,BOOT.state);BOOT.state=null}else{var s=localStorage.getItem('chat_v16');if(s){Object.assign(S,JSON.parse(s))}}}catch(e){}
 loadKeys();loadChar();
 
 var _saveTimer=null;var _saveDirty=false;
 var _saveWarned=false;function save(){_saveDirty=true;if(!_saveTimer)_saveTimer=setTimeout(_saveNow,500)}
-function _saveNow(){_saveTimer=null;if(!_saveDirty)return;_saveDirty=false;saveKeys();saveChar();try{localStorage.setItem('chat_v16',JSON.stringify(S))}catch(e){_saveDirty=true;console.warn('save failed',e);if(!_saveWarned){_saveWarned=true;try{toast('Storage is full: new messages are not being saved')}catch(x){}}}if(typeof memSync==='function')memSync();if(typeof syncSoon==='function')syncSoon()}
+// Writes her whole state now: to the phone's big storage, with a copy in the small one while it fits there (see BIG at the top of the page).
+var _saveStop=false;// set once a backup has been restored: nothing still in memory may be saved over it before the app reloads
+function stateWrite(last){if(_saveStop)return Promise.resolve(false);var json;S.savedAt=Math.max(Date.now(),(S.savedAt||0)+1);try{json=JSON.stringify(S)}catch(e){console.warn('save failed',e);return Promise.resolve(false)}
+  return BIG.save(json,S.savedAt,(S.history||[]).length,last===true).then(function(r){if(r.big||r.mirror){_saveWarned=false;return true}
+    _saveDirty=true;if(!_saveWarned){_saveWarned=true;try{toast('Her chat could not be saved just now. Keep the app open: it keeps trying.')}catch(x){}}
+    setTimeout(function(){if(_saveDirty)_saveNow()},5000);return false})}
+function _saveNow(last){if(_saveTimer){clearTimeout(_saveTimer);_saveTimer=null}if(!_saveDirty||_saveStop)return;_saveDirty=false;saveKeys();saveChar();stateWrite(last===true);if(typeof memSync==='function')memSync();if(typeof syncSoon==='function')syncSoon()}
+// Before the app reloads itself: saves what is not saved yet and waits (3 seconds at most) until it is stored.
+function stateFlush(){var p;if(_saveDirty&&!_saveStop){if(_saveTimer){clearTimeout(_saveTimer);_saveTimer=null}_saveDirty=false;saveKeys();saveChar();p=stateWrite(true)}else p=BIG.idle();return Promise.race([p,new Promise(function(r){setTimeout(r,3000)})]).catch(function(){})}
 // flush on page hide so nothing is lost
-document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&_saveDirty)_saveNow()});
-window.addEventListener('beforeunload',function(){if(_saveDirty)_saveNow()});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&_saveDirty)_saveNow(true)});
+window.addEventListener('beforeunload',function(){if(_saveDirty)_saveNow(true)});
+window.addEventListener('pagehide',function(){if(_saveDirty)_saveNow(true)});// what an iPhone sends instead when the app is put away
 
 var $=function(id){return document.getElementById(id)};
 
@@ -1049,8 +1163,12 @@ $('draftSend').onclick=async()=>{
   await snd('',true)
 };
 function fullBackup(){const inChat=new Set(S.history.map(m=>m.t));var st={};try{st=JSON.parse(JSON.stringify(S))}catch(e){}delete st.mapLoading;delete st.goalsLoading;return{app:'chat',version:APP_VERSION,saved:new Date().toISOString(),keys:JSON.parse(localStorage.getItem(KEYS_STORAGE)||'{}'),char:JSON.parse(localStorage.getItem(CHAR_STORAGE)||'{}'),state:st,archive:MEM.filter(m=>!inChat.has(m.t)).slice(-6000).map(m=>({t:m.t,r:m.r,x:m.x}))}}
-async function applyBackup(d){if(!d||!d.keys||!d.char)throw new Error('not a backup');localStorage.setItem(KEYS_STORAGE,JSON.stringify(d.keys));localStorage.setItem(CHAR_STORAGE,JSON.stringify(d.char));var cur={};try{cur=JSON.parse(localStorage.getItem('chat_v16')||'{}')}catch(x){}Object.assign(cur,d.keys,d.char,d.state||{});localStorage.setItem('chat_v16',JSON.stringify(cur));if(Array.isArray(d.archive)){await memOpen();await memWrite(d.archive.filter(m=>m&&m.t&&m.x&&/^[uh]$/.test(m.r)))}}
-async function cloudBackup(force){if(!srv()||!S.pushToken)return false;if(!force&&S.lastCloudBk&&Date.now()-S.lastCloudBk<20*3600000)return false;try{var r=await fetch(srv()+'/backup?token='+encodeURIComponent(S.pushToken),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(fullBackup())});var j=await r.json();if(j.ok){S.lastCloudBk=Date.now();try{localStorage.setItem('chat_v16',JSON.stringify(S))}catch(x){}return true}}catch(e){}return false}
+async function applyBackup(d){if(!d||!d.keys||!d.char)throw new Error('not a backup');localStorage.setItem(KEYS_STORAGE,JSON.stringify(d.keys));localStorage.setItem(CHAR_STORAGE,JSON.stringify(d.char));var cur={};try{cur=JSON.parse(JSON.stringify(S))}catch(x){}Object.assign(cur,d.keys,d.char,d.state||{});
+  _saveStop=true;_saveDirty=false;// from here on only the restored state may be saved: what is still in memory is the old one
+  cur.savedAt=Math.max(Date.now(),(S.savedAt||0)+1);var took=await BIG.save(JSON.stringify(cur),cur.savedAt,(cur.history||[]).length);
+  if(!took.big&&!took.mirror){_saveStop=false;throw new Error('this phone could not store it')}
+  if(Array.isArray(d.archive))try{await memOpen();await memWrite(d.archive.filter(m=>m&&m.t&&m.x&&/^[uh]$/.test(m.r)))}catch(x){}}
+async function cloudBackup(force){if(!srv()||!S.pushToken)return false;if(!force&&S.lastCloudBk&&Date.now()-S.lastCloudBk<20*3600000)return false;try{var r=await fetch(srv()+'/backup?token='+encodeURIComponent(S.pushToken),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(fullBackup())});var j=await r.json();if(j.ok){S.lastCloudBk=Date.now();stateWrite();return true}}catch(e){}return false}
 $('bkSave').onclick=async function(){var data=fullBackup();var name='chat-backup-'+new Date().toISOString().slice(0,10)+'.json';var file=new File([JSON.stringify(data)],name,{type:'application/json'});try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==='AbortError')return}var a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove()};
 
 // --- usage counter (counts calls per month on this phone)
@@ -1551,7 +1669,10 @@ $('phFile').onchange=async e=>{
   }catch(x){toast('Could not restore the photos')}finally{b.disabled=false;b.textContent='Restore photos';phInfo()}
 };
 setTimeout(phInfo,9000);
-function ckInfo(){var el=$('ckInfo');if(!el)return;el.textContent='Her saved chat uses about '+Math.round(storageUse()*100)+'% of the room this phone gives it. '+(S.lastCloudBk?'Last cloud backup: '+new Date(S.lastCloudBk).toLocaleString()+'. ':'No cloud backup yet. ')+(S.pushToken?'Your backup code (save it somewhere safe, you need it on a new phone): '+S.pushToken:'Set up notifications first to turn on cloud backup.')}
+function ckInfo(){var el=$('ckInfo');if(!el)return;var big=BIG.home()==='big',size=mb(BIG.size()*2),rest=ckRest();
+  el.textContent=(big?"Her saved chat takes about "+size+" and is kept in this phone's big storage. ":"Her saved chat takes about "+size+" of the 5 MB the small storage gives it ("+Math.round(storageUse()*100)+"%). ")+rest;
+  var first=el.textContent;if(big)storageRoom().then(function(r){if(r&&r.room>r.used&&el.textContent===first)el.textContent="Her saved chat takes about "+size+" and is kept in this phone's big storage, which has room for about "+mb(r.room-r.used)+" more. "+rest})}
+function ckRest(){return (S.lastCloudBk?'Last cloud backup: '+new Date(S.lastCloudBk).toLocaleString()+'. ':'No cloud backup yet. ')+(S.pushToken?'Your backup code (save it somewhere safe, you need it on a new phone): '+S.pushToken:'Set up notifications first to turn on cloud backup.')}
 $('ckSave').onclick=async function(){$('ckInfo').textContent='Backing up...';var ok=await cloudBackup(true);ckInfo();if(!ok)$('ckInfo').textContent='Cloud backup failed. Check your server URL and notifications setup.'};
 $('ckLoad').onclick=async function(){var url=srv()||prompt('Your server URL (like https://miranda....workers.dev):');if(!url)return;url=url.trim().replace(/\/+$/,'');var code=S.pushToken||prompt('Your backup code:');if(!code)return;try{var r=await fetch(url+'/backup?token='+encodeURIComponent(code.trim()));var d=await r.json();if(d.error)throw new Error(d.error);if(!confirm('Restore the cloud backup from '+(d.saved||'').slice(0,10)+'? It replaces what is on this phone.'))return;await applyBackup(d);alert('Restored. The app will reload.');location.reload()}catch(e){alert('Could not restore: '+e.message)}};
 setTimeout(function(){cloudBackup(false).then(ckInfo)},20000);ckInfo();
@@ -1654,7 +1775,7 @@ async function syncNow(sub){if(!srv()||!S.pushToken)return;var body={token:S.pus
 var syncT=null;function syncSoon(){if(!srv()||!S.pushToken)return;clearTimeout(syncT);syncT=setTimeout(function(){syncNow().catch(function(){})},4000)}
 let pulling=null;
 function pullPending(){return pulling||(pulling=readPending().finally(()=>{pulling=null}))}
-async function readPending(){const epoch=lifeEpoch;if(!srv()||!S.pushToken)return;try{const resp=await fetch(srv()+'/pending?token='+encodeURIComponent(S.pushToken),{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!resp.ok){traceEvent('Inbox · HTTP '+resp.status);return}var d=await resp.json();if(!Array.isArray(d.pending)){traceEvent('Inbox · unexpected response');return}if(epoch!==lifeEpoch)return;if(d.pending&&d.pending.length){d.pending=d.pending.filter(function(p){return !S.history.some(function(m){return m.t===p.t&&m.content===p.text})});d.pending.forEach(function(p){const i=S.history.findIndex(m=>m.t>p.t);S.history.splice(i<0?S.history.length:i,0,{role:'assistant',content:p.text,t:p.t})});if(d.pending.length){S.lastMsgTime=Math.max(S.lastMsgTime||0,...d.pending.map(p=>Number(p.t)||0));S.msgCount+=d.pending.length;traceEvent("Server messages imported · "+d.pending.length);const l=d.pending.at(-1);if(Date.now()-l.t<30*6e4)heardHer(l.text)}}if(d.lastInitiate)S.lastInitiate=d.lastInitiate;var wchg=false;if(Array.isArray(d.workLog)){S.workLog=d.workLog;wchg=true}if(Array.isArray(d.workCast)){S.workCast=d.workCast;wchg=true}if(d.pending&&d.pending.length){save();render();scr()}else if(wchg){try{localStorage.setItem('chat_v16',JSON.stringify(S))}catch(x){}}}catch(e){traceEvent('Inbox · '+traceFailure(e))}}
+async function readPending(){const epoch=lifeEpoch;if(!srv()||!S.pushToken)return;try{const resp=await fetch(srv()+'/pending?token='+encodeURIComponent(S.pushToken),{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!resp.ok){traceEvent('Inbox · HTTP '+resp.status);return}var d=await resp.json();if(!Array.isArray(d.pending)){traceEvent('Inbox · unexpected response');return}if(epoch!==lifeEpoch)return;if(d.pending&&d.pending.length){d.pending=d.pending.filter(function(p){return !S.history.some(function(m){return m.t===p.t&&m.content===p.text})});d.pending.forEach(function(p){const i=S.history.findIndex(m=>m.t>p.t);S.history.splice(i<0?S.history.length:i,0,{role:'assistant',content:p.text,t:p.t})});if(d.pending.length){S.lastMsgTime=Math.max(S.lastMsgTime||0,...d.pending.map(p=>Number(p.t)||0));S.msgCount+=d.pending.length;traceEvent("Server messages imported · "+d.pending.length);const l=d.pending.at(-1);if(Date.now()-l.t<30*6e4)heardHer(l.text)}}if(d.lastInitiate)S.lastInitiate=d.lastInitiate;var wchg=false;if(Array.isArray(d.workLog)){S.workLog=d.workLog;wchg=true}if(Array.isArray(d.workCast)){S.workCast=d.workCast;wchg=true}if(d.pending&&d.pending.length){save();render();scr()}else if(wchg){stateWrite();}}catch(e){traceEvent('Inbox · '+traceFailure(e))}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&typeof CALL!=='undefined'&&CALL.on)endCall();if(document.visibilityState==='hidden'&&srv()&&S.pushToken){clearTimeout(syncT);syncNow().catch(function(){})}if(document.visibilityState==='visible'){checkLate();refreshWeather();refreshLife();refreshNP();igTick()}});
 $('nOn').onclick=async function(){var st=$('nStatus');st.style.display='block';S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');if(!S.serverUrl){st.textContent='Paste your server URL first';return}if(!S.pushToken){S.pushToken=Array.from(crypto.getRandomValues(new Uint8Array(18)),function(b){return b.toString(16).padStart(2,'0')}).join('')}saveKeys();try{if(!('serviceWorker' in navigator)||!('PushManager' in window)){st.textContent='This only works when the app is opened from your home screen icon (iOS 16.4 or newer).';return}var perm=await Notification.requestPermission();if(perm!=='granted'){st.textContent='Notifications were not allowed. You can turn them on in iPhone Settings > Notifications > Chat.';return}var reg=await navigator.serviceWorker.ready;var sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID_PUB)});var res=await syncNow(sub.toJSON());if(res&&res.ok){var c=await caches.open('cfg');await c.put('cfg',new Response(JSON.stringify({server:S.serverUrl,token:S.pushToken}),{headers:{'Content-Type':'application/json'}}));traceEvent('Push registration saved');st.textContent='Subscription saved. Check delivery with a test text.';st.style.color='#22c55e';st.style.borderColor='#22c55e'}else{st.textContent='Server said: '+JSON.stringify(res)}}catch(e){st.textContent='Error: '+e.message}};
 $('nTest').onclick=async function(){var st=$('nStatus');st.style.display='block';if(!srv()||!S.pushToken){st.textContent='Turn on notifications first';return}st.textContent='Asking her to text you... close the app now to see the notification';try{if(!(await syncNow())?.ok)throw Error('Sync failed. Check background setup.');traceEvent('Test text requested');var d=await (await fetch(srv()+'/test?token='+encodeURIComponent(S.pushToken))).json();st.textContent='Server: '+(d.result||JSON.stringify(d))}catch(e){st.textContent='Error: '+e.message}};
@@ -2108,6 +2229,7 @@ function lifeResume(){
   leavingCheck();
   if(recapSegments().length)recapChats();
   if(storageUse()>=.7&&S.storeWarn!==new Date().toDateString()){S.storeWarn=new Date().toDateString();try{toast('Her saved chat fills '+Math.round(storageUse()*100)+'% of the room this phone gives it. Back it up in Settings before it is full.')}catch(e){}}
+  if(S.roomWarn!==new Date().toDateString())storageRoom().then(function(r){if(r&&r.used/r.room>=.9){S.roomWarn=new Date().toDateString();try{toast('This phone is almost out of room for the app. Free some space so her chat keeps saving.')}catch(e){}}});
   if(lifeMode()==='free'&&(Date.now()-doingAt()>=40*6e4||S.lifeHealth?.activity?.failures&&!lifeLocks.has('doing')))decideNextActivity();// waits its turn when something else is busy
 }
 function lifeDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
@@ -2578,7 +2700,7 @@ $('clearChat').onclick=async function(){
     S.history=[];S.msgCount=0;save();if(db)dbClear().catch(function(){});render();$('settingsModal').classList.remove('show');
   }finally{btn.disabled=false;btn.textContent=label}
 };
-$('clearMemory').onclick=function(){if(confirm('Erase all memory? She will forget you, your chats and everything she learned about you, and start over as if you just met. Her own life (job, friends, money) stays.')){memErase();eraseTransferMemory();delete S.recaps;delete S.recapTo;igDrafts.clear();if(S.ig){S.ig.dms=[];S.ig.dmUnread=0;for(const p of [...(S.ig.posts||[]),...(S.ig.archive||[])]){p.comments=(p.comments||[]).filter(c=>c.npc);delete p.liked;delete p.likedAt;delete p.likeSeen}delete S.ig.likeNews}if(S.budget){S.budget.ledger=(S.budget.ledger||[]).filter(e=>e.cat!=='gift');delete S.budget.treat}S.followups=(S.followups||[]).filter(f=>f.from!=='he sent her money');lifeEpoch++;lifeWaiting.clear();delete S.evidence;delete S.emotionalTrace;_lastMonologue={};for(const k of ['read','intentions','outcomes','factSources','taskLog','taskHealth','lastIssues','facts','highlights','journal','ways','waysAt','wayTried','sweetAt','persona','personaAt','nightNotes','dayHighlight','dayHighlightAt','close','firstTalk','dayGrades','morning','morningWait'])delete S[k];S.memory='';delete S.bond;delete S.lateDue;delete S.emo;delete S.emoLog;delete S.goalSteps;S.history=[];S.msgCount=0;save();if(db)dbClear().catch(function(){});render();$('settingsModal').classList.remove('show')}};
+$('clearMemory').onclick=function(){if(confirm('Erase all memory? She will forget you, your chats and everything she learned about you, and start over as if you just met. Her own life (job, friends, money) stays.')){memErase();BIG.forget();eraseTransferMemory();delete S.recaps;delete S.recapTo;igDrafts.clear();if(S.ig){S.ig.dms=[];S.ig.dmUnread=0;for(const p of [...(S.ig.posts||[]),...(S.ig.archive||[])]){p.comments=(p.comments||[]).filter(c=>c.npc);delete p.liked;delete p.likedAt;delete p.likeSeen}delete S.ig.likeNews}if(S.budget){S.budget.ledger=(S.budget.ledger||[]).filter(e=>e.cat!=='gift');delete S.budget.treat}S.followups=(S.followups||[]).filter(f=>f.from!=='he sent her money');lifeEpoch++;lifeWaiting.clear();delete S.evidence;delete S.emotionalTrace;_lastMonologue={};for(const k of ['read','intentions','outcomes','factSources','taskLog','taskHealth','lastIssues','facts','highlights','journal','ways','waysAt','wayTried','sweetAt','persona','personaAt','nightNotes','dayHighlight','dayHighlightAt','close','firstTalk','dayGrades','morning','morningWait'])delete S[k];S.memory='';delete S.bond;delete S.lateDue;delete S.emo;delete S.emoLog;delete S.goalSteps;S.history=[];S.msgCount=0;save();if(db)dbClear().catch(function(){});render();$('settingsModal').classList.remove('show')}};
 
 var mi=$('msgInput'),sb=$('sendBtn');
 mi.oninput=function(){sb.disabled=!mi.value.trim();mi.style.height='auto';mi.style.height=Math.min(mi.scrollHeight,120)+'px'};
@@ -2672,7 +2794,7 @@ function _bodyStateInner(){
   if(gymRecent)swings.push('been working out and feeling good about herself');
   if(h>=14&&h<16&&srand(Math.floor(Date.now()/864e5)+61)<0.3)swings.push('afternoon slump — low energy, wants coffee or a nap');
   S.body={d:today,sleepVersion:2,sleepFinal:true,sleep:sleep,comfort:comfort,cycleStart:S.body.cycleStart,onPeriod:onPeriod,pms:pms,energy:energy,swings:swings,gymRecent:gymRecent,junkRecent:junkRecent};
-  if(JSON.stringify(S.body)!==before)try{localStorage.setItem('chat_v16',JSON.stringify(S))}catch(e){}
+  if(JSON.stringify(S.body)!==before)stateWrite();
   return S.body;
 }
 function bodyNote(){var sleep=sleepQuality();
@@ -2848,8 +2970,13 @@ function recapNote(){
 }
 // For her server: the latest few, added to the summary it already gets.
 function recapTail(){const l=(S.recaps||[]).slice(-5);return l.length?'\n\nNOTES ON THEIR LATEST CHATS:\n- '+l.map(r=>recapLabel(r.a)+': '+r.x).join('\n- '):''}
-// How much room her saved chat takes of what the phone gives one app for text (about 5 MB).
-function storageUse(){try{return (localStorage.getItem('chat_v16')||'').length*2/(5*1048576)}catch(e){return 0}}
+// Her saved state lives in the phone's big storage, which is far larger than her chat can become. The small storage (about 5 MB)
+// only counts on a phone where the big one cannot be used: storageUse() is how full that is, and 0 once she lives in the big one.
+function storageUse(){return BIG.home()==='big'?0:BIG.size()*2/(5*1048576)}
+async function storageRoom(){try{if(navigator.storage&&navigator.storage.estimate){var e=await navigator.storage.estimate();if(e&&e.quota)return{used:e.usage||0,room:e.quota}}}catch(x){}return null}
+function mb(n){return n>=1073741824?(n/1073741824).toFixed(1)+' GB':n>=10485760?Math.round(n/1048576)+' MB':n>=104858?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB'}
+// Tells him once when the app did not start from her latest save.
+(function(){var from=typeof BOOT==='object'&&BOOT?BOOT.from:'',say={prev:"Her latest save could not be read, so the copy from the day before was loaded.",moved:"Her latest save could not be read, so the copy from before the move was loaded.",gone:"Her saved chat is no longer on this phone. Restore your backup in Settings."}[from];if(say)setTimeout(function(){try{toast(say)}catch(e){}},1500)})();
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}// asks the phone not to clear her memory by itself when it runs low on space
 memOpen();
 // === REAL BUDGET SYSTEM ===
@@ -3713,7 +3840,7 @@ function moodLean(){if(!S.emo)return 0;var n=feelingStrength();if(n<3)return 0;v
 // Her mood has no dice in it. Each morning she is handed four things (how she slept, what she went to bed carrying,
 // what is ahead today, her body), scores each and says how she woke up. Until that answer arrives the day starts from a
 // softened version of yesterday. After that it only moves when something she feels changes.
-function todayMood(){var d=openDay().toDateString();var b=bodyState();var prev=S.mood,lean=moodLean(),changed=false;if(!prev||prev.d!==d||typeof prev.v!=='number'||!prev.base){var prevV=prev?(typeof prev.v==='number'?prev.v:((MOODS.find(function(x){return x[0]===prev.m})||[0,0])[1])):0;var target=Math.max(-3,Math.min(3,prevV*0.6+lean*0.7));var best=Infinity;MOODS.forEach(function(x){best=Math.min(best,Math.abs(x[1]-target))});var near=MOODS.filter(function(x){return Math.abs(x[1]-target)<=best+0.25});var pick=near[hc(d)%near.length];S.mood={d:d,base:pick[0],v:pick[1],lean:lean,from:prev?prev.base||prev.m||'':''};changed=true}var m=S.mood.base;var n=S.emo?feelingStrength():0;if(n>=5&&S.emo.f&&S.emo.at>(S.mood.at||0)){if(!S.mood.turn||S.mood.turn.at!==S.emo.at){if(typeof S.mood.v0!=='number')S.mood.v0=S.mood.v;S.mood.turn={f:String(S.emo.f).slice(0,40),at:S.emo.at};S.mood.v=Math.max(-3,Math.min(3,S.mood.v0+(lean>0?2:lean<0?-2:0)));changed=true}m=S.mood.turn.f+' right now (woke up '+S.mood.base+')'}else if(S.mood.turn){m='settled now after feeling '+S.mood.turn.f+' earlier, and the day went differently for it (woke up '+S.mood.base+')'}else if(S.mood.src!=='morning'){var strong=Math.abs(S.mood.v)>=2;if(b.energy==='exhausted'){var ex=['exhausted and running on fumes','dead tired','barely functioning','so tired she could cry'];m=ex[hc(d)%ex.length]+(strong?', and under the tiredness still '+S.mood.base:'')}else if(b.energy==='tired'){var ti=['a little tired','groggy','sleepy and slow','low energy'];m=/tired|sleepy/.test(S.mood.base)?S.mood.base:ti[hc(d)%ti.length]+(strong?', but still '+S.mood.base:'')}}if(changed||S.mood.m!==m||S.mood.energy!==b.energy){S.mood.m=m;S.mood.energy=b.energy;S.mood.lean=lean;try{localStorage.setItem('chat_v16',JSON.stringify(S))}catch(e){}}return m}
+function todayMood(){var d=openDay().toDateString();var b=bodyState();var prev=S.mood,lean=moodLean(),changed=false;if(!prev||prev.d!==d||typeof prev.v!=='number'||!prev.base){var prevV=prev?(typeof prev.v==='number'?prev.v:((MOODS.find(function(x){return x[0]===prev.m})||[0,0])[1])):0;var target=Math.max(-3,Math.min(3,prevV*0.6+lean*0.7));var best=Infinity;MOODS.forEach(function(x){best=Math.min(best,Math.abs(x[1]-target))});var near=MOODS.filter(function(x){return Math.abs(x[1]-target)<=best+0.25});var pick=near[hc(d)%near.length];S.mood={d:d,base:pick[0],v:pick[1],lean:lean,from:prev?prev.base||prev.m||'':''};changed=true}var m=S.mood.base;var n=S.emo?feelingStrength():0;if(n>=5&&S.emo.f&&S.emo.at>(S.mood.at||0)){if(!S.mood.turn||S.mood.turn.at!==S.emo.at){if(typeof S.mood.v0!=='number')S.mood.v0=S.mood.v;S.mood.turn={f:String(S.emo.f).slice(0,40),at:S.emo.at};S.mood.v=Math.max(-3,Math.min(3,S.mood.v0+(lean>0?2:lean<0?-2:0)));changed=true}m=S.mood.turn.f+' right now (woke up '+S.mood.base+')'}else if(S.mood.turn){m='settled now after feeling '+S.mood.turn.f+' earlier, and the day went differently for it (woke up '+S.mood.base+')'}else if(S.mood.src!=='morning'){var strong=Math.abs(S.mood.v)>=2;if(b.energy==='exhausted'){var ex=['exhausted and running on fumes','dead tired','barely functioning','so tired she could cry'];m=ex[hc(d)%ex.length]+(strong?', and under the tiredness still '+S.mood.base:'')}else if(b.energy==='tired'){var ti=['a little tired','groggy','sleepy and slow','low energy'];m=/tired|sleepy/.test(S.mood.base)?S.mood.base:ti[hc(d)%ti.length]+(strong?', but still '+S.mood.base:'')}}if(changed||S.mood.m!==m||S.mood.energy!==b.energy){S.mood.m=m;S.mood.energy=b.energy;S.mood.lean=lean;stateWrite();}return m}
 // One small call a day, the first time the app is open after she is up.
 async function morningCheck(){
   if(!S.apiKey||!S.charName)return;var now=new Date(),d=now.toDateString();
@@ -3787,7 +3914,7 @@ function outfitThink(slot,id,before){var job={};outfitThought=job;
     if(pick==='same')pick=before&&outfitClean(before)===before?before:'';
     if(pick){S.outfit.text=pick;S.outfit.own=true}
     outfitWorn(S.outfit.text);delete S.outfit.unsaid;outfitSay(before);save()})().catch(function(){})}
-function currentOutfit(){var slot=outfitSlot();if(!S.outfit||(S.outfit.slot!==slot&&!S.outfit.manual)||(S.outfit.manual&&Date.now()-S.outfit.at>4*3600000)){var list=fitsWeather(WARDROBE[slot],slot);var oldFit=S.outfit?S.outfit.text:null;S.worn=S.worn||{};const cozy=/^(afternoon|evening|morning)$/.test(slot)&&/home/i.test(scheduleAt().place)&&(/tired|exhausted/.test(bodyState().energy)||(S.mood?.v||0)<0)?list.filter(x=>/hoodie|sweat|oversized|lounge|joggers|robe|pajama/i.test(x)):[],from=cozy.length?cozy:list;var newFit=from.reduce((a,x)=>(S.worn[x]||0)<(S.worn[a]||0)?x:a,from[hc(todayKey()+slot)%from.length]);S.outfit={slot:slot,text:newFit,at:Date.now(),manual:false};if(S.apiKey&&slot!=='work'&&navigator.onLine!==false){S.outfit.unsaid=oldFit||'';outfitThink(slot,S.outfit.at,oldFit)}else{outfitWorn(newFit);if(oldFit&&oldFit!==newFit&&S.history.length>0){S.history.push({role:'assistant',content:'[changed into '+newFit+']',t:Date.now(),note:true})}}try{localStorage.setItem('chat_v16',JSON.stringify(S))}catch(e){}}else if(S.outfit.unsaid!==undefined&&!outfitThought){var was=S.outfit.unsaid;delete S.outfit.unsaid;outfitWorn(S.outfit.text);outfitSay(was);save()}return S.outfit.text}
+function currentOutfit(){var slot=outfitSlot();if(!S.outfit||(S.outfit.slot!==slot&&!S.outfit.manual)||(S.outfit.manual&&Date.now()-S.outfit.at>4*3600000)){var list=fitsWeather(WARDROBE[slot],slot);var oldFit=S.outfit?S.outfit.text:null;S.worn=S.worn||{};const cozy=/^(afternoon|evening|morning)$/.test(slot)&&/home/i.test(scheduleAt().place)&&(/tired|exhausted/.test(bodyState().energy)||(S.mood?.v||0)<0)?list.filter(x=>/hoodie|sweat|oversized|lounge|joggers|robe|pajama/i.test(x)):[],from=cozy.length?cozy:list;var newFit=from.reduce((a,x)=>(S.worn[x]||0)<(S.worn[a]||0)?x:a,from[hc(todayKey()+slot)%from.length]);S.outfit={slot:slot,text:newFit,at:Date.now(),manual:false};if(S.apiKey&&slot!=='work'&&navigator.onLine!==false){S.outfit.unsaid=oldFit||'';outfitThink(slot,S.outfit.at,oldFit)}else{outfitWorn(newFit);if(oldFit&&oldFit!==newFit&&S.history.length>0){S.history.push({role:'assistant',content:'[changed into '+newFit+']',t:Date.now(),note:true})}}stateWrite();}else if(S.outfit.unsaid!==undefined&&!outfitThought){var was=S.outfit.unsaid;delete S.outfit.unsaid;outfitWorn(S.outfit.text);outfitSay(was);save()}return S.outfit.text}
 // A new part of her day is noticed within a minute while the app is open, so she has dressed before he texts or asks for a photo.
 setInterval(function(){try{if(S.charName)currentOutfit()}catch(e){}},60000);
 function recentPicAsks(){var now=Date.now();S.picAsks=(S.picAsks||[]).filter(function(t){return now-t<3600000});return S.picAsks.length}
@@ -6142,7 +6269,7 @@ $('replyX').onclick=clearReply;
 function hc(s){var h=0;for(var i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h|=0}return Math.abs(h)}
 function scr(){requestAnimationFrame(function(){$('messages').scrollTop=$('messages').scrollHeight})}
 </script>
-<script>(function(){'use strict';
+<script type="text/plain" data-app>(function(){'use strict';
 if(window.__mergePatch)return;window.__mergePatch=2;
 if(typeof S==='undefined'){console.warn('merge: no state');return}
 
@@ -7146,7 +7273,7 @@ if(sb)sb.addEventListener('click',function(){setTimeout(buildUI,0)},true);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();</script>
-<script>
+<script type="text/plain" data-app>
 // Seedream (Settings). The test only runs when its button is pressed. Her chat selfies use Seedream only when he switches that on (chatPhoto below). Her trained model and the face merge never call this.
 (function(){'use strict';
 const MODEL='seedream-v5-5-edit';// The exact Venice model. It is never swapped for another one: if Venice does not have it, nothing is sent.
@@ -7687,7 +7814,7 @@ el('catSeedream').querySelector('.s-cat-head').addEventListener('click',load);
 <p>Rate Amazing to pin one local reference for side-by-side comparisons. Pose feedback guides automatic everyday selfies when pose data is available. Other scores are for review and export. No photo is uploaded for comparison or training.</p>
 <div class="ratingRow"><button id="forgetRating">Remove rating</button><button id="viewShelf">Favorites</button></div>
 </dialog>
-<script>
+<script type="text/plain" data-app>
 const photoRatings=(()=>{
  const id=x=>document.getElementById(x),shelf=id('ratingShelf'),sheet=id('ratePhoto'),grid=id('ratingGrid');
  const ratings=['Bad','Okay','Good','Amazing'],weights=[-2,0,1,3],selector='#mergeTestImg,#faceOnlyImg,#nsfwTestImg,#regularPreview,#testImg,.msg.them img';
