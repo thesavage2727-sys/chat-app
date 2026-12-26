@@ -854,5 +854,50 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
     ok('a short text of his with a laugh in it is not read as him going cold, so she does not ask "you good?" over it; a really flat one still is',laugh==='normal'&&cold==='off'&&/Oh okay💀 = joking/.test(run('readRules()')),[laugh,cold]);
     run(`[orChat,S.apiKey,S.leftFamily,S.doing,S.ig,S.outfit,S.read,S.misreadDay]=was222;S.history=[];lifeLocks.clear();S.lifeHealth={}`);
   }
+  // 225. He does not want her to lose any memory of what they talked about. Facts and key moments are no longer cut off at the newest few,
+  // and every chat gets a short note that is written once and kept.
+  {
+    run(`var was225=[orChat,S.apiKey,MEM,S.recaps,S.recapTo,S.highlights,S.facts,S.memory],recapAsked=[],RECAP_SAYS='She told him about her shift and he said he is off Friday. They planned tacos for Saturday.';
+      orChat=async m=>{recapAsked.push(m[0].content+'\\n'+m[1].content);return {text:RECAP_SAYS,urls:[]}};S.apiKey='x';clockAt('2026-12-29T15:00');lifeLocks.clear();S.lifeHealth={};delete S.recaps;delete S.recapTo;
+      var at225=s=>+new RealDate(s),row=(t,r,x)=>({t,r,x});MEM=[];
+      ['hey how was work','long, my feet are dead','i am off friday btw','ok tacos saturday then','send nudes lol','bet, saturday it is, i will bring the salsa'].forEach((x,i)=>MEM.push(row(at225('2026-12-20T10:00')+i*6e4,i%2?'h':'u',x)));
+      MEM.push(row(at225('2026-12-20T14:00'),'u','lol'),row(at225('2026-12-20T14:01'),'h','what'));
+      MEM.push(row(at225('2026-12-20T18:00'),'u','i got the job!!'),row(at225('2026-12-20T18:01'),'h','omg congrats'),row(at225('2026-12-20T18:02'),'u','thank you'));
+      for(let i=0;i<170;i++)MEM.push(row(at225('2026-12-21T09:00')+i*1e4,i%2?'h':'u','message number '+i+' about the road trip to austin'));
+      for(let i=0;i<5;i++)MEM.push(row(NOW-10*6e4+i*6e4,i%2?'h':'u','still talking right now, text '+i));
+      S.history=MEM.slice(-5).map(m=>({role:m.r==='u'?'user':'assistant',content:m.x,t:m.t}))`);
+    await run('recapChats()');
+    const r1=JSON.parse(run('JSON.stringify(S.recaps||[])'));
+    ok('a chat that is over gets a short note of its own, made from the archive of every text',r1.length===2&&r1[0].a===run(`at225('2026-12-20T10:00')`)&&r1[0].b===run(`at225('2026-12-20T10:00')+5*6e4`)&&r1[0].n===6&&r1[0].x==='She told him about her shift and he said he is off Friday. They planned tacos for Saturday.',r1);
+    ok('a chat of a few texts is kept as it was said, with no writer needed, and a bare "lol" is left out',r1[1]&&r1[1].n===3&&r1[1].x==='He: i got the job!! / She: omg congrats / He: thank you'&&run('recapAsked.length')===1,r1[1]);
+    ok('private texts are not handed over for the note, and nothing is gone through twice',run('recapAsked.length')===1&&!/nudes/.test(run('recapAsked[0]'))&&/him: hey how was work\nher: long, my feet are dead/.test(run('recapAsked[0]'))&&/Leave out anything sexual/.test(run('recapAsked[0]'))&&run('S.recapTo')===r1[1].b,run('recapAsked[0]').slice(-260));
+    await run('recapChats()');await run('recapChats()');
+    ok('a long chat is noted in parts, and the chat still going on is left alone until it is over',run('S.recaps.length')===5&&run('S.recaps.map(r=>r.n).join()')==='6,3,80,80,10'&&run('recapAsked.length')===4&&run('recapSegments().length')===0&&run('S.recapTo<NOW-10*6e4'),run('S.recaps.map(r=>r.n).join()'));
+    run(`RECAP_SAYS='';MEM.push(row(NOW+50*6e4,'u','new chat later, first text of it'),row(NOW+51*6e4,'h','second text of the new chat here'),row(NOW+52*6e4,'u','third text of the new chat, about tacos'),row(NOW+53*6e4,'h','fourth text of the new chat, long enough to count as a real one'),row(NOW+54*6e4,'u','fifth one to be sure it is long enough for a note'));NOW+=3*36e5;var toWas=S.recapTo;lifeLocks.clear();S.lifeHealth={}`);
+    await run('recapChats()');
+    ok('when no note comes back that chat is not skipped: it is asked again later',run('S.recapTo===toWas')&&run('S.recaps.length')===5&&run('recapSegments().length')===2,[run('S.recaps.length'),run('recapSegments().length')]);
+    run(`RECAP_SAYS="I'm sorry, but I can't help with summarizing this conversation.";lifeLocks.clear();S.lifeHealth={}`);await run('recapChats()');
+    ok('a refusal from the writer is never kept as a memory, and he can take out a note that is wrong',run('S.recaps.length')===5&&run('recapSegments().length')===0&&run(`(()=>{const c=confirm,keep=S.recaps.slice();confirm=()=>true;try{recapDrop(S.recaps[1].a);return S.recaps.length===4&&!S.recaps.some(r=>/i got the job/.test(r.x))}finally{confirm=c;S.recaps=keep}})()`)&&html.includes('onclick="recapDrop(\'+r.a+\');return false"'),[run('S.recaps.length'),run('recapSegments().length')]);
+    run(`RECAP_SAYS='x';lifeLocks.clear();S.lifeHealth={};S.history=[{role:'user',content:'hey',t:NOW-1e3}]`);
+    const note=run('recapNote()');
+    ok('she is shown her notes on past chats, each with its day, and told they are her own memory',/^YOUR NOTES ON PAST CHATS WITH HIM \(each one written when that chat ended and kept as it was\./.test(note)&&note.includes('\n- Sun, Dec 20, morning: She told him about her shift and he said he is off Friday. They planned tacos for Saturday.\n- Sun, Dec 20, evening: He: i got the job!! / She: omg congrats / He: thank you\n- Mon, Dec 21, morning: ')&&(note.match(/\n- /g)||[]).length===5&&run('sysDynamic()').includes(note)&&/NOTES ON THEIR LATEST CHATS:\n- Sun, Dec 20, morning: /.test(run('syncData().memory')),note.slice(0,400));
+    run(`S.history=[{role:'user',content:'earlier',t:at225('2026-12-21T09:05')},{role:'user',content:'hey',t:NOW-1e3}]`);
+    ok('a chat she still sees word for word needs no note in front of her',(run('recapNote()').match(/\n- /g)||[]).length===2,run('recapNote()').slice(-200));
+    run(`S.recaps=Array.from({length:30},(_,i)=>({a:at225('2026-11-01T10:00')+i*864e5,b:at225('2026-11-01T10:30')+i*864e5,n:20,x:i===12?'He told her about his dad teaching him to fish at the lake.':'Chat number '+i+' was small talk about nothing much.'}));S.history=[{role:'user',content:'my dad wants to go fishing again',t:NOW-1e3}]`);
+    const picked=run('recapNote()').split('\n- ').slice(1);
+    ok('with many notes she gets how it began, the latest ones, and the ones that fit what they are talking about',picked.length===11&&/Chat number 0 /.test(picked[0])&&/Chat number 1 /.test(picked[1])&&picked.some(x=>/his dad teaching him to fish/.test(x))&&/Chat number 29 /.test(picked[10])&&/Chat number 25 /.test(picked[6]),picked.map(x=>x.slice(0,40)));
+    // Facts and key moments: all kept, a selection shown
+    run(`S.facts={him:Array.from({length:60},(_,i)=>i===20?'his truck is a red silverado':'fact number '+i+' zz'),her:[],dates:[]};S.history=[{role:'user',content:'my truck broke down again',t:NOW-1e3}]`);
+    const facts=JSON.parse(run('JSON.stringify(pickFacts(S.facts.him))'));
+    ok('of many facts she is shown the first ones, the newest, and the ones that fit the chat',facts.length===30&&facts.slice(0,8).join()===Array.from({length:8},(_,i)=>'fact number '+i+' zz').join()&&facts.includes('his truck is a red silverado')&&facts.slice(-10).join()===Array.from({length:10},(_,i)=>'fact number '+(50+i)+' zz').join(),facts.slice(0,12));
+    ok('no fact and no key moment is dropped for being old',run(`uniqMerge(Array.from({length:400},(_,i)=>'fact number '+i+' zz'),['brand new fact'],KEEP_MAX).length`)===401&&run('KEEP_MAX')===3000&&html.includes('S.facts.him=uniqMerge(S.facts.him,j.him,KEEP_MAX);S.facts.her=uniqMerge(S.facts.her,j.her,KEEP_MAX);')&&!html.includes('S.highlights.slice(-30)')&&!html.includes('S.highlights.length>30')&&html.includes('while(ks.length>3650){delete S.journal[ks.shift()]}'));
+    run(`S.highlights=Array.from({length:60},(_,i)=>i===30?'the night his truck broke down and she stayed on the phone':'moment number '+i)`);
+    const moments=JSON.parse(run('JSON.stringify(pickMoments())'));
+    ok('key moments the same way: the first ten never leave her view',moments.length===30&&moments[0]==='moment number 0'&&moments[9]==='moment number 9'&&moments.includes('the night his truck broke down and she stayed on the phone')&&moments[29]==='moment number 59'&&run('sysDynamic()').includes('- moment number 0\n- moment number 1\n'),moments.slice(8,14));
+    const savedWas=store.chat_v16;store.chat_v16='x'.repeat(Math.round(.7*5*1048576/2));
+    ok('erasing her memory on purpose takes the notes with it, and a full phone is warned about before it is full',html.includes("{memErase();eraseTransferMemory();delete S.recaps;delete S.recapTo;igDrafts.clear();")&&Math.abs(run('storageUse()')-.7)<.001&&html.includes("if(storageUse()>=.7&&S.storeWarn!==new Date().toDateString())")&&html.includes("'Her saved chat uses about '+Math.round(storageUse()*100)+'% of the room this phone gives it. '"));
+    if(savedWas===undefined)delete store.chat_v16;else store.chat_v16=savedWas;
+    run(`[orChat,S.apiKey,MEM,S.recaps,S.recapTo,S.highlights,S.facts,S.memory]=was225;S.history=[];lifeLocks.clear();S.lifeHealth={}`);
+  }
   console.log(bad?bad+' of '+n+' failed':'All '+n+' checks passed');process.exit(bad?1:0);
 })().catch(e=>{console.log('CRASH',e);process.exit(1)});
