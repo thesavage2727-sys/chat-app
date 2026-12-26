@@ -238,7 +238,7 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
   run(`orChat=orWas0;S.ways=[];delete S.waysAt;delete S.sweetAt;delete S.wayTried;lifeLocks.clear();S.lifeHealth={}`);
   run(`S.apiKey=keyWas;globalThis.fetch=fetchWas0;S.ig=igWas2;S.history=[]`);
   // 4 and 6 run a whole reply
-  run(`realityCheck=async d=>d;sleep=async()=>{};resolveMedia=async r=>r;render=()=>{};feedTick=()=>{};var learned=0;extractFacts=()=>{learned++};var rnd=Math.random;Math.random=()=>0.99`);
+  run(`var realityReal=realityCheck;realityCheck=async d=>d;sleep=async()=>{};resolveMedia=async r=>r;render=()=>{};feedTick=()=>{};var learned=0;extractFacts=()=>{learned++};var rnd=Math.random;Math.random=()=>0.99`);
   for(const start of [0,1]){run(`fresh();learned=0;S.msgCount=${start}`);for(let i=0;i<60;i++){run(`him('hey there ${i}')`);await run(`deliver('sup')`)}ok('she keeps learning, count starting at '+start,run('learned')>=11,run('learned'))}
   const twice=async old=>{run(`fresh();for(let i=0;i<30;i++)i%2?her('filler '+i):him('filler '+i);${old?`her('this customer literally argued about expired coupons yesterday');`:''}him('how was work');Math.random=()=>0.2;addTypos=t=>({text:t,correction:null})`);await run(`deliver('this customer literally argued about expired coupons yesterday')`);return /already|told you/i.test(run('S.history.at(-1).content'))};
   ok('new story, no "did i tell you this"',!await twice(false));ok('old story, she notices',await twice(true));
@@ -724,6 +724,46 @@ for(const t of ['this is me sneaking a reply between customers','i understand ho
       html.includes("You dress yourself, in any combination you can think of. When you really change clothes")&&run(`Object.keys(WARDROBE).filter(k=>k!=='lingerie').every(k=>WARDROBE[k].every(x=>outfitClean(x)===x))`)&&
       run(`outfitClean('  "Outfit: green velvet dress, tights and boots."  ')`)==='green velvet dress, tights and boots'&&run(`outfitClean('Same.')`)==='same');
     run(`orChat=orChatReal;outfitSlot=slotReal;S.apiKey='';outfitThought=null`);
+  }
+  // 221. The money he sent has a "when" (she told him he never sent the gift from the night before), and her Instagram DMs are written the way her texts are.
+  {
+    run(`var was221=[globalThis.fetch,sleep,heardHer,S.ig,S.transfers,S.apiKey,S.outfit,S.close,S.bond,realityCheck,orChat];realityCheck=realityReal;sleep=async()=>{};heardHer=()=>{};lifeLocks.clear();S.lifeHealth={};
+      clockAt('2026-12-26T10:48');S.close=85;S.bond={trust:85,comfort:85,play:0};S.apiKey='x';S.outfit=null;
+      S.transfers=[{id:'g1',amt:1000,t:+new RealDate('2026-12-25T21:04'),note:'',state:'kept'},{id:'g2',amt:40,t:+new RealDate('2026-12-24T12:00'),note:'lunch',state:'returned'},{id:'g3',amt:20,t:NOW-6e4,note:'coffee',state:'sent'},{id:'g4',amt:5,t:NOW-9e5,note:'zzz',state:'kept',forgotten:true}]`);
+    const when=(a,b)=>run(`cashWhen(+new RealDate('${a}'),+new RealDate('${b}'))`),asked='2026-12-26T10:48';
+    ok('a gift from the evening before is "last night", with its time',when('2026-12-25T21:04',asked)==='last night at 9:04pm'&&when('2026-12-26T01:10',asked)==='last night at 1:10am',when('2026-12-25T21:04',asked));
+    ok('the same evening it is "tonight", also once it is past midnight',when('2026-12-25T21:04','2026-12-25T23:30')==='tonight at 9:04pm'&&when('2026-12-25T21:04','2026-12-26T01:30')==='tonight at 9:04pm');
+    ok('earlier today, yesterday and older gifts are named by their day',when('2026-12-26T09:15',asked)==='this morning at 9:15am'&&when('2026-12-25T14:00',asked)==='yesterday afternoon at 2pm'&&when('2026-12-25T08:30',asked)==='yesterday morning at 8:30am'&&when('2026-12-22T19:00',asked)==='Tuesday at 7pm'&&when('2026-12-10T19:00',asked)==='December 10 at 7pm');
+    const gifts=run('cashNote()');
+    ok('she is told when he sent each gift and what she did with it, and to answer from that list',gifts.includes('[[1000,"","last night at 9:04pm","you kept it"],[40,"lunch","Thursday at 12pm","you sent it back"]]')&&/never tell him he did not/.test(gifts)&&!/zzz/.test(gifts),gifts);
+    ok('her server is told about the money too, by its date, since it may write hours later',run(`syncData().charPrompt`).includes('[[1000,"","Friday, December 25 at 9:04pm","you kept it"],[40,"lunch","Thursday, December 24 at 12pm","you sent it back"]]')&&/Never ask for money\.\nRespect silence\. No nudges for a reply\.$/.test(run(`syncData().charPrompt`))&&run(`(()=>{const t=S.transfers;S.transfers=[];try{return syncData().charPrompt.endsWith('\\nRespect silence. No nudges for a reply.')&&!/Money he sent/.test(syncData().charPrompt)}finally{S.transfers=t}})()`),run(`syncData().charPrompt.slice(-420)`));
+    ok('a gift she has not answered yet is still put to her on its own',/\nPending in-app gifts\..*"id":"g3"/.test(gifts)&&!/coffee/.test(gifts.split('\n')[0]));
+    run(`S.history=[{role:'user',content:'[CASH: 1000]',t:+new RealDate('2026-12-25T21:04'),transferId:'g1',cash:'kept'}];for(let i=0;i<50;i++)S.history.push({role:i%2?'assistant':'user',content:'text '+i,t:+new RealDate('2026-12-25T21:10')+i*6e4});S.history.push({role:'user',content:'did I send you money last night',t:NOW-2e4});
+      var calls=[],SAY='ok';globalThis.fetch=async(u,o)=>{const b=JSON.parse(o.body),first=b.messages[0].content;calls.push(b);return {ok:true,json:async()=>({choices:[{message:{content:/realism filter/.test(first)?'PASS':/^Write as /.test(first)?JSON.stringify({text:'so pretty',like:true}):first===sysStatic()?SAY:'{}'},finish_reason:'stop'}]})}}`);
+    await run(`askModel2(null,null,false,null,'t ','x')`);
+    ok('when the gift is too far back to be in her view, her notes still say he sent it last night',run(`!calls.at(-1).messages.some(m=>/he sent you \\$1000/.test(m.content))&&calls.at(-1).messages[1].content.includes('[1000,"","last night at 9:04pm","you kept it"]')`));
+    // His Instagram DM. Before, a small separate call answered it: a shorter description of her, no thinking, the DM handed over as a list, and nothing tidied.
+    run(`clockAt('2026-12-26T10:54');S.history=[{role:'user',content:'night',t:NOW-9*36e5},{role:'assistant',content:'night 😭',t:NOW-9*36e5+5e3}];calls=[];SAY='Noted, mister. Three sheets to the wind\\nbold of you to ask though\\n[PHOTO: me on the couch]\\nit means ur drunk 😭';
+      S.ig={posts:[],stories:[],hl:[],inboxVersion:1,dms:[{id:'a',me:false,text:'thought you’d like this one',t:NOW-11*36e5},{id:'b',me:true,text:'You’re so hot',t:NOW-11*36e5+6e4},{id:'c',me:false,text:'stoppp',t:NOW-11*36e5+12e4},{id:'d',me:true,text:'Three sheets?',t:NOW-3e4,pending:true}]}`);
+    await run('igInbox()');
+    const d=JSON.parse(run(`(()=>{const w=calls.find(b=>b.messages[0].content===sysStatic());return JSON.stringify(w?{t:w.temperature,p:w.top_p,f:w.frequency_penalty,r:w.reasoning,max:w.max_tokens,roles:w.messages.map(m=>m.role[0]).join(''),now:w.messages[1].content,last:w.messages.at(-1).content}:{})})()`));
+    ok('her Instagram DMs are written by the same call as her texts: her whole personality block and the same model settings',d.t===1.05&&d.p===0.95&&d.f===0.4&&d.r?.effort==='medium'&&d.max===600&&!run(`calls.some(b=>/^Write as /.test(b.messages[0].content))`),[d.t,d.max]);
+    ok('the DM reaches her as a real back and forth, with the time on his message',d.roles==='ssauau'&&/^\[[^\]]*10:53 AM[^\]]*\] Three sheets\?$/.test(d.last||''),[d.roles,d.last]);
+    ok('in a DM she knows the date, where she is, what she has on and the money he sent',/Today is the day after Christmas/.test(d.now)&&/you are at your family’s house in Ballinger/.test(d.now)&&/What you have on: \S/.test(d.now)&&String(d.now).includes('"last night at 9:04pm","you kept it"'),String(d.now).slice(0,400));
+    ok('she is told it is a DM, that she is the same person there, and that tags do not work',/THIS IS YOUR INSTAGRAM DM WITH HIM, not your texts\. You are the same person here.*Phone tags do not work in a DM/.test(d.now));
+    const landed=run(`JSON.stringify(S.ig.dms.slice(4).map(m=>m.text))`);
+    ok('her DM goes out the way a text would: tags gone, stock openers cut, each line a bubble of its own',landed==='["Mister. Three sheets to the wind","it means ur drunk 😭"]',landed);
+    ok('his DM is answered once and nothing is left waiting',run(`!S.ig.dms.some(m=>m.pending)&&S.ig.dms.length===6&&S.ig.dms[4].replyTo==='d'&&S.ig.dms[5].replyTo===undefined&&S.ig.dms[4].me===false`));
+    run(`calls=[]`);await run(`realityReal('that is so bold of you; I genuinely mean it','Three sheets?',{list:[{role:'user',content:'You’re so hot',t:1},{role:'assistant',content:'Noted, mister.',t:2}],read:{room:'flirty',means:'he is drunk'}})`);
+    const second=run(`calls.find(b=>/realism filter/.test(b.messages[0].content))?.messages[0].content||''`);
+    ok('the second look at a DM reads the DM, not their texts',second.includes('THE CHAT SO FAR:\nhim: You’re so hot\nher: Noted, mister.\n')&&second.includes('THE ROOM: flirty, he is drunk\n')&&!/him: night/.test(second),second.slice(second.indexOf('THE CHAT SO FAR'),second.indexOf('THE CHAT SO FAR')+160));
+    run(`calls=[]`);await run(`realityReal('that is so bold of you; I genuinely mean it','Three sheets?')`);
+    ok('and for a text it still reads their texts',/THE CHAT SO FAR:\nhim: night\nher: night 😭/.test(run(`calls.find(b=>/realism filter/.test(b.messages[0].content))?.messages[0].content||''`)));
+    run(`calls=[];var small=[];orChat=async(m,web,max)=>{small.push([m[0].content,max]);return {text:JSON.stringify({text:'so pretty',like:true}),urls:[]}};lifeLocks.clear();S.lifeHealth={};S.ig.posts=[{k:'p1',caption:'laundry day',t:NOW-36e5,comments:[{id:'c1',me:true,text:'cute',t:NOW-2e4,pending:true,post:'p1',ref:{k:'p1',type:'post',caption:'laundry day'}}]}]`);
+    await run('igInbox()');
+    ok('a public comment keeps its own small call and its public voice',run(`small.length===1&&/^Write as \\S+\\. Use a casual public voice\\./.test(small[0][0])&&small[0][1]===190&&!calls.some(b=>b.messages[0].content===sysStatic())&&S.ig.posts[0].comments.at(-1).text==='so pretty'&&S.ig.posts[0].comments[0].herLike===true&&!S.ig.posts[0].comments[0].pending`),run(`JSON.stringify(S.ig.posts[0].comments)`));
+    ok('her texts are tidied by the same two steps as before, now shared with her DMs',html.includes('reply=herWording(reply);')&&html.includes('var held=false,parts=fewerParts(herParts(reply));')&&run(`herParts(herWording('Noted, mister. ok\\nbold of you\\nfine')).join('|')`)==='Mister. ok|fine');
+    run(`[globalThis.fetch,sleep,heardHer,S.ig,S.transfers,S.apiKey,S.outfit,S.close,S.bond,realityCheck,orChat]=was221;S.history=[];lifeLocks.clear();S.lifeHealth={}`);
   }
   console.log(bad?bad+' of '+n+' failed':'All '+n+' checks passed');process.exit(bad?1:0);
 })().catch(e=>{console.log('CRASH',e);process.exit(1)});
