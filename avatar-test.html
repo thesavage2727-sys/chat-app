@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Avatar test</title>
+<style>body{margin:0;background:#000;color:#eee;font:16px -apple-system,system-ui,sans-serif;text-align:center}#r{width:320px;height:427px;margin:12px auto 0;border-radius:18px;overflow:hidden;background:#111}p{margin:10px 16px;line-height:1.35}button{margin:4px;padding:9px 14px;border-radius:12px;border:0;background:#2c2c2e;color:#fff;font-size:15px}button.on{background:#0a84ff}#say{color:#8e8e93;font-size:13px;white-space:pre-wrap}</style></head>
+<body>
+<!-- A test page, not part of the app. It draws the sample head that comes with the open-source renderer and moves its face,
+     to see on this phone whether a 3D head of her would look right and run smoothly. Nothing here touches the app or her saved chat. -->
+<p><b>Avatar test</b><br>This is a sample face, not her. Watch the mouth and eyes.</p>
+<div id="r"></div>
+<p><button data-m="still">Still</button><button data-m="smile">Smile</button><button data-m="talk">Talk</button><button data-m="blink">Blink</button></p>
+<p id="say">Loading...</p>
+<script type="module">
+const say=t=>{document.getElementById('say').textContent=t};
+const SAMPLE='https://raw.githubusercontent.com/aigc3d/LAM_WebRender/main/asset/';
+let mode='still',names=[],frames=[],zero={},t0=performance.now(),calls=0,lastCalls=0,fps=0,state='Idle';
+function face(){ // the 52 face values for this instant
+  calls++;const t=(performance.now()-t0)/1000,f={...zero};
+  const blink=mode==='blink'?(t%1.2<.18?1:0):(t%4.3<.14?1:0);f.eyeBlinkLeft=blink;f.eyeBlinkRight=blink;
+  if(mode==='smile'){const k=.5+.5*Math.sin(t*1.2);f.mouthSmileLeft=.6*k;f.mouthSmileRight=.6*k;f.cheekSquintLeft=.3*k;f.cheekSquintRight=.3*k}
+  if(mode==='talk'&&frames.length){const fr=frames[Math.floor(t*30)%frames.length].weights;names.forEach((n,i)=>{f[n]=fr[i]})}
+  return f}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;state=mode==='talk'?'Responding':mode==='still'?'Idle':'Listening';document.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
+setInterval(()=>{fps=calls-lastCalls;lastCalls=calls;if(calls)say('Running: '+fps+' pictures a second. Showing: '+mode+'.')},1000);
+try{
+  const d=await (await fetch(SAMPLE+'test_expression_1s.json')).json();names=d.names;frames=d.frames;zero=Object.fromEntries(names.map(n=>[n,0]));
+  const G=await import('./avatar/lam-renderer.js');
+  await G.GaussianSplatRenderer.getInstance(document.getElementById('r'),SAMPLE+'arkit/p2-1.zip',{getChatState:()=>state,getExpressionData:face,backgroundColor:'0x111111',alpha:1});
+  document.querySelector('button').classList.add('on');
+}catch(e){say('It did not start on this phone:\n'+String(e&&e.message||e))}
+</script>
+</body></html>
