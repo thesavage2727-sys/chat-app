@@ -847,7 +847,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='222';
+const APP_VERSION='223';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -1899,6 +1899,14 @@ function leaveFamily(at=Date.now()){
   const d=new Date(at);let n=1;while(n<15&&calendarInfo(new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12),true).home)n++;
   S.leftFamily={at,until:+new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12)};delete S.locOverride;return true;
 }
+// She said something about leaving that has not been judged yet: right after an update, or when that look was skipped or failed.
+// Without this she could say "leaving now" again and again while the app kept her at her parents'.
+function leavingCheck(){
+  if(!S.apiKey||S.toldAt||leftFamily()||!calendarInfo(new Date(),true).home||!EASY_MODES.includes(scheduleAt().mode))return false;
+  const said=S.history.filter(m=>m.role==='assistant'&&!m.note&&m.t>=dayStart(new Date())&&LEAVING.test(plainText(m))).at(-1);
+  if(!said||said.t<=(S.leftAsked||0)||Date.now()-said.t>3*36e5)return false;
+  S.toldAt=Date.now();herWords();return true;
+}
 // Said to her ("You left…") or about her ("She left…").
 function tripBack(you){
   const l=S.leftFamily;if(!leftFamily())return '';
@@ -2096,6 +2104,7 @@ function lifeResume(){
   if(Date.now()-(S.weather?.at||0)>3600000)refreshWeather();
   if((S.catchFrom||S.lastSeenAt>(S.caughtUntil||0))&&Date.now()-Math.max(S.catchFrom||S.lastSeenAt||0,S.caughtUntil||0)>=7200000)catchUp();
   if(needWays())findWays();
+  leavingCheck();
   if(lifeMode()==='free'&&(Date.now()-doingAt()>=40*6e4||S.lifeHealth?.activity?.failures&&!lifeLocks.has('doing')))decideNextActivity();// waits its turn when something else is busy
 }
 function lifeDate(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
@@ -5735,7 +5744,7 @@ const herWords=lifeJob('her words','words',async()=>{
   // On a day the calendar has her with her family, her texts are also read for whether she has left to drive back.
   const fam=calendarInfo(new Date(),true).home,hers=fam?S.history.filter(m=>m.role==='assistant'&&!m.note&&m.t>=dayStart(new Date())):[];
   const today=hers.slice(-25).map(m=>clockOf(m.t)+' '+plainText(m).replace(/\s+/g,' ').trim().slice(0,120)).filter(x=>x.length>12).join('\n');
-  const famAsk=fam?'\nShe is staying at her parents\' house in Ballinger for the holiday'+(leftFamily()?', and she already left at '+clockOf(S.leftFamily.at)+' to drive back to San Angelo':'')+'. "left" is true when her texts from today say she has left there for good, or is pulling out right now, to drive back to San Angelo. An errand, a drive with her family, anything she comes back from, and a plan for later are false.'+(today?'\nHer texts today, for "left" only:\n'+today:''):'';
+  const famAsk=fam?'\nShe is staying at her parents\' house in Ballinger for the holiday'+(leftFamily()?', and she already left at '+clockOf(S.leftFamily.at)+' to drive back to San Angelo':'')+'. "left" is true when her texts from today say she is gone from there to drive back to San Angelo: she left, she is driving or on the road, or she is leaving right now ("heading out", "bout to pull out", "getting on the road"). When she has said so more than once, she has left. An errand, a drive with her family, anything she comes back from, and a plan for later in the day are false.'+(today?'\nHer texts today, for "left" only:\n'+today:''):'';
   const o=await orChat([{role:'system',content:'You keep track of what '+S.charName+' is doing, going only by what she tells him in this chat. It is '+getTimeStr()+'.\nUp to now: '+was+', at '+(same&&d.place||a.place)+(same?' (since '+clockOf(d.at)+')':'')+'. She has on: '+(S.outfit?S.outfit.text:currentOutfit())+'.\n\nWhat is she doing right now, going by her newest texts? "changed" is true when they show something else than that line: she is heading out, got somewhere, got back, is on the couch and not in bed, or she started, stopped or finished something. What she is "fixin to", "about to" or "gonna" do right away is what she is doing now. If that line has to be over by now, say what fits instead and keep her where she last said she was.\n"changed" is false when her texts say nothing about it, and for a joke, an exaggeration, a feeling or a reaction (dying, crying, blushing), something from earlier or something for later. Texting him is not an activity.'+famAsk+'\nReply with JSON only: {"changed":true or false,"what":"what she is doing now in a few words, starting with an -ing word, like laying on the couch or getting a taquito at Whataburger","short":"the same in 2 to 4 words, one thing only, like On the couch or Getting Whataburger","place":"exact place name, or home","wearing":"empty, unless her newest texts plainly say that she herself now has on something else than the clothes above: then those clothes in a few words. A joke, a wish, the same clothes in other words, something from earlier or something for later stays empty"'+(fam?',"left":true or false':'')+'}'},{role:'user',content:chat}],false,150,.2);
   if(epoch!==lifeEpoch)return;
   const j=grabJSON(o.text);if(!j||typeof j.changed!=='boolean')throw Error('Invalid answer');
@@ -5743,6 +5752,7 @@ const herWords=lifeJob('her words','words',async()=>{
   if(!EASY_MODES.includes(scheduleAt().mode))return;
   const what=inWorld(j.what).replace(/[\[\]\n]+/g,' ').trim();
   if(outfitHeard(inWorld(j.wearing)))lifeLog('outfit','she said so',S.outfit.text);
+  if(fam)S.leftAsked=Date.now();
   if(fam&&j.left===true&&!leftFamily()){const said=hers.filter(m=>LEAVING.test(plainText(m))).at(-1);if(leaveFamily(said?said.t:Date.now()))lifeLog('activity','she said so','left her parents\' house to drive back to San Angelo')}
   else if(fam&&j.left===false&&j.changed&&leftFamily()&&BACK_THERE.test(String(j.place||''))){delete S.leftFamily;lifeLog('activity','she said so','back at her parents\' house')}
   if(j.changed&&what.length>3){startDoing({what,short:j.short,place:j.place},true);lifeLog('activity','she said so',S.doing.what)}
