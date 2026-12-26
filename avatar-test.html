@@ -5,7 +5,7 @@
 <!-- A test page, not part of the app. It draws the sample head that comes with the open-source renderer and moves its face the way
      her face would move in the app: it blinks, glances around, shifts a little, shows a mood, and its mouth follows sound.
      Nothing here touches the app or her saved chat. The microphone is only listened to on this page, to move the mouth; nothing is recorded or sent. -->
-<p><b>Avatar test 2</b><br>A sample face, not her. It should now look alive by itself.</p>
+<p><b>Avatar test 3</b><br>A sample face, not her. Her head now moves on her neck.</p>
 <div id="r"></div>
 <p><button data-m="calm" class="on">Calm</button><button data-m="smile">Smile</button><button data-m="laugh">Laugh</button><button data-m="sad">Sad</button><button data-m="annoyed">Annoyed</button><button data-m="surprised">Surprised</button><button data-m="wink">Wink</button></p>
 <p><button id="mic">Talk: her mouth follows your voice</button></p>
@@ -20,15 +20,20 @@ const wander=(t,s)=>(Math.sin(t*.37+s)+Math.sin(t*.83+s*2.1)+Math.sin(t*1.31+s*3
 // What each mood does to the face. L/R at the end of a name stands for both sides.
 const both=o=>{const f={};for(const k in o){if(/LR$/.test(k)){f[k.slice(0,-2)+'Left']=o[k];f[k.slice(0,-2)+'Right']=o[k]}else f[k]=o[k]}return f};
 const MOODS={
-  calm:both({mouthSmileLR:.1}),
-  smile:both({mouthSmileLR:.55,cheekSquintLR:.32,eyeSquintLR:.18,mouthDimpleLR:.12,jawOpen:.04}),
-  laugh:both({mouthSmileLR:.75,cheekSquintLR:.5,eyeSquintLR:.38,jawOpen:.22,mouthUpperUpLR:.2,browInnerUp:.12}),
-  sad:both({browInnerUp:.6,mouthFrownLR:.42,eyeLookDownLR:.28,mouthPressLR:.12,mouthShrugLower:.18}),
-  annoyed:both({browDownLR:.55,eyeSquintLR:.3,mouthPressLR:.4,mouthLeft:.14,noseSneerLR:.14}),
-  surprised:both({browInnerUp:.7,browOuterUpLR:.7,eyeWideLR:.6,jawOpen:.26,mouthFunnel:.14}),
-  wink:{eyeBlinkLeft:1,mouthSmileLeft:.5,mouthSmileRight:.25,cheekSquintLeft:.45,browOuterUpRight:.3}};
-const HOLD={smile:4,laugh:3,surprised:2.2,wink:.45};// seconds a passing mood stays before she settles back; the others stay until changed
+  calm:both({mouthSmileLR:.08}),
+  smile:both({mouthSmileLR:.8,cheekSquintLR:.45,eyeSquintLR:.22,mouthDimpleLR:.15,mouthUpperUpLR:.12,jawOpen:.03}),
+  laugh:both({mouthSmileLR:1,cheekSquintLR:.7,eyeSquintLR:.5,mouthUpperUpLR:.35,mouthStretchLR:.15,jawOpen:.1,browInnerUp:.1}),
+  sad:both({browInnerUp:.85,mouthFrownLR:.65,mouthShrugLower:.3,mouthPressLR:.15,eyeLookDownLR:.3,eyeBlinkLR:.14,eyeSquintLR:.1}),
+  annoyed:both({browDownLR:.8,eyeSquintLR:.4,mouthPressLR:.5,mouthFrownLR:.25,noseSneerLR:.25}),
+  surprised:both({browInnerUp:.8,browOuterUpLR:.8,eyeWideLR:.75,jawOpen:.16,mouthFunnel:.2}),
+  wink:{eyeBlinkLeft:1,eyeSquintLeft:.5,mouthSmileLeft:.6,mouthSmileRight:.3,cheekSquintLeft:.5,browOuterUpRight:.3}};
+// How she holds her head in each mood, in degrees: turn (to her left), nod (down), tilt.
+const POSE={calm:[0,0,0],smile:[0,-1,4],laugh:[0,-7,2],sad:[4,9,5],annoyed:[9,3,-3],surprised:[0,-4,0],wink:[-3,0,5]};
+const HOLD={smile:4,laugh:3,surprised:2.2,wink:.5};// seconds a passing mood stays before she settles back; the others stay until changed
+const AFTER={laugh:'smile'};// a laugh fades into a smile, not straight back to calm
 let mood='calm',moodAt=0,cur={},t0=performance.now(),last=t0,calls=0,lastCalls=0,state='Idle',R=null;
+const head={yaw:0,pitch:0,roll:0,py:0,pp:0,pr:0};// where her head is turned now, and the part of that which comes from her mood
+window.head=head;
 const blink={next:rnd(1,3),at:-1,twice:false},gaze={x:0,y:0,tx:0,ty:0,next:1},voice={level:0,low:0,high:0,on:false,heard:0,peak:.05};
 function blinkNow(t){ // 0 open .. 1 shut: shuts fast, stays a moment, opens slower
   if(blink.at<0&&t>=blink.next){blink.at=t;blink.twice=Math.random()<.12}
@@ -37,26 +42,32 @@ function blinkNow(t){ // 0 open .. 1 shut: shuts fast, stays a moment, opens slo
   blink.at=-1;blink.next=t+(blink.twice?.12:rnd(2.4,6));blink.twice=false;return 0}
 function face(){ // the 52 face values for this instant: called by the renderer for every picture
   calls++;const now=performance.now(),t=(now-t0)/1000,dt=Math.min(.1,(now-last)/1000);last=now;const f={};for(const n of NAMES)f[n]=0;if(STILL){look(0);return f}
-  if(HOLD[mood]&&t-moodAt>HOLD[mood])setMood('calm');
+  if(HOLD[mood]&&t-moodAt>HOLD[mood])setMood(AFTER[mood]||'calm');
   // the mood comes on in about a quarter second and leaves more slowly
   const want=MOODS[mood];for(const n of NAMES){const w=want[n]||0,c=cur[n]||0;cur[n]=c+(w-c)*(1-Math.exp(-dt/(w>c?.11:.32)));f[n]=cur[n]}
-  if(mood==='laugh'){const k=clamp(1-(t-moodAt)/HOLD.laugh);f.jawOpen+=.16*k*(.5+.5*Math.sin((t-moodAt)*31))}
+  const ha=mood==='laugh'?clamp(1-(t-moodAt)/HOLD.laugh)*(.5+.5*Math.sin((t-moodAt)*33)):0;f.jawOpen+=.11*ha;// ha-ha-ha: the jaw bounces about five times a second and dies down
+  // her head: a slow drift that never repeats, plus how she holds it in this mood, plus the bounce of a laugh
+  const P=POSE[mood]||POSE.calm,slow=mood==='sad'?.6:1,k=1-Math.exp(-dt/.3);head.py+=(P[0]-head.py)*k;head.pp+=(P[1]-head.pp)*k;head.pr+=(P[2]-head.pr)*k;
+  head.yaw=head.py+4.5*wander(t*.45*slow,11)+1.8*wander(t*1.1*slow,12);head.pitch=head.pp+2.6*wander(t*.4*slow,13)+1.1*wander(t*1.3*slow,14)-2.2*ha;head.roll=head.pr+2.4*wander(t*.33*slow,15);
   // a face is never perfectly still
   f.mouthSmileLeft+=.03*wander(t,1);f.mouthSmileRight+=.03*wander(t,2);f.browInnerUp+=.04*(.5+.5*wander(t,3));f.browOuterUpLeft+=.03*(.5+.5*wander(t,4));f.browOuterUpRight+=.03*(.5+.5*wander(t,4.6));
   // eyes: mostly on you, now and then somewhere else, in quick jumps
   if(t>=gaze.next){const away=Math.random()<.35;gaze.tx=away?rnd(-.28,.28):rnd(-.04,.04);gaze.ty=away?rnd(-.12,.16):rnd(-.03,.03);gaze.next=t+(away?rnd(.5,1.4):rnd(1.2,3.5));if(away&&Math.random()<.3&&blink.at<0)blink.next=t}
   gaze.x+=(gaze.tx-gaze.x)*(1-Math.exp(-dt/.035));gaze.y+=(gaze.ty-gaze.y)*(1-Math.exp(-dt/.035));
-  const gx=gaze.x,gy=gaze.y+(mood==='sad'?-.0:0);f.eyeLookOutLeft+=clamp(gx);f.eyeLookInRight+=clamp(gx);f.eyeLookInLeft+=clamp(-gx);f.eyeLookOutRight+=clamp(-gx);f.eyeLookUpLeft+=clamp(gy);f.eyeLookUpRight+=clamp(gy);f.eyeLookDownLeft+=clamp(-gy);f.eyeLookDownRight+=clamp(-gy);
-  const b=blinkNow(t);f.eyeBlinkLeft=Math.max(f.eyeBlinkLeft,b);f.eyeBlinkRight=Math.max(f.eyeBlinkRight,mood==='wink'?b*.0:b);
+  // her eyes stay on you while her head moves: they turn the other way by the same amount (a sad face looks down and away instead)
+  const hold=mood==='sad'?.35:1,gx=gaze.x-hold*head.yaw/34,gy=gaze.y+hold*head.pitch/30;f.eyeLookOutLeft+=clamp(gx);f.eyeLookInRight+=clamp(gx);f.eyeLookInLeft+=clamp(-gx);f.eyeLookOutRight+=clamp(-gx);f.eyeLookUpLeft+=clamp(gy);f.eyeLookUpRight+=clamp(gy);f.eyeLookDownLeft+=clamp(-gy);f.eyeLookDownRight+=clamp(-gy);
+  const b=mood==='laugh'||mood==='wink'?0:blinkNow(t);f.eyeBlinkLeft=Math.max(f.eyeBlinkLeft,b);f.eyeBlinkRight=Math.max(f.eyeBlinkRight,b);
   // mouth from sound: loudness opens the jaw, deep sound rounds the lips, hissy sound spreads them
-  if(voice.on){hear();const v=voice.level;f.jawOpen+=.5*v;f.mouthLowerDownLeft+=.3*v;f.mouthLowerDownRight+=.3*v;f.mouthUpperUpLeft+=.14*v;f.mouthUpperUpRight+=.14*v;f.mouthFunnel+=.55*v*voice.low;f.mouthPucker+=.25*v*voice.low;f.mouthStretchLeft+=.4*v*voice.high;f.mouthStretchRight+=.4*v*voice.high;if(v<.04)f.mouthClose+=.05;
+  if(voice.on){hear();const v=voice.level;f.jawOpen+=.3*v;f.mouthLowerDownLeft+=.34*v;f.mouthLowerDownRight+=.34*v;f.mouthUpperUpLeft+=.16*v;f.mouthUpperUpRight+=.16*v;f.mouthFunnel+=.55*v*voice.low;f.mouthPucker+=.25*v*voice.low;f.mouthStretchLeft+=.4*v*voice.high;f.mouthStretchRight+=.4*v*voice.high;head.pitch+=1.5*v;
     state=now-voice.heard<400?'Responding':'Listening'}
   for(const n of NAMES)f[n]=clamp(f[n]);
   look(t);return f}
-// Her head: the camera drifts around it a little, which looks like her shifting; it dips for sad and lifts for surprised.
-function look(t){try{const v=R&&R.viewer;if(!v||!v.camera)return;const c=v.camera,T={x:0,y:1.725,z:0},r=.62;
-  const yaw=(2.4*wander(t*.6,7)+(mood==='annoyed'?3:0))*Math.PI/180,pitch=(1.3*wander(t*.5,9)+(mood==='sad'?4:mood==='surprised'?-2:0)+(mood==='laugh'?1.5*Math.sin((t-moodAt)*9):0))*Math.PI/180;
+// The camera sits close and drifts a hair, for depth. The real movement is her head turning on her neck (see turnHead).
+function look(t){try{const v=R&&R.viewer;if(!v||!v.camera)return;const c=v.camera,T={x:0,y:1.725,z:0},r=.62,yaw=.7*wander(t*.6,7)*Math.PI/180,pitch=.5*wander(t*.5,9)*Math.PI/180;
   c.position.set(T.x+r*Math.sin(yaw)*Math.cos(pitch),T.y+r*Math.sin(pitch),T.z+r*Math.cos(yaw)*Math.cos(pitch));c.lookAt(T.x,T.y,T.z);if(v.controls){v.controls.target.set(T.x,T.y,T.z);v.controls.enabled=false}}catch(e){}}
+// Her built-in movement runs first for every picture; then her head is turned on top of it, spread over the two neck joints and the head.
+function turnHead(){try{const B={};R.viewer.threeScene.traverse(o=>{if(o.isBone&&/^(neckLower|neckUpper|head)$/.test(o.name))B[o.name]=o});if(!B.head||!R.mixer)return false;
+  const run=R.mixer.update.bind(R.mixer),d=Math.PI/180;R.mixer.update=function(dt){const out=run(dt);if(!STILL)for(const [n,w] of [['neckLower',.25],['neckUpper',.25],['head',.5]]){const b=B[n];if(b){b.rotation.y+=head.yaw*w*d;b.rotation.x+=head.pitch*w*d;b.rotation.z+=head.roll*w*d}}return out};return true}catch(e){return false}}
 function setMood(m){mood=m;moodAt=(performance.now()-t0)/1000;if(!voice.on)state=m==='calm'?'Idle':'Listening';document.querySelectorAll('button[data-m]').forEach(x=>x.classList.toggle('on',x.dataset.m===m))}
 document.querySelectorAll('button[data-m]').forEach(b=>b.onclick=()=>setMood(b.dataset.m));
 // The microphone, only to move her mouth on this page.
@@ -69,10 +80,10 @@ document.getElementById('mic').onclick=async function(){
   if(voice.on){voice.on=false;try{stream.getTracks().forEach(x=>x.stop());ctx.close()}catch(e){}an=null;this.classList.remove('on');this.textContent='Talk: her mouth follows your voice';state='Idle';return}
   try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();an=ctx.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=.5;ctx.createMediaStreamSource(stream).connect(an);buf=new Float32Array(an.fftSize);spec=new Uint8Array(an.frequencyBinCount);voice.on=true;this.classList.add('on');this.textContent='Listening: say something (tap to stop)'}
   catch(e){say('The microphone could not be used: '+String(e&&e.message||e))}};
-setInterval(()=>{const n=calls-lastCalls;lastCalls=calls;if(calls)say('Running: '+n+' pictures a second. Mood: '+mood+(voice.on?'. Mouth follows the microphone.':'.'))},1000);
+setInterval(()=>{const n=calls-lastCalls;lastCalls=calls;if(calls)say('Running: '+n+' pictures a second. Mood: '+mood+(voice.on?'. Mouth follows the microphone.':'.')+(window.headMoves===false?' Her head could not be moved on this phone.':''))},1000);
 try{
   const G=await import('./avatar/lam-renderer.js');
-  R=await G.GaussianSplatRenderer.getInstance(document.getElementById('r'),SAMPLE+'arkit/p2-1.zip',{getChatState:()=>state,getExpressionData:face,backgroundColor:'0x111111',alpha:1});window.R=R;
+  R=await G.GaussianSplatRenderer.getInstance(document.getElementById('r'),SAMPLE+'arkit/p2-1.zip',{getChatState:()=>state,getExpressionData:face,backgroundColor:'0x111111',alpha:1});window.R=R;window.headMoves=turnHead();
 }catch(e){say('It did not start on this phone:\n'+String(e&&e.message||e))}
 </script>
 </body></html>
