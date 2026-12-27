@@ -861,7 +861,22 @@ var PHONE_HOW={
   other:'taken by someone else with a phone, she is not holding the phone, the phone itself is not in the picture, her whole body or most of it in the picture, she is the subject'
 };
 function phoneHow(kind){return PHONE_HOW[kind]?PHONE_HOW[kind]+', '+(kind==='other'?PHONE_REAL.replace('she took it herself in the middle of what she was doing','taken in the middle of what she was doing'):PHONE_REAL)+', ':''}
-function phoneKind(text){text=String(text||'');return /\bmirror (?:selfie|pic|picture|photo|shot)\b|\b(?:in|into|in front of|at|facing|through) (?:the|a|my|her) (?:[a-z-]+ ){0,2}mirror\b(?! light)/i.test(text)?'mirror':/\b(?:propped|timer photo|self[- ]timer|on a timer|tripod)\b|\bphone (?:is )?(?:leaning|leaned|set|sitting|resting|standing|balanced)(?: up)? (?:against|on)\b/i.test(text)?'propped':/\b(?:took (?:this|it|the (?:photo|picture|pic)) of (?:me|her)|taken by (?:a|her|my|someone) |(?:friend|mariana|nicole|someone else|another person|somebody)\b[^,.]{0,30}\b(?:took|takes?|taking|snapped?|shot|holding the (?:phone|camera))\b|\b(?:took|takes?|taking|snapped?|shot)\b[^,.]{0,30}\b(?:friend|mariana|nicole)\b|\b(?:3rd|third)[- ]person\b|\bshot from (?:above|behind|below|across|the side|the foot|the door|the floor|the corner)\b|\bsomeone (?:else )?(?:took|taking|snapped)\b)/i.test(text)?'other':'arm'}
+// How many of her hands the words keep busy with something that is not the phone: 0, 1 or 2. One busy hand is her free hand in a selfie. Two busy
+// hands leave none for the phone: the picture then came back with three arms (December 27: one hand on her chest, one lower down, and the selfie arm
+// on top). So with both hands busy the phone is propped up, as he asked for on December 24 ("make the hands add up"), whatever kind of picture it is.
+function busyHands(text){
+  const t=String(text||'').toLowerCase().replace(/\bhands?[- ]?(?:towels?|soap|mirror|cream|lotion|bag|held|rail|wash|sanitizer)\b|\bhandle\w*|\bhandful\w*|\bsecond[- ]hand\b|\bon the other hand\b|\barm'?s[- ]length\b|\barm of (?:the|a|my|her) (?:couch|sofa|chair)\b/g,' ');
+  const parts=t.split(/[,.;]|\b(?:and|while|as|but)\b/),phone=x=>/\b(?:phone|camera|selfie)\b/.test(x),limb=/\b(?:the|my|her) other\b(?! (?:side|way|day|room|night|leg|foot|shoulder|knee|cheek|breast|tit|boob|nipple|thigh|hip|strap|sock|shoe|girl|guy|one of))/;
+  let n=0,first=false;
+  for(const x of parts){
+    if(phone(x))continue;// the hand that holds the phone
+    if(/\bboth (?:of (?:my|her) )?(?:hands|arms)\b|\btwo hands\b|\b(?:my|her|with) (?:hands|arms)\b|\b(?:hands|arms) (?:on|over|in|under|around|behind|above|up|covering|cupping|holding|squeezing|gripping|grabbing|pulling|spreading|pressed|resting|tangled|running|sliding|tied|cuffed|bound|planted|braced|flat|clasped|crossed|folded|raised|stretched|wrapped)\b/.test(x)){n+=2;continue}
+    if(/\bhand\b|\b(?:one|other|left|right|free) arm\b/.test(x)){n+=1;if(/\bone (?:hand|arm)\b/.test(x))first=true;continue}
+    if(first&&limb.test(x))n+=1;
+  }
+  return Math.min(n,2);
+}
+function phoneKind(text){text=String(text||'');return /\bmirror (?:selfie|pic|picture|photo|shot)\b|\b(?:in|into|in front of|at|facing|through) (?:the|a|my|her) (?:[a-z-]+ ){0,2}mirror\b(?! light)/i.test(text)?'mirror':/\b(?:propped|timer photo|self[- ]timer|on a timer|tripod)\b|\bphone (?:is )?(?:leaning|leaned|set|sitting|resting|standing|balanced)(?: up)? (?:against|on)\b/i.test(text)?'propped':/\b(?:took (?:this|it|the (?:photo|picture|pic)) of (?:me|her)|taken by (?:a|her|my|someone) |(?:friend|mariana|nicole|someone else|another person|somebody)\b[^,.]{0,30}\b(?:took|takes?|taking|snapped?|shot|holding the (?:phone|camera))\b|\b(?:took|takes?|taking|snapped?|shot)\b[^,.]{0,30}\b(?:friend|mariana|nicole)\b|\b(?:3rd|third)[- ]person\b|\bshot from (?:above|behind|below|across|the side|the foot|the door|the floor|the corner)\b|\bsomeone (?:else )?(?:took|taking|snapped)\b)/i.test(text)?'other':busyHands(text)>1?'propped':'arm'}
 // Does this text name a light? "lamp light", "bathroom mirror light", "TV glow", "window daylight" do. "light blue hoodie" and "light makeup" do not.
 function namesLight(text){return /\b(?:lamp|lamplight|sunlight|daylight|sunshine|candlelight|candles?|fluorescent|neon|golden hour|overcast|dim|dimly|in the dark|lit by|backlit)\b|\b(?:light|lights|lighting|glow)\b(?! (?:blue|pink|green|gr[ae]y|brown|purple|yellow|red|wash|makeup|colou?red|sweater|hoodie|shirt|top|jeans))/i.test(String(text||''))}
 // His camera words. When she named the light where she is, hers is used and his fixed "natural ambient light" is left out, so the two never disagree.
@@ -997,7 +1012,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='252';
+const APP_VERSION='253';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
