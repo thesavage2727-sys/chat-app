@@ -7965,12 +7965,19 @@ const BUST_REST={
 const BUST_BY_POS={back:'back',legsup:'back',upbody:'back',covers:'back',couchlegs:'back',legs:'back',side:'side',elbow:'side',allfours:'down',below:'down',bentfwd:'down',bentback:'down',stomach:'stomach'};
 function adultBust(shows,kind){
   shows=String(shows||'');
-  const r=adultRead(kind||phoneKind(shows),shows),mouth=BUST_MOUTH.test(shows),held=mouth||BUST_HELD.test(shows),lies=BUST_BY_POS[r.pos];
+  const norm=shows.replace(/\byour\b/gi,'her');
+  const r=adultRead(kind||phoneKind(shows),shows),mouth=BUST_MOUTH.test(shows),held=mouth||BUST_HELD.test(shows);
+  // adultRead returns no position for friend photos (kind==='other'), so detect body position from the words directly as a fallback
+  const faceDown=!r.pos&&/\bface[- ]?down\b|\bon (?:my|her) (?:stomach|belly|tummy|front)\b/i.test(norm);
+  const seenFromBehind=r.behind||(!r.pos&&/\bfrom behind\b|\bback view\b|\bback to the (?:camera|lens)\b|\bfacing away\b/i.test(norm));
+  const onBack=!r.pos&&/\bon (?:my|her) back\b/i.test(norm);
+  const onSide=!r.pos&&/\bon (?:my|her) side\b/i.test(norm);
+  const lies=BUST_BY_POS[r.pos]||(faceDown?'stomach':onBack?'back':onSide?'side':undefined);
   const size='Bust: enormous, each breast about the size of her head and wider than her ribcage, full and heavy',look=', deep narrow cleavage line, large areola a natural shade darker than her tan skin';
   const tail=' Her waist is narrower than one of her breasts. The bust still reads heavy from this angle.';
   if(mouth)return size+look+'. She has exactly two breasts and no more than two. One breast is raised and the other rests naturally.'+tail;
   if(held)return size+look+'. She has exactly two breasts and no more than two.'+tail;
-  if(r.behind)return size+look+'.'+tail;
+  if(faceDown||seenFromBehind||lies==='stomach'||r.behind)return 'Bust: not visible from this angle, hidden beneath or behind her. Her frame is wide at the chest.'+tail;
   if(lies)return size+BUST_REST[lies]+look+'.'+tail;
   return size+' with a soft forward hang and a slight droop'+look+', breasts covering the ribs down to the top of her waist.'+tail;
 }
