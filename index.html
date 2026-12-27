@@ -348,11 +348,6 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <button class="ref-btn" id="faceOnlyBtn" type="button" style="margin-top:8px">Face LoRA Only</button>
 <label for="nsfwPoseInput">NSFW prompt</label>
 <input type="text" id="nsfwPoseInput" placeholder="e.g. nude on bed, body oil glistening" autocomplete="off" style="width:100%;padding:10px;border-radius:10px;font-size:16px">
-<label style="margin-top:8px;display:block;font-size:13px;opacity:0.7">Pose reference (optional)</label>
-<p class="small" style="margin-top:2px">Upload a photo of the pose you want. Seedream copies the pose and angle from it while keeping her face and body from the adult reference.</p>
-<div id="poseRefBox" style="margin-top:4px"></div>
-<input type="file" id="poseRefFile" accept="image/*" style="display:none">
-<button class="ref-btn" id="poseRefBtn" type="button" style="margin-top:4px;font-size:13px">Choose pose reference photo</button>
 <button class="ref-btn" id="nsfwTestBtn" type="button" style="margin-top:8px;background:#2a1a2e;border-color:#a855f7;color:#a855f7">NSFW Test</button>
 <p class="small">This test saves the URL on this device after success and leaves chat settings unchanged.</p>
 <p class="small">Each button runs a separate paid test. Face LoRA Only uses fal.ai directly. NSFW Test uses Replicate flux-nsfw with your trained model. When Seedream is switched on for her chat selfies (under Seedream Test), Test selfie and NSFW Test are made by Seedream instead, the same way her chat photos are.</p>
@@ -976,7 +971,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='239';
+const APP_VERSION='240';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -7707,12 +7702,11 @@ function runNsfwTest(){
       if(dream?.enabled()){
         // Seedream is switched on for her photos, so this test is made the same way: her reference photos, the lock, the phone wording, the picture size and the grain.
         // His words go as typed, behind the same opening words this box has always put in front of them.
-        const pr=dream.poseRef&&dream.poseRef();
-        st('Generating with Seedream'+(pr?' + pose reference':'')+'\u2026');
-        const made=await dream(nudeTag(poseDesc)+poseDesc,false,job,pr?{poseRef:pr}:undefined);
+        st('Generating with Seedream\u2026');
+        const made=await dream(nudeTag(poseDesc)+poseDesc,false,job);
         if(!made)throw Error('No image returned by Seedream: '+(dream.why||job.error||'check your Venice key and reference photos'));
         job.saving();preview.src=made;preview.style.display='block';job.done();
-        st('Ready \u00b7 Seedream'+(pr?' + pose reference':'')+' \u00b7 the same reference photos, lock and wording as her chat photos');
+        st('Ready \u00b7 Seedream \u00b7 the same reference photos, lock and wording as her chat photos');
         return;
       }
       if(!S.repKey||!S.loraUrl){st('Save your Replicate key and face LoRA URL first.');return}
@@ -7816,7 +7810,7 @@ function show(){
 // Saved on this device only, next to her other pictures.
 function load(){return loading||(loading=(async()=>{try{if(!db)await openDB();const saved=await dbGet('images',KEY);if(Array.isArray(saved)&&!refs.length)refs=saved.filter(x=>typeof x==='string'&&x.indexOf('data:image')===0).slice(0,MAX)}catch(e){}
   try{const kept=await dbGet('images',ADULT);if(!adult.length&&Array.isArray(kept))adult=kept.filter(x=>typeof x==='string'&&x.indexOf('data:image')===0).slice(0,ADULT_MAX)}catch(e){}
-  try{const kp=await dbGet('images',POSE_KEY);if(!poseRef&&typeof kp==='string'&&kp.indexOf('data:image')===0)poseRef=kp}catch(e){}show();showAdult();showPoseRef()})())}
+  show();showAdult()})())}
 async function keep(){try{if(!db)await openDB();await dbPut('images',KEY,refs);return true}catch(e){return false}}
 // The whole picture is sent, never cropped. Venice takes pictures between about 256x256 and 33 megapixels, so a big phone photo is scaled down to 2048 on its long side.
 function fit(file){return new Promise(res=>{const r=new FileReader();r.onerror=()=>res(null);r.onload=()=>{const im=new Image();im.onerror=()=>res(null);im.onload=()=>{
@@ -7862,40 +7856,6 @@ adultFile.onchange=async()=>{
   adultSay((adult.length?adultNow()+(saved?' Saved on this device.':' They could not be saved, so choose them again after closing the app.'):'')+(bad?'\n'+bad+' could not be read or '+(bad===1?'was':'were')+' too small.':'')+(skipped?'\n'+skipped+' left out, the limit is '+ADULT_MAX+'.':''));
 };
 adultClear.onclick=async()=>{await load();adult=[];const saved=await keepAdult();showAdult();adultSay('Adult reference photo removed from this device. Her private photos go with the first photo above (her full body) alone.'+(saved?'':'\nThe change could not be saved.'))};
-// Pose reference photo: uploaded once, stored on this device, sent as an extra reference image with NSFW Test when present.
-// Seedream is told to copy the pose and camera angle from it while keeping her face and body from the adult reference.
-const POSE_KEY='pose_ref';
-let poseRef=null;
-async function loadPoseRef(){try{if(!db)await openDB();const saved=await dbGet('images',POSE_KEY);if(!poseRef&&typeof saved==='string'&&saved.indexOf('data:image')===0)poseRef=saved}catch(e){}showPoseRef()}
-async function keepPoseRef(){try{if(!db)await openDB();await dbPut('images',POSE_KEY,poseRef||null);return true}catch(e){return false}}
-function showPoseRef(){
-  const poseRefBox=el('poseRefBox'),poseRefBtn=el('poseRefBtn');
-  if(!poseRefBox||!poseRefBtn)return;
-  poseRefBox.textContent='';
-  if(!poseRef){poseRefBtn.textContent='Choose pose reference photo';return}
-  poseRefBtn.textContent='Change pose reference photo';
-  const box=document.createElement('span'),im=document.createElement('img'),x=document.createElement('button');
-  box.style.cssText='position:relative;display:inline-block';
-  im.src=poseRef;im.alt='Pose reference';im.style.cssText='width:80px;height:80px;object-fit:cover;border-radius:8px;display:block';
-  x.type='button';x.textContent='\u00d7';x.setAttribute('aria-label','Remove pose reference');
-  x.style.cssText='position:absolute;top:-7px;right:-7px;width:24px;min-width:0;height:24px;margin:0;padding:0;border:0;border-radius:50%;background:#555;color:#fff;font-size:15px;line-height:24px';
-  x.onclick=async()=>{poseRef=null;await keepPoseRef();showPoseRef()};
-  box.append(im,x);poseRefBox.appendChild(box);
-}
-{
-  const poseRefBtn=el('poseRefBtn'),poseRefFile=el('poseRefFile');
-  if(poseRefBtn&&poseRefFile){
-    poseRefBtn.onclick=()=>poseRefFile.click();
-    poseRefFile.onchange=async()=>{
-      const chosen=[...poseRefFile.files];poseRefFile.value='';if(!chosen.length)return;
-      const src=await fit(chosen[0]);
-      if(!src){el('mergeStatus').textContent='That photo could not be read or was too small.';return}
-      poseRef=src;const saved=await keepPoseRef();showPoseRef();
-      el('mergeStatus').textContent='Pose reference saved'+(saved?' on this device.':'. Choose it again after closing the app.');
-    };
-  }
-}
-chatPhoto.poseRef=()=>poseRef;
 // Free check before anything is paid for. If Venice cannot be asked, the request still names the exact model and Venice refuses a name it does not have.
 async function listed(){
   try{
@@ -8238,17 +8198,11 @@ async function chatPhoto(shows,clothed,job,opt){
   // An everyday selfie: her full body, then the close-up of her face when he has added one.
   // A private photo goes with one full-body photo only: the adult one when he has added it, otherwise her regular one. His prompt describes her in words.
   const grown=!clothed&&adult.length>0,use=clothed?refs.slice(0,2):[grown?adult[0]:refs[0]],named=count(use.length)+(grown?', her adult full-body reference':'');
-  // A pose reference photo (from NSFW Test settings) goes as an extra image after her body reference.
-  // The prompt tells Seedream to copy the pose and angle from it, keeping her face and body from the first reference.
-  const pr=opt&&opt.poseRef;
-  const images=use.slice();if(pr)images.push(pr);
-  const poseInstruction=pr?'\nCopy the exact pose, body position and camera angle from the last reference photo (Image '+(images.length)+'). Keep her face, body shape and proportions from Image 1 only. The pose reference is for the pose only, not for her appearance.':'';
     // A private photo has its own wording (adultPrompt, above). An everyday selfie is worded as before.
-  const prompt=(clothed?lockLine(use.length)+phoneSelfie('the same woman',shows,true,true,opt&&opt.kind):adultPrompt(use.length,shows,opt&&opt.kind))+poseInstruction;
+  const prompt=clothed?lockLine(use.length)+phoneSelfie('the same woman',shows,true,true,opt&&opt.kind):adultPrompt(use.length,shows,opt&&opt.kind);
   if(prompt.length>LIMIT)return fail('The photo description is too long for Seedream');
-  const poseNote=pr?' + pose reference':'';
-  job.sent=MODEL+' · '+named+poseNote+' · '+prompt;// shown in Photo activity
-  const got=await ask(job,prompt,images.map(r=>r.slice(r.indexOf(',')+1)),SHAPE),r=got.r;
+  job.sent=MODEL+' · '+named+' · '+prompt;// shown in Photo activity
+  const got=await ask(job,prompt,use.map(r=>r.slice(r.indexOf(',')+1)),SHAPE),r=got.r;
   job.sent=MODEL+' · '+named+' · '+got.size+(got.shape?' at '+got.shape:', in the shape of the first photo')+(got.fell?' (Venice did not take '+sizeNow()+' at '+SHAPE+')':'')+' · '+prompt;
   if(!r.ok)return fail(job.error||'HTTP '+r.status);
   // A picture Venice blurred or flagged is not sent to him, and nothing else is made in its place.
