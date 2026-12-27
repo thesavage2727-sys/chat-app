@@ -415,10 +415,10 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <div class="s-cat closed" id="catClips">
 <div class="s-cat-head" onclick="this.parentElement.classList.toggle('closed')">Video clips (Venice)</div>
 <div class="s-cat-body">
-<p style="color:#aaa;font-size:13px">When you ask her for a video she can send a short clip. Her picture is made the usual way, then Venice turns that one picture into a few seconds of video. A clip takes a minute or two and costs more than a picture. She only sends one when you ask, and nothing shows in the chat until it is ready. If a clip cannot be made, you get the picture.</p>
+<p style="color:#aaa;font-size:13px">Tap "Check models and price" to fill the Video model list with what Venice offers. Choosing a model shows its price. When you ask her for a video she can send a short clip. Her picture is made the usual way, then Venice turns that one picture into a few seconds of video. A clip takes a minute or two and costs more than a picture. She only sends one when you ask, and nothing shows in the chat until it is ready. If a clip cannot be made, you get the picture.</p>
 <label>She can send video clips</label><select id="mClipOn"><option value="1">Yes, when I ask</option><option value="0">No</option></select>
 <label>Most clips in one day</label><input id="mClipMax" type="number" min="1" max="20" inputmode="numeric">
-<label>Video model</label><input id="mClipModel" list="mClipModels" autocapitalize="off" autocorrect="off" spellcheck="false"><datalist id="mClipModels"></datalist>
+<label>Video model</label><select id="mClipModel"></select>
 <label>Length</label><select id="mClipLen"></select>
 <label>Quality</label><select id="mClipRes"></select>
 <button class="ref-btn" id="mClipCheck" type="button" style="margin-top:10px">Check models and price</button>
@@ -1025,7 +1025,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='254';
+const APP_VERSION='255';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -1224,7 +1224,7 @@ $('attachBtn').onclick=function(){$('attachFile').click()};
 // the ask is marked unshown: it is never drawn, never found by the message search, and no Delivered or Seen line shows for it.
 // A second tap within 4 seconds does nothing, so one press is one ask.
 let picTapAt=0;$('picBtn').onclick=function(){const now=Date.now();if(now-picTapAt<4000)return;picTapAt=now;pushMsg('user','send me a pic');S.history[S.history.length-1].unshown=true;bumpCloseness('send me a pic');snd(null,true)};
-$('messages').addEventListener('click',function(e){var t=e.target;if(t&&t.tagName==='VIDEO'&&t.closest('.msg'))clipOpen(t.currentSrc||t.src)});$('mClipCheck').onclick=clipCheck;$('mClipModel').onchange=clipOptions;
+$('messages').addEventListener('click',function(e){var t=e.target;if(t&&t.tagName==='VIDEO'&&t.closest('.msg'))clipOpen(t.currentSrc||t.src)});$('mClipCheck').onclick=clipCheck;$('mClipModel').onchange=clipCheck;// choosing a model shows what it allows and what it costs
 $('attachFile').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
   const data=await shrink(file);if(!data){toast('Could not read this image');return}
@@ -6525,7 +6525,9 @@ function clipImage(src){return new Promise(res=>{try{const img=new Image();img.o
 // What Venice lists for turning a picture into video with this key, and what the chosen model allows (lengths, sizes, sound, how long the words may be).
 async function clipList(){const r=await Promise.race([fetch(CLIP_API+'models?type=video',{headers:{'Authorization':'Bearer '+S.veniceKey}}),sleep(9000).then(()=>null)]);
   if(!r)throw Error('Venice did not answer');const d=await r.json().catch(()=>({}));if(!r.ok)throw Error('Venice answered '+r.status);
-  return (d.data||[]).filter(x=>{const c=(x.model_spec&&x.model_spec.constraints)||{};return (c.model_type?c.model_type==='image-to-video':/image-to-video/.test(x.id))&&!(x.model_spec&&x.model_spec.offline)})}
+  const out=(d.data||[]).filter(x=>{const c=(x.model_spec&&x.model_spec.constraints)||{};return (c.model_type?c.model_type==='image-to-video':/image-to-video/.test(x.id))&&!/reference-to-video|first-last-frame|transition|multi-angle|upscal/i.test(x.id)&&!(x.model_spec&&x.model_spec.offline)});
+  const name=x=>String((x.model_spec&&x.model_spec.name)||x.id).slice(0,60),twice=n=>out.filter(x=>name(x)===n).length>1;
+  S.clipMenu=out.map(x=>[x.id,twice(name(x))?x.id:name(x)]);return out}
 function clipSpecSet(all,id){const me=all.find(x=>x.id===id);if(!me)return false;const c=(me.model_spec&&me.model_spec.constraints)||{},secs=x=>/^\d+$/.test(String(x))?x+'s':String(x);
   S.clipSpec={id,durations:(c.durations||[]).map(secs),resolutions:(c.resolutions||[]).map(String),audio:!!c.audio_configurable,limit:+c.prompt_character_limit||0,at:Date.now()};save();return true}
 function clipKey(m){return 'clip-'+((m.photoKeys&&m.photoKeys[m.clip.slot])||m.t)}
@@ -6603,8 +6605,12 @@ function clipOpen(src){try{const v=$('vidViewer'),fv=$('vidFull'),w=$('lpWrap');
 // Settings.
 function clipOptions(){const id=String($('mClipModel').value||'').trim()||CLIP_MODEL,sp=clipSpecOf(id),fill=(el,list,cur)=>{el.innerHTML='';cur=clipPick(list,cur);(list.includes(cur)?list:[cur].concat(list)).forEach(x=>{const o=document.createElement('option');o.value=x;o.textContent=x;el.appendChild(o)});el.value=cur};
   fill($('mClipLen'),sp.durations&&sp.durations.length?sp.durations:['5s','10s'],/^\d+s$/.test(S.clipLen||'')?S.clipLen:'5s');fill($('mClipRes'),sp.resolutions&&sp.resolutions.length?sp.resolutions:['480p','720p','1080p'],/^\d+p$/.test(S.clipRes||'')?S.clipRes:'720p')}
+// The Video model dropdown: every model Venice listed the last time it was asked, and the chosen one always in it.
+function clipMenu(cur){const el=$('mClipModel'),had=!!(S.clipMenu&&S.clipMenu.length),menu=(S.clipMenu||[]).slice().sort((a,b)=>String(a[1]).localeCompare(String(b[1])));cur=String(cur||el.value||'').trim()||clipModel();
+  if(!menu.some(x=>x[0]===cur))menu.unshift([cur,cur+(had?' (not on the list from Venice)':'')]);
+  el.innerHTML='';menu.forEach(x=>{const o=document.createElement('option');o.value=x[0];o.textContent=x[1];el.appendChild(o)});el.value=cur}
 function clipInfo(){return 'Clips today: '+clipsToday()+' of '+clipMax()+'.'+(S.veniceKey?'':' Needs your Venice key.')}
-function clipFill(){$('mClipOn').value=S.clipOn===false?'0':'1';$('mClipMax').value=clipMax();$('mClipModel').value=clipModel();clipOptions();$('mClipInfo').textContent=clipInfo()}
+function clipFill(){$('mClipOn').value=S.clipOn===false?'0':'1';$('mClipMax').value=clipMax();clipMenu(clipModel());clipOptions();$('mClipInfo').textContent=clipInfo()}
 function clipSave(){S.clipOn=$('mClipOn').value!=='0';const n=Math.round(+$('mClipMax').value);S.clipMax=n>=1&&n<=20?n:3;S.clipModel=String($('mClipModel').value||'').trim().slice(0,80);S.clipLen=$('mClipLen').value||'5s';S.clipRes=$('mClipRes').value||'720p'}
 // "Check models and price": what Venice lists for this key, what the chosen model allows, and what one clip costs.
 async function clipCheck(){const info=$('mClipInfo');
@@ -6612,13 +6618,12 @@ async function clipCheck(){const info=$('mClipInfo');
   info.textContent='Asking Venice...';
   try{
     const H={'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},all=await clipList();
-    const list=$('mClipModels');list.innerHTML='';all.forEach(x=>{const o=document.createElement('option');o.value=x.id;list.appendChild(o)});
-    const id=String($('mClipModel').value||'').trim()||CLIP_MODEL;
-    if(!clipSpecSet(all,id)){info.textContent=all.length?'Venice does not list "'+id+'" for turning a picture into video. Clear the Video model box and pick one of the '+all.length+' it does list.':'Venice listed no picture-to-video models for this key.';return}
+    const id=String($('mClipModel').value||'').trim()||CLIP_MODEL;clipMenu(id);
+    if(!clipSpecSet(all,id)){info.textContent=all.length?'Venice does not offer "'+id+'" for turning a picture into video. Pick another one in the Video model list: '+all.length+' are in it now.':'Venice listed no picture-to-video models for this key.';return}
     clipOptions();
     const q={model:id,duration:$('mClipLen').value,resolution:$('mClipRes').value};if(S.clipSpec.audio)q.audio=false;
     const qr=await fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),qd=await qr.json().catch(()=>({})),price=qr.ok&&qd.quote!=null?Number(qd.quote):null;
-    info.textContent=(price!=null&&isFinite(price)?'One clip ('+q.duration+', '+q.resolution+') costs about $'+price.toFixed(2)+' on this model.':'Venice gave no price for these settings.')+' '+all.length+' picture-to-video models are in the Video model box. '+clipInfo();
+    info.textContent=(price!=null&&isFinite(price)?'One clip ('+q.duration+', '+q.resolution+') costs about $'+price.toFixed(2)+' on this model.':'Venice gave no price for these settings.')+' '+all.length+' models are in the Video model list. '+clipInfo();
   }catch(e){info.textContent='Could not ask Venice: '+String(e&&e.message||e).slice(0,140)}
 }
 function photoTags(m){return Array.from(String(m.content||'').matchAll(/\[(PHOTO|SNAP):\s*(.+?)\]/gi))}
