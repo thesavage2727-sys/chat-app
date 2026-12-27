@@ -971,7 +971,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='243';
+const APP_VERSION='244';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -4360,6 +4360,8 @@ function keptUp(){try{return !!meterNow().up}catch(e){return false}}
 // "You two are flirting", the way the meter means it and shows it to him: his flirting with her playing along, a shared moment
 // or her tease picture, and nothing serious in the way. While that is so, her chat pictures go through the adult side.
 function twoFlirting(){try{return meterNow().keys.includes('flirting')}catch(e){return false}}
+// He asked her for a nude in one of his last two texts. When she then sends a picture and names no clothes, that is what she is sending.
+const NUDE_ASK=/\b(?:nudes?|naked|topless|undressed|no clothes|nothing on|take (?:it|them|that|everything) off|strip(?: for me)?)\b/i;
 const GOING_TALK=/\b(?:going to (?:sleep|bed)|gonna (?:go|sleep|crash|head to bed)|i'?m out|leaving|good ?night|nighty+|night night|night mister|goodbye|bye bye)\b/i;
 function saidGoing(){const now=Date.now();return S.history.filter(m=>m.role==='assistant'&&!m.note).slice(-4).some(m=>now-(m.t||0)<25*6e4&&GOING_TALK.test(plainText(m)))}
 const UP_FOR_HIM='\n\nIT IS THE MIDDLE OF THE NIGHT AND HE HAS YOU WIDE AWAKE. You were sleepy, and that is gone: you are into this and you want to stay up with him. Do not say good night, and do not say that you are leaving, going to bed or going to sleep. Sleep can wait until you two are done.',UP_STAYS=' You told him you were going. You changed your mind and you are staying: let him know once, in your own way, and then stay in it.';
@@ -6283,10 +6285,13 @@ const dressed=/\b(?:jeans|t-shirt|sweater|hoodie|sundress|clothed|fully dressed|
 // (underwear, lingerie, something suggestive, or simply what she has on). Adult: as it was, when her own words show more, or in a private moment
 // or after his yes to her invitation with no clothes named. "So pictures aren't coming back as straight nudity" while they are only flirting.
 // With Seedream off nothing changes: flirting sends her picture the adult way, in what she has on unless her words say otherwise (own).
-const flirting=!ordinary&&twoFlirting(),own=flirting&&!isSpicyContext()&&!teaseFirst()&&!teaseLadder(),dreamOn=!!window.seedreamChatPhoto?.enabled();
-const hot=!ordinary&&(flirting||isSpicyContext()||teaseFirst()||teaseLadder()),bare=NUDITY_WORDS.test(desc),named=dressed||CLOTHING_WORDS.test(desc);
-const adultNow=hot&&(bare||!named&&!teaseFirst()&&(isSpicyContext()||teaseLadder())),flirtSide=dreamOn&&hot&&!adultNow;
-const sceneActive=dreamOn?adultNow:!ordinary&&(flirting||!dressed&&(isSpicyContext()||teaseFirst()||teaseLadder()));
+// asked: his ask counts. He asked for a nude and she is sending a picture, so with no clothes named it is the adult side, flirting or not.
+// When she names underwear instead, she chose a tease and it stays a flirting picture.
+const asked=!ordinary&&S.history.slice(0,mi2+1).filter(m=>m.role==='user'&&!m.note&&!m.call).slice(-2).some(m=>(latest?.t||0)-(m.t||0)<5*6e4&&NUDE_ASK.test(String(m.content||'').replace(/\[[^\]]*\]/g,' ')));
+const flirting=!ordinary&&twoFlirting(),own=flirting&&!asked&&!isSpicyContext()&&!teaseFirst()&&!teaseLadder(),dreamOn=!!window.seedreamChatPhoto?.enabled();
+const hot=!ordinary&&(flirting||isSpicyContext()||teaseFirst()||teaseLadder()||asked),bare=NUDITY_WORDS.test(desc),named=dressed||CLOTHING_WORDS.test(desc);
+const adultNow=hot&&(bare||!named&&(asked||!teaseFirst()&&(isSpicyContext()||teaseLadder()))),flirtSide=dreamOn&&hot&&!adultNow;
+const sceneActive=dreamOn?adultNow:!ordinary&&(flirting||!dressed&&(asked||isSpicyContext()||teaseFirst()||teaseLadder()));
 job.photo.active=sceneActive;
 const regular=window.standardChatPhoto;
 if(isScenePic(desc))return generateSnap(desc,mi2,job);
