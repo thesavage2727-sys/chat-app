@@ -7869,7 +7869,7 @@ let poseRef=null;
 async function loadPoseRef(){try{if(!db)await openDB();const saved=await dbGet('images',POSE_KEY);if(!poseRef&&typeof saved==='string'&&saved.indexOf('data:image')===0)poseRef=saved}catch(e){}showPoseRef()}
 async function keepPoseRef(){try{if(!db)await openDB();await dbPut('images',POSE_KEY,poseRef||null);return true}catch(e){return false}}
 function showPoseRef(){
-  const poseRefBox=typeof gid==='function'&&gid('poseRefBox'),poseRefBtn=typeof gid==='function'&&gid('poseRefBtn');
+  const poseRefBox=el('poseRefBox'),poseRefBtn=el('poseRefBtn');
   if(!poseRefBox||!poseRefBtn)return;
   poseRefBox.textContent='';
   if(!poseRef){poseRefBtn.textContent='Choose pose reference photo';return}
@@ -7882,16 +7882,16 @@ function showPoseRef(){
   x.onclick=async()=>{poseRef=null;await keepPoseRef();showPoseRef()};
   box.append(im,x);poseRefBox.appendChild(box);
 }
-if(typeof gid==='function'){
-  const poseRefBtn=gid('poseRefBtn'),poseRefFile=gid('poseRefFile');
+{
+  const poseRefBtn=el('poseRefBtn'),poseRefFile=el('poseRefFile');
   if(poseRefBtn&&poseRefFile){
     poseRefBtn.onclick=()=>poseRefFile.click();
     poseRefFile.onchange=async()=>{
       const chosen=[...poseRefFile.files];poseRefFile.value='';if(!chosen.length)return;
       const src=await fit(chosen[0]);
-      if(!src&&typeof gid==='function'){gid('mergeStatus').textContent='That photo could not be read or was too small.';return}
+      if(!src){el('mergeStatus').textContent='That photo could not be read or was too small.';return}
       poseRef=src;const saved=await keepPoseRef();showPoseRef();
-      if(typeof gid==='function')gid('mergeStatus').textContent='Pose reference saved'+(saved?' on this device.':'. Choose it again after closing the app.');
+      el('mergeStatus').textContent='Pose reference saved'+(saved?' on this device.':'. Choose it again after closing the app.');
     };
   }
 }
