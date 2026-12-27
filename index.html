@@ -4343,10 +4343,11 @@ function meterInfo(){try{const l=(Array.isArray(S.meterLog)?S.meterLog:[]).slice
 // When he asks for a picture: what she is up for on the spicy side follows the meter too.
 const METER_PHOTO=['you are not up for that right now. Say so kindly, or offer a normal one.','not right now. A normal one is fine.','a teasing one at most right now, nothing more.','you are up for it.','you are happy to, as daring as you feel.'];
 function meterPhotoLine(){try{return ' If he means a spicy picture: '+METER_PHOTO[meterBand(meterNow().v)]+' How much you show still goes by how close you two are.'}catch(e){return ''}}
-// TEASE PICTURES (his idea): when she is in the mood she opens with one flirty selfie, fully dressed. If he takes her up on it, each next picture can go a step further, a few at most. One invitation a night.
+// TEASE PICTURES (his idea): when she is in the mood she opens with one suggestive picture ("a cleavage pic or something suggestive"), made as an everyday photo. If he takes her up on it, each next picture can go a step further, a few at most. One invitation a night.
 const TEASE_MAX=4,TEASE_LIVE=20*6e4;
-const TEASE_OPEN='You are in the mood and you feel like inviting him. Send ONE picture now as your invitation: a flirty selfie, fully dressed, a tease and nothing more. Put [PHOTO: flirty selfie, ...] on its own line, and one short line of your own with it. Then see how he takes it: no second picture and no pushing until he answers.';
-const TEASE_ADD=' You can make the invitation a picture: ONE flirty selfie now, fully dressed, a tease and nothing more. Put [PHOTO: flirty selfie, ...] on its own line. Then see how he takes it: no second picture until he answers.';
+const TEASE_SHOWS='a tease, like a cleavage pic or something suggestive, and nothing more than that. If what you have on does not suit it, say what you changed into with [OUTFIT: ...] first (an everyday top, not underwear: the picture shows what you are wearing). Put [PHOTO: ...] on its own line';// "a cleavage pic or something suggestive" are his words
+const TEASE_OPEN='You are in the mood and you feel like inviting him. Send ONE picture now as your invitation: '+TEASE_SHOWS+', and one short line of your own with it. Then see how he takes it: no second picture and no pushing until he answers.';
+const TEASE_ADD=' You can make the invitation a picture, ONE for now: '+TEASE_SHOWS+'. Then see how he takes it: no second picture until he answers.';
 function teaseOn(){return S.teasePics!==false}
 function teaseState(){const x=new Date();if(x.getHours()<UP_AT)x.setDate(x.getDate()-1);const k=lifeDate(x);if(!S.tease||typeof S.tease!=='object'||S.tease.d!==k)S.tease={d:k,step:0};return S.tease}
 function teaseBusy(){return typeof CALL!=='undefined'&&!!CALL&&!!CALL.on||typeof noPicThisTurn!=='undefined'&&!!noPicThisTurn}
