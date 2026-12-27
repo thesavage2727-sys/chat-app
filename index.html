@@ -432,6 +432,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <button class="ref-btn" id="mClipTest" type="button">Make test video</button>
 <div class="train-status" id="mClipStatus"></div>
 <video id="mClipOut" style="display:none;width:100%;border-radius:12px;margin-top:8px" muted loop autoplay playsinline controls></video>
+<button class="ref-btn" id="mClipKeep" type="button" style="display:none;margin-top:8px">Save video</button>
 </div></div>
 
 <div class="s-cat closed" id="catSeedream">
@@ -1034,7 +1035,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='256';
+const APP_VERSION='257';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -1234,7 +1235,7 @@ $('attachBtn').onclick=function(){$('attachFile').click()};
 // A second tap within 4 seconds does nothing, so one press is one ask.
 let picTapAt=0;$('picBtn').onclick=function(){const now=Date.now();if(now-picTapAt<4000)return;picTapAt=now;pushMsg('user','send me a pic');S.history[S.history.length-1].unshown=true;bumpCloseness('send me a pic');snd(null,true)};
 $('messages').addEventListener('click',function(e){var t=e.target;if(t&&t.tagName==='VIDEO'&&t.closest('.msg'))clipOpen(t.currentSrc||t.src)});$('mClipCheck').onclick=clipCheck;$('mClipModel').onchange=clipCheck;// choosing a model shows what it allows and what it costs
-$('mClipTest').onclick=clipTest;$('mClipPick').onclick=function(){$('mClipFile').click()};$('mClipFile').onchange=function(e){var f=e.target.files[0];e.target.value='';if(!f)return;var r=new FileReader();r.onload=function(){clipTestPic=String(r.result||'');var im=$('mClipSrc');im.src=clipTestPic;im.style.display='block'};r.readAsDataURL(f)};
+$('mClipTest').onclick=clipTest;$('mClipKeep').onclick=function(){clipKeep($('mClipOut').src)};$('mClipPick').onclick=function(){$('mClipFile').click()};$('mClipFile').onchange=function(e){var f=e.target.files[0];e.target.value='';if(!f)return;var r=new FileReader();r.onload=function(){clipTestPic=String(r.result||'');var im=$('mClipSrc');im.src=clipTestPic;im.style.display='block'};r.readAsDataURL(f)};
 $('attachFile').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
   const data=await shrink(file);if(!data){toast('Could not read this image');return}
@@ -6490,7 +6491,7 @@ async function selfieDetails(index,desc){
 const CLIP_MODEL='wan-2.5-preview-image-to-video',CLIP_API='https://api.venice.ai/api/v1/',CLIP_HOLD=20*6e4,CLIP_LATE=30*6e4;// the picture is held back for 20 minutes at most; a clip is waited for up to 30
 const CLIP_NOTE='He is asking for a video. Read the room the way you do when he asks for a picture: a sweet or harmless ask is normal, and you only say no if it really does not make sense right now. If you send one, say yes first, then put a [VIDEO: ...] tag on its own line in this reply. Write it the way you write a picture: where you are, what you have on, the light, and what you are doing in it, a few seconds of you moving. One video at most, and no [PHOTO] tag with it. A video takes a minute or two to reach him, so anything about the video itself goes on a line after the tag.';
 const CLIP_OFF_NOTE='He asked for a video. A video will not go through right now, so no [VIDEO] tag and no promise of one: say so in your own way. A picture works if you feel like sending one. About the picture: ';
-let clipOkThisTurn=false,clipFor=null;const clipLive=new Set(),clipUrls={};
+let clipOkThisTurn=false,clipFor=null;const clipLive=new Set(),clipUrls={},clipBlobs={};
 function clipModel(){return String(S.clipModel||'').trim()||CLIP_MODEL}
 function clipSpecOf(id){return S.clipSpec&&S.clipSpec.id===id?S.clipSpec:{}}
 function clipPick(list,cur){return list&&list.length&&!list.includes(cur)?list[0]:cur}
@@ -6609,11 +6610,11 @@ async function clipTest(){
   say('Checking the price...');
   let price=null;try{const q={model,duration:len,resolution:res};if(clipSpecOf(model).audio)q.audio=false;const r=await fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),d=await r.json().catch(()=>({}));if(r.ok&&d.quote!=null&&isFinite(+d.quote))price=+d.quote}catch(e){}
   if(!confirm(price!=null?'One test clip ('+len+', '+res+') costs about $'+price.toFixed(2)+' in Venice credit. Make it?':'Venice gave no price for this clip. Make it anyway?'))return say('Cancelled. Nothing was made.');
-  clipLive.add('clip-test');out.style.display='none';say('Making the clip. This usually takes a minute or two. Keep the app open.');
+  clipLive.add('clip-test');out.style.display='none';$('mClipKeep').style.display='none';say('Making the clip. This usually takes a minute or two. Keep the app open.');
   const c={},o={model,len,res,says:$('mClipSays').value,since:Date.now(),still:async()=>still};let blob=null;
   try{await photoJobs.run('clip-test-'+Date.now(),'Video test',async job=>{blob=await clipVenice(job,c,o);job.done()})}catch(e){}finally{clipLive.delete('clip-test')}
   if(!blob)return say(c.hard||('The clip did not finish.'+(c.q?' Venice may still be making it.':'')+' Photo activity has the reason.'));
-  try{if(clipUrls.test)URL.revokeObjectURL(clipUrls.test);clipUrls.test=URL.createObjectURL(blob);out.src=clipUrls.test;out.style.display='block';const p=out.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}
+  try{if(clipUrls.test)URL.revokeObjectURL(clipUrls.test);clipUrls.test=URL.createObjectURL(blob);clipBlobs[clipUrls.test]=blob;out.src=clipUrls.test;out.style.display='block';$('mClipKeep').style.display='block';const p=out.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}
   return say('Done. Sent: '+(o.sent||''));
 }
 // Clips that were still being made when the app was closed or the phone locked are picked up again. A picture whose clip is more than 20 minutes
@@ -6634,7 +6635,7 @@ function clipDone(m){try{
 }catch(e){}}
 async function clipShow(b,m){try{
   const c=m.clip,slot=c.slot;let url=clipUrls[c.key];
-  if(!url){const blob=db?await dbGet('images',c.key).catch(()=>null):null;if(!blob){c.state='failed';c.why='The video is no longer on this phone';clipDone(m);return}url=clipUrls[c.key]=URL.createObjectURL(blob)}
+  if(!url){const blob=db?await dbGet('images',c.key).catch(()=>null):null;if(!blob){c.state='failed';c.why='The video is no longer on this phone';clipDone(m);return}url=clipUrls[c.key]=URL.createObjectURL(blob);clipBlobs[url]=blob}
   if(b&&!b.isConnected)await null;// a row that is being drawn right now is in the chat a moment later
   if(!b||!b.isConnected)return;
   let v=b.querySelector('video[data-photo-slot="'+slot+'"]');const img=b.querySelector('img[data-photo-slot="'+slot+'"]');
@@ -6643,8 +6644,18 @@ async function clipShow(b,m){try{
   if(v.src!==url)v.src=url;if(!b.textContent.trim()){b.style.background='transparent';b.style.padding='0';v.style.borderRadius='18px'}
   try{const p=v.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}scr();
 }catch(e){}}
-// A tap on the clip opens it large.
-function clipOpen(src){try{const v=$('vidViewer'),fv=$('vidFull'),w=$('lpWrap');w.style.display='none';w.innerHTML='';v.style.backgroundImage='';fv.src=src;fv.style.display='block';v.style.display='flex';const p=fv.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+// Saving a clip: the iPhone share sheet with the video in it ("Save Video" puts it in Photos, "Save to Files" in Files). Where sharing a file is not
+// possible it is downloaded instead. The file gets a plain name with the date and time, nothing about her.
+function clipKeep(src){try{
+  const blob=clipBlobs[src];if(!blob){toast('That video is not loaded yet. Open it again and try once more.');return 'none'}
+  const d=new Date(),two=n=>('0'+n).slice(-2),name='video-'+d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate())+'-'+two(d.getHours())+two(d.getMinutes())+'.mp4',file=new File([blob],name,{type:blob.type||'video/mp4'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file]}).catch(e=>{if(!e||e.name!=='AbortError')toast('Could not open the share sheet for the video')});return 'shared'}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();return 'download';
+}catch(e){try{toast('Could not save the video')}catch(x){}return 'none'}}
+// A tap on the clip opens it large, with a Save video button.
+function clipOpen(src){try{const v=$('vidViewer'),fv=$('vidFull'),w=$('lpWrap');w.style.display='none';w.innerHTML='';v.style.backgroundImage='';fv.src=src;fv.style.display='block';v.style.display='flex';const p=fv.play();if(p&&p.catch)p.catch(()=>{});
+  let b=$('vidSave');if(!b){b=document.createElement('button');b.id='vidSave';b.type='button';b.textContent='Save video';b.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:calc(34px + env(safe-area-inset-bottom));z-index:2;padding:11px 20px;border-radius:22px;border:none;background:rgba(44,44,48,.92);color:#fff;font-size:15px;font-weight:600';b.onclick=function(e){e.stopPropagation();clipKeep(b.dataset.src)};v.appendChild(b);v.addEventListener('click',function(){b.style.display='none'})}
+  b.dataset.src=src;b.style.display='block'}catch(e){}}
 // Settings.
 function clipOptions(){const id=String($('mClipModel').value||'').trim()||CLIP_MODEL,sp=clipSpecOf(id),fill=(el,list,cur)=>{el.innerHTML='';cur=clipPick(list,cur);(list.includes(cur)?list:[cur].concat(list)).forEach(x=>{const o=document.createElement('option');o.value=x;o.textContent=x;el.appendChild(o)});el.value=cur};
   fill($('mClipLen'),sp.durations&&sp.durations.length?sp.durations:['5s','10s'],/^\d+s$/.test(S.clipLen||'')?S.clipLen:'5s');fill($('mClipRes'),sp.resolutions&&sp.resolutions.length?sp.resolutions:['480p','720p','1080p'],/^\d+p$/.test(S.clipRes||'')?S.clipRes:'720p')}
