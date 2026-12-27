@@ -274,6 +274,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <div class="modal-overlay" id="settingsModal">
 <div class="modal">
 <h2>Settings</h2>
+<div id="mTrouble" style="display:none;background:#3a1d1d;border:1px solid #7f1d1d;color:#fecaca;border-radius:12px;padding:6px 12px 10px;font-size:13px;margin-bottom:12px"></div>
 
 <div class="s-cat" id="catChar">
 <div class="s-cat-head" onclick="this.parentElement.classList.toggle('closed')">Character</div>
@@ -513,6 +514,8 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <button class="cancel-btn" id="mCancel">Cancel</button>
 <button class="save-btn" id="mSave">Save</button>
 </div>
+<p id="mVersion" style="font-size:12px;color:#888;margin-top:12px"></p>
+<button class="ref-btn" id="mPrev" type="button" style="margin-top:6px"></button>
 <p id="closeInfo" style="font-size:12px;color:#888;margin-top:10px"></p>
 </div>
 </div>
@@ -1035,16 +1038,28 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='259';
+const APP_VERSION='260';
+// A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
+// opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
+const IS_PREV=/previous\.html$/.test(location.pathname);
+try{const held=localStorage.getItem('holdBack');if(!IS_PREV&&held===APP_VERSION&&navigator.onLine!==false){location.replace('previous.html');throw new Error('holding back to the previous version')}if(!IS_PREV&&held&&held!==APP_VERSION)localStorage.removeItem('holdBack')}catch(e){if(/holding back/.test(String(e&&e.message)))throw e}
+function versionFill(){const el=$('mVersion'),b=$('mPrev');if(!el||!b)return;el.textContent='Version '+APP_VERSION+(IS_PREV?'. This is the previous version, by your choice.':'');b.textContent=IS_PREV?'Return to the latest version':'Go back to the previous version'}
+async function versionBack(){
+  if(IS_PREV){try{localStorage.removeItem('holdBack')}catch(e){}location.replace('./');return 'latest'}
+  if(!confirm('Go back to the version before this update? The app will use it until the next update arrives. Your chat and her memory stay as they are.'))return 'no';
+  try{const r=await fetch('previous.html',{method:'HEAD',cache:'no-store'});if(!r.ok)throw 0}catch(e){toast('The previous version is not available right now.');return 'missing'}
+  try{await stateFlush()}catch(e){}localStorage.setItem('holdBack',APP_VERSION);location.replace('previous.html');return 'previous'}
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
-  const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
+  const here=IS_PREV?location.pathname.replace(/previous\.html$/,''):location.pathname;// on the previous version, it is the latest one that is watched
+  const tag=await fetch(here,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
   if(tag?tag===seen.tag:Date.now()-(seen.at||0)<6*3600000)return;
-  const page=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text(),v=(page.match(/const APP_VERSION='(\d+)'/)||[])[1];if(!v)return;
-  if(v===APP_VERSION){localStorage.setItem('chat_seen',JSON.stringify({tag,at:Date.now()}));return}
+  const page=await (await fetch(here+'?check='+Date.now(),{cache:'no-store'})).text(),v=(page.match(/const APP_VERSION='(\d+)'/)||[])[1];if(!v)return;
+  // On the previous version: stay while the latest is still the one he stepped back from, and go to it as soon as a newer one is there.
+  if(IS_PREV?v===localStorage.getItem('holdBack'):v===APP_VERSION){localStorage.setItem('chat_seen',JSON.stringify({tag,at:Date.now()}));return}
   if(seen.tried===v&&Date.now()-seen.triedAt<5*60000)return;// never reload in a loop while GitHub is still publishing
   if(sending||document.querySelector('#ratePhoto[open],#ratingShelf[open]')||['mergeTestImg','testImg','regularPreview','seedreamImg'].some(id=>$(id)?.getAttribute('src')&&$(id).offsetWidth))return;
-  localStorage.setItem('chat_seen',JSON.stringify({...seen,tried:v,triedAt:Date.now()}));await stateFlush();location.replace(location.pathname+'?v='+v)
+  localStorage.setItem('chat_seen',JSON.stringify({...seen,tried:v,triedAt:Date.now()}));await stateFlush();if(IS_PREV)localStorage.removeItem('holdBack');location.replace(here+'?v='+v)
 }catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')checkUpdate()});
 setTimeout(checkUpdate,1500);
@@ -1235,7 +1250,7 @@ $('attachBtn').onclick=function(){$('attachFile').click()};
 // A second tap within 4 seconds does nothing, so one press is one ask.
 let picTapAt=0;$('picBtn').onclick=function(){const now=Date.now();if(now-picTapAt<4000)return;picTapAt=now;pushMsg('user','send me a pic');S.history[S.history.length-1].unshown=true;bumpCloseness('send me a pic');snd(null,true)};
 $('messages').addEventListener('click',function(e){var t=e.target;if(t&&t.tagName==='VIDEO'&&t.closest('.msg'))clipOpen(t.currentSrc||t.src)});$('mClipCheck').onclick=clipCheck;$('mClipModel').onchange=clipCheck;// choosing a model shows what it allows and what it costs
-$('mClipTest').onclick=clipTest;$('mClipKeep').onclick=function(){clipKeep($('mClipOut').src)};$('mClipPick').onclick=function(){$('mClipFile').click()};$('mClipFile').onchange=function(e){var f=e.target.files[0];e.target.value='';if(!f)return;var r=new FileReader();r.onload=function(){clipTestPic=String(r.result||'');var im=$('mClipSrc');im.src=clipTestPic;im.style.display='block'};r.readAsDataURL(f)};
+$('mPrev').onclick=versionBack;$('mClipTest').onclick=clipTest;$('mClipKeep').onclick=function(){clipKeep($('mClipOut').src)};$('mClipPick').onclick=function(){$('mClipFile').click()};$('mClipFile').onchange=function(e){var f=e.target.files[0];e.target.value='';if(!f)return;var r=new FileReader();r.onload=function(){clipTestPic=String(r.result||'');var im=$('mClipSrc');im.src=clipTestPic;im.style.display='block'};r.readAsDataURL(f)};
 $('attachFile').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
   const data=await shrink(file);if(!data){toast('Could not read this image');return}
@@ -1260,8 +1275,14 @@ async function applyBackup(d){if(!d||!d.keys||!d.char)throw new Error('not a bac
   cur.savedAt=Math.max(Date.now(),(S.savedAt||0)+1);var took=await BIG.save(JSON.stringify(cur),cur.savedAt,(cur.history||[]).length);
   if(!took.big&&!took.mirror){_saveStop=false;throw new Error('this phone could not store it')}
   if(Array.isArray(d.archive))try{await memOpen();await memWrite(d.archive.filter(m=>m&&m.t&&m.x&&/^[uh]$/.test(m.r)))}catch(x){}}
-async function cloudBackup(force){if(!srv()||!S.pushToken)return false;if(!force&&S.lastCloudBk&&Date.now()-S.lastCloudBk<20*3600000)return false;try{var r=await fetch(srv()+'/backup?token='+encodeURIComponent(S.pushToken),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(fullBackup())});var j=await r.json();if(j.ok){S.lastCloudBk=Date.now();stateWrite();return true}}catch(e){}return false}
-$('bkSave').onclick=async function(){var data=fullBackup();var name='chat-backup-'+new Date().toISOString().slice(0,10)+'.json';var file=new File([JSON.stringify(data)],name,{type:'application/json'});try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==='AbortError')return}var a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove()};
+// The cloud backup used to fail without a word: in his saved data it had never once gone through. The reason is now kept and shown.
+async function cloudBackup(force){if(!srv()||!S.pushToken)return false;if(!force&&S.lastCloudBk&&Date.now()-S.lastCloudBk<20*3600000)return false;
+  var why='';try{var r=await fetch(srv()+'/backup?token='+encodeURIComponent(S.pushToken),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(fullBackup())});var txt=await r.text(),j={};try{j=JSON.parse(txt)}catch(e){}
+    if(r.ok&&j.ok){S.lastCloudBk=Date.now();delete S.cloudBkFail;stateWrite();return true}
+    why='her server answered '+r.status+(j.error?': '+String(j.error.message||j.error).slice(0,120):r.ok?', without confirming the backup':'')}
+  catch(e){why='her server could not be reached'+(e&&e.message?' ('+String(e.message).slice(0,80)+')':'')}
+  S.cloudBkFail={at:Date.now(),why:why};try{stateWrite()}catch(e){}return false}
+$('bkSave').onclick=async function(){var data=fullBackup();var name='chat-backup-'+new Date().toISOString().slice(0,10)+'.json';var file=new File([JSON.stringify(data)],name,{type:'application/json'});try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});S.lastFileBk=Date.now();stateWrite();return}}catch(e){if(e.name==='AbortError')return}var a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();S.lastFileBk=Date.now();stateWrite()};
 
 // --- usage counter (counts calls per month on this phone)
 (function(){var of=window.fetch;window.fetch=function(u,o){try{var s=String(u&&u.url||u),k=null;if(s.indexOf('openrouter.ai/api/v1/chat')>=0)k='texts';else if(s.indexOf('fal.run')>=0)k='falImages';else if(s.indexOf('venice.ai/api/v1/image/generate')>=0)k='veniceImages';else if(s.indexOf('venice.ai/api/v1/video/queue')>=0)k='videos';else if(s.indexOf('elevenlabs.io/v1/text-to-speech')>=0)k='voice';if(k&&typeof S!=='undefined'){var m=new Date().toISOString().slice(0,7);S.usage=S.usage||{};S.usage[m]=S.usage[m]||{};S.usage[m][k]=(S.usage[m][k]||0)+1}}catch(e){}return of.apply(this,arguments)}})();
@@ -1766,10 +1787,14 @@ setTimeout(phInfo,9000);
 function ckInfo(){var el=$('ckInfo');if(!el)return;var big=BIG.home()==='big',size=mb(BIG.size()*2),rest=ckRest();
   el.textContent=(big?"Her saved chat takes about "+size+" and is kept in this phone's big storage. ":"Her saved chat takes about "+size+" of the 5 MB the small storage gives it ("+Math.round(storageUse()*100)+"%). ")+rest;
   var first=el.textContent;if(big)storageRoom().then(function(r){if(r&&r.room>r.used&&el.textContent===first)el.textContent="Her saved chat takes about "+size+" and is kept in this phone's big storage, which has room for about "+mb(r.room-r.used)+" more. "+rest})}
-function ckRest(){return (S.lastCloudBk?'Last cloud backup: '+new Date(S.lastCloudBk).toLocaleString()+'. ':'No cloud backup yet. ')+(S.pushToken?'Your backup code (save it somewhere safe, you need it on a new phone): '+S.pushToken:'Set up notifications first to turn on cloud backup.')}
-$('ckSave').onclick=async function(){$('ckInfo').textContent='Backing up...';var ok=await cloudBackup(true);ckInfo();if(!ok)$('ckInfo').textContent='Cloud backup failed. Check your server URL and notifications setup.'};
+function ckRest(){return (S.lastCloudBk?'Last cloud backup: '+new Date(S.lastCloudBk).toLocaleString()+'. ':'No cloud backup yet. ')+(S.cloudBkFail&&S.cloudBkFail.at>(S.lastCloudBk||0)?'The last try, '+new Date(S.cloudBkFail.at).toLocaleString()+', did not go through: '+S.cloudBkFail.why+'. ':'')+(S.pushToken?'Your backup code (save it somewhere safe, you need it on a new phone): '+S.pushToken:'Set up notifications first to turn on cloud backup.')}
+$('ckSave').onclick=async function(){$('ckInfo').textContent='Backing up...';var ok=await cloudBackup(true);ckInfo();if(!ok)$('ckInfo').textContent='Cloud backup did not go through: '+(S.cloudBkFail?S.cloudBkFail.why+'.':'check your server URL and notifications setup.');try{troubleFill()}catch(e){}};
 $('ckLoad').onclick=async function(){var url=srv()||prompt('Your server URL (like https://miranda....workers.dev):');if(!url)return;url=url.trim().replace(/\/+$/,'');var code=S.pushToken||prompt('Your backup code:');if(!code)return;try{var r=await fetch(url+'/backup?token='+encodeURIComponent(code.trim()));var d=await r.json();if(d.error)throw new Error(d.error);if(!confirm('Restore the cloud backup from '+(d.saved||'').slice(0,10)+'? It replaces what is on this phone.'))return;await applyBackup(d);alert('Restored. The app will reload.');location.reload()}catch(e){alert('Could not restore: '+e.message)}};
 setTimeout(function(){cloudBackup(false).then(ckInfo)},20000);ckInfo();
+// With no backup of any kind for a week, one short notice, at most once a week. The count starts the first time this version runs.
+function backupNudge(){try{const now=Date.now(),day=864e5;if(!S.bkSince){S.bkSince=now;stateWrite();return 'started'}const last=Math.max(S.lastCloudBk||0,S.lastFileBk||0,S.bkSince);
+  if(now-last>7*day&&now-(S.bkNudged||0)>7*day&&(S.history||[]).length>50){S.bkNudged=now;stateWrite();toast('No backup of her memory in '+Math.floor((now-last)/day)+' days. Settings has "Back up to a file".');return 'told'}return 'fine'}catch(e){return 'error'}}
+setTimeout(backupNudge,45000);
 $('bkFile').onchange=async function(e){var f=e.target.files[0];e.target.value='';if(!f)return;try{var d=JSON.parse(await f.text());if(!d.keys||!d.char)throw new Error('not a backup file');if(!confirm('Restore this backup from '+(d.saved||'unknown date').slice(0,10)+'? It replaces your current settings and chat.'))return;await applyBackup(d);alert('Restored. The app will reload.');location.reload()}catch(err){alert('Could not restore: '+err.message)}};
 
 var VAPID_PUB='BFVtTyOjDvDTEeCfm95nm8SyrBEZ3W1JA7lJWsdpxlUyHif4R6NlxYmBqGLZZuSI3KqBKvjBK1XnumEJb7fHmws';
@@ -1869,7 +1894,10 @@ async function syncNow(sub){if(!srv()||!S.pushToken)return;var body={token:S.pus
 var syncT=null;function syncSoon(){if(!srv()||!S.pushToken)return;clearTimeout(syncT);syncT=setTimeout(function(){syncNow().catch(function(){})},4000)}
 let pulling=null;
 function pullPending(){return pulling||(pulling=readPending().finally(()=>{pulling=null}))}
-async function readPending(){const epoch=lifeEpoch;if(!srv()||!S.pushToken)return;try{const resp=await fetch(srv()+'/pending?token='+encodeURIComponent(S.pushToken),{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!resp.ok){traceEvent('Inbox · HTTP '+resp.status);return}var d=await resp.json();if(!Array.isArray(d.pending)){traceEvent('Inbox · unexpected response');return}if(epoch!==lifeEpoch)return;if(d.pending&&d.pending.length){d.pending=d.pending.filter(function(p){return !S.history.some(function(m){return m.t===p.t&&m.content===p.text})});d.pending.forEach(function(p){const i=S.history.findIndex(m=>m.t>p.t);S.history.splice(i<0?S.history.length:i,0,{role:'assistant',content:p.text,t:p.t})});if(d.pending.length){S.lastMsgTime=Math.max(S.lastMsgTime||0,...d.pending.map(p=>Number(p.t)||0));S.msgCount+=d.pending.length;traceEvent("Server messages imported · "+d.pending.length);const l=d.pending.at(-1);if(Date.now()-l.t<30*6e4)heardHer(l.text)}}if(d.lastInitiate)S.lastInitiate=d.lastInitiate;var wchg=false;if(Array.isArray(d.workLog)){S.workLog=d.workLog;wchg=true}if(Array.isArray(d.workCast)){S.workCast=d.workCast;wchg=true}if(d.pending&&d.pending.length){save();render();scr()}else if(wchg){stateWrite();}}catch(e){traceEvent('Inbox · '+traceFailure(e))}}
+// Texts her server wrote while the app was closed used to come in exactly as the server wrote them. They now get the same wording cleanup as her
+// texts in the app (the phrases she never says, notes copied from the app). A text is never dropped: if nothing is left, it comes in as it was.
+function serverClean(t){try{const x=herWording(String(t||''));return x&&x.trim()?x:String(t||'')}catch(e){return String(t||'')}}
+async function readPending(){const epoch=lifeEpoch;if(!srv()||!S.pushToken)return;try{const resp=await fetch(srv()+'/pending?token='+encodeURIComponent(S.pushToken),{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!resp.ok){traceEvent('Inbox · HTTP '+resp.status);return}var d=await resp.json();if(!Array.isArray(d.pending)){traceEvent('Inbox · unexpected response');return}if(epoch!==lifeEpoch)return;if(d.pending&&d.pending.length){d.pending=d.pending.filter(function(p){return !S.history.some(function(m){return m.t===p.t&&(m.content===p.text||m.srv)})});d.pending.forEach(function(p){const i=S.history.findIndex(m=>m.t>p.t);S.history.splice(i<0?S.history.length:i,0,{role:'assistant',content:serverClean(p.text),t:p.t,srv:1})});if(d.pending.length){S.lastMsgTime=Math.max(S.lastMsgTime||0,...d.pending.map(p=>Number(p.t)||0));S.msgCount+=d.pending.length;traceEvent("Server messages imported · "+d.pending.length);const l=d.pending.at(-1);if(Date.now()-l.t<30*6e4)heardHer(serverClean(l.text))}}if(d.lastInitiate)S.lastInitiate=d.lastInitiate;var wchg=false;if(Array.isArray(d.workLog)){S.workLog=d.workLog;wchg=true}if(Array.isArray(d.workCast)){S.workCast=d.workCast;wchg=true}if(d.pending&&d.pending.length){save();render();scr()}else if(wchg){stateWrite();}}catch(e){traceEvent('Inbox · '+traceFailure(e))}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&typeof CALL!=='undefined'&&CALL.on)endCall();if(document.visibilityState==='hidden'&&srv()&&S.pushToken){clearTimeout(syncT);syncNow().catch(function(){})}if(document.visibilityState==='visible'){checkLate();refreshWeather();refreshLife();refreshNP();igTick()}});
 $('nOn').onclick=async function(){var st=$('nStatus');st.style.display='block';S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');if(!S.serverUrl){st.textContent='Paste your server URL first';return}if(!S.pushToken){S.pushToken=Array.from(crypto.getRandomValues(new Uint8Array(18)),function(b){return b.toString(16).padStart(2,'0')}).join('')}saveKeys();try{if(!('serviceWorker' in navigator)||!('PushManager' in window)){st.textContent='This only works when the app is opened from your home screen icon (iOS 16.4 or newer).';return}var perm=await Notification.requestPermission();if(perm!=='granted'){st.textContent='Notifications were not allowed. You can turn them on in iPhone Settings > Notifications > Chat.';return}var reg=await navigator.serviceWorker.ready;var sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID_PUB)});var res=await syncNow(sub.toJSON());if(res&&res.ok){var c=await caches.open('cfg');await c.put('cfg',new Response(JSON.stringify({server:S.serverUrl,token:S.pushToken}),{headers:{'Content-Type':'application/json'}}));traceEvent('Push registration saved');st.textContent='Subscription saved. Check delivery with a test text.';st.style.color='#22c55e';st.style.borderColor='#22c55e'}else{st.textContent='Server said: '+JSON.stringify(res)}}catch(e){st.textContent='Error: '+e.message}};
 $('nTest').onclick=async function(){var st=$('nStatus');st.style.display='block';if(!srv()||!S.pushToken){st.textContent='Turn on notifications first';return}st.textContent='Asking her to text you... close the app now to see the notification';try{if(!(await syncNow())?.ok)throw Error('Sync failed. Check background setup.');traceEvent('Test text requested');var d=await (await fetch(srv()+'/test?token='+encodeURIComponent(S.pushToken))).json();st.textContent='Server: '+(d.result||JSON.stringify(d))}catch(e){st.textContent='Error: '+e.message}};
@@ -2794,7 +2822,7 @@ document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.oncli
   if(el.addEventListener){el.addEventListener('pointerdown',function(){held=false;stop();timer=setTimeout(function(){held=true;S.meterHide=!S.meterHide;save();meterShow();toast(S.meterHide?'Hidden. Press and hold the same spot to bring it back.':'Back.')},650)});
     ['pointerup','pointerleave','pointercancel'].forEach(function(ev){el.addEventListener(ev,function(){stop();if(held)setTimeout(function(){held=false},400)})});/* the tap that ends a long press is ignored; the next one works again */el.addEventListener('contextmenu',function(e){e.preventDefault()})}
 })();setInterval(meterShow,60000);
-$('settingsBtn').onclick=function(){closeLevel();$('closeInfo').textContent=(S.facts?'She remembers '+S.facts.him.length+' things about you \u2022 ':'')+'Closeness: '+Math.round(S.close)+'/100 \u2022 '+closeLevel()+(S.life&&S.life.items?' \u2022 Her life today: '+S.life.items.join(' / '):'');$('mServer').value=S.serverUrl||'';$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mRepKey').value=S.repKey||'';$('mGiphyKey').value=S.giphyKey||'';$('mLoraUrl').value=S.loraUrl;$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mBackstory').value=S.charStory||'';$('mBoldAfter').value=boldHour()==null?'':String(boldHour());$('mTease').value=teaseOn()?'1':'0';$('mDating').value=areDating()?'1':'';clipFill();$('mTurnOn').value=S.turnOn||'';$('mTurnOff').value=S.turnOff||'';$('mPrivModel').value=S.privModel===''?'':'venice';$('mPrivTalk').value=S.privTalk||'';$('mStyleOn').value=S.styleOn===false?'0':'1';$('mStyleRules').value=styleText().slice(0,STYLE_MAX);$('mStyleRules').oninput=styleCount;styleCount();$('mStyleAfter').value=styleAfter();$('mStyleRemind').value=styleRemindLine();genFill();phInfo();$('mAppear').value=S.charAppear;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
+$('settingsBtn').onclick=function(){closeLevel();$('closeInfo').textContent=(S.facts?'She remembers '+S.facts.him.length+' things about you \u2022 ':'')+'Closeness: '+Math.round(S.close)+'/100 \u2022 '+closeLevel()+(S.life&&S.life.items?' \u2022 Her life today: '+S.life.items.join(' / '):'');$('mServer').value=S.serverUrl||'';$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mRepKey').value=S.repKey||'';$('mGiphyKey').value=S.giphyKey||'';$('mLoraUrl').value=S.loraUrl;$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mBackstory').value=S.charStory||'';$('mBoldAfter').value=boldHour()==null?'':String(boldHour());$('mTease').value=teaseOn()?'1':'0';$('mDating').value=areDating()?'1':'';clipFill();troubleFill();versionFill();$('mTurnOn').value=S.turnOn||'';$('mTurnOff').value=S.turnOff||'';$('mPrivModel').value=S.privModel===''?'':'venice';$('mPrivTalk').value=S.privTalk||'';$('mStyleOn').value=S.styleOn===false?'0':'1';$('mStyleRules').value=styleText().slice(0,STYLE_MAX);$('mStyleRules').oninput=styleCount;styleCount();$('mStyleAfter').value=styleAfter();$('mStyleRemind').value=styleRemindLine();genFill();phInfo();$('mAppear').value=S.charAppear;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
 $('mCancel').onclick=function(){$('settingsModal').classList.remove('show')};
 $('settingsModal').onclick=function(e){if(e.target===$('settingsModal'))$('settingsModal').classList.remove('show')};
 $('mSave').onclick=function(){S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');S.apiKey=$('mApiKey').value.trim();S.veniceKey=$('mVeniceKey').value.trim();S.falKey=$('mFalKey').value.trim();S.repKey=$('mRepKey').value.trim();S.giphyKey=$('mGiphyKey').value.trim();S.loraUrl=$('mLoraUrl').value.trim();S.imgModel=$('mImgModel').value;S.elKey=$('mElKey').value.trim();S.elVoice=$('mElVoice').value.trim();S.charName=$('mName').value.trim();S.charPrompt=$('mPrompt').value.trim();S.charStory=$('mBackstory').value.trim();S.boldAfter=$('mBoldAfter').value===''?'':+$('mBoldAfter').value;S.teasePics=$('mTease').value!=='0';if(($('mDating').value==='1')!==areDating())S.dating=$('mDating').value==='1';clipSave();S.turnOn=$('mTurnOn').value.trim().slice(0,400);S.turnOff=$('mTurnOff').value.trim().slice(0,400);S.privModel=$('mPrivModel').value;S.privTalk=$('mPrivTalk').value.trim().slice(0,600);S.styleOn=$('mStyleOn').value!=='0';S.styleRules=$('mStyleRules').value.slice(0,STYLE_MAX);S.styleAfter=Math.max(1,Math.min(200,parseInt($('mStyleAfter').value,10)||STYLE_AFTER));S.styleRemind=$('mStyleRemind').value.trim().slice(0,200);genSave();S.charAppear=$('mAppear').value.trim();$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();save();$('settingsModal').classList.remove('show')};
@@ -5147,7 +5175,28 @@ function dialogueNote(background=false,dm=null){
 
 
 function waking(){var hr=new Date().getHours();return hr>=8}
-async function orChat(messages,web,maxTok,temp){var ac=new AbortController(),tmo=setTimeout(function(){ac.abort()},web?120000:75000),d;try{var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:ac.signal,method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify(Object.assign({model:MODELS.deepseek.id,reasoning:{enabled:false,exclude:true},messages:messages,max_tokens:maxTok||300,temperature:temp??0.9},web?{plugins:[{id:'web',max_results:5}]}:{}))});d=await r.json()}finally{clearTimeout(tmo)}var urls=[];try{(d.choices[0].message.annotations||[]).forEach(function(a){if(a.url_citation)urls.push(a.url_citation.url)})}catch(e){}return{text:(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'',urls:urls}}
+// Her background thinking (reading the room, her day, what she picks up about him) runs on small helper calls. When OpenRouter turned one down
+// (no credit left, a key it does not accept, too many requests) the call used to come back empty and look like "nothing to do", so her learning could
+// stop with no sign of it. Now the reason is kept. It shows as a short notice when it happens twice in a row (at most once an hour), and Settings
+// lists it at the top until a helper call works again.
+function helperWhy(status,msg){const t=String((msg&&msg.message)||msg||'').replace(/\s+/g,' ').trim();
+  if(status===402||/insufficient|credit|balance|payment/i.test(t))return 'OpenRouter says there is no credit left';
+  if(status===401||status===403)return 'OpenRouter did not accept your key';
+  if(status===429)return 'OpenRouter says too many requests right now';
+  if(status>=500)return 'OpenRouter is having trouble (HTTP '+status+')';
+  if(status>=200&&status<300)return 'OpenRouter reported a problem'+(t?': '+t.slice(0,100):'');
+  return 'OpenRouter answered HTTP '+status+(t?': '+t.slice(0,100):'')}
+function helperFail(status,msg){try{const why=helperWhy(status,msg),now=Date.now(),f=S.helperFail&&S.helperFail.why===why?S.helperFail:{why,first:now,n:0,told:0};
+  f.n++;f.last=now;S.helperFail=f;if(f.n>=2&&now-(f.told||0)>36e5){f.told=now;try{toast('Her background thinking is being turned down: '+why)}catch(e){}}
+  try{stateWrite()}catch(e){}}catch(e){}}
+function helperOk(){try{if(S.helperFail){delete S.helperFail;stateWrite()}}catch(e){}}
+// What is wrong right now, at the top of Settings: helper calls being turned down, a cloud backup that does not go through, no backup for a week.
+function troubleFill(){const el=$('mTrouble');if(!el)return;const lines=[],day=864e5,now=Date.now();
+  if(S.helperFail)lines.push('Her background thinking is being turned down: '+S.helperFail.why+'. Since '+new Date(S.helperFail.first).toLocaleString()+', '+S.helperFail.n+(S.helperFail.n===1?' time.':' times.'));
+  if(S.cloudBkFail&&S.cloudBkFail.at>(S.lastCloudBk||0))lines.push('Cloud backup is not going through: '+S.cloudBkFail.why+'.');
+  const last=Math.max(S.lastCloudBk||0,S.lastFileBk||0,S.bkSince||0);if(last&&now-last>7*day)lines.push('No backup of her memory in '+Math.floor((now-last)/day)+' days. "Back up to a file" is further down.');
+  el.innerHTML='';lines.forEach(function(x){const d=document.createElement('div');d.textContent=x;d.style.marginTop='4px';el.appendChild(d)});el.style.display=lines.length?'block':'none';return lines}
+async function orChat(messages,web,maxTok,temp){var ac=new AbortController(),tmo=setTimeout(function(){ac.abort()},web?120000:75000),d;try{var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:ac.signal,method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify(Object.assign({model:MODELS.deepseek.id,reasoning:{enabled:false,exclude:true},messages:messages,max_tokens:maxTok||300,temperature:temp??0.9},web?{plugins:[{id:'web',max_results:5}]}:{}))});d=await r.json().catch(function(e){if(!r.ok)helperFail(r.status,'');throw e})}finally{clearTimeout(tmo)}if(!r.ok||(d&&d.error))helperFail(r.status,d&&d.error?(d.error.message||d.error.code||d.error):'');else helperOk();var urls=[];try{(d.choices[0].message.annotations||[]).forEach(function(a){if(a.url_citation)urls.push(a.url_citation.url)})}catch(e){}return{text:(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'',urls:urls}}
 function grabJSON(t){var m=(t||'').match(/[\[{][\s\S]*[\]}]/);if(!m)return null;try{return JSON.parse(m[0])}catch(e){return null}}
 // --- now playing
 // Her music taste. One place, used by the song picker and the chat prompt.
@@ -6561,9 +6610,11 @@ async function clipVenice(job,c,o){
     const spec=clipSpecOf(model),body={model,prompt:clipMotion(o.says,spec.limit),image_url:await clipImage(still),duration:clipPick(spec.durations,o.len),resolution:clipPick(spec.resolutions,o.res)};
     if(spec.audio)body.audio=false;
     job.sent=model+' · '+body.duration+' at '+body.resolution+' · '+body.prompt;o.sent=job.sent;try{awakeFor(60000)}catch(e){}
+    // What Venice says this clip costs goes into Photo activity, so video spend is not "unpriced".
+    let usd=o.usd;if(usd==null)try{const q={model,duration:body.duration,resolution:body.resolution};if(spec.audio)q.audio=false;const qr=await Promise.race([fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),sleep(6000).then(()=>null)]);if(qr&&qr.ok){const qd=await qr.json().catch(()=>({}));if(qd.quote!=null&&isFinite(+qd.quote))usd=+qd.quote}}catch(e){}
     const r=await job.fetch(CLIP_API+'video/queue',{method:'POST',headers:H,body:JSON.stringify(body)}),d=await r.json().catch(()=>({}));
     if(!r.ok||!d.queue_id)stop(job.error||'Venice did not take the video');
-    c.q=d.queue_id;c.model=model;if(d.download_url)c.url=d.download_url;if(o.taken)o.taken();
+    c.q=d.queue_id;c.model=model;if(d.download_url)c.url=d.download_url;if(usd!=null&&job.attempts&&job.attempts.length)job.attempts[job.attempts.length-1].usd=usd;if(o.taken)o.taken();
   }
   let blob=null,soft=0,asked=0;
   while(!blob){
@@ -6615,7 +6666,7 @@ async function clipTest(){
   let price=null;try{const q={model,duration:len,resolution:res};if(clipSpecOf(model).audio)q.audio=false;const r=await fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),d=await r.json().catch(()=>({}));if(r.ok&&d.quote!=null&&isFinite(+d.quote))price=+d.quote}catch(e){}
   if(!confirm(price!=null?'One test clip ('+len+', '+res+') costs about $'+price.toFixed(2)+' in Venice credit. Make it?':'Venice gave no price for this clip. Make it anyway?'))return say('Cancelled. Nothing was made.');
   clipLive.add('clip-test');out.style.display='none';$('mClipKeep').style.display='none';say('Making the clip. This usually takes a minute or two. Keep the app open.');
-  const c={},o={model,len,res,says:$('mClipSays').value,since:Date.now(),still:async()=>still};let blob=null;
+  const c={},o={model,len,res,says:$('mClipSays').value,since:Date.now(),still:async()=>still,usd:price};let blob=null;
   try{await photoJobs.run('clip-test-'+Date.now(),'Video test',async job=>{blob=await clipVenice(job,c,o);job.done()})}catch(e){}finally{clipLive.delete('clip-test')}
   if(!blob)return say(c.hard||('The clip did not finish.'+(c.q?' Venice may still be making it.':'')+' Photo activity has the reason.'));
   try{if(clipUrls.test)URL.revokeObjectURL(clipUrls.test);clipUrls.test=URL.createObjectURL(blob);clipBlobs[clipUrls.test]=blob;out.src=clipUrls.test;out.style.display='block';$('mClipKeep').style.display='block';const p=out.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}

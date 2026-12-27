@@ -222,7 +222,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 </div>
 
 <div id="vidViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:200;align-items:center;justify-content:center"><div id="lpWrap" style="position:absolute;inset:0;display:none"></div><video id="vidFull" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:contain"></video></div>
-<div id="imgViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:210;overflow:hidden;touch-action:none"><img id="ivImg" style="position:absolute;left:50%;top:50%;max-width:100%;max-height:100%;transform:translate(-50%,-50%);transform-origin:center"><button id="ivClose" style="position:absolute;top:14px;right:14px;background:rgba(0,0,0,.5);color:#fff;border:none;font-size:26px;width:44px;height:44px;border-radius:50%;z-index:2">&times;</button></div>
+<div id="imgViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:210;overflow:hidden;touch-action:none"><img id="ivImg" style="position:absolute;left:50%;top:50%;max-width:100%;max-height:100%;transform:translate(-50%,-50%);transform-origin:center"><button id="ivRetake" type="button" style="display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(34px + env(safe-area-inset-bottom));z-index:2;padding:11px 20px;border-radius:22px;border:none;background:rgba(44,44,48,.92);color:#fff;font-size:15px;font-weight:600">Retake</button><button id="ivClose" style="position:absolute;top:14px;right:14px;background:rgba(0,0,0,.5);color:#fff;border:none;font-size:26px;width:44px;height:44px;border-radius:50%;z-index:2">&times;</button></div>
 <div id="igView" style="display:none;position:fixed;inset:0;background:#000;z-index:150;overflow-y:auto;-webkit-overflow-scrolling:touch">
 <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #222;position:sticky;top:0;background:#000;z-index:2"><button id="igBack" style="background:none;border:none;color:#fff;font-size:22px">&#8592;</button><b id="igUser" style="font-size:16px;flex:1"></b><button id="igDMBtn" type="button" style="background:none;border:0;color:#fff;font-size:22px;padding:4px 8px;position:relative">&#9993;<span id="igDMBadge" style="display:none;position:absolute;top:0;right:4px;background:#e74c3c;color:#fff;font-size:9px;border-radius:50%;width:14px;height:14px;line-height:14px;text-align:center"></span></button><button id="igRefresh" type="button" aria-label="Refresh" style="background:none;border:0;color:#fff;font-size:22px;padding:4px 8px">&#8635;</button><button id="igAdd" type="button" style="background:#0a84ff;border:0;color:#fff;border-radius:16px;font-size:14px;font-weight:600;padding:8px 14px">Add photo</button><input type="file" id="igFile" accept="image/*" multiple style="display:none"></div>
 <div style="display:flex;align-items:center;gap:18px;padding:16px 16px 6px"><div id="igAva" style="width:82px;height:82px;border-radius:50%;overflow:hidden;flex-shrink:0;padding:3px;background:#333"></div><div style="display:flex;gap:22px;text-align:center;font-size:13px"><div><b id="igPostsN">0</b><br>posts</div><div><b>412</b><br>followers</div><div><b>389</b><br>following</div></div></div>
@@ -422,6 +422,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <label>Video model</label><select id="mClipModel"></select>
 <label>Length</label><select id="mClipLen"></select>
 <label>Quality</label><select id="mClipRes"></select>
+<label>Sound</label><select id="mClipSound"><option value="0">No sound</option><option value="1">With sound, where the model has it</option></select>
 <button class="ref-btn" id="mClipCheck" type="button" style="margin-top:10px">Check models and price</button>
 <div class="train-status" id="mClipInfo" style="display:block"></div>
 <label style="margin-top:16px">Test video</label>
@@ -1038,7 +1039,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='260';
+const APP_VERSION='261';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -1249,7 +1250,7 @@ $('attachBtn').onclick=function(){$('attachFile').click()};
 // the ask is marked unshown: it is never drawn, never found by the message search, and no Delivered or Seen line shows for it.
 // A second tap within 4 seconds does nothing, so one press is one ask.
 let picTapAt=0;$('picBtn').onclick=function(){const now=Date.now();if(now-picTapAt<4000)return;picTapAt=now;pushMsg('user','send me a pic');S.history[S.history.length-1].unshown=true;bumpCloseness('send me a pic');snd(null,true)};
-$('messages').addEventListener('click',function(e){var t=e.target;if(t&&t.tagName==='VIDEO'&&t.closest('.msg'))clipOpen(t.currentSrc||t.src)});$('mClipCheck').onclick=clipCheck;$('mClipModel').onchange=clipCheck;// choosing a model shows what it allows and what it costs
+$('messages').addEventListener('click',function(e){var t=e.target;if(t&&t.tagName==='VIDEO'&&t.closest('.msg'))clipOpen(t.currentSrc||t.src,t)});$('mClipCheck').onclick=clipCheck;$('mClipModel').onchange=clipCheck;$('mClipSound').onchange=clipCheck;// choosing a model shows what it allows and what it costs
 $('mPrev').onclick=versionBack;$('mClipTest').onclick=clipTest;$('mClipKeep').onclick=function(){clipKeep($('mClipOut').src)};$('mClipPick').onclick=function(){$('mClipFile').click()};$('mClipFile').onchange=function(e){var f=e.target.files[0];e.target.value='';if(!f)return;var r=new FileReader();r.onload=function(){clipTestPic=String(r.result||'');var im=$('mClipSrc');im.src=clipTestPic;im.style.display='block'};r.readAsDataURL(f)};
 $('attachFile').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
@@ -1903,10 +1904,11 @@ $('nOn').onclick=async function(){var st=$('nStatus');st.style.display='block';S
 $('nTest').onclick=async function(){var st=$('nStatus');st.style.display='block';if(!srv()||!S.pushToken){st.textContent='Turn on notifications first';return}st.textContent='Asking her to text you... close the app now to see the notification';try{if(!(await syncNow())?.ok)throw Error('Sync failed. Check background setup.');traceEvent('Test text requested');var d=await (await fetch(srv()+'/test?token='+encodeURIComponent(S.pushToken))).json();st.textContent='Server: '+(d.result||JSON.stringify(d))}catch(e){st.textContent='Error: '+e.message}};
 
 (function(){var v=$('imgViewer'),im=$('ivImg'),sc=1,tx=0,ty=0,st=null,lastTap=0;function ap(){im.style.transform='translate(calc(-50% + '+tx+'px), calc(-50% + '+ty+'px)) scale('+sc+')'}function reset(){sc=1;tx=0;ty=0;ap()}
-$('messages').addEventListener('click',function(e){var t=e.target;if(t.tagName==='IMG'&&t.closest('.msg')){im.src=t.src;reset();v.style.display='block'}});
+$('messages').addEventListener('click',function(e){var t=e.target;if(t.tagName==='IMG'&&t.closest('.msg')){im.src=t.src;reset();v.style.display='block';retakeAim(t)}});
+$('ivRetake').onclick=function(e){e.stopPropagation();retakePic()};
 $('ivClose').onclick=function(){v.style.display='none'};
 function d(a,b){return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
-v.addEventListener('touchstart',function(e){if(e.target.id==='ivClose')return;if(e.touches.length===2){st={dist:d(e.touches[0],e.touches[1]),sc:sc}}else if(e.touches.length===1){var now=Date.now();if(now-lastTap<300){if(sc>1)reset();else{sc=2.5;ap()}}lastTap=now;st={x:e.touches[0].clientX,y:e.touches[0].clientY,tx:tx,ty:ty}}e.preventDefault()},{passive:false});
+v.addEventListener('touchstart',function(e){if(e.target.id==='ivClose'||e.target.id==='ivRetake')return;if(e.touches.length===2){st={dist:d(e.touches[0],e.touches[1]),sc:sc}}else if(e.touches.length===1){var now=Date.now();if(now-lastTap<300){if(sc>1)reset();else{sc=2.5;ap()}}lastTap=now;st={x:e.touches[0].clientX,y:e.touches[0].clientY,tx:tx,ty:ty}}e.preventDefault()},{passive:false});
 v.addEventListener('touchmove',function(e){if(!st)return;if(e.touches.length===2&&st.dist){sc=Math.min(6,Math.max(1,st.sc*d(e.touches[0],e.touches[1])/st.dist));ap()}else if(e.touches.length===1&&st.x!=null&&sc>1){tx=st.tx+e.touches[0].clientX-st.x;ty=st.ty+e.touches[0].clientY-st.y;ap()}e.preventDefault()},{passive:false});
 v.addEventListener('touchend',function(e){if(e.touches.length===0){if(sc<=1.02)reset();st=null}else if(e.touches.length===1){st={x:e.touches[0].clientX,y:e.touches[0].clientY,tx:tx,ty:ty}}});
 v.addEventListener('wheel',function(e){sc=Math.min(6,Math.max(1,sc*(e.deltaY<0?1.1:0.9)));if(sc===1)reset();ap();e.preventDefault()},{passive:false})})();
@@ -6608,10 +6610,10 @@ async function clipVenice(job,c,o){
     const model=o.model;
     if(!(clipSpecOf(model).at>Date.now()-864e5)){let all=null;try{all=await clipList()}catch(e){}if(all&&!clipSpecSet(all,model))stop('Venice does not list the video model "'+model+'". Pick one in Settings, Video clips')}
     const spec=clipSpecOf(model),body={model,prompt:clipMotion(o.says,spec.limit),image_url:await clipImage(still),duration:clipPick(spec.durations,o.len),resolution:clipPick(spec.resolutions,o.res)};
-    if(spec.audio)body.audio=false;
+    if(spec.audio)body.audio=!!o.sound;// sound only when he switched it on, and only where the model has the switch
     job.sent=model+' · '+body.duration+' at '+body.resolution+' · '+body.prompt;o.sent=job.sent;try{awakeFor(60000)}catch(e){}
     // What Venice says this clip costs goes into Photo activity, so video spend is not "unpriced".
-    let usd=o.usd;if(usd==null)try{const q={model,duration:body.duration,resolution:body.resolution};if(spec.audio)q.audio=false;const qr=await Promise.race([fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),sleep(6000).then(()=>null)]);if(qr&&qr.ok){const qd=await qr.json().catch(()=>({}));if(qd.quote!=null&&isFinite(+qd.quote))usd=+qd.quote}}catch(e){}
+    let usd=o.usd;if(usd==null)try{const q={model,duration:body.duration,resolution:body.resolution};if(spec.audio)q.audio=!!o.sound;const qr=await Promise.race([fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),sleep(6000).then(()=>null)]);if(qr&&qr.ok){const qd=await qr.json().catch(()=>({}));if(qd.quote!=null&&isFinite(+qd.quote))usd=+qd.quote}}catch(e){}
     const r=await job.fetch(CLIP_API+'video/queue',{method:'POST',headers:H,body:JSON.stringify(body)}),d=await r.json().catch(()=>({}));
     if(!r.ok||!d.queue_id)stop(job.error||'Venice did not take the video');
     c.q=d.queue_id;c.model=model;if(d.download_url)c.url=d.download_url;if(usd!=null&&job.attempts&&job.attempts.length)job.attempts[job.attempts.length-1].usd=usd;if(o.taken)o.taken();
@@ -6637,7 +6639,7 @@ async function clipVenice(job,c,o){
 async function clipRun(m){
   const c=m&&m.clip;if(!c||c.state!=='making')return;const key=clipKey(m);if(clipLive.has(key))return;clipLive.add(key);
   try{await photoJobs.run(key,'Chat video',async job=>{
-    const blob=await clipVenice(job,c,{model:clipModel(),len:clipLen(),res:clipRes(),says:c.says,since:m.t||Date.now(),
+    const blob=await clipVenice(job,c,{model:clipModel(),len:clipLen(),res:clipRes(),says:c.says,since:m.t||Date.now(),sound:S.clipSound===true,
       still:async()=>{const i=S.history.indexOf(m),tag=photoTags(m)[c.slot];return i>=0&&tag&&db?await dbGet('images',photoKey(m,i,c.slot,tag[2].trim())).catch(()=>null):null},
       taken:()=>{S.clipDay=S.clipDay&&S.clipDay.d===clipDayKey()?{d:S.clipDay.d,n:S.clipDay.n+1}:{d:clipDayKey(),n:1};save()}});
     await dbPut('images',key,blob);c.state='ready';c.key=key;delete c.url;save();job.done();
@@ -6663,10 +6665,10 @@ async function clipTest(){
   const still=await clipTestSrc();if(!still)return say('No picture to use yet. Choose one with the button above.');
   const model=String($('mClipModel').value||'').trim()||clipModel(),len=$('mClipLen').value||clipLen(),res=$('mClipRes').value||clipRes(),H={'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'};
   say('Checking the price...');
-  let price=null;try{const q={model,duration:len,resolution:res};if(clipSpecOf(model).audio)q.audio=false;const r=await fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),d=await r.json().catch(()=>({}));if(r.ok&&d.quote!=null&&isFinite(+d.quote))price=+d.quote}catch(e){}
+  const sound=$('mClipSound').value==='1';let price=null;try{const q={model,duration:len,resolution:res};if(clipSpecOf(model).audio)q.audio=sound;const r=await fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),d=await r.json().catch(()=>({}));if(r.ok&&d.quote!=null&&isFinite(+d.quote))price=+d.quote}catch(e){}
   if(!confirm(price!=null?'One test clip ('+len+', '+res+') costs about $'+price.toFixed(2)+' in Venice credit. Make it?':'Venice gave no price for this clip. Make it anyway?'))return say('Cancelled. Nothing was made.');
   clipLive.add('clip-test');out.style.display='none';$('mClipKeep').style.display='none';say('Making the clip. This usually takes a minute or two. Keep the app open.');
-  const c={},o={model,len,res,says:$('mClipSays').value,since:Date.now(),still:async()=>still,usd:price};let blob=null;
+  const c={},o={model,len,res,says:$('mClipSays').value,since:Date.now(),still:async()=>still,usd:price,sound};let blob=null;
   try{await photoJobs.run('clip-test-'+Date.now(),'Video test',async job=>{blob=await clipVenice(job,c,o);job.done()})}catch(e){}finally{clipLive.delete('clip-test')}
   if(!blob)return say(c.hard||('The clip did not finish.'+(c.q?' Venice may still be making it.':'')+' Photo activity has the reason.'));
   try{if(clipUrls.test)URL.revokeObjectURL(clipUrls.test);clipUrls.test=URL.createObjectURL(blob);clipBlobs[clipUrls.test]=blob;out.src=clipUrls.test;out.style.display='block';$('mClipKeep').style.display='block';const p=out.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}
@@ -6707,10 +6709,14 @@ function clipKeep(src){try{
   if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file]}).catch(e=>{if(!e||e.name!=='AbortError')toast('Could not open the share sheet for the video')});return 'shared'}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();return 'download';
 }catch(e){try{toast('Could not save the video')}catch(x){}return 'none'}}
-// A tap on the clip opens it large, with a Save video button.
-function clipOpen(src){try{const v=$('vidViewer'),fv=$('vidFull'),w=$('lpWrap');w.style.display='none';w.innerHTML='';v.style.backgroundImage='';fv.src=src;fv.style.display='block';v.style.display='flex';const p=fv.play();if(p&&p.catch)p.catch(()=>{});
-  let b=$('vidSave');if(!b){b=document.createElement('button');b.id='vidSave';b.type='button';b.textContent='Save video';b.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:calc(34px + env(safe-area-inset-bottom));z-index:2;padding:11px 20px;border-radius:22px;border:none;background:rgba(44,44,48,.92);color:#fff;font-size:15px;font-weight:600';b.onclick=function(e){e.stopPropagation();clipKeep(b.dataset.src)};v.appendChild(b);v.addEventListener('click',function(){b.style.display='none'})}
-  b.dataset.src=src;b.style.display='block'}catch(e){}}
+// A tap on the clip opens it large, with sound if the clip has any, and with Save video and Retake under it.
+function clipOpen(src,t){try{const v=$('vidViewer'),fv=$('vidFull'),w=$('lpWrap');w.style.display='none';w.innerHTML='';v.style.backgroundImage='';fv.src=src;fv.muted=false;fv.style.display='block';v.style.display='flex';const p=fv.play();if(p&&p.catch)p.catch(()=>{fv.muted=true;try{fv.play().catch(()=>{})}catch(e){}});
+  let bar=$('vidBar');if(!bar){bar=document.createElement('div');bar.id='vidBar';bar.style.cssText='position:absolute;left:0;right:0;bottom:calc(34px + env(safe-area-inset-bottom));z-index:2;display:flex;gap:12px;justify-content:center';
+    const mk=(id,label,fn)=>{const b=document.createElement('button');b.id=id;b.type='button';b.textContent=label;b.style.cssText='padding:11px 20px;border-radius:22px;border:none;background:rgba(44,44,48,.92);color:#fff;font-size:15px;font-weight:600';b.onclick=function(e){e.stopPropagation();fn()};bar.appendChild(b);return b};
+    mk('vidSave','Save video',()=>clipKeep(bar.dataset.src));mk('vidRetake','Retake',()=>{const r=clipAt,m=r&&S.history[r.i];v.style.display='none';fv.pause();bar.style.display='none';fv.muted=true;if(m)clipRedo(m)});
+    v.appendChild(bar);v.addEventListener('click',function(){bar.style.display='none';fv.muted=true})}
+  const row=t&&t.closest&&t.closest('.msg-row'),m=row&&S.history[+row.dataset.i];clipAt=m&&m.clip&&m.clip.state==='ready'&&row.classList.contains('them')?{i:+row.dataset.i}:null;
+  bar.dataset.src=src;bar.style.display='flex';$('vidRetake').style.display=clipAt?'block':'none'}catch(e){}}
 // Settings.
 function clipOptions(){const id=String($('mClipModel').value||'').trim()||CLIP_MODEL,sp=clipSpecOf(id),fill=(el,list,cur)=>{el.innerHTML='';cur=clipPick(list,cur);(list.includes(cur)?list:[cur].concat(list)).forEach(x=>{const o=document.createElement('option');o.value=x;o.textContent=x;el.appendChild(o)});el.value=cur};
   fill($('mClipLen'),sp.durations&&sp.durations.length?sp.durations:['5s','10s'],/^\d+s$/.test(S.clipLen||'')?S.clipLen:'5s');fill($('mClipRes'),sp.resolutions&&sp.resolutions.length?sp.resolutions:['480p','720p','1080p'],/^\d+p$/.test(S.clipRes||'')?S.clipRes:'1080p')}
@@ -6719,8 +6725,8 @@ function clipMenu(cur){const el=$('mClipModel'),had=!!(S.clipMenu&&S.clipMenu.le
   if(!menu.some(x=>x[0]===cur))menu.unshift([cur,cur+(had?' (not on the list from Venice)':'')]);
   el.innerHTML='';menu.forEach(x=>{const o=document.createElement('option');o.value=x[0];o.textContent=x[1];el.appendChild(o)});el.value=cur}
 function clipInfo(){return 'Clips today: '+clipsToday()+' of '+clipMax()+'.'+(S.veniceKey?'':' Needs your Venice key.')}
-function clipFill(){$('mClipOn').value=S.clipOn===false?'0':'1';$('mClipMax').value=clipMax();clipMenu(clipModel());clipOptions();$('mClipInfo').textContent=clipInfo()}
-function clipSave(){S.clipOn=$('mClipOn').value!=='0';const n=Math.round(+$('mClipMax').value);S.clipMax=n>=1&&n<=20?n:3;S.clipModel=String($('mClipModel').value||'').trim().slice(0,80);S.clipLen=$('mClipLen').value||'5s';S.clipRes=$('mClipRes').value||'1080p'}
+function clipFill(){$('mClipSound').value=S.clipSound===true?'1':'0';$('mClipOn').value=S.clipOn===false?'0':'1';$('mClipMax').value=clipMax();clipMenu(clipModel());clipOptions();$('mClipInfo').textContent=clipInfo()}
+function clipSave(){S.clipSound=$('mClipSound').value==='1';S.clipOn=$('mClipOn').value!=='0';const n=Math.round(+$('mClipMax').value);S.clipMax=n>=1&&n<=20?n:3;S.clipModel=String($('mClipModel').value||'').trim().slice(0,80);S.clipLen=$('mClipLen').value||'5s';S.clipRes=$('mClipRes').value||'1080p'}
 // "Check models and price": what Venice lists for this key, what the chosen model allows, and what one clip costs.
 async function clipCheck(){const info=$('mClipInfo');
   if(!S.veniceKey){info.textContent='Needs your Venice key first. Save it in Settings, then check again.';return}
@@ -6730,11 +6736,29 @@ async function clipCheck(){const info=$('mClipInfo');
     const id=String($('mClipModel').value||'').trim()||CLIP_MODEL;clipMenu(id);
     if(!clipSpecSet(all,id)){info.textContent=all.length?'Venice does not offer "'+id+'" for turning a picture into video. Pick another one in the Video model list: '+all.length+' are in it now.':'Venice listed no picture-to-video models for this key.';return}
     clipOptions();
-    const q={model:id,duration:$('mClipLen').value,resolution:$('mClipRes').value};if(S.clipSpec.audio)q.audio=false;
+    const q={model:id,duration:$('mClipLen').value,resolution:$('mClipRes').value};if(S.clipSpec.audio)q.audio=$('mClipSound').value==='1';
     const qr=await fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),qd=await qr.json().catch(()=>({})),price=qr.ok&&qd.quote!=null?Number(qd.quote):null;
-    info.textContent=(price!=null&&isFinite(price)?'One clip ('+q.duration+', '+q.resolution+') costs about $'+price.toFixed(2)+' on this model.':'Venice gave no price for these settings.')+' '+all.length+' models are in the Video model list. '+clipInfo();
+    info.textContent=(price!=null&&isFinite(price)?'One clip ('+q.duration+', '+q.resolution+') costs about $'+price.toFixed(2)+' on this model.':'Venice gave no price for these settings.')+' '+all.length+' models are in the Video model list. '+(S.clipSpec.audio?'':'This model has no sound switch. ')+clipInfo();
   }catch(e){info.textContent='Could not ask Venice: '+String(e&&e.message||e).slice(0,140)}
 }
+// Retake: a tap on one of her pictures opens it large with a Retake button. It redoes that one picture with the same words, the same way it went the
+// first time (everyday, flirting or adult), and the new picture takes the old one's place. A clip has its own Retake in its large view: a new clip
+// from the same picture, while the old clip stays until the new one is there.
+let retakeAt=null,clipAt=null;
+function retakeAim(t){try{const b=$('ivRetake'),row=t&&t.closest&&t.closest('.msg-row'),ok=!!row&&row.classList.contains('them')&&t.dataset.photoSlot!==undefined&&!!S.history[+row.dataset.i];retakeAt=ok?{i:+row.dataset.i,slot:+t.dataset.photoSlot}:null;if(b)b.style.display=ok?'block':'none'}catch(e){retakeAt=null}}
+function retakePic(){const r=retakeAt,m=r&&S.history[r.i],tag=m&&photoTags(m)[r.slot];if(!tag)return 'none';
+  (tag[1].toUpperCase()==='PHOTO'?gp:gpSnap)(tag[2].trim(),r.i,r.slot);try{$('imgViewer').style.display='none';toast('Retaking that picture')}catch(e){}return 'started'}
+async function clipRedo(m){const c=m&&m.clip;if(!c||c.state!=='ready'||!c.key)return 'none';if(!S.veniceKey){try{toast('A new clip needs your Venice key')}catch(e){}return 'none'}
+  const live=c.key+'-redo';if(clipLive.has(live))return 'busy';clipLive.add(live);try{toast('Retaking that clip. It takes a minute or two.')}catch(e){}
+  const c2={};let blob=null;
+  try{await photoJobs.run(live+'-'+Date.now(),'Chat video',async job=>{
+    blob=await clipVenice(job,c2,{model:clipModel(),len:clipLen(),res:clipRes(),says:c.says,since:Date.now(),sound:S.clipSound===true,
+      still:async()=>{const i=S.history.indexOf(m),tag=photoTags(m)[c.slot];return i>=0&&tag&&db?await dbGet('images',photoKey(m,i,c.slot,tag[2].trim())).catch(()=>null):null},
+      taken:()=>{S.clipDay=S.clipDay&&S.clipDay.d===clipDayKey()?{d:S.clipDay.d,n:S.clipDay.n+1}:{d:clipDayKey(),n:1};save()}});
+    await dbPut('images',c.key,blob);job.done()})}catch(e){}finally{clipLive.delete(live)}
+  if(!blob){try{toast(c2.hard?'The new clip was not made: '+c2.hard:'The new clip did not finish. The old one stays.')}catch(e){}return 'failed'}
+  try{const old=clipUrls[c.key];delete clipUrls[c.key];if(old){delete clipBlobs[old];URL.revokeObjectURL(old)}}catch(e){}
+  clipDone(m);return 'done'}
 function photoTags(m){return Array.from(String(m.content||'').matchAll(/\[(PHOTO|SNAP):\s*(.+?)\]/gi))}
 function photoKey(m,index,slot,desc){
   return m.photoKeys?.[slot]||String(hc(desc+index));
@@ -6769,6 +6793,7 @@ async function storeChatPhoto(job,src){
   const index=current();
   if(index<0)return false;
   if(origin.photoFailed){delete origin.photoFailed;save()}
+  if(job.photo.way){(origin.photoWays||(origin.photoWays=[]))[slot]=job.photo.way;save()}// the side it went through, for a retake
   // A picture that is to become a clip is held back while the clip is made. With nowhere to keep the picture there is no clip.
   if(cached)clipStart(origin,slot);else if(origin.clip&&origin.clip.slot===slot&&origin.clip.state==='wanted'){origin.clip.state='failed';origin.clip.why='No storage on this phone'}
   if(!clipHolds(origin,slot))appendPhoto(document.querySelector('.msg-row[data-i="'+index+'"] .msg'),slot,src);
@@ -6791,7 +6816,7 @@ const dressed=/\b(?:jeans|t-shirt|sweater|hoodie|sundress|clothed|fully dressed|
 // asked: his ask counts. He asked for a nude and she is sending a picture, so with no clothes named it is the adult side, flirting or not.
 // When she names underwear instead, she chose a tease and it stays a flirting picture.
 const asked=!ordinary&&S.history.slice(0,mi2+1).filter(m=>m.role==='user'&&!m.note&&!m.call).slice(-2).some(m=>(latest?.t||0)-(m.t||0)<5*6e4&&NUDE_ASK.test(String(m.content||'').replace(/\[[^\]]*\]/g,' ')));
-const wentAs=S.history.slice(-16).find(m=>m.photoFailed&&m.failedWay&&m.failedDesc===String(desc).trim().slice(0,400))?.failedWay||null;// a picture that failed and is being sent again goes the way it went the first time, whatever the chat has moved on to
+const wentAs=S.history.slice(-16).find(m=>m.photoFailed&&m.failedWay&&m.failedDesc===String(desc).trim().slice(0,400))?.failedWay||(job.photo&&job.photo.origin&&job.photo.origin.photoWays&&job.photo.origin.photoWays[job.photo.slot])||null;// a picture that failed and is being sent again, or one that is being retaken, goes the way it went the first time, whatever the chat has moved on to
 const flirting=!ordinary&&twoFlirting(),own=wentAs?!!wentAs.o:flirting&&!asked&&!isSpicyContext()&&!teaseFirst()&&!teaseLadder(),dreamOn=!!window.seedreamChatPhoto?.enabled();
 const hot=!ordinary&&(flirting||isSpicyContext()||teaseFirst()||teaseLadder()||asked),bare=NUDITY_WORDS.test(desc)||BARE_WORDS.test(desc)||SHOWS_MORE.test(desc),named=!bare&&(dressed||CLOTHING_WORDS.test(desc));
 const adultNow=wentAs?!!wentAs.s:hot&&(bare||!named&&(asked||!teaseFirst()&&(isSpicyContext()||teaseLadder()))),flirtSide=wentAs?dreamOn&&!!wentAs.f:dreamOn&&hot&&!adultNow;
