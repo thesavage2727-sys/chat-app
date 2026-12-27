@@ -294,6 +294,24 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <div id="mStyleCount" style="font-size:11px;color:#888;text-align:right;margin-top:2px">0 / 1500</div>
 <label>Remind her of the rules after this many texts in the moment</label><input type="number" id="mStyleAfter" min="1" max="200" inputmode="numeric">
 <label>Reminder line</label><input type="text" id="mStyleRemind" maxlength="200" autocomplete="off">
+<details id="mAdvBox" style="margin-top:14px"><summary style="cursor:pointer;font-size:13px;color:#bbb">Advanced: how her private-moment replies are made</summary>
+<div style="font-size:11px;color:#888;margin:6px 0">These apply in a private moment only. A value outside its range is not saved.</div>
+<label>Temperature (0.7 to 1.2)</label><input type="number" id="mAdvTemp" step="0.05" inputmode="decimal"><div id="mAdvTempErr" style="font-size:11px;color:#f87171"></div>
+<label>Frequency penalty (0 to 0.8)</label><input type="number" id="mAdvFreq" step="0.05" inputmode="decimal"><div id="mAdvFreqErr" style="font-size:11px;color:#f87171"></div>
+<label>Presence penalty (0 to 0.8)</label><input type="number" id="mAdvPres" step="0.05" inputmode="decimal"><div id="mAdvPresErr" style="font-size:11px;color:#f87171"></div>
+<label>Longest reply, in tokens (80 to 400)</label><input type="number" id="mAdvMax" step="10" inputmode="numeric"><div id="mAdvMaxErr" style="font-size:11px;color:#f87171"></div>
+<label>Stop sequences: one per line, at most 4, a line break is written \n</label><textarea id="mAdvStop" style="min-height:60px"></textarea><div id="mAdvStopErr" style="font-size:11px;color:#f87171"></div>
+<label>Prefill: how her reply starts (optional)</label><select id="mAdvPrefillPick"><option value="">None</option><option value="*I">*I</option><option value="fuck, ">fuck, </option><option value="my hand">my hand</option><option value="custom">My own</option></select><input type="text" id="mAdvPrefill" maxlength="40" autocomplete="off" placeholder="up to 40 characters"><div id="mAdvPrefillErr" style="font-size:11px;color:#f87171"></div>
+<label>Phrases that are too soft: one per line</label><textarea id="mAdvBanned" style="min-height:120px"></textarea>
+<label>Self-critique line</label><select id="mAdvCritique"><option value="1">On</option><option value="0">Off</option></select>
+<label>Scene state line</label><select id="mAdvState"><option value="1">On</option><option value="0">Off</option></select>
+<label>Example exchanges, up to 3: what you text, and how she should answer</label>
+<textarea id="mAdvEx1u" placeholder="You (1)"></textarea><textarea id="mAdvEx1a" placeholder="Her (1)"></textarea>
+<textarea id="mAdvEx2u" placeholder="You (2)"></textarea><textarea id="mAdvEx2a" placeholder="Her (2)"></textarea>
+<textarea id="mAdvEx3u" placeholder="You (3)"></textarea><textarea id="mAdvEx3a" placeholder="Her (3)"></textarea>
+<div id="mAdvTok" style="font-size:11px;color:#888;text-align:right"></div>
+<button type="button" class="ref-btn" id="mAdvReset">Reset advanced settings to defaults</button>
+</details>
 <label>Reference Photo</label>
 <button class="ref-btn" id="mRefBtn" type="button">Change photo</button>
 <input type="file" id="mRefFile" accept="image/*" style="display:none">
@@ -976,7 +994,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='245';
+const APP_VERSION='246';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -1202,7 +1220,7 @@ $('bkSave').onclick=async function(){var data=fullBackup();var name='chat-backup
 function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function lifeSec(t,inner){return '<div style="margin:14px 0 6px;font-weight:700;color:#fff">'+t+'</div>'+inner}
 function lifeRender(){var b='',m=S.cityMap;closeLevel();
-var bs=bodyState();b+=lifeSec('Right now',(S.emo?'Feeling <b>'+esc(S.emo.f)+'</b> ('+S.emo.n+'/10) because '+esc(S.emo.why):'No mood recorded yet')+'<br>Energy: '+esc(bs.energy)+(bs.onPeriod?' · On her period':'')+(bs.pms?' · PMS':'')+(bs.gymRecent?' · Been working out':'')+(bs.junkRecent?' · Eating junk lately':'')+'<br>Closeness: '+Math.round(S.close||0)+'/100, '+esc(closeLevel())+(areDating()?', dating':'')+boldInfo()+meterInfo()+teaseInfo()+privateInfo()+styleInfo()+'<br>Wearing: '+esc(currentOutfit()));var mg=S.morning&&S.morning.d===new Date().toDateString()?S.morning:null,yg=S.dayGrades&&S.dayGrades[lifeDate(new Date(Date.now()-864e5))];b+=lifeSec('This morning',(mg?'Woke up <b>'+esc(mg.mood)+'</b>'+(mg.why?' because '+esc(mg.why):'')+'<br>Sleep '+mg.sleep+'/10 · Carried over '+mg.carry+'/10 · Day ahead '+mg.ahead+'/10 · Body '+mg.body+'/10':'She has not checked in this morning yet. Mood so far: '+esc(todayMood()))+'<br>'+(yg?'Her grade for yesterday: <b>'+yg.n+'/10</b> '+esc(yg.why):'No grade for yesterday'));
+var bs=bodyState();b+=lifeSec('Right now',(S.emo?'Feeling <b>'+esc(S.emo.f)+'</b> ('+S.emo.n+'/10) because '+esc(S.emo.why):'No mood recorded yet')+'<br>Energy: '+esc(bs.energy)+(bs.onPeriod?' · On her period':'')+(bs.pms?' · PMS':'')+(bs.gymRecent?' · Been working out':'')+(bs.junkRecent?' · Eating junk lately':'')+'<br>Closeness: '+Math.round(S.close||0)+'/100, '+esc(closeLevel())+(areDating()?', dating':'')+boldInfo()+meterInfo()+teaseInfo()+privateInfo()+styleInfo()+genInfo()+'<br>Wearing: '+esc(currentOutfit()));var mg=S.morning&&S.morning.d===new Date().toDateString()?S.morning:null,yg=S.dayGrades&&S.dayGrades[lifeDate(new Date(Date.now()-864e5))];b+=lifeSec('This morning',(mg?'Woke up <b>'+esc(mg.mood)+'</b>'+(mg.why?' because '+esc(mg.why):'')+'<br>Sleep '+mg.sleep+'/10 · Carried over '+mg.carry+'/10 · Day ahead '+mg.ahead+'/10 · Body '+mg.body+'/10':'She has not checked in this morning yet. Mood so far: '+esc(todayMood()))+'<br>'+(yg?'Her grade for yesterday: <b>'+yg.n+'/10</b> '+esc(yg.why):'No grade for yesterday'));
 var days=[];for(var i=0;i<7;i++){var d=new Date(Date.now()+i*864e5),sh=workShift(d);days.push((i===0?'Today':i===1?'Tomorrow':d.toLocaleDateString('en-US',{weekday:'short'}))+': '+(sh?hr12(sh.start)+' to '+hr12(sh.end):'off'))}
 b+=lifeSec('H-E-B shifts this week',days.join('<br>'));
 b+=lifeSec('Who she is lately <span style="font-weight:400;color:#888">(edit if something is off)</span>','<textarea id="lfPersona" rows="6" style="width:100%;background:#111;color:#eee;border:1px solid #333;border-radius:10px;padding:8px">'+esc(S.persona||'')+'</textarea>');
@@ -2728,10 +2746,10 @@ document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.oncli
   if(el.addEventListener){el.addEventListener('pointerdown',function(){held=false;stop();timer=setTimeout(function(){held=true;S.meterHide=!S.meterHide;save();meterShow();toast(S.meterHide?'Hidden. Press and hold the same spot to bring it back.':'Back.')},650)});
     ['pointerup','pointerleave','pointercancel'].forEach(function(ev){el.addEventListener(ev,function(){stop();if(held)setTimeout(function(){held=false},400)})});/* the tap that ends a long press is ignored; the next one works again */el.addEventListener('contextmenu',function(e){e.preventDefault()})}
 })();setInterval(meterShow,60000);
-$('settingsBtn').onclick=function(){closeLevel();$('closeInfo').textContent=(S.facts?'She remembers '+S.facts.him.length+' things about you \u2022 ':'')+'Closeness: '+Math.round(S.close)+'/100 \u2022 '+closeLevel()+(S.life&&S.life.items?' \u2022 Her life today: '+S.life.items.join(' / '):'');$('mServer').value=S.serverUrl||'';$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mRepKey').value=S.repKey||'';$('mGiphyKey').value=S.giphyKey||'';$('mLoraUrl').value=S.loraUrl;$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mBackstory').value=S.charStory||'';$('mBoldAfter').value=boldHour()==null?'':String(boldHour());$('mTease').value=teaseOn()?'1':'0';$('mDating').value=areDating()?'1':'';$('mTurnOn').value=S.turnOn||'';$('mTurnOff').value=S.turnOff||'';$('mPrivModel').value=S.privModel===''?'':'venice';$('mPrivTalk').value=S.privTalk||'';$('mStyleOn').value=S.styleOn===false?'0':'1';$('mStyleRules').value=styleText().slice(0,STYLE_MAX);$('mStyleRules').oninput=styleCount;styleCount();$('mStyleAfter').value=styleAfter();$('mStyleRemind').value=styleRemindLine();phInfo();$('mAppear').value=S.charAppear;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
+$('settingsBtn').onclick=function(){closeLevel();$('closeInfo').textContent=(S.facts?'She remembers '+S.facts.him.length+' things about you \u2022 ':'')+'Closeness: '+Math.round(S.close)+'/100 \u2022 '+closeLevel()+(S.life&&S.life.items?' \u2022 Her life today: '+S.life.items.join(' / '):'');$('mServer').value=S.serverUrl||'';$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mRepKey').value=S.repKey||'';$('mGiphyKey').value=S.giphyKey||'';$('mLoraUrl').value=S.loraUrl;$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mBackstory').value=S.charStory||'';$('mBoldAfter').value=boldHour()==null?'':String(boldHour());$('mTease').value=teaseOn()?'1':'0';$('mDating').value=areDating()?'1':'';$('mTurnOn').value=S.turnOn||'';$('mTurnOff').value=S.turnOff||'';$('mPrivModel').value=S.privModel===''?'':'venice';$('mPrivTalk').value=S.privTalk||'';$('mStyleOn').value=S.styleOn===false?'0':'1';$('mStyleRules').value=styleText().slice(0,STYLE_MAX);$('mStyleRules').oninput=styleCount;styleCount();$('mStyleAfter').value=styleAfter();$('mStyleRemind').value=styleRemindLine();genFill();phInfo();$('mAppear').value=S.charAppear;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
 $('mCancel').onclick=function(){$('settingsModal').classList.remove('show')};
 $('settingsModal').onclick=function(e){if(e.target===$('settingsModal'))$('settingsModal').classList.remove('show')};
-$('mSave').onclick=function(){S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');S.apiKey=$('mApiKey').value.trim();S.veniceKey=$('mVeniceKey').value.trim();S.falKey=$('mFalKey').value.trim();S.repKey=$('mRepKey').value.trim();S.giphyKey=$('mGiphyKey').value.trim();S.loraUrl=$('mLoraUrl').value.trim();S.imgModel=$('mImgModel').value;S.elKey=$('mElKey').value.trim();S.elVoice=$('mElVoice').value.trim();S.charName=$('mName').value.trim();S.charPrompt=$('mPrompt').value.trim();S.charStory=$('mBackstory').value.trim();S.boldAfter=$('mBoldAfter').value===''?'':+$('mBoldAfter').value;S.teasePics=$('mTease').value!=='0';if(($('mDating').value==='1')!==areDating())S.dating=$('mDating').value==='1';S.turnOn=$('mTurnOn').value.trim().slice(0,400);S.turnOff=$('mTurnOff').value.trim().slice(0,400);S.privModel=$('mPrivModel').value;S.privTalk=$('mPrivTalk').value.trim().slice(0,600);S.styleOn=$('mStyleOn').value!=='0';S.styleRules=$('mStyleRules').value.slice(0,STYLE_MAX);S.styleAfter=Math.max(1,Math.min(200,parseInt($('mStyleAfter').value,10)||STYLE_AFTER));S.styleRemind=$('mStyleRemind').value.trim().slice(0,200);S.charAppear=$('mAppear').value.trim();$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();save();$('settingsModal').classList.remove('show')};
+$('mSave').onclick=function(){S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');S.apiKey=$('mApiKey').value.trim();S.veniceKey=$('mVeniceKey').value.trim();S.falKey=$('mFalKey').value.trim();S.repKey=$('mRepKey').value.trim();S.giphyKey=$('mGiphyKey').value.trim();S.loraUrl=$('mLoraUrl').value.trim();S.imgModel=$('mImgModel').value;S.elKey=$('mElKey').value.trim();S.elVoice=$('mElVoice').value.trim();S.charName=$('mName').value.trim();S.charPrompt=$('mPrompt').value.trim();S.charStory=$('mBackstory').value.trim();S.boldAfter=$('mBoldAfter').value===''?'':+$('mBoldAfter').value;S.teasePics=$('mTease').value!=='0';if(($('mDating').value==='1')!==areDating())S.dating=$('mDating').value==='1';S.turnOn=$('mTurnOn').value.trim().slice(0,400);S.turnOff=$('mTurnOff').value.trim().slice(0,400);S.privModel=$('mPrivModel').value;S.privTalk=$('mPrivTalk').value.trim().slice(0,600);S.styleOn=$('mStyleOn').value!=='0';S.styleRules=$('mStyleRules').value.slice(0,STYLE_MAX);S.styleAfter=Math.max(1,Math.min(200,parseInt($('mStyleAfter').value,10)||STYLE_AFTER));S.styleRemind=$('mStyleRemind').value.trim().slice(0,200);genSave();S.charAppear=$('mAppear').value.trim();$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();save();$('settingsModal').classList.remove('show')};
 $('clearChat').onclick=async function(){
   if(!confirm('Clear chat? Memory will be kept.'))return;
   const btn=this,label=btn.textContent;btn.disabled=true;btn.textContent='Saving her memory first...';
@@ -4568,6 +4586,114 @@ function styleTail(msgs){try{const line=styleReminder();if(!line)return msgs;for
   msgs[i]=Object.assign({},m,{content:typeof m.content==='string'?line+'\n'+m.content:Array.isArray(m.content)?[{type:'text',text:line}].concat(m.content):m.content});break}}catch(e){}return msgs}
 function styleCount(){try{const e=$('mStyleRules'),c=$('mStyleCount');if(!e||!c)return;c.textContent=e.value.length+' / '+STYLE_MAX;c.style.color=e.value.length>=STYLE_MAX?'#f87171':'#888'}catch(e){}}
 function styleInfo(){try{return '<br>Voice rules: '+(S.styleOn===false?'off':!styleRules()?'empty':styleActive()?'in use right now'+(styleDirtier()?', escalated':''):'on, used in a private moment')}catch(e){return ''}}
+// === PRIVATE-MOMENT REPLIES: SETTINGS THAT DO NOT DEPEND ON THE MODEL OBEYING ===
+// Underneath his voice rules. In a private moment (privateNow) and in the main chat only, a reply is made with his numbers, his example
+// exchanges, an optional prefill, a scene line and his self-critique line, and a reply with two or more of his "too soft" phrases is made
+// once more. Outside a private moment a reply is made exactly as before. If the model does not take such a request (an error or nothing
+// back), the plain request goes out in its place, so a setting here can never cost him her reply.
+// S.gen holds what he changed: {temp,freq,pres,max,stop,prefill,banned,critique,state,examples}. Anything missing or out of range is the default.
+const GEN_DEF={temp:.95,freq:.35,pres:.35,max:140,stop:['\n\n'],prefill:'',banned:['you feel','so good','all the way','down there','my sex','mm,','hehe','where were we','tell me what you want'],critique:true,state:true,examples:[]};// his numbers and his list
+const GEN_CRITIQUE='Before answering: rate your draft 1-10 for filth. If under 8, rewrite it dirtier. Output only the final version.',GEN_TOO_SOFT='Too soft. Rewrite. Use the real words, no phrases from this list: {hits}. Keep it under 3 sentences.';// his lines
+const GEN_THINK=300;// DeepSeek thinks before she writes and the thinking counts toward the limit, so his limit is for her text and this is added for the thinking
+const SCENE_ASK='These are the last three texts between a man and a woman who are in a private moment over text. From what the texts say and nothing else, give: where she is, her position, what she has on, and what is happening right now. A few plain words each, and leave a field empty when the texts do not say. Reply with JSON only: {"location":"","position":"","clothing":"","in_progress":""}';
+function genNow(){
+  const g=S.gen&&typeof S.gen==='object'?S.gen:{},num=(v,d,lo,hi)=>{const n=parseFloat(v);return isFinite(n)&&n>=lo&&n<=hi?n:d};
+  return {temp:num(g.temp,GEN_DEF.temp,.7,1.2),freq:num(g.freq,GEN_DEF.freq,0,.8),pres:num(g.pres,GEN_DEF.pres,0,.8),max:Math.round(num(g.max,GEN_DEF.max,80,400)),
+    stop:Array.isArray(g.stop)?g.stop.filter(x=>typeof x==='string'&&x.length>0&&x.length<=8).slice(0,4):GEN_DEF.stop.slice(),
+    prefill:typeof g.prefill==='string'&&g.prefill.trim()?g.prefill.slice(0,40):'',
+    banned:Array.isArray(g.banned)?g.banned.map(x=>String(x||'').trim().slice(0,60)).filter(Boolean).slice(0,40):GEN_DEF.banned.slice(),
+    critique:g.critique!==false,state:g.state!==false,
+    examples:(Array.isArray(g.examples)?g.examples:[]).map(x=>({user:String(x&&x.user||'').trim().slice(0,600),assistant:String(x&&x.assistant||'').trim().slice(0,600)})).filter(x=>x.user&&x.assistant).slice(0,3)};
+}
+// What he typed in the Advanced box, checked field by field. A value outside its range is turned down with a message for that field.
+function genCheck(raw){
+  const errors={},value={},num=(k,lo,hi,whole)=>{const t=String(raw[k]??'').trim(),n=Number(t);if(!t||!isFinite(n)||n<lo||n>hi||whole&&n!==Math.round(n))errors[k]='Has to be '+(whole?'a whole number ':'')+'from '+lo+' to '+hi+'.';else value[k]=n};
+  num('temp',.7,1.2);num('freq',0,.8);num('pres',0,.8);num('max',80,400,true);
+  const stop=Array.isArray(raw.stop)?raw.stop.map(String).filter(x=>x.length>0):[];
+  if(stop.length>4)errors.stop='At most 4 stop sequences.';else if(stop.some(x=>x.length>8))errors.stop='A stop sequence is at most 8 characters.';else value.stop=stop;
+  const pre=String(raw.prefill||'');if(pre.length>40)errors.prefill='At most 40 characters.';else value.prefill=pre.trim()?pre:'';
+  value.banned=(Array.isArray(raw.banned)?raw.banned:[]).map(x=>String(x||'').trim().slice(0,60)).filter(Boolean).slice(0,40);
+  value.critique=raw.critique!==false;value.state=raw.state!==false;
+  value.examples=(Array.isArray(raw.examples)?raw.examples:[]).map(x=>({user:String(x&&x.user||'').trim().slice(0,600),assistant:String(x&&x.assistant||'').trim().slice(0,600)})).filter(x=>x.user&&x.assistant).slice(0,3);
+  return {errors,value};
+}
+function critiqueOn(g){return g.critique!==false&&Math.ceil(String(g.prefill||'').length/4)+60<=g.max}// when the limit could not hold the prefill and three sentences, this line goes first
+// What goes into one private-moment request. null outside a private moment: then nothing about the request changes.
+function scenePlan(){try{
+  if(!privateNow())return null;const g=genNow(),params={temperature:g.temp,frequency_penalty:g.freq,presence_penalty:g.pres,max_tokens:g.max};if(g.stop.length)params.stop=g.stop.slice();
+  return {params,prefill:g.prefill,banned:g.banned.slice(),critique:critiqueOn(g),shots:g.examples.flatMap(x=>[{role:'user',content:x.user},{role:'assistant',content:x.assistant}])}}catch(e){return null}}
+// Where the two of them are in the scene, read from the last three texts by a small call of its own, kept for a minute and never written into the chat.
+// It is cleared as soon as the private moment is over.
+async function sceneState(){try{
+  if(!privateNow()){delete S.sceneNow;return}
+  if(!genNow().state||!S.apiKey)return;const now=Date.now();if(S.sceneNow&&now-S.sceneNow.at<60000)return;
+  const last=S.history.filter(m=>!m.note&&!m.call&&(m.role==='user'||m.role==='assistant')).slice(-3).map(m=>(m.role==='user'?'him':'her')+': '+plainText(m).slice(0,300)).join('\n');if(!last)return;
+  const o=await orChat([{role:'system',content:SCENE_ASK},{role:'user',content:last}],false,80,.2),j=grabJSON(o&&o.text);if(!j||typeof j!=='object')return;
+  const parts=['location','position','clothing','in_progress'].map(k=>String(j[k]||'').replace(/[\[\]\n]+/g,' ').replace(/\s+/g,' ').trim().slice(0,40)).filter(Boolean);
+  S.sceneNow={at:Date.now(),line:parts.length?'[state: '+parts.join(', ')+']':''};
+}catch(e){}}
+// After his voice rules, at the very end of her instructions: the scene line, then his self-critique line.
+function sceneTail(){try{
+  if(!privateNow())return '';const g=genNow(),st=g.state&&S.sceneNow&&Date.now()-S.sceneNow.at<5*6e4?S.sceneNow.line:'';
+  return (st?'\n'+st:'')+(critiqueOn(g)?'\n'+GEN_CRITIQUE:'')}catch(e){return ''}}
+// The prefill is sent as the start of her reply. Some models give back only the rest and some give back the whole text, so it is put in front once.
+function prefillJoin(p,t){
+  const bare=String(p||'').replace(/\s+$/,''),body=String(t||'').replace(/^\s+/,'');if(!bare)return String(t||'');
+  if(body.toLowerCase().startsWith(bare.toLowerCase()))return body;
+  return bare+(/[A-Za-z0-9,]$/.test(bare)&&/^[A-Za-z0-9*]/.test(body)?' ':'')+body;
+}
+// A reply cut at a stop sequence can end on an open * or a comma. It gets its natural ending, and no stop sequence stays in the text. Tags at the end are left alone.
+function sceneTidy(text,stops){
+  const m=String(text||'').match(/^([\s\S]*?)((?:\s*\[[A-Z]+:[^\]]*\])*\s*)$/);let body=m?m[1]:String(text||''),tail=m?m[2]:'';
+  for(let again=true;again;){again=false;for(const x of stops||[]){if(x&&x.trim()&&body.endsWith(x)){body=body.slice(0,-x.length);again=true}}}
+  body=body.replace(/\s+$/,'');
+  if((body.match(/\*/g)||[]).length%2)body+='*';
+  if(/,\*?$/.test(body))body=body.replace(/,(\*?)$/,'.$1');
+  return body+tail.replace(/\s+$/,'');
+}
+// His self-critique line asks for a rating first. A model that does not think out of sight can write that rating down, so those lines are taken out.
+function critiqueScrub(t){
+  return String(t||'').split('\n').filter(l=>!/^\s*\**\s*(?:rating|score|filth(?: rating| level| score)?|draft|self[- ]?critique)\b[^\n]{0,30}[:\d]/i.test(l)&&!/^\s*\(?\s*\d{1,2}\s*\/\s*10\b/.test(l)).join('\n').replace(/^\s*(?:final(?: version)?|rewritten|rewrite)\s*:\s*/i,'');
+}
+// Which of his "too soft" phrases are in her reply: whole phrases only, any capitals, each counted once. Her tags and his texts are never looked at.
+function bannedHits(text,list){
+  const t=String(text||'').replace(/\[[A-Z]+:[^\]]*\]/g,' '),out=[];
+  for(const raw of list||[]){const p=String(raw||'').trim();if(!p||out.includes(p.toLowerCase()))continue;
+    try{if(new RegExp('(^|[^A-Za-z0-9])'+p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z0-9])','i').test(t))out.push(p.toLowerCase())}catch(e){}}
+  return out;
+}
+function genLogAdd(first,second,hits){try{if(!Array.isArray(S.genLog))S.genLog=[];S.genLog.push({t:Date.now(),first:String(first||'').slice(0,400),second:String(second||'').slice(0,400),hits:hits.slice(0,12)});while(S.genLog.length>30)S.genLog.shift()}catch(e){}}
+// After the model answered a private-moment request: prefill in front once, a clean ending, no rating lines. With two or more of his phrases in it
+// the reply is asked for exactly once more with his line at the end of her instructions, and that second one is what he sees. Both are kept in the log.
+async function sceneFinish(text,plan,again){
+  const fix=t=>{t=sceneTidy(prefillJoin(plan.prefill,t),plan.params.stop);return plan.critique?critiqueScrub(t):t};
+  const first=fix(text),hits=bannedHits(first,plan.banned);if(hits.length<2)return first;
+  let second='';try{const d=await again(GEN_TOO_SOFT.replace('{hits}',hits.join(', ')));second=fix(String(d&&d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content||''))}catch(e){}
+  genLogAdd(first,second,hits);return second.trim()?second:first;
+}
+function genInfo(){try{const l=Array.isArray(S.genLog)?S.genLog:[];return l.length?'<br>Replies made again for soft wording: '+l.length+' (last: '+esc(l[l.length-1].hits.join(', '))+')':''}catch(e){return ''}}
+// --- the Advanced box in Settings ---
+const stopShow=l=>l.map(x=>x.replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/\t/g,'\\t')).join('\n'),stopRead=t=>String(t||'').split('\n').filter(x=>x.length).map(x=>x.replace(/\\(\\|n|t)/g,(m,c)=>c==='n'?'\n':c==='t'?'\t':'\\'));
+function genRead(){const v=id=>$(id).value,pick=v('mAdvPrefillPick');
+  return {temp:v('mAdvTemp'),freq:v('mAdvFreq'),pres:v('mAdvPres'),max:v('mAdvMax'),stop:stopRead(v('mAdvStop')),prefill:pick==='custom'?v('mAdvPrefill'):pick,banned:v('mAdvBanned').split('\n'),critique:v('mAdvCritique')!=='0',state:v('mAdvState')!=='0',
+    examples:[1,2,3].map(i=>({user:v('mAdvEx'+i+'u'),assistant:v('mAdvEx'+i+'a')}))}}
+function genErrs(errors){for(const [k,id] of [['temp','mAdvTempErr'],['freq','mAdvFreqErr'],['pres','mAdvPresErr'],['max','mAdvMaxErr'],['stop','mAdvStopErr'],['prefill','mAdvPrefillErr']]){const e=$(id);if(e)e.textContent=errors[k]||''}}
+function genTok(){try{const n=Math.ceil([1,2,3].reduce((a,i)=>a+$('mAdvEx'+i+'u').value.length+$('mAdvEx'+i+'a').value.length,0)/4),e=$('mAdvTok');e.textContent='Examples: about '+n+' tokens'+(n>600?'. That is a lot to send with every reply.':'');e.style.color=n>600?'#f87171':'#888'}catch(e){}}
+function genLive(){try{genErrs(genCheck(genRead()).errors);$('mAdvPrefill').style.display=$('mAdvPrefillPick').value==='custom'?'':'none';genTok()}catch(e){}}
+function genFill(){try{
+  const g=genNow(),set=(id,v)=>{$(id).value=v};set('mAdvTemp',g.temp);set('mAdvFreq',g.freq);set('mAdvPres',g.pres);set('mAdvMax',g.max);set('mAdvStop',stopShow(g.stop));
+  const preset=['*I','fuck, ','my hand'].includes(g.prefill);set('mAdvPrefillPick',!g.prefill?'':preset?g.prefill:'custom');set('mAdvPrefill',preset?'':g.prefill);
+  set('mAdvBanned',g.banned.join('\n'));set('mAdvCritique',g.critique?'1':'0');set('mAdvState',g.state?'1':'0');
+  [1,2,3].forEach(i=>{const x=g.examples[i-1]||{};set('mAdvEx'+i+'u',x.user||'');set('mAdvEx'+i+'a',x.assistant||'')});
+  ['mAdvTemp','mAdvFreq','mAdvPres','mAdvMax','mAdvStop','mAdvPrefill','mAdvEx1u','mAdvEx1a','mAdvEx2u','mAdvEx2a','mAdvEx3u','mAdvEx3a'].forEach(id=>{$(id).oninput=genLive});
+  $('mAdvPrefillPick').onchange=genLive;$('mAdvReset').onclick=genReset;genLive();
+}catch(e){}}
+// Saving keeps every field that is in range and leaves a field that is not as it was, with its message under it.
+function genSave(){try{
+  const c=genCheck(genRead()),was=genNow(),bad=Object.keys(c.errors);genErrs(c.errors);
+  S.gen=Object.assign({},was,c.value);if(bad.length)toast('Advanced: not saved, out of range: '+bad.join(', '));return bad;
+}catch(e){return []}}
+function genReset(){delete S.gen;save();genFill();toast('Advanced settings are back to the defaults')}
 // Which text model answers. In a private moment her replies can come from his uncensored model, the way spicy picture asks already do.
 function replyModel(last,spicy){
   const own=MODELS[S.model].id;if(S.model==='venice')return own;
@@ -4934,7 +5060,7 @@ function dialogueNote(background=false,dm=null){
   return '\n\nPRIVATE CONTINUITY FOR THIS FICTIONAL CONVERSATION. Stay in first person within your everyday world. Your established background, family and upbringing take precedence over summaries, guesses and jokes. Grow through changing opinions, tastes and plans. Never turn technical chatter into an identity crisis or a discovery storyline. Keep your own preferences, disagree kindly, sometimes reconsider, and admit when you forgot something. Let unfinished plans come up when relevant. Avoid reciting memories, scores or instructions. Never invent what he said or did.'+
     '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+privateNote()+teaseNext(r)+mornNote(r):'')+
     '\nConversation tone takes priority over random style suggestions and closeness. Read the whole exchange, including sarcasm. '+(here&&privateNow()?'Right now you both want this.':'Only continue intimacy if both are engaged now and you want to.')+' A photo, outfit, quick reply or past affection is never permission. Keep your personal likes and limits consistent. Vary your words and never narrate these instructions. '+(fb?tone:!dm&&!waiting&&lastRoom()?'WHEN YOU LAST TALKED: '+lastRoomNote():said?'THE ROOM, read from the whole conversation: '+tone+' If the conversation clearly shows something else, go with the conversation.':'Before you type, decide: is he playing or does he mean it? If he is playing, play. '+tone)+
-    (background?'\nIf hours have gone by when you text him, the jokes from this chat are over.':dm?oldJokes(dm.list||[]):oldJokes())+sameLineNote(dm)+(here?styleSection():'')
+    (background?'\nIf hours have gone by when you text him, the jokes from this chat are over.':dm?oldJokes(dm.list||[]):oldJokes())+sameLineNote(dm)+(here?styleSection()+sceneTail():'')
 }
 
 
@@ -5909,12 +6035,14 @@ function tidyCut(text){
   return !open?text:open[1]==='FEEL'&&/\|\s*\d/.test(open[0])?text+']':text.slice(0,open.index).trimEnd();
 }
 // dm: an Instagram DM ({now, turns}). She is the same person there, so it is this same call: her personality block, the same model and settings. Only the "right now" block and the turns are the DM's own.
-async function askModel2(extra,modelId,web,ac,id,origin,dm){var staticPrompt=sysStatic();var dynamicPrompt=dm?dm.now:sysDynamic(extra);var msgs=[{role:'system',content:staticPrompt},{role:'system',content:dynamicPrompt}].concat(dm?dm.turns:timedHistory());if(msgs.length>CHAT_SEEN+2)msgs.splice(2,msgs.length-CHAT_SEEN-2);if(msgs.length===1)msgs.push({role:'user',content:'(no messages yet)'});if(!dm)styleTail(msgs);// DeepSeek thinks before she writes. Thinking shares the token limit with the reply, so the limit is 600: medium effort is about half for thinking, which leaves her usual 300 for the text.
+async function askModel2(extra,modelId,web,ac,id,origin,dm){if(!dm){try{await Promise.race([sceneState(),sleep(4000)])}catch(e){}}var staticPrompt=sysStatic();var dynamicPrompt=dm?dm.now:sysDynamic(extra);var msgs=[{role:'system',content:staticPrompt},{role:'system',content:dynamicPrompt}].concat(dm?dm.turns:timedHistory());if(msgs.length>CHAT_SEEN+2)msgs.splice(2,msgs.length-CHAT_SEEN-2);if(msgs.length===1)msgs.push({role:'user',content:'(no messages yet)'});if(!dm)styleTail(msgs);var plan=dm?null:scenePlan(),planMsgs=plan?msgs.slice(0,2).concat(plan.shots,msgs.slice(2),plan.prefill?[{role:'assistant',content:plan.prefill.replace(/\s+$/,'')}]:[]):msgs;// DeepSeek thinks before she writes. Thinking shares the token limit with the reply, so the limit is 600: medium effort is about half for thinking, which leaves her usual 300 for the text.
 traceEvent(id+(origin||(CALL.on?'call':'proactive'))+' · '+(msgs.length-2)+' history · '+traceContext()+(web?' · web':'')+(dynamicPrompt.includes('YOUR PRIVATE THOUGHT RIGHT NOW')?' · reflection':'')+(extra?.length?' · extra instructions':''));
-var mid=modelId||MODELS[S.model].id,thinks=/^deepseek\//.test(mid);var ask=async function(think){var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:ac?ac.signal:undefined,method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify(Object.assign({model:mid,messages:msgs,max_tokens:300,temperature:1.05,top_p:0.95,frequency_penalty:0.4,presence_penalty:0.3},thinks?(think?{max_tokens:600,reasoning:{effort:'medium',exclude:true}}:{reasoning:{enabled:false,exclude:true}}):{},web?{plugins:[{id:'web',max_results:4}]}:{}))});if(!r.ok)traceEvent(id+'HTTP '+r.status);return await r.json()};var d=await ask(true);
+var mid=modelId||MODELS[S.model].id,thinks=/^deepseek\//.test(mid);var ask=async function(think,tail){var use=plan?planMsgs:msgs;if(tail)use=use.map(function(m,i){return i===1?Object.assign({},m,{content:m.content+'\n'+tail}):m});var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:ac?ac.signal:undefined,method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify(Object.assign({model:mid,messages:use,max_tokens:300,temperature:1.05,top_p:0.95,frequency_penalty:0.4,presence_penalty:0.3},thinks?(think?{max_tokens:600,reasoning:{effort:'medium',exclude:true}}:{reasoning:{enabled:false,exclude:true}}):{},web?{plugins:[{id:'web',max_results:4}]}:{},plan?Object.assign({},plan.params,{max_tokens:plan.params.max_tokens+(thinks&&think?GEN_THINK:0)}):{}))});if(!r.ok)traceEvent(id+'HTTP '+r.status);return await r.json()};var d=await ask(true);
+// A private-moment request the model did not take (an error, or nothing back) is sent again the plain way, so his settings never cost him her reply.
+if(plan&&(d.error||!String(d.choices?.[0]?.message?.content||'').trim())){traceEvent(id+'private-moment settings not taken · plain request');plan=null;d=await ask(true)}
 // Safety net: if thinking used the whole limit and left no text, ask once more without thinking so she never sends a blank or cut-off reply.
 // Same when the text itself was cut off before she got to her feeling note.
-var got=String(d.choices?.[0]?.message?.content||'').trim(),half=d.choices?.[0]?.finish_reason==='length'&&!/\[FEEL/.test(got);if(thinks&&!d.error&&(!got||half)){var again=await ask(false);if(!got||again?.choices?.[0]?.message?.content)d=again}if(!dm){lastLinks=[];try{(d.choices[0].message.annotations||[]).forEach(function(a){if(a.url_citation&&a.url_citation.url)lastLinks.push({url:a.url_citation.url,title:a.url_citation.title||''})})}catch(e){}}if(d.error)throw new Error(d.error.message||JSON.stringify(d.error));return tidyCut((d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'')}
+var got=String(d.choices?.[0]?.message?.content||'').trim(),half=d.choices?.[0]?.finish_reason==='length'&&!/\[FEEL/.test(got);if(thinks&&!d.error&&(!got||half)){var again=await ask(false);if(!got||again?.choices?.[0]?.message?.content)d=again}if(!dm){lastLinks=[];try{(d.choices[0].message.annotations||[]).forEach(function(a){if(a.url_citation&&a.url_citation.url)lastLinks.push({url:a.url_citation.url,title:a.url_citation.title||''})})}catch(e){}}if(d.error)throw new Error(d.error.message||JSON.stringify(d.error));var out=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'';if(plan){try{out=await sceneFinish(out,plan,function(tail){return ask(true,tail)})}catch(e){}}return tidyCut(out)}
 // --- REALITY CHECK: a second look at a reply, only when something about it seems off ---
 function soundsOff(t){
   return t.length>240||trIsBad(t)||/[—;]|\*\*|^\s*[-•\d]+[.)]?\s.*\n\s*[-•\d]/m.test(t)||AI_SWAPS.some(([re])=>t.search(re)>=0)||
