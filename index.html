@@ -300,7 +300,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <label>Frequency penalty (0 to 0.8)</label><input type="number" id="mAdvFreq" step="0.05" inputmode="decimal"><div id="mAdvFreqErr" style="font-size:11px;color:#f87171"></div>
 <label>Presence penalty (0 to 0.8)</label><input type="number" id="mAdvPres" step="0.05" inputmode="decimal"><div id="mAdvPresErr" style="font-size:11px;color:#f87171"></div>
 <label>Longest reply, in tokens (80 to 400)</label><input type="number" id="mAdvMax" step="10" inputmode="numeric"><div id="mAdvMaxErr" style="font-size:11px;color:#f87171"></div>
-<label>Stop sequences: one per line, at most 4, a line break is written \n</label><textarea id="mAdvStop" style="min-height:60px"></textarea><div id="mAdvStopErr" style="font-size:11px;color:#f87171"></div>
+<label>Stop sequences: her reply ends at the first one. One per line, at most 4, a line break is written \n</label><textarea id="mAdvStop" style="min-height:60px"></textarea><div id="mAdvStopErr" style="font-size:11px;color:#f87171"></div>
 <label>Prefill: how her reply starts (optional)</label><select id="mAdvPrefillPick"><option value="">None</option><option value="*I">*I</option><option value="fuck, ">fuck, </option><option value="my hand">my hand</option><option value="custom">My own</option></select><input type="text" id="mAdvPrefill" maxlength="40" autocomplete="off" placeholder="up to 40 characters"><div id="mAdvPrefillErr" style="font-size:11px;color:#f87171"></div>
 <label>Phrases that are too soft: one per line</label><textarea id="mAdvBanned" style="min-height:120px"></textarea>
 <label>Self-critique line</label><select id="mAdvCritique"><option value="1">On</option><option value="0">Off</option></select>
@@ -994,7 +994,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='248';
+const APP_VERSION='249';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -4617,6 +4617,7 @@ function styleInfo(){try{return '<br>Voice rules: '+(S.styleOn===false?'off':!st
 // S.gen holds what he changed: {temp,freq,pres,max,stop,prefill,banned,critique,state,examples}. Anything missing or out of range is the default.
 const GEN_DEF={temp:.95,freq:.35,pres:.35,max:140,stop:['\n\n'],prefill:'',banned:['you feel','so good','all the way','down there','my sex','mm,','hehe','where were we','tell me what you want'],critique:true,state:true,examples:[]};// his numbers and his list
 const GEN_CRITIQUE='Before answering: rate your draft 1-10 for filth. If under 8, rewrite it dirtier. Output only the final version.',GEN_TOO_SOFT='Too soft. Rewrite. Use the real words, no phrases from this list: {hits}. Keep it under 3 sentences.';// his lines
+const GEN_TAGS=160;// room on top of his limit for her hidden tags: the picture she is sending, what she changed into, her feeling note
 const GEN_THINK=300;// DeepSeek thinks before she writes and the thinking counts toward the limit, so his limit is for her text and this is added for the thinking
 const SCENE_ASK='These are the last three texts between a man and a woman who are in a private moment over text. From what the texts say and nothing else, give: where she is, her position, what she has on, and what is happening right now. A few plain words each, and leave a field empty when the texts do not say. Reply with JSON only: {"location":"","position":"","clothing":"","in_progress":""}';
 function genNow(){
@@ -4643,8 +4644,8 @@ function genCheck(raw){
 function critiqueOn(g){return g.critique!==false&&Math.ceil(String(g.prefill||'').length/4)+60<=g.max}// when the limit could not hold the prefill and three sentences, this line goes first
 // What goes into one private-moment request. null outside a private moment: then nothing about the request changes.
 function scenePlan(){try{
-  if(!privateNow())return null;const g=genNow(),params={temperature:g.temp,frequency_penalty:g.freq,presence_penalty:g.pres,max_tokens:g.max};if(g.stop.length)params.stop=g.stop.slice();
-  return {params,prefill:g.prefill,banned:g.banned.slice(),critique:critiqueOn(g),shots:g.examples.flatMap(x=>[{role:'user',content:x.user},{role:'assistant',content:x.assistant}])}}catch(e){return null}}
+  if(!privateNow())return null;const g=genNow(),params={temperature:g.temp,frequency_penalty:g.freq,presence_penalty:g.pres,max_tokens:g.max};
+  return {params,stops:g.stop.slice(),prefill:g.prefill,banned:g.banned.slice(),critique:critiqueOn(g),shots:g.examples.flatMap(x=>[{role:'user',content:x.user},{role:'assistant',content:x.assistant}])}}catch(e){return null}}
 // Where the two of them are in the scene, read from the last three texts by a small call of its own, kept for a minute and never written into the chat.
 // It is cleared as soon as the private moment is over.
 async function sceneState(){try{
@@ -4665,14 +4666,19 @@ function prefillJoin(p,t){
   if(body.toLowerCase().startsWith(bare.toLowerCase()))return body;
   return bare+(/[A-Za-z0-9,]$/.test(bare)&&/^[A-Za-z0-9*]/.test(body)?' ':'')+body;
 }
-// A reply cut at a stop sequence can end on an open * or a comma. It gets its natural ending, and no stop sequence stays in the text. Tags at the end are left alone.
+// His stop sequences are applied here, to her words: her reply ends at the first one. They are not sent to the model. A model that stops there never
+// writes what comes after, and that is where her hidden tags are: the picture she is sending, what she changed into, her feeling note. On the first
+// morning with this layer every picture she "sent" was lost that way. A reply that then ends on an open * or a comma gets its natural ending.
+// Every tag is kept: the ones in front of her words stay in front, the rest follow her words.
 function sceneTidy(text,stops){
-  const m=String(text||'').match(/^([\s\S]*?)((?:\s*\[[A-Z]+:[^\]]*\])*\s*)$/);let body=m?m[1]:String(text||''),tail=m?m[2]:'';
-  for(let again=true;again;){again=false;for(const x of stops||[]){if(x&&x.trim()&&body.endsWith(x)){body=body.slice(0,-x.length);again=true}}}
+  const TAG=/\[[A-Z]{3,}(?::[^\]]*)?\]/g,t=String(text||''),lead=(t.match(/^(?:\s*\[[A-Z]{3,}(?::[^\]]*)?\])+/)||[''])[0],rest=t.slice(lead.length),after=rest.match(TAG)||[];
+  let body=rest.replace(TAG,'').replace(/^\s+/,''),cut=-1;
+  for(const x of stops||[]){if(!x)continue;const i=body.indexOf(x);if(i>0&&(cut<0||i<cut))cut=i}
+  if(cut>0)body=body.slice(0,cut);
   body=body.replace(/\s+$/,'');
   if((body.match(/\*/g)||[]).length%2)body+='*';
   if(/,\*?$/.test(body))body=body.replace(/,(\*?)$/,'.$1');
-  return body+tail.replace(/\s+$/,'');
+  return (lead.trim()?lead.trim()+'\n':'')+body+(after.length?'\n'+after.join('\n'):'');
 }
 // His self-critique line asks for a rating first. A model that does not think out of sight can write that rating down, so those lines are taken out.
 function critiqueScrub(t){
@@ -4689,9 +4695,11 @@ function genLogAdd(first,second,hits){try{if(!Array.isArray(S.genLog))S.genLog=[
 // After the model answered a private-moment request: prefill in front once, a clean ending, no rating lines. With two or more of his phrases in it
 // the reply is asked for exactly once more with his line at the end of her instructions, and that second one is what he sees. Both are kept in the log.
 async function sceneFinish(text,plan,again){
-  const fix=t=>{t=sceneTidy(prefillJoin(plan.prefill,t),plan.params.stop);return plan.critique?critiqueScrub(t):t};
+  const fix=t=>{t=sceneTidy(prefillJoin(plan.prefill,t),plan.stops);return plan.critique?critiqueScrub(t):t};
   const first=fix(text),hits=bannedHits(first,plan.banned);if(hits.length<2)return first;
   let second='';try{const d=await again(GEN_TOO_SOFT.replace('{hits}',hits.join(', ')));second=fix(String(d&&d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content||''))}catch(e){}
+  // The rewrite is asked to be short and can leave her tags out. A picture or an outfit change she had in the first one comes along.
+  if(second.trim()){const have=new Set(second.match(/\[[A-Z]{3,}/g)||[]);for(const tag of first.match(/\[[A-Z]{3,}(?::[^\]]*)?\]/g)||[]){const k=tag.match(/\[[A-Z]{3,}/)[0];if(!have.has(k)){second+='\n'+tag;have.add(k)}}}
   genLogAdd(first,second,hits);return second.trim()?second:first;
 }
 function genInfo(){try{const l=Array.isArray(S.genLog)?S.genLog:[];return l.length?'<br>Replies made again for soft wording: '+l.length+' (last: '+esc(l[l.length-1].hits.join(', '))+')':''}catch(e){return ''}}
@@ -6060,7 +6068,7 @@ function tidyCut(text){
 // dm: an Instagram DM ({now, turns}). She is the same person there, so it is this same call: her personality block, the same model and settings. Only the "right now" block and the turns are the DM's own.
 async function askModel2(extra,modelId,web,ac,id,origin,dm){if(!dm){try{await Promise.race([sceneState(),sleep(4000)])}catch(e){}}var staticPrompt=sysStatic();var dynamicPrompt=dm?dm.now:sysDynamic(extra);var msgs=[{role:'system',content:staticPrompt},{role:'system',content:dynamicPrompt}].concat(dm?dm.turns:timedHistory());if(msgs.length>CHAT_SEEN+2)msgs.splice(2,msgs.length-CHAT_SEEN-2);if(msgs.length===1)msgs.push({role:'user',content:'(no messages yet)'});if(!dm)styleTail(msgs);var plan=dm?null:scenePlan(),planMsgs=plan?msgs.slice(0,2).concat(plan.shots,msgs.slice(2),plan.prefill?[{role:'assistant',content:plan.prefill.replace(/\s+$/,'')}]:[]):msgs;// DeepSeek thinks before she writes. Thinking shares the token limit with the reply, so the limit is 600: medium effort is about half for thinking, which leaves her usual 300 for the text.
 traceEvent(id+(origin||(CALL.on?'call':'proactive'))+' · '+(msgs.length-2)+' history · '+traceContext()+(web?' · web':'')+(dynamicPrompt.includes('YOUR PRIVATE THOUGHT RIGHT NOW')?' · reflection':'')+(extra?.length?' · extra instructions':''));
-var mid=modelId||MODELS[S.model].id,thinks=/^deepseek\//.test(mid);var ask=async function(think,tail){var use=plan?planMsgs:msgs;if(tail)use=use.map(function(m,i){return i===1?Object.assign({},m,{content:m.content+'\n'+tail}):m});var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:ac?ac.signal:undefined,method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify(Object.assign({model:mid,messages:use,max_tokens:300,temperature:1.05,top_p:0.95,frequency_penalty:0.4,presence_penalty:0.3},thinks?(think?{max_tokens:600,reasoning:{effort:'medium',exclude:true}}:{reasoning:{enabled:false,exclude:true}}):{},web?{plugins:[{id:'web',max_results:4}]}:{},plan?Object.assign({},plan.params,{max_tokens:plan.params.max_tokens+(thinks&&think?GEN_THINK:0)}):{}))});if(!r.ok)traceEvent(id+'HTTP '+r.status);return await r.json()};var d=await ask(true);
+var mid=modelId||MODELS[S.model].id,thinks=/^deepseek\//.test(mid);var ask=async function(think,tail){var use=plan?planMsgs:msgs;if(tail)use=use.map(function(m,i){return i===1?Object.assign({},m,{content:m.content+'\n'+tail}):m});var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:ac?ac.signal:undefined,method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify(Object.assign({model:mid,messages:use,max_tokens:300,temperature:1.05,top_p:0.95,frequency_penalty:0.4,presence_penalty:0.3},thinks?(think?{max_tokens:600,reasoning:{effort:'medium',exclude:true}}:{reasoning:{enabled:false,exclude:true}}):{},web?{plugins:[{id:'web',max_results:4}]}:{},plan?Object.assign({},plan.params,{max_tokens:plan.params.max_tokens+GEN_TAGS+(thinks&&think?GEN_THINK:0)}):{}))});if(!r.ok)traceEvent(id+'HTTP '+r.status);return await r.json()};var d=await ask(true);
 // A private-moment request the model did not take (an error, or nothing back) is sent again the plain way, so his settings never cost him her reply.
 if(plan&&(d.error||!String(d.choices?.[0]?.message?.content||'').trim())){traceEvent(id+'private-moment settings not taken · plain request');plan=null;d=await ask(true)}
 // Safety net: if thinking used the whole limit and left no text, ask once more without thinking so she never sends a blank or cut-off reply.
