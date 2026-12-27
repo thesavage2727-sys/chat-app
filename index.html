@@ -7872,8 +7872,8 @@ function adultBust(shows,kind){
   const r=adultRead(kind||phoneKind(shows),shows),mouth=BUST_MOUTH.test(shows),held=mouth||BUST_HELD.test(shows),lies=BUST_BY_POS[r.pos];
   const size='Bust: enormous, each breast about the size of her head and wider than her ribcage, full and heavy',look=', deep narrow cleavage line, large areola a natural shade darker than her tan skin';
   const tail=' Her waist is narrower than one of her breasts. The bust still reads heavy from this angle.';
-  if(mouth)return size+look+'. She has exactly two breasts. Her own hand lifts one of them up to her own mouth, and where it was lifted from her ribs show bare. The other breast stays in its place.'+tail;
-  if(held)return size+look+'. She has exactly two breasts. Her hands and arms are on those same two, which sit where she holds them, with no others below them.'+tail;
+  if(mouth)return size+look+'. She has exactly two breasts and no more than two. One breast is raised and the other rests naturally.'+tail;
+  if(held)return size+look+'. She has exactly two breasts and no more than two.'+tail;
   if(r.behind)return size+look+'.'+tail;
   if(lies)return size+BUST_REST[lies]+look+'.'+tail;
   return size+' with a soft forward hang and a slight droop'+look+', breasts covering the ribs down to the top of her waist.'+tail;
