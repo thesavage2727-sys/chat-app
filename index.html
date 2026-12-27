@@ -4384,6 +4384,9 @@ function keptUp(){try{return !!meterNow().up}catch(e){return false}}
 // or her tease picture, and nothing serious in the way. While that is so, her chat pictures go through the adult side.
 function twoFlirting(){try{return meterNow().keys.includes('flirting')}catch(e){return false}}
 // He asked her for a nude in one of his last two texts. When she then sends a picture and names no clothes, that is what she is sending.
+// Her own words say she is showing more, in phrasings the adult side's word list does not have ("hoodie pulled down under my ... so both are out").
+// Used for the choice of side only. That picture went to the flirting side on December 27; by his rule it belongs on the adult side.
+const SHOWS_MORE=/\b(?:tits?|boobs?|breasts?|nipples?|ass|butt|pussy)\b[^.,;!?]{0,30}\b(?:out|bare|showing|exposed|uncovered|on (?:full )?display)\b|\bpulled\s*(?:up|down|off|open|aside)\b[^.,;!?]{0,40}\b(?:tits?|boobs?|breasts?|nipples?|chest|ass|butt|pussy)\b|\b(?:top|shirt|bra|hoodie|panties|shorts|pants|everything|clothes)\s+(?:is\s+|are\s+)?(?:off|gone)\b|\bwithout\s+(?:a\s+|my\s+|any\s+)?(?:top|shirt|bra|panties|clothes)\b/i;
 const NUDE_ASK=/\b(?:nudes?|naked|topless|undressed|no clothes|nothing on|take (?:it|them|that|everything) off|strip(?: for me)?)\b/i;
 const GOING_TALK=/\b(?:going to (?:sleep|bed)|gonna (?:go|sleep|crash|head to bed)|i'?m out|leaving|good ?night|nighty+|night night|night mister|goodbye|bye bye)\b/i;
 function saidGoing(){const now=Date.now();return S.history.filter(m=>m.role==='assistant'&&!m.note).slice(-4).some(m=>now-(m.t||0)<25*6e4&&GOING_TALK.test(plainText(m)))}
@@ -6483,7 +6486,7 @@ const dressed=/\b(?:jeans|t-shirt|sweater|hoodie|sundress|clothed|fully dressed|
 // When she names underwear instead, she chose a tease and it stays a flirting picture.
 const asked=!ordinary&&S.history.slice(0,mi2+1).filter(m=>m.role==='user'&&!m.note&&!m.call).slice(-2).some(m=>(latest?.t||0)-(m.t||0)<5*6e4&&NUDE_ASK.test(String(m.content||'').replace(/\[[^\]]*\]/g,' ')));
 const flirting=!ordinary&&twoFlirting(),own=flirting&&!asked&&!isSpicyContext()&&!teaseFirst()&&!teaseLadder(),dreamOn=!!window.seedreamChatPhoto?.enabled();
-const hot=!ordinary&&(flirting||isSpicyContext()||teaseFirst()||teaseLadder()||asked),bare=NUDITY_WORDS.test(desc)||BARE_WORDS.test(desc),named=!bare&&(dressed||CLOTHING_WORDS.test(desc));
+const hot=!ordinary&&(flirting||isSpicyContext()||teaseFirst()||teaseLadder()||asked),bare=NUDITY_WORDS.test(desc)||BARE_WORDS.test(desc)||SHOWS_MORE.test(desc),named=!bare&&(dressed||CLOTHING_WORDS.test(desc));
 const adultNow=hot&&(bare||!named&&(asked||!teaseFirst()&&(isSpicyContext()||teaseLadder()))),flirtSide=dreamOn&&hot&&!adultNow;
 const sceneActive=dreamOn?adultNow:!ordinary&&(flirting||!dressed&&(asked||isSpicyContext()||teaseFirst()||teaseLadder()));
 job.photo.active=sceneActive;
