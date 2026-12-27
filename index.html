@@ -971,7 +971,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='241';
+const APP_VERSION='242';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -4431,7 +4431,7 @@ function meterShow(){try{const el=$('spiceBtn');if(!el)return;if(el.classList)el
 function meterLog(h){try{if(!Array.isArray(S.meterLog))S.meterLog=[];const now=Date.now(),l=S.meterLog;if(l.length&&now-l[l.length-1].t<20000)return;l.push({t:now,v:h.v,w:h.keys[0]||''});while(l.length>12)l.shift()}catch(e){}}
 function meterInfo(){try{const l=(Array.isArray(S.meterLog)?S.meterLog:[]).slice(-6);return l.length?'<br>Spicy meter at her last replies: '+l.map(x=>x.v+'%'+(METER_WHY[x.w]?' ('+METER_WHY[x.w][0]+')':'')).join(' \u00b7 '):''}catch(e){return ''}}
 // When he asks for a picture: what she is up for on the spicy side follows the meter too.
-const METER_PHOTO=['you are not up for that right now. Say so kindly, or offer a normal one.','not right now. A normal one is fine.','a teasing one at most right now, nothing more.','you are up for it.','you are happy to, as daring as you feel.'];
+const METER_PHOTO=['you are not up for that right now. Say so kindly, or offer a normal one.','not right now. A normal one is fine.','a teasing one at most right now, nothing more.','you are up for a teasing one: underwear pics and things of that sort, nothing bare. Say in the tag what you have on.','you are happy to, as daring as you feel.'];
 function meterPhotoLine(){try{return ' If he means a spicy picture: '+METER_PHOTO[meterBand(meterNow().v)]+' How much you show still goes by how close you two are.'}catch(e){return ''}}
 // TEASE PICTURES (his idea): when she is in the mood she opens with one suggestive picture ("a cleavage pic or something suggestive"), sent through the adult side with what she has on named (his choice). If he takes her up on it, each next picture can go a step further, a few at most. One invitation a night.
 const TEASE_MAX=4,TEASE_LIVE=20*6e4;
@@ -6279,11 +6279,14 @@ var t=truthSheet();
 const latest=S.history.slice(0,mi2+1).reverse().find(m=>m.role==='user'&&!m.note&&!m.call);
 const ordinary=ordinaryPhoto(latest?.content||'')||ordinaryPhoto(desc);
 const dressed=/\b(?:jeans|t-shirt|sweater|hoodie|sundress|clothed|fully dressed|flirty selfie|playful selfie)\b/i.test(desc);
-// His rule: "If we are flirting that switch needs to be flipped to the adult side." While the two of them are flirting her picture goes that way,
-// dressed or not (the adult side has its own wording for a dressed photo). A normal photo he asks for stays on the everyday side.
-// own: it is on the adult side only because they are flirting, so she is shown in what she has on unless her own words say otherwise.
-const flirting=!ordinary&&twoFlirting(),own=flirting&&!isSpicyContext()&&!teaseFirst()&&!teaseLadder();
-const sceneActive=!ordinary&&(flirting||!dressed&&(isSpicyContext()||teaseFirst()||teaseLadder()));// her invitation picture and the ones after his yes go through the adult side too
+// Three sides when Seedream is on. Everyday: a normal photo. Flirting: a picture in a flirty moment that her own words do not make a bare one
+// (underwear, lingerie, something suggestive, or simply what she has on). Adult: as it was, when her own words show more, or in a private moment
+// or after his yes to her invitation with no clothes named. "So pictures aren't coming back as straight nudity" while they are only flirting.
+// With Seedream off nothing changes: flirting sends her picture the adult way, in what she has on unless her words say otherwise (own).
+const flirting=!ordinary&&twoFlirting(),own=flirting&&!isSpicyContext()&&!teaseFirst()&&!teaseLadder(),dreamOn=!!window.seedreamChatPhoto?.enabled();
+const hot=!ordinary&&(flirting||isSpicyContext()||teaseFirst()||teaseLadder()),bare=NUDITY_WORDS.test(desc),named=dressed||CLOTHING_WORDS.test(desc);
+const adultNow=hot&&(bare||!named&&!teaseFirst()&&(isSpicyContext()||teaseLadder())),flirtSide=dreamOn&&hot&&!adultNow;
+const sceneActive=dreamOn?adultNow:!ordinary&&(flirting||!dressed&&(isSpicyContext()||teaseFirst()||teaseLadder()));
 job.photo.active=sceneActive;
 const regular=window.standardChatPhoto;
 if(isScenePic(desc))return generateSnap(desc,mi2,job);
@@ -6293,6 +6296,7 @@ const dream=window.seedreamChatPhoto;
 if(dream?.enabled()){
   let shows,pose='';
   if(sceneActive){const here=adultSpot(desc);shows=teaseDress(plainLook(desc).slice(0,270),own)+(here.place?', '+here.place:'')}
+  else if(flirtSide){const here=adultSpot(desc);shows=teaseDress(plainLook(desc).slice(0,270),true)+(here.place?', '+here.place:'')}// she is shown in what she has on unless her words name it
   else{
     pose=everydayPose(desc);
     let scene=null,details='';
@@ -6301,7 +6305,7 @@ if(dream?.enabled()){
     shows=(selfiePlace(scene?.angle)||pose||'')+plainLook(details?desc+', '+details:desc).slice(0,300)+', wearing '+outfit;
   }
   let du=null;
-  try{du=await dream(shows,!sceneActive,job)}catch(e){job.check();if(!job.error)job.error='Seedream request failed'}
+  try{du=await dream(shows,!sceneActive&&!flirtSide,job,flirtSide?{flirt:true}:undefined)}catch(e){job.check();if(!job.error)job.error='Seedream request failed'}
   if(!du){job.check();if(!job.error)job.error=dream.why||'Seedream did not return a photo';photoFailed(job,job.error);return}
   job.saving();if(pose)photoRatings.tag(du,pose);await storeChatPhoto(job,du);job.done();return;
 }
@@ -8204,9 +8208,11 @@ async function chatPhoto(shows,clothed,job,opt){
   if(!refs.length)return fail('No reference photos on this device (Settings, Seedream Test)');
   // An everyday selfie: her full body, then the close-up of her face when he has added one.
   // A private photo goes with one full-body photo only: the adult one when he has added it, otherwise her regular one. His prompt describes her in words.
-  const grown=!clothed&&adult.length>0,use=clothed?refs.slice(0,2):[grown?adult[0]:refs[0]],named=count(use.length)+(grown?', her adult full-body reference':'');
+  // The flirting side (opt.flirt): underwear, lingerie and suggestive pictures that are not nude. It goes with one full-body photo, her regular one
+  // and never the adult one, and with the everyday phone wording without "fully clothed". What she has on comes from her own words. The adult side is untouched.
+  const flirt=!clothed&&!!(opt&&opt.flirt),grown=!clothed&&!flirt&&adult.length>0,use=clothed?refs.slice(0,2):[grown?adult[0]:refs[0]],named=count(use.length)+(grown?', her adult full-body reference':flirt?', flirting side':'');
     // A private photo has its own wording (adultPrompt, above). An everyday selfie is worded as before.
-  const prompt=clothed?lockLine(use.length)+phoneSelfie('the same woman',shows,true,true,opt&&opt.kind):adultPrompt(use.length,shows,opt&&opt.kind);
+  const prompt=clothed?lockLine(use.length)+phoneSelfie('the same woman',shows,true,true,opt&&opt.kind):flirt?lockLine(1)+phoneSelfie('the same woman',shows,false,true,opt&&opt.kind):adultPrompt(use.length,shows,opt&&opt.kind);
   if(prompt.length>LIMIT)return fail('The photo description is too long for Seedream');
   job.sent=MODEL+' · '+named+' · '+prompt;// shown in Photo activity
   const got=await ask(job,prompt,use.map(r=>r.slice(r.indexOf(',')+1)),SHAPE),r=got.r;
