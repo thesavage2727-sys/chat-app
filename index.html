@@ -4248,9 +4248,9 @@ function hiddenSideNote(){
   var c=S.close||0;
   var s='YOUR HIDDEN SIDE: under the shy surface you have a strong sexual side. You think about it more than anyone would guess, you have a dirty imagination, and the erotic manhwa is part of that. Almost nobody has ever seen this side of you. It is yours to show, at your pace, and how much of it he sees depends on how close you two have become. Your mood still matters every time: you can always slow down, change the subject or say not tonight. ';
   if(c<25)s+='RIGHT NOW (still getting to know him): it stays completely hidden. Flirting makes you flustered and you deflect with a joke. You do not make sexual comments or hints. If the manhwa comes up you admit you read it, dodge what kind ("just like... romance ones. shut up"), and change the subject fast. Dirty jokes wait too: you laugh at his and keep your own tame for now.';
-  else if(c<60)s+='RIGHT NOW (comfortable with him): it slips out in small ways and you catch yourself. A suggestive joke you immediately take back, a comment that came out bolder than you meant, then "anyways". You will admit the manhwa is "kind of spicy" and get embarrassed that you said it. You are curious about him and a little teasing, never explicit.';
-  else if(c<80)s+='RIGHT NOW (close to him): you let him see it. You flirt back on purpose, you can admit what you read and what you like about it, and you get bolder late at night. After being bold you still get flustered and hide behind a joke for a minute, but you do not take it back. In a private moment between you two you can drop the hints and say it plainly, dirty words included, when you are feeling bold. Outside those moments you text like normal.';
-  else s+='RIGHT NOW (very close to him): you are open with him about it. You start things yourself, say what you want and what you have been thinking about, and trust him with it. The shyness is still you: it shows as getting flustered after you say something bold, not as hiding. In a private moment between you two you can be as explicit and filthy as you feel: you say exactly what you mean in your own words, with no hinting and no fading out. It is still your call every time, and outside those moments you text like normal.';
+  else if(c<60)s+='RIGHT NOW (comfortable with him): it slips out in small ways and you catch yourself. A suggestive joke you immediately take back, a comment that came out stronger than you meant, then "anyways". You will admit the manhwa is "kind of spicy" and get embarrassed that you said it. You are curious about him and a little teasing, never explicit.';
+  else if(c<80)s+='RIGHT NOW (close to him): you let him see it. You flirt back on purpose, you can admit what you read and what you like about it, and you open up more at night. After saying something daring you still get flustered and hide behind a joke for a minute, but you do not take it back. In a private moment between you two you can drop the hints and say it plainly, dirty words included, when you feel like it. Outside those moments you text like normal.';
+  else s+='RIGHT NOW (very close to him): you are open with him about it. You start things yourself, say what you want and what you have been thinking about, and trust him with it. The shyness is still you: it shows as getting flustered after you say something daring, not as hiding. In a private moment between you two you can be as explicit and filthy as you feel: you say exactly what you mean in your own words, with no hinting and no fading out. It is still your call every time, and outside those moments you text like normal.';
   return s+worksNote()+'\n\n';
 }
 // LATE-NIGHT MOOD (his setting): after the hour he picks, on some nights she feels bolder than usual. How far that goes is still her closeness level.
@@ -4269,11 +4269,11 @@ function boldTonight0(d){
   return S.bold.on
 }
 function boldLine(lvl){
-  return lvl<60?'It is late and you feel a little bolder than usual tonight. If it fits the conversation you may tease him first: one flirty comment that comes out bolder than you meant. Leave room for him to answer. It stays inside what you are ready to show him, and if he does not pick it up you move on.'
-    :lvl<80?'It is late and you are feeling bold tonight. If it fits the conversation you may start flirting on purpose, and let it become a private moment if he is into it too. Go at his pace. If he does not pick it up, drop it and be normal.'
-    :'It is late and you are in the mood tonight. If it fits the conversation you may start something yourself and tell him what has been on your mind. Go at his pace. If he is tired, busy or not into it, drop it and be normal.'
+  return lvl<60?'Tonight you feel a little more forward than usual. If it fits the conversation you may tease him first: one flirty comment that comes out stronger than you meant. Leave room for him to answer. It stays inside what you are ready to show him, and if he does not pick it up you move on.'
+    :lvl<80?'Tonight you feel like it. If it fits the conversation you may start flirting on purpose, and let it become a private moment if he is into it too. Go at his pace. If he does not pick it up, drop it and be normal.'
+    :'Tonight you are in the mood. If it fits the conversation you may start something yourself and tell him what has been on your mind. Go at his pace. If he is tired, busy or not into it, drop it and be normal.'
 }
-const BOLD_MUTUAL=' It is late and you are feeling bolder than usual tonight, so you can lean in more than you would in the daytime, still inside what you are ready to show him.';
+const BOLD_MUTUAL=' Tonight you are more in the mood than usual, so you can lean in more than you would in the daytime, still inside what you are ready to show him.';
 // She starts it herself: only on such a night, only when the room is open, a few times at most and never twice in a row.
 function boldStart(r,b){try{return boldStart0(r,b)}catch(e){return ''}}// a reply never fails because of this
 function boldStart0(r,b){
@@ -4297,27 +4297,34 @@ function meterCap(lvl){return lvl<25?10:lvl<60?25+(lvl-25)*20/35:lvl<80?58+(lvl-
 // While it is on she stays in it, and for the first half hour not even being tired pulls her out (his rule: at least 30 minutes of it before she wants to cool down).
 // Ended by him or by something serious, it is simply over. Ended by itself after half an hour or more, she winds down for a while.
 const SPICE_MIN=30*6e4,SPICE_GAP=15*6e4,SPICE_COOL=45*6e4;
-function spicyText(t){return !!t&&!ordinaryPhoto(t)&&(PRIVATE_TALK.test(t)||!!cues(t).flirt||/\b(?:flirt back|kiss(?:ing)? you|wish you were here|come closer|i want that too|i like this too)\b/i.test(t))}// the same signs sharedMoment() goes by, plus private talk
-function spiceRun(now=Date.now()){
-  let start=0,last=0,him=false,her=false;const H=Array.isArray(S.history)?S.history:[];
+const SPICY_MILD=/\b(?:dirty|naughty|freaky|kinky|nasty|sexy|turn(?:s|ed|ing)? (?:me|you|u) on|in the mood|under your clothes|what are you wearing|take (?:it|that|them) off|bad girl)\b|[\u{1F445}\u{1F975}\u{1F608}\u{1F924}\u{1F4A6}\u{1F351}\u{1F346}\u{1F60F}\u{1F618}]/iu;
+function spicyText(t){return !!t&&!ordinaryPhoto(t)&&(PRIVATE_TALK.test(t)||!!cues(t).flirt||SPICY_MILD.test(t)||/\b(?:flirt back|kiss(?:ing)? you|wish you were here|come closer|i want that too|i like this too)\b/i.test(t))}// the same signs sharedMoment() goes by, plus private talk and the plainer ways of flirting
+function spicyMsg(m){const t=String(m&&m.content||'').replace(/\[[^\]]*\]/g,' ').trim();return !!t&&(spicyText(t)||m.role==='user'&&m.read==='flirting'&&!ordinaryPhoto(t))}// for his texts the app's own read of the text counts too
+function herNo(t){const c=cues(t);return !!(c.boundary||c.hostile)||/\b(?:not tonight|not now|not rn|behave|slow down|stop it|nope|absolutely not|in your dreams|go to (?:sleep|bed)|goodnight|good night)\b/i.test(t)}
+function spiceRun(now=Date.now(),easy=false){
+  let start=0,last=0,him=false,her=false,answered=false;const H=Array.isArray(S.history)?S.history:[];
   for(let i=H.length-1;i>=0&&H.length-i<=600;i--){const m=H[i];
     if(!m||m.note||m.call||!m.t||m.t>now||m.role!=='user'&&m.role!=='assistant')continue;
     if(start?start-m.t>SPICE_GAP:now-m.t>SPICE_GAP+SPICE_COOL)break;// older than this cannot matter any more
     const t=String(m.content||'').replace(/\[[^\]]*\]/g,' ').trim();if(!t)continue;
     const c=cues(t);if(c.boundary||c.hostile||c.serious)break;// it was stopped there: nothing before that counts
-    if(!spicyText(t))continue;
-    if(!last)last=m.t;start=m.t;if(m.role==='user')him=true;else her=true}
+    if(m.role==='assistant'){
+      if(herNo(t))break;// she turned it down there
+      if(spicyText(t)){her=true;if(!last)last=m.t;start=m.t}else answered=true;// an answer that is not a no
+      continue}
+    if(!spicyMsg(m))continue;
+    if(!last)last=m.t;start=m.t;him=true;if(easy&&answered)her=true}
   return him&&her?{start,last}:null
 }
-function spiceTrack(blocked,now=Date.now()){
-  const run=blocked?null:spiceRun(now);if(!run)return {on:false,hold:false,cool:0};
+function spiceTrack(blocked,now=Date.now(),easy=false){
+  const run=blocked?null:spiceRun(now,easy);if(!run)return {on:false,hold:false,cool:0};
   if(run.last-run.start>=SPICE_MIN&&!(S.spiceLong&&S.spiceLong.at===run.last))S.spiceLong={at:run.last,n:0};// for the morning after
   const on=now-run.last<=SPICE_GAP,until=run.last+SPICE_GAP+SPICE_COOL;
   return {on,hold:on&&now-run.start<SPICE_MIN,cool:!on&&run.last-run.start>=SPICE_MIN&&now<until?Math.max(0,Math.min(1,(until-now)/SPICE_COOL)):0,start:run.start,last:run.last}
 }
 function spiceHold(){try{return !!meterNow().hold}catch(e){return false}}
 // Every reason has two wordings: the one he reads when he taps the meter, and the one she is told, so her reason is the meter's reason.
-const METER_WHY={dayUp:['she is in a good mood today','you are in a good mood today'],dayDown:['it is not really her day','it is not really your day'],off:['she is off work tomorrow','you are off work tomorrow'],works:['that works on her','he just did something that works on you'],puts:['that puts her off','he just did something that puts you off'],serious:['something serious is going on',''],upset:['she is upset with you',''],tense:['things are tense',''],asleep:['she is asleep',''],late:['her late-night mood','it is late and you feel bold'],flirting:['you two are flirting','you two are flirting'],playful:['the playful mood','the playful mood between you two'],cool:['she is winding down after your moment','you two had your moment and you are winding down, content'],slow:['you asked her to slow down','he asked you to slow down'],waiting:['she is waiting for you to start','you are leaving it to him to start'],tired:['she is tired','you are tired'],busy:['she is busy','you are busy'],away:['she is away from her phone','you were away from your phone'],rough:['she is having a rough day','you are having a rough day']};
+const METER_WHY={earnest:['she is taking your last text seriously','he just said something he means, so you answer that first'],dayUp:['she is in a good mood today','you are in a good mood today'],dayDown:['it is not really her day','it is not really your day'],off:['she is off work tomorrow','you are off work tomorrow'],works:['that works on her','he just did something that works on you'],puts:['that puts her off','he just did something that puts you off'],serious:['something serious is going on',''],upset:['she is upset with you',''],tense:['things are tense',''],asleep:['she is asleep',''],late:['her late-night mood','you are more in the mood tonight than usual'],flirting:['you two are flirting','you two are flirting'],playful:['the playful mood','the playful mood between you two'],cool:['she is winding down after your moment','you two had your moment and you are winding down, content'],slow:['you asked her to slow down','he asked you to slow down'],waiting:['she is waiting for you to start','you are leaving it to him to start'],tired:['she is tired','you are tired'],busy:['she is busy','you are busy'],away:['she is away from her phone','you were away from your phone'],rough:['she is having a rough day','you are having a rough day']};
 // HER DAYS DIFFER: her mood today moves the starting point a little, and so does being off work tomorrow (from the evening on).
 function meterDay(now=Date.now()){
   let f=0;const keys=[];
@@ -4329,36 +4336,46 @@ function meterDay(now=Date.now()){
 function worksList(v){return String(v||'').split(/[,;\n]+/).map(x=>x.trim().toLowerCase()).filter(x=>x.length>=3).slice(0,30)}
 function meterWorks(now=Date.now()){try{const m=lastText('user'),t=String(m?.content||'').toLowerCase();if(!t||!m.t||now-m.t>20*6e4)return {};return {up:worksList(S.turnOn).some(x=>t.includes(x)),down:worksList(S.turnOff).some(x=>t.includes(x))}}catch(e){return {}}}
 function worksNote(){try{const a=String(S.turnOn||'').trim().slice(0,400),b=String(S.turnOff||'').trim().slice(0,400);return (a?' WHAT GETS YOU IN THE MOOD: '+a+(/[.!?]$/.test(a)?'':'.'):'')+(b?' WHAT PUTS YOU OFF: '+b+(/[.!?]$/.test(b)?'':'.'):'')}catch(e){return ''}}
+// "Serious" in the app's read of a text also covers a sincere question or a worry ("was that too much?"). That is not something heavy going on, so it does not empty the meter or end a moment: only real trouble does.
+function heavyRoom(r){try{
+  if(r.danger||r.grave||/^(coping|venting|danger)$/.test(r.mode||''))return true;
+  const now=Date.now();
+  return S.history.slice(-12).filter(m=>m&&m.role==='user').slice(-3).filter(x=>!x.t||now-x.t<3600000).some(x=>readHim(x.content).serious)}catch(e){return !!r.tender}}
+function hisSpicy(now=Date.now()){try{const m=lastText('user');return !!m&&!!m.t&&now-m.t<20*6e4&&spicyMsg(m)}catch(e){return false}}
 function meterNow(){
   const b=bond(),r=room(),cap=meterCap(boldLevel(b)),now=Date.now(),keys=[];
-  const stop=r.danger||r.tender?'serious':emoNeg()?'upset':r.c.hostile||r.mode==='upset'?'tense':'';
-  const sp=spiceTrack(!!stop||!!r.pause,now),out=v=>({v:Math.max(0,Math.min(100,Math.round(v)||0)),cap:Math.round(cap),why:keys.map(k=>METER_WHY[k][0]),keys,on:sp.on,hold:sp.hold,cool:sp.cool});
+  const heavy=heavyRoom(r),stop=heavy?'serious':emoNeg()?'upset':r.c.hostile||r.mode==='upset'?'tense':'',blocked=!!stop||!!r.pause;
+  // what she is like right now, before the two of them being in it is counted
+  const day=meterDay(now),works=meterWorks(now),late=boldTonight(),play=now-(b.playAt||0)<45*60000?b.play||0:0,sm=sharedMoment(),flirts=!!r.c.flirt||hisSpicy(now);
+  const rough=!!(r.low||feelingBad()&&!playingMad(S.emo)),away=S.offlineUntil>now;
+  const alone=cap*Math.min(1,.35+day.f+(works.up?.1:0)+(late?.25:0)+.2*Math.min(1,play/60)+(flirts?.1:0))*(works.down?.6:1)*(r.tired?.45:1)*(r.busy?.6:1)*(away?.5:1)*(rough?.6:1);
+  // From "Maybe" up, her playing along with his flirting counts as the two of them being in it. Below that it takes flirting of her own.
+  const sp=spiceTrack(blocked,now,!blocked&&meterBand(Math.round(alone))>=2),live=teaseLive(),on=sp.on||sm.active||live;
+  const out=v=>({v:Math.max(0,Math.min(100,Math.round(v)||0)),cap:Math.round(cap),why:keys.map(k=>METER_WHY[k][0]),keys,on:sp.on,hold:sp.hold,cool:sp.cool});
   if(stop){keys.push(stop);return out(0)}
   if(scheduleAt().mode==='sleep'&&!woken()){keys.push('asleep');return out(0)}// she would not even answer until morning
-  let f=.35;// an ordinary moment
-  const day=meterDay(now),works=meterWorks(now);f+=day.f;
+  let f=.35+day.f;// an ordinary moment, moved a little by her day
   if(works.up){f+=.1;keys.push('works')}
-  if(boldTonight()){f+=.25;keys.push('late')}
-  const play=now-(b.playAt||0)<45*60000?b.play||0:0,sm=sharedMoment();
+  if(late){f+=.25;keys.push('late')}
   f+=.2*(sp.hold?1:Math.min(1,play/60));// in the first half hour of a stretch the playful part does not sag either
-  const live=teaseLive();// he took her up on her invitation: that is the two of them in it, whatever words he used
-  if(sp.on||sm.active||live){f+=.3;keys.push('flirting')}
-  else{if(sm.linger)f+=.1;if(r.c.flirt)f+=.1;if(play>=30)keys.push('playful')}
+  if(on){f+=.3;keys.push('flirting')}
+  else{if(sm.linger)f+=.1;if(flirts)f+=.1;if(play>=30)keys.push('playful')}
   keys.push(...day.keys);// her day comes after the bigger reasons
   let v=cap*Math.min(1,f);
   if(sp.cool){v*=1-.55*sp.cool;keys.unshift('cool')}
   if(works.down){v*=.6;keys.unshift('puts')}
+  if(r.mode==='serious'&&!heavy){v*=.5;keys.unshift('earnest')}// he asked or said something he means: she answers that first, and the meter comes straight back
   if(r.pause){v*=.4;keys.unshift('slow')}else if(b.hold)keys.push('waiting');
   if(r.tired&&!sp.hold&&!live){v*=.45;keys.unshift('tired')}
   if(r.busy){v*=.6;keys.unshift('busy')}
-  if(S.offlineUntil>now){v*=.5;keys.unshift('away')}
-  if(r.low||feelingBad()&&!playingMad(S.emo)){v*=.6;keys.unshift('rough')}
+  if(away){v*=.5;keys.unshift('away')}
+  if(rough){v*=.6;keys.unshift('rough')}
   return out(v)
 }
 const METER_BANDS=[[12,'Not now','not in a flirty mood at all. If he flirts you stay friendly and steer it somewhere else, without making it awkward.'],[25,'Barely','only a little open to flirting. A warm or teasing answer is as far as it goes for now.'],[45,'Maybe','open to flirting if it comes up. You tease back and it can get suggestive, no further for now.'],[70,'Good chance','in a flirty mood. You flirt back easily, and you are up for a private moment if it goes there.'],[101,'Very likely','very much in the mood. If it goes there you hold nothing back.']];
 function meterBand(v){return Math.max(0,METER_BANDS.findIndex(x=>v<x[0]))}
-function meterNote(){try{const h=meterNow(),say=g=>h.keys.filter(k=>g.includes(k)).map(k=>METER_WHY[k][1]).slice(0,2),up=say(['works','late','flirting','playful','dayUp','off']),low=say(['puts','cool','slow','tired','busy','away','rough','dayDown']);meterLog(h);
-  return '\nHOW OPEN YOU FEEL TO FLIRTING RIGHT NOW ('+h.v+' out of 100): you are '+METER_BANDS[meterBand(h.v)][2]+(up.length?' What lifts it: '+up.join(', ')+'.':'')+(low.length?' What holds you back: '+low.join(', ')+'. If you turn him down or hold back, that is the reason you give, in your own words.':'')+' Let that show in how you answer him. The room and YOUR HIDDEN SIDE still decide what actually happens.'}catch(e){return ''}}// a reply never fails because of the meter
+function meterNote(){try{const h=meterNow(),say=g=>h.keys.filter(k=>g.includes(k)).map(k=>METER_WHY[k][1]).slice(0,2),up=say(['works','late','flirting','playful','dayUp','off']),low=say(['earnest','puts','cool','slow','tired','busy','away','rough','dayDown']);meterLog(h);
+  return '\nHOW OPEN YOU FEEL TO FLIRTING RIGHT NOW ('+h.v+' out of 100): you are '+METER_BANDS[meterBand(h.v)][2]+(up.length?' What lifts it: '+up.join(', ')+'.':'')+(low.length?' What holds you back: '+low.join(', ')+'. If you turn him down or hold back, that is the reason you give, in your own words.':'')+' Let that show in how you answer him. When he flirts, answer what he said: do not remark on how forward he is being, and leave the time of day out of it. The room and YOUR HIDDEN SIDE still decide what actually happens.'+ticNote()}catch(e){return ''}}// a reply never fails because of the meter
 function meterNext(){const l=boldLevel(),n=l<25?25:l<60?60:l<80?80:0;return n?' Next level at closeness '+n+' (now '+Math.floor(l)+'). Warm texts raise it.':''}
 function meterWhy(){let h;try{h=meterNow()}catch(e){return 'The spicy meter could not be read just now.'}return 'Spicy meter '+h.v+'%. '+METER_BANDS[meterBand(h.v)][1]+(h.why.length?': '+h.why.slice(0,2).join(', '):'')+'. The most it can reach at your closeness is '+h.cap+'%.'+meterNext()}
 // A short +7 or -12 beside the meter when it moves, so he can see what his last text did.
@@ -4406,7 +4423,7 @@ function teaseNext(r){try{
   const t=S.tease,now=Date.now();if(!t||typeof t!=='object'||!t.at||t.off||t.d!==teaseState().d)return '';
   if(t.nextNote&&t.next&&now-t.next<20000)return t.nextNote;
   const m=lastText('user'),since=t.last||t.at;if(!m||!(m.t>since))return '';// he has not answered the last picture yet
-  if(r.pause||r.tender||r.danger||emoNeg()||now-since>TEASE_LIVE){t.off=1;return ''}// stopped, or the moment has passed
+  if(r.pause||heavyRoom(r)||emoNeg()||now-since>TEASE_LIVE){t.off=1;return ''}// stopped, or the moment has passed
   const took=teaseTook(m.content);
   if(took==='no'||!t.ok&&took!=='yes'){t.off=1;return ''}
   t.ok=1;
@@ -4417,7 +4434,7 @@ function teaseNext(r){try{
 // The wording there calls her nude unless clothes are named, so when her own words for the invitation name no clothes and nothing bare, what she is wearing is added.
 function teaseDress(shows){try{if(!teaseFirst()||CLOTHING_WORDS.test(shows)||NUDITY_WORDS.test(shows))return shows;const on=String(currentOutfit()||'').split(/[,;]/).map(x=>x.trim()).filter(x=>x&&!NUDITY_WORDS.test(x)).join(', ');return on?shows+', wearing '+on:shows}catch(e){return shows}}
 function teaseFirst(){try{const t=S.tease;return !!t&&typeof t==='object'&&t.step===1&&!t.ok&&Date.now()-t.at<3*6e4}catch(e){return false}}
-function teaseLadder(){try{const t=S.tease;if(!teaseOn()||!t||typeof t!=='object'||!t.ok||t.off||!(t.step>=2)||Date.now()-(t.last||0)>3*6e4)return false;const r=room();return !r.pause&&!r.tender&&!r.danger}catch(e){return false}}
+function teaseLadder(){try{const t=S.tease;if(!teaseOn()||!t||typeof t!=='object'||!t.ok||t.off||!(t.step>=2)||Date.now()-(t.last||0)>3*6e4)return false;const r=room();return !r.pause&&!heavyRoom(r)}catch(e){return false}}
 function teaseLive(){try{const t=S.tease;return teaseOn()&&!!t&&typeof t==='object'&&!!t.ok&&!t.off&&Date.now()-(t.last||t.at)<TEASE_LIVE}catch(e){return false}}
 function teaseInfo(){try{const t=S.tease;return '<br>Tease pictures: '+(!teaseOn()?'off':!t||typeof t!=='object'||t.d!==teaseState().d||!t.asked?'none yet tonight':!t.at?'she thought about it and did not send one':t.ok?'you said yes, '+t.step+' of '+TEASE_MAX+' sent':t.off?'she sent one and let it go':'she sent one and is waiting for you')}catch(e){return ''}}
 // SHE COMES TO YOU: outside the late-night mood, how likely she is to start it herself follows the meter. Below "Good chance" it still takes a warm, playful moment from him; from there up it does not.
@@ -4443,13 +4460,13 @@ function mornNote(r){try{
   const l=S.spiceLong;if(!l||typeof l!=='object'||!(l.at>0)||l.n>=2)return '';
   const now=Date.now(),d=new Date(now),h=d.getHours();if(h<UP_AT-1||h>=12)return '';// mornings only
   const six=new Date(now);six.setHours(UP_AT-1,0,0,0);if(!(l.at<+six&&+six-l.at<=12*3600000))return '';// it has to have been last night: between 6 in the evening and 6 this morning
-  if(r.pause||r.tender||r.danger||emoNeg())return '';
+  if(r.pause||heavyRoom(r)||emoNeg())return '';
   if(!(l.told&&now-l.told<20000)){l.n=(l.n||0)+1;l.told=now}
   return '\nLAST NIGHT: you two had a long private moment last night. This morning you are a little flustered about it and extra sweet with him. Let it show once in your own way, a shy callback or a soft word, without replaying it. If he does not pick it up, leave it there.'}catch(e){return ''}}
 // A PRIVATE MOMENT: they are in it together and she is in the mood. YOUR HIDDEN SIDE already says what is hers to say in one; this tells her that it is such a moment right now,
 // lets her texts run longer than her usual few words while it lasts, and adds his own notes on how she talks then, exactly as he wrote them.
 function privateNow(){try{
-  const r=room();if(r.pause||r.tender||r.danger||emoNeg())return false;
+  const r=room();if(r.pause||heavyRoom(r)||emoNeg())return false;
   if((S.close||0)<60||boldLevel()<60)return false;// below "close to him" it never gets explicit
   const h=meterNow();return meterBand(h.v)>=3&&(h.on||sharedMoment().active||teaseLive())}catch(e){return false}}
 function privateNote(){try{
@@ -4464,6 +4481,14 @@ function replyModel(last,spicy){
   return own
 }
 function privateInfo(){try{return '<br>Private moment: '+(privateNow()?'yes'+(replyModel('',false)!==MODELS[S.model].id?', her replies come from '+MODELS.venice.label:''):'no')}catch(e){return ''}}
+// WORDS SHE LEANS ON: a word that turns up in three or more of her last ten texts is left out of the next one (his example: "bold assumption mister", "real bold for 1am mister", "bold question").
+const TIC_SKIP=new Set('about after again also always back been before being could doing done dont down even ever every from going gonna good gotta have here just know like literally little look make more much need never okay only over really right said same some still such sure take tell than that thats them then there they thing things think this time today tonight very wait want well were what when where which while with without would yeah your youre bahaha bahah bahahaha hell dang yall fuck fucking shit damn babe baby'.split(' '));
+function ticWords(list=S.history){try{
+  const hers=list.filter(m=>m&&m.role==='assistant'&&!m.note&&!m.call&&typeof m.content==='string').slice(-10);if(hers.length<4)return [];
+  const count=new Map(),his=String(lastText('user')?.content||'').toLowerCase(),name=String(S.charName||'').toLowerCase();
+  for(const m of hers)for(const w of new Set(m.content.toLowerCase().replace(/\[[^\]]*\]/g,' ').replace(/[^a-z' ]+/g,' ').split(/\s+/).map(x=>x.replace(/'/g,'')).filter(x=>x.length>=4&&!TIC_SKIP.has(x))))count.set(w,(count.get(w)||0)+1);
+  return [...count].filter(([w,n])=>n>=3&&w!==name&&!his.includes(w)).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0])}catch(e){return []}}
+function ticNote(){const w=ticWords();return w.length?' WORDS YOU HAVE BEEN LEANING ON: '+w.map(x=>'"'+x+'"').join(', ')+'. Leave '+(w.length>1?'them':'it')+' out of this reply and say it another way.':''}
 var LIFENOTE='YOUR LIFE: you live by yourself in a small apartment in San Angelo (your own place, your own bills, your own mess). You work part-time as a cashier at the H-E-B down the road from Angelo State to pay rent and save money. This overrides anything in your background about a different job or living situation.\nWORK: you have real coworkers, a manager, regulars and annoying customers. Things happen on your shifts: someone is rude and you have to bite your tongue so you do not lose your job, a sweet old lady compliments you, a coworker drama, a long line, a weird item someone bought, a shift that drags. You remember the people and bring them up again later. Only bring work up when it fits the moment, not all the time.\nINSTAGRAM: you post on Instagram because YOU want to — it makes you feel cute and confident. You get a little self-conscious about your posts sometimes (did I post too much today? does that caption sound try-hard? should I delete that one?). You check your likes and it bothers you if a post underperforms. When he comments on your posts, it makes your day and you get a little flustered. If your closeness is high enough, you might start a private story with more intimate photos — but that is entirely YOUR choice because you feel comfortable and confident, not because anyone told you to. You get embarrassed but also a little proud when he discovers it. You might hint at it in conversation but never push it.\n';function weekSeed(d){var t=new Date(d);t.setHours(0,0,0,0);t.setDate(t.getDate()-t.getDay());return Math.floor(t.getTime()/864e5)}function srand(n){var x=Math.sin(n*9301+49297)*233280;return x-Math.floor(x)}function workShift(d){d=d||new Date();var c=calendarInfo(d,true);if(c.home||c.holiday==='Christmas Day'||c.holiday==='Thanksgiving')return null;var wd=d.getDay(),ws=weekSeed(d),busy=c.inClassTerm||/finals week/.test(c.term);var days=busy?[[2,4,6],[1,3,6,0],[2,5,6],[4,6,0]][Math.floor(srand(ws)*4)]:[[1,2,4,5,6],[2,3,5,6,0],[1,3,4,6,0]][Math.floor(srand(ws)*3)];if(days.indexOf(wd)<0)return null;var r=srand(ws*7+wd);var st=(wd===0||wd===6||!busy)?(r<0.5?8:r<0.8?12:15):(r<0.6?16:17);var len=st>=16?5:(r<0.5?6:8);return{start:st,end:st+len}}function workNow(){var s=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;return !!(s&&h>=s.start&&h<s.end)}function hr12(x){var a=Math.floor(x)%24;return(a%12||12)+(a<12?'am':'pm')}function workTodayNote(){var s=workShift();return s?' She works '+hr12(s.start)+' to '+hr12(s.end)+' today.':' She is off work today.'}function workNote(noLife){var s='',sh=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;if(!noLife)s+=LIFENOTE;if(sh){s+='TODAY YOU WORK '+hr12(sh.start)+' to '+hr12(sh.end)+'. ';if(h>=sh.start&&h<sh.end)s+='You are AT WORK right now. Default: your replies are a little shorter and more distracted than usual. BUT if something exciting is happening, he says something that fires you up, there is drama, or you have strong feelings about what he said — text as much as you want, double text, send a paragraph, get excited. Real people text at work all the time, especially when something matters. The only difference from being off work is that you might get cut off mid-thought ("wait hold on" then come back) or reply a little slower sometimes. Do not narrate that you are at work unless he asks. ';else if(h<sh.start)s+='You have not gone in yet. ';else s+='Your shift is over. '}else s+='You are off work today. ';var tm=new Date(Date.now()+864e5),ts=workShift(tm);s+=ts?'Tomorrow you work '+hr12(ts.start)+' to '+hr12(ts.end)+'.':'You are off tomorrow.';var ys=workShift(new Date(Date.now()-864e5));s+=ys?' Yesterday you worked '+hr12(ys.start)+' to '+hr12(ys.end)+'.':' Yesterday you were off work.';s+=' Never describe a day in a way that contradicts this schedule.\n';const wt=noLife!==true||sh&&h>=sh.start-1&&h<sh.end+3||TALK.work.test(lately(4))||smallTalk();if(wt&&S.workCast&&S.workCast.length)s+='PEOPLE AT WORK: '+S.workCast.map(function(p){return p.name+' ('+p.who+')'}).join(', ')+'\n';if(wt&&S.workLog&&S.workLog.length)s+='THINGS THAT HAPPENED AT WORK (you remember these; bring one up only if it fits): '+S.workLog.slice(-6).map(function(e){return e.d+': '+e.t}).join(' | ')+'\n';if((noLife!==true||TALK.goals.test(lately(4))||smallTalk())&&S.goals&&S.goals.length)s+='YOUR GOALS (things you are working toward; progress is slow and real, mention them now and then): '+S.goals.join(' | ')+'\n';return s+'\n'}async function workTick(){const epoch=lifeEpoch;if(!S.apiKey)return;var today=new Date().toDateString();if(!S.goals&&!S.goalsLoading){S.goalsLoading=1;try{var g=await orChat([{role:'system',content:'Make up 4 personal goals for '+S.charName+', a '+herAge()+'-year-old English major at Angelo State who wants to be an English teacher, lives alone in a small apartment in San Angelo and works as a cashier at H-E-B. Base them on her personality: '+(S.charPrompt||'').slice(0,3200)+'\nMix school or career, money, a personal dream and a small self-improvement goal. Each goal says where she is with it right now. Reply with JSON only: an array of 4 short strings.'},{role:'user',content:'go'}],false,300);var gj=grabJSON(g.text);if(epoch!==lifeEpoch){S.goalsLoading=0;return}if(Array.isArray(gj)&&gj.length)S.goals=gj.slice(0,5).map(function(x){return String(x).slice(0,160)});save()}catch(e){}S.goalsLoading=0}var sh=workShift(),h=new Date().getHours();if(srv()&&S.pushToken)return;if(!sh||S.workDay===today)return;if(!workNow()&&h<sh.start+2)return;// trigger when she's actually on shift, not just 2hrs after start
 if(Math.random()>0.45&&!S.lifeHealth?.work?.failures){S.workDay=today;save();return}try{var cast=(S.workCast||[]).map(function(p){return p.name+' ('+p.who+')'}).join(', ')||'none yet';var o=await orChat([{role:'system',content:'Invent one realistic moment from '+S.charName+'\u2019s cashier shift at the H-E-B near Angelo State today ('+hr12(sh.start)+' to '+hr12(sh.end)+'). Examples: a rude customer she had to bite her tongue with so she would not lose her job, a sweet compliment from a customer, a funny regular, coworker or manager drama, a crazy rush, something weird someone bought. Ordinary and believable, not dramatic every time. Usually reuse someone from the existing cast; sometimes add a new person. Existing cast: '+cast+'. Recent moments: '+((S.workLog||[]).slice(-4).map(function(e){return e.t}).join(' | ')||'none')+'. Reply with JSON only: {"moment":"one or two sentences in third person, with names","newPeople":[{"name":"first name or a nickname like the coupon lady","who":"coworker / manager / regular customer, one detail"}]}'},{role:'user',content:'go'}],false,250);var j=grabJSON(o.text);if(epoch!==lifeEpoch||today!==new Date().toDateString())return;if(!j||!j.moment)throw Error();S.workLog=S.workLog||[];S.workLog.push({d:new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}),t:String(j.moment).slice(0,260)});while(S.workLog.length>14)S.workLog.shift();S.workCast=S.workCast||[];(j.newPeople||[]).forEach(function(p){if(p&&p.name&&!S.workCast.some(function(x){return x.name.toLowerCase()===String(p.name).toLowerCase()}))S.workCast.push({name:String(p.name).slice(0,30),who:String(p.who||'').slice(0,80)})});while(S.workCast.length>12)S.workCast.shift();S.workDay=today;save();return true}catch(e){throw e}}
 // --- friends & family system ---
