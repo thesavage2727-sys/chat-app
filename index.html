@@ -7886,7 +7886,7 @@ function adultBust(shows,kind){
   const tail=' Her waist is narrower than one of her breasts. The bust still reads heavy from this angle.';
   if(mouth)return size+look+'. She has exactly two breasts and no more than two. One breast is raised and the other rests naturally.'+tail;
   if(held)return size+look+'. She has exactly two breasts and no more than two.'+tail;
-  if(faceDown||seenFromBehind)return 'Bust: not visible from this angle, hidden beneath or behind her. Her frame is wide at the chest.'+tail;
+  if(faceDown||seenFromBehind||lies==='stomach'||r.behind)return 'Bust: not visible from this angle, hidden beneath or behind her. Her frame is wide at the chest.'+tail;
   if(lies)return size+BUST_REST[lies]+look+'.'+tail;
   return size+' with a soft forward hang and a slight droop'+look+', breasts covering the ribs down to the top of her waist.'+tail;
 }
