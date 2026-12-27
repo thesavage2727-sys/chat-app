@@ -8005,7 +8005,9 @@ function adultPrompt(n,shows,kind){
     'Waist: sharply pinched, flat stomach with a soft lower belly.\n'+
     'Hips: each hip flares out at least a head\'s width past her waist on both sides, hip span much wider than her shoulders, thigh tops so thick they press together from crotch to knee, tapering to slim calves.\n'+
     'Setting: '+room+', lived-in and unstyled.\n'+
-    light+'iPhone HDR, real skin texture, no beauty filter, no retouching, no bokeh, slightly off-level framing.';
+    light+'iPhone HDR, real skin texture, no beauty filter, no retouching, no bokeh, slightly off-level framing.'+
+    (BUST_MOUTH.test(shows)?'\nPose action: her own mouth is on her own breast, lips around the nipple, head tilted down toward her chest. This is the main action of the photo.':'')+
+    (BUST_HELD.test(shows)&&!BUST_MOUTH.test(shows)?'\nPose action: her hands are on her own breasts. This is the main action of the photo.':'');
 }
 // The trained model's adult prompt (Flux on Replicate), in the layout he chose for it: her age, then who she is, how the photo is taken, the words, then the camera look.
 // The trained model is sent no reference photos, so its own words for her ("ohwx woman", "ohwx body proportions") stand where the sentences about Image 1 and Image 2 were.
@@ -8017,7 +8019,9 @@ function adultFlux(shows,kind){
   const shot=(own?'casual iPhone photo she took of her own body':kind==='mirror'?'casual iPhone mirror selfie of her':kind==='other'?'casual iPhone photo of her':propped?'casual iPhone front-camera photo of her':'casual iPhone front-camera selfie of her')+(geo?', '+geo:'');
   return 'A 26-year-old mature adult woman, ohwx woman, ohwx body proportions, ohwx woman face. Do not beautify her or change the size or shape of any part of her face or body. The new photo: '+shot+(shows?', '+shows:'')+
     ', ordinary lived-in room with everyday things around her, '+(kind==='other'?'':'she took it herself, ')+'nothing staged, '+(namesLight(shows)?'':'natural ambient light, ')+
-    'shot on iPhone, on-device HDR with slightly flat contrast, natural skin with no beauty filter or retouching, slightly off-level framing, no bokeh, looks like an unedited phone photo';
+    'shot on iPhone, on-device HDR with slightly flat contrast, natural skin with no beauty filter or retouching, slightly off-level framing, no bokeh, looks like an unedited phone photo'+
+    (BUST_MOUTH.test(bare)?'. Pose action: her own mouth is on her own breast, lips around the nipple, head tilted down toward her chest. This is the main action of the photo.':'')+
+    (BUST_HELD.test(bare)&&!BUST_MOUTH.test(bare)?'. Pose action: her hands are on her own breasts. This is the main action of the photo.':'');
 }
 // opt.kind: for a preset pose whose kind is already known (her private highlight). Otherwise the kind of photo is read from the words.
 async function chatPhoto(shows,clothed,job,opt){
