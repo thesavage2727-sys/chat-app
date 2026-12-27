@@ -950,7 +950,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='227';
+const APP_VERSION='228';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -7780,6 +7780,30 @@ function adultGeo(shows,kind){
 // The adult side's prompt, in his own words (December 24): who she is in words, her build, the setting, then the camera look. One full-body reference photo goes with it.
 // Three places take what the photo is of: [ANGLE / POSE] (how it is taken, by position, then his or her own words), [SETTING] (the room the words name), and the phone sentence,
 // which is his for a phone held at arm's length and otherwise comes from the position (a propped phone, a mirror, the back camera).
+// Her bust line follows the pose, so it never describes a second pair (version 228). Its size and shape are always said. Where the breasts rest is said by position:
+// upright they hang forward over her ribs, on her back they settle to her sides, on her side they rest toward the bed, on hands and knees or leaning over they hang down,
+// on her stomach they press into the bed, and seen from behind nothing is said. When her words have a hand or her mouth on them, the resting words go and the count is said,
+// because "a breast at her mouth" next to "both breasts covering her ribs" was drawn as three.
+const BUST_WORD='(?:breasts?|boobs?|tits?|titties|chest|bust|cleavage|nipples?)';
+const BUST_HELD=new RegExp('\\b(?:lift|hold|cup|grab|grop|squeez|press|push|knead|cradl)\\w*\\b[^,.]{0,40}\\b'+BUST_WORD+'\\b|\\b(?:hands?|arms?|palms?|fingers)\\b[^,.]{0,24}\\b(?:on|over|under|around|across|covering|full of)\\b[^,.]{0,16}\\b'+BUST_WORD+'\\b','i');
+const BUST_MOUTH=new RegExp('\\b(?:suck|lick|kiss(?! marks?)|bit)\\w*\\b[^,.]{0,30}\\b'+BUST_WORD+'\\b|\\b'+BUST_WORD+'\\b[^,.]{0,40}\\b(?:to|at|in|into|against|toward|towards) (?:my|her)(?: own)? (?:mouth|lips|tongue)\\b|\\b(?:mouth|lips|tongue) on\\b[^,.]{0,16}\\b'+BUST_WORD+'\\b','i');
+const BUST_REST={
+  back:', both settling outward toward her sides under their own weight',
+  side:', both resting toward the bed, the upper breast lying on the lower one',
+  down:', both hanging straight down beneath her with their full weight',
+  stomach:', both pressed into the bed beneath her and pushed out at her sides'};
+const BUST_BY_POS={back:'back',legsup:'back',upbody:'back',covers:'back',couchlegs:'back',legs:'back',side:'side',elbow:'side',allfours:'down',below:'down',bentfwd:'down',bentback:'down',stomach:'stomach'};
+function adultBust(shows,kind){
+  shows=String(shows||'');
+  const r=adultRead(kind||phoneKind(shows),shows),mouth=BUST_MOUTH.test(shows),held=mouth||BUST_HELD.test(shows),lies=BUST_BY_POS[r.pos];
+  const size='Bust: enormous, each breast about the size of her head and wider than her ribcage, full and heavy',look=', deep narrow cleavage line, large areola a natural shade darker than her tan skin';
+  const tail=' Her waist is narrower than one of her breasts. The bust still reads heavy from this angle.';
+  if(mouth)return size+look+'. She has exactly two breasts. Her own hand lifts one of them up to her own mouth, and where it was lifted from her ribs show bare. The other breast stays in its place.'+tail;
+  if(held)return size+look+'. She has exactly two breasts. Her hands and arms are on those same two, which sit where she holds them, with no others below them.'+tail;
+  if(r.behind)return size+look+'.'+tail;
+  if(lies)return size+BUST_REST[lies]+look+'.'+tail;
+  return size+' with a soft forward hang and a slight droop'+look+', breasts covering the ribs down to the top of her waist.'+tail;
+}
 const ADULT_ROOM={bed:'her bedroom',bath:'her bathroom',kitchen:'her kitchen',couch:'her living room',balcony:'her balcony',pool:'by the pool',stairs:'the stairs in her apartment',laundry:'her laundry room',gym:'the gym'};
 function adultPrompt(n,shows,kind){
   shows=String(shows||'').replace(/\s+/g,' ').replace(/^[\s,.;]+|[\s,.;]+$/g,'');
@@ -7798,7 +7822,7 @@ function adultPrompt(n,shows,kind){
   const room=ADULT_ROOM[roomsIn(shows)[0]]||'her apartment',hour=new Date().getHours();
   const light=namesLight(shows)?'':hour>=20||hour<6?'Soft indoor lamp light, ':'Flat ambient daylight, ';
   return (dressed?'Phone photo':'Nude phone photo')+' of a 26-year-old woman'+(pose?', '+pose:'')+'. '+(held?'Her arm is cut off at the frame edge and the phone is out of shot. ':'')+'Freckles across nose and cheeks, no makeup, long wavy light-brown hair with blonde ends, tan freckled skin.\n'+
-    'Bust: enormous, each breast about the size of her head and wider than her ribcage, full and heavy with a soft forward hang and a slight droop, deep narrow cleavage line, large areola a natural shade darker than her tan skin, breasts covering the ribs down to the top of her waist. Her waist is narrower than one of her breasts. The bust still reads heavy from this angle.\n'+
+    adultBust(shows,kind)+'\n'+
     'Waist: sharply pinched, flat stomach with a soft lower belly.\n'+
     'Hips: each hip flares out at least a head\'s width past her waist on both sides, hip span much wider than her shoulders, thigh tops so thick they press together from crotch to knee, tapering to slim calves.\n'+
     'Setting: '+room+', lived-in and unstyled.\n'+
