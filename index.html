@@ -971,7 +971,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='240';
+const APP_VERSION='241';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -4357,6 +4357,9 @@ function spiceHold(){try{return !!meterNow().hold}catch(e){return false}}
 // The middle of the night, and the meter is at "Good chance" or higher because of the two of them: she is wide awake for it.
 // Her night rules then say so, where they used to tell her she was sleepy while the meter said she was in the mood.
 function keptUp(){try{return !!meterNow().up}catch(e){return false}}
+// "You two are flirting", the way the meter means it and shows it to him: his flirting with her playing along, a shared moment
+// or her tease picture, and nothing serious in the way. While that is so, her chat pictures go through the adult side.
+function twoFlirting(){try{return meterNow().keys.includes('flirting')}catch(e){return false}}
 const GOING_TALK=/\b(?:going to (?:sleep|bed)|gonna (?:go|sleep|crash|head to bed)|i'?m out|leaving|good ?night|nighty+|night night|night mister|goodbye|bye bye)\b/i;
 function saidGoing(){const now=Date.now();return S.history.filter(m=>m.role==='assistant'&&!m.note).slice(-4).some(m=>now-(m.t||0)<25*6e4&&GOING_TALK.test(plainText(m)))}
 const UP_FOR_HIM='\n\nIT IS THE MIDDLE OF THE NIGHT AND HE HAS YOU WIDE AWAKE. You were sleepy, and that is gone: you are into this and you want to stay up with him. Do not say good night, and do not say that you are leaving, going to bed or going to sleep. Sleep can wait until you two are done.',UP_STAYS=' You told him you were going. You changed your mind and you are staying: let him know once, in your own way, and then stay in it.';
@@ -4474,7 +4477,7 @@ function teaseNext(r){try{
   return t.nextNote}catch(e){return ''}}
 // For the picture itself: her invitation and the steps after his yes go through the adult side (his choice).
 // The wording there calls her nude unless clothes are named, so when her own words for the invitation name no clothes and nothing bare, what she is wearing is added.
-function teaseDress(shows){try{if(!teaseFirst()||CLOTHING_WORDS.test(shows)||NUDITY_WORDS.test(shows))return shows;const on=String(currentOutfit()||'').split(/[,;]/).map(x=>x.trim()).filter(x=>x&&!NUDITY_WORDS.test(x)).join(', ');return on?shows+', wearing '+on:shows}catch(e){return shows}}
+function teaseDress(shows,also){try{if(!(teaseFirst()||also)||CLOTHING_WORDS.test(shows)||NUDITY_WORDS.test(shows))return shows;const on=String(currentOutfit()||'').split(/[,;]/).map(x=>x.trim()).filter(x=>x&&!NUDITY_WORDS.test(x)).join(', ');return on?shows+', wearing '+on:shows}catch(e){return shows}}
 function teaseFirst(){try{const t=S.tease;return !!t&&typeof t==='object'&&t.step===1&&!t.ok&&Date.now()-t.at<3*6e4}catch(e){return false}}
 function teaseLadder(){try{const t=S.tease;if(!teaseOn()||!t||typeof t!=='object'||!t.ok||t.off||!(t.step>=2)||Date.now()-(t.last||0)>3*6e4)return false;const r=room();return !r.pause&&!heavyRoom(r)}catch(e){return false}}
 function teaseLive(){try{const t=S.tease;return teaseOn()&&!!t&&typeof t==='object'&&!!t.ok&&!t.off&&Date.now()-(t.last||t.at)<TEASE_LIVE}catch(e){return false}}
@@ -6276,7 +6279,11 @@ var t=truthSheet();
 const latest=S.history.slice(0,mi2+1).reverse().find(m=>m.role==='user'&&!m.note&&!m.call);
 const ordinary=ordinaryPhoto(latest?.content||'')||ordinaryPhoto(desc);
 const dressed=/\b(?:jeans|t-shirt|sweater|hoodie|sundress|clothed|fully dressed|flirty selfie|playful selfie)\b/i.test(desc);
-const sceneActive=!ordinary&&!dressed&&(isSpicyContext()||teaseFirst()||teaseLadder());// her invitation picture and the ones after his yes go through the adult side
+// His rule: "If we are flirting that switch needs to be flipped to the adult side." While the two of them are flirting her picture goes that way,
+// dressed or not (the adult side has its own wording for a dressed photo). A normal photo he asks for stays on the everyday side.
+// own: it is on the adult side only because they are flirting, so she is shown in what she has on unless her own words say otherwise.
+const flirting=!ordinary&&twoFlirting(),own=flirting&&!isSpicyContext()&&!teaseFirst()&&!teaseLadder();
+const sceneActive=!ordinary&&(flirting||!dressed&&(isSpicyContext()||teaseFirst()||teaseLadder()));// her invitation picture and the ones after his yes go through the adult side too
 job.photo.active=sceneActive;
 const regular=window.standardChatPhoto;
 if(isScenePic(desc))return generateSnap(desc,mi2,job);
@@ -6285,7 +6292,7 @@ if(isScenePic(desc))return generateSnap(desc,mi2,job);
 const dream=window.seedreamChatPhoto;
 if(dream?.enabled()){
   let shows,pose='';
-  if(sceneActive){const here=adultSpot(desc);shows=teaseDress(plainLook(desc).slice(0,270))+(here.place?', '+here.place:'')}
+  if(sceneActive){const here=adultSpot(desc);shows=teaseDress(plainLook(desc).slice(0,270),own)+(here.place?', '+here.place:'')}
   else{
     pose=everydayPose(desc);
     let scene=null,details='';
@@ -6300,7 +6307,7 @@ if(dream?.enabled()){
 }
 if(!sceneActive&&regular?.enabled())return regular(desc,mi2,job);
 // An adult photo is set in the room she is really in, and her jokes about how she looks are not sent word for word.
-if(sceneActive){const at=adultSpot(desc);job.photo.spot=at.spot;desc=plainLook(desc).slice(0,270)+(at.place?', '+at.place:'')}
+if(sceneActive){const at=adultSpot(desc);job.photo.spot=at.spot;desc=plainLook(desc).slice(0,270);if(own)desc=teaseDress(desc,true);desc+=(at.place?', '+at.place:'')}
 else desc=desc+', '+t.outfit+', '+(t.place==='home'?'at home':'at '+t.place);
 var p=desc;if(S.charAppear){p=S.charAppear.slice(0,500)+', '+desc.slice(0,300)+', selfie, slightly messy background, uneven indoor lighting'}else{p='photo of person, '+desc.slice(0,500)+', selfie'}p=p.slice(0,1400);
 // Her trained model makes adult photos by itself. It used to need a Venice key saved as well, or the photo came out as an ordinary clothed one.
