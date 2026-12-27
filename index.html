@@ -997,7 +997,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='251';
+const APP_VERSION='252';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -8310,7 +8310,16 @@ function adultRead(kind,text){
     if(has(/\bout of the shower\b/i)||(!inBedroom&&has(/\btowel\b|\bafter (?:a|my|her|the) shower\b/i)))return 'towel';
     if(has(/\b(?:bath|bathtub|tub)\b/i))return 'tub';
     if(has(/\bshower\b/i)&&!has(/\bafter (?:a|my|her|the) shower\b/i))return 'shower';
-    if(has(/\bunder the (?:covers|blankets?|sheets?|duvet|comforter)\b/i))return 'covers';
+    // "Under the covers" is the tucked-in picture: the sheet pulled up, her face and shoulders. Her own words win over it. On December 27 she wrote
+    // "lying back against the pillows in bed under the blanket, phone held up high looking down at me" and that she was showing more, and the camera
+    // line still said the sheet was pulled up with her face and shoulders filling the picture. Now: the phone held up above her while she lies back
+    // is the lying-on-her-back picture, and when she says the phone is up high, the cover is down, or she is showing more than a pulled-up sheet
+    // allows, the next position that fits her words is taken. Nothing else about the adult side changes.
+    if(has(/\bunder the (?:covers|blankets?|sheets?|duvet|comforter)\b/i)){
+      const high=phoneHigh(text),untucked=has(/\b(?:sheets?|blankets?|covers|duvet|comforter)\b[^,.]{0,24}\b(?:down|off|aside|open|kicked|pushed|thrown|around (?:my|her) (?:waist|hips)|at (?:my|her) (?:waist|hips|feet))\b/i)||(typeof SHOWS_MORE!=='undefined'&&SHOWS_MORE.test(text));
+      if(high&&lying)return 'back';
+      if(!high&&!untucked)return 'covers';
+    }
     if(stomach)return 'stomach';
     if(has(/\bup (?:my|her) body\b/i)||(phoneAtHips&&lying))return 'upbody';
     if(has(/\bon (?:one|my|her) (?:elbow|forearm)\b|\breclin(?:ing|ed)\b/i))return 'elbow';
