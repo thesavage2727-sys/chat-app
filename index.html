@@ -822,10 +822,11 @@ var PHONE_HOW={
   mirror:'a photo of her reflection in a mirror, taken with the phone she holds up in front of her and points at the mirror, a normal full-size smartphone seen from the back in the reflection, she is looking at her phone screen, taken from a few steps back so she looks smaller and further away with most of her body in the picture, the mirror off-center with its frame and the wall around it showing, her body turned slightly to one side',
   propped:PHONE_PROPPED+', she looks smaller in the picture with the room around her showing',
   // She said the phone is held up high, looking down at her: how a real selfie gets the bowl in her lap into the picture without her holding it up like a prop.
-  high:'held up high at arm\'s length and pointed down at her, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', her face nearest the camera with her body and what is in front of her below it in the picture'
+  high:'held up high at arm\'s length and pointed down at her, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', her face nearest the camera with her body and what is in front of her below it in the picture',
+  other:'taken by someone else with a phone, she is not holding the phone, the phone itself is not in the picture, her whole body or most of it in the picture, she is the subject'
 };
-function phoneHow(kind){return PHONE_HOW[kind]?PHONE_HOW[kind]+', '+PHONE_REAL+', ':''}
-function phoneKind(text){text=String(text||'');return /\bmirror (?:selfie|pic|picture|photo|shot)\b|\b(?:in|into|in front of|at|facing|through) (?:the|a|my|her) (?:[a-z-]+ ){0,2}mirror\b(?! light)/i.test(text)?'mirror':/\b(?:propped|timer photo|self[- ]timer|on a timer|tripod)\b|\bphone (?:is )?(?:leaning|leaned|set|sitting|resting|standing|balanced)(?: up)? (?:against|on)\b/i.test(text)?'propped':/\b(?:took (?:this|it|the (?:photo|picture|pic)) of (?:me|her)|taken by (?:a|her|my|someone) )/i.test(text)?'other':'arm'}
+function phoneHow(kind){return PHONE_HOW[kind]?PHONE_HOW[kind]+', '+(kind==='other'?PHONE_REAL.replace('she took it herself in the middle of what she was doing','taken in the middle of what she was doing'):PHONE_REAL)+', ':''}
+function phoneKind(text){text=String(text||'');return /\bmirror (?:selfie|pic|picture|photo|shot)\b|\b(?:in|into|in front of|at|facing|through) (?:the|a|my|her) (?:[a-z-]+ ){0,2}mirror\b(?! light)/i.test(text)?'mirror':/\b(?:propped|timer photo|self[- ]timer|on a timer|tripod)\b|\bphone (?:is )?(?:leaning|leaned|set|sitting|resting|standing|balanced)(?: up)? (?:against|on)\b/i.test(text)?'propped':/\b(?:took (?:this|it|the (?:photo|picture|pic)) of (?:me|her)|taken by (?:a|her|my|someone) |(?:friend|mariana|nicole|someone else|another person|somebody)\b[^,.]{0,30}\b(?:took|takes?|taking|snapped?|shot|holding the (?:phone|camera))\b|\b(?:took|takes?|taking|snapped?|shot)\b[^,.]{0,30}\b(?:friend|mariana|nicole)\b|\b(?:3rd|third)[- ]person\b|\bshot from (?:above|behind|below|across)\b|\bsomeone (?:else )?(?:took|taking|snapped)\b)/i.test(text)?'other':'arm'}
 // Does this text name a light? "lamp light", "bathroom mirror light", "TV glow", "window daylight" do. "light blue hoodie" and "light makeup" do not.
 function namesLight(text){return /\b(?:lamp|lamplight|sunlight|daylight|sunshine|candlelight|candles?|fluorescent|neon|golden hour|overcast|dim|dimly|in the dark|lit by|backlit)\b|\b(?:light|lights|lighting|glow)\b(?! (?:blue|pink|green|gr[ae]y|brown|purple|yellow|red|wash|makeup|colou?red|sweater|hoodie|shirt|top|jeans))/i.test(String(text||''))}
 // His camera words. When she named the light where she is, hers is used and his fixed "natural ambient light" is left out, so the two never disagree.
@@ -7799,7 +7800,9 @@ const ADULT_HOW={
   freehand:'the phone held in one hand at arm\'s length slightly above eye level, ~24mm wide-angle selfie perspective, '+PHONE_VIEW+', her other hand in the picture doing what is described, caught mid-movement, her face and upper body nearest the camera',
   below:'taken on the front camera of her own phone, which lies face-up below her, she is leaning over it on her hands, she is not holding the phone, the phone itself is not in the picture, seen from directly below, her face and hair hanging toward the lens with the ceiling behind her',
   videocall:'taken on the front camera of her own phone, which is propped at the foot of the bed a few steps away, she is not holding the phone, the phone itself is not in the picture, framed wide like a video call, she is facing it from the bed, most of her body in the picture with the room around her',
-  low:'taken on the front camera of her own phone, which is propped on the floor or a low surface a few steps away and tilted up at her, she is not holding the phone, the phone itself is not in the picture, seen from below so she looks taller, with the upper walls and ceiling showing behind her'
+  low:'taken on the front camera of her own phone, which is propped on the floor or a low surface a few steps away and tilted up at her, she is not holding the phone, the phone itself is not in the picture, seen from below so she looks taller, with the upper walls and ceiling showing behind her',
+  // Friend took the photo: no phone in her hands, no selfie arm, no propped setup. The camera is wherever the friend is standing.
+  other:'taken by someone else holding a phone, she is not holding the phone and no phone is in the picture, both of her hands are free, the camera is at the other person\'s eye level a few steps away'
 };
 // Three things are read from the words separately, so they add up instead of one pushing another out:
 // where she is and where the phone is (pos), whether she is seen from behind (behind), and how much of her is in the picture (crop).
@@ -7875,9 +7878,11 @@ function adultGeo(shows,kind){
   const r=adultRead(kind,shows),own=ADULT_OWN.test(r.pos),hides=r.crop==='neckdown'||r.crop==='waistdown';
   let how=r.pos||(kind==='arm'&&phoneHigh(shows)?'high':kind),geo=ADULT_HOW[how]||PHONE_HOW[how]||'',propped=kind==='propped'||ADULT_PROPPED.test(how);
   if(r.behind){
+    if(kind==='other'){geo=ADULT_HOW.other+', seen from behind';} else {
     const doing=ADULT_BEHIND[r.pos];
     if(doing!=='stomach')propped=true;
     geo=doing==='stomach'?ADULT_HOW.stomachback:!doing?ADULT_HOW.backcam:'taken on the front camera of her own phone, which is propped a short distance behind her, she is not holding the phone, the phone itself is not in the picture, she is '+doing+', seen from behind, her face turned back over her shoulder toward it';
+    }
   }
   // How much of her is in the picture goes on top of the position. A plain arm's-length selfie has its own wording for each crop.
   // The position's words about how much of her shows go, and when the crop leaves her face out its words about her face and hair go too, so the two never disagree.
