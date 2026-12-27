@@ -950,7 +950,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='228';
+const APP_VERSION='229';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -7691,7 +7691,7 @@ const ADULT_HOW={
 // "lying in bed, no face" is lying on her back AND from the neck down. "kneeling on the bed, from behind" is kneeling AND seen from behind.
 // A word only counts in the setting it belongs to: a towel on the bed is not the bathroom, legs up on a table is not lying down, a phone that was laid somewhere is not her lying down.
 function adultRead(kind,text){
-  text=String(text||'');
+  text=String(text||'').replace(/\byour\b/gi,'her');
   const has=re=>re.test(text);
   const crop=has(/\bclose[- ]?up of (?:my|her) (?:face|lips|eyes|mouth)\b|\b(?:face|lips|eyes) (?:only|close[- ]?up)\b|\bextreme close[- ]?up\b|\bjust (?:my|her) (?:face|lips|eyes)\b/i)?'faceclose':
     has(/\bwaist[- ]down\b|\bhips down\b|\bbelow the waist\b/i)?'waistdown':
