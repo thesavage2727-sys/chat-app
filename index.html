@@ -42,7 +42,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 .msg{max-width:72%;padding:10px 14px;font-size:15px;line-height:1.4;word-wrap:break-word;white-space:pre-wrap}
 .msg.them{background:rgba(88,28,135,.75);border-radius:18px 18px 18px 4px;color:#fff}
 .msg.me{background:linear-gradient(135deg,#c026d3,#e11d48);border-radius:18px 18px 4px 18px;color:#fff}
-.msg img{cursor:zoom-in;max-width:100%;border-radius:12px;margin-top:6px;display:block}
+.msg img{cursor:zoom-in;max-width:100%;border-radius:12px;margin-top:6px;display:block}.msg video{cursor:zoom-in;max-width:100%;border-radius:12px;margin-top:6px;display:block}
 .voice-note{display:flex;align-items:center;gap:8px;margin-top:6px;background:rgba(0,0,0,.3);border-radius:20px;padding:8px 12px}
 .voice-note button{background:none;border:none;color:#a855f7;font-size:20px;cursor:pointer;flex-shrink:0}
 .voice-note .vn-bar{flex:1;height:3px;background:#555;border-radius:2px}
@@ -412,6 +412,19 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <img id="testImg" style="display:none;width:100%;border-radius:12px;margin-top:8px"></div>
 </div></div>
 
+<div class="s-cat closed" id="catClips">
+<div class="s-cat-head" onclick="this.parentElement.classList.toggle('closed')">Video clips (Venice)</div>
+<div class="s-cat-body">
+<p style="color:#aaa;font-size:13px">When you ask her for a video she can send a short clip. Her picture is made the usual way, then Venice turns that one picture into a few seconds of video. A clip takes a minute or two and costs more than a picture. She only sends one when you ask, and nothing shows in the chat until it is ready. If a clip cannot be made, you get the picture.</p>
+<label>She can send video clips</label><select id="mClipOn"><option value="1">Yes, when I ask</option><option value="0">No</option></select>
+<label>Most clips in one day</label><input id="mClipMax" type="number" min="1" max="20" inputmode="numeric">
+<label>Video model</label><input id="mClipModel" list="mClipModels" autocapitalize="off" autocorrect="off" spellcheck="false"><datalist id="mClipModels"></datalist>
+<label>Length</label><select id="mClipLen"></select>
+<label>Quality</label><select id="mClipRes"></select>
+<button class="ref-btn" id="mClipCheck" type="button" style="margin-top:10px">Check models and price</button>
+<div class="train-status" id="mClipInfo" style="display:block"></div>
+</div></div>
+
 <div class="s-cat closed" id="catSeedream">
 <div class="s-cat-head" onclick="this.parentElement.classList.toggle('closed')">Seedream Test (Venice)</div>
 <div class="s-cat-body">
@@ -601,7 +614,7 @@ const photoJobs=(()=>{
   }
   // A picture she sends in the chat: nothing on screen says one is being made, and nothing says it is done. The pop-up stays for other photo jobs
   // (her feed, tests), it still shows for a few seconds when a chat picture fails, and Photo activity in Settings lists everything as before.
-  const hushed=j=>j.kind==='Chat photo'||j.kind==='Snapshot';
+  const hushed=j=>j.kind==='Chat photo'||j.kind==='Snapshot'||j.kind==='Chat video';
   function render(){
     const jobs=[...active.values()],loud=jobs.filter(j=>!hushed(j));
     if(loud.length){
@@ -1012,7 +1025,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='253';
+const APP_VERSION='254';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -1202,7 +1215,7 @@ function shrink(file){return new Promise(function(res){var r=new FileReader();r.
 async function loadLive(){try{if(!db)return;livePhotos=(await dbGet('images','avatarPhotos'))||[];liveIdx=0;if(liveTimer)clearInterval(liveTimer);liveTimer=null;if(livePhotos.length>1)liveTimer=setInterval(function(){liveIdx=(liveIdx+1)%livePhotos.length;if(!avVidUrl)refreshAv();var w=$('lpWrap');if(w.children.length){[].forEach.call(w.children,function(x,i){x.classList.toggle('on',i===liveIdx)})}},6000);refreshAv()}catch(e){}}
 
 // bare: without his tapback on her text. Where the chat is handed to her as her own past texts, "[he reacted 😂]" inside them taught her to write it herself.
-function apiText(m,bare){const paid=typeof cashOf==='function'&&cashOf(m);if(paid)m=Object.assign({},m,{content:'(he sent you $'+paid.amt+(paid.note?' with the note: '+paid.note:'')+(paid.state==='kept'?'. You kept it':paid.state==='returned'?'. You sent it back':'')+')'});if(m.note)return '('+m.content.replace(/^\[|\]$/g,'')+')';if(m.photoFailed)return '(you tried to send him a photo but it failed to send, he never got it)';if(typeof m.content==='string'&&/\[(MEMEIMG|GIFIMG|GIF):/i.test(m.content)){m=Object.assign({},m,{content:m.content.replace(/\[MEMEIMG:[^\]|]*\|?\s*([^\]]*)\]/gi,'[you sent him a meme: "$1"]').replace(/\[GIFIMG:[^\]|]*\|?\s*([^\]]*)\]/gi,'[you sent him a GIF of: $1]').replace(/\[GIF:[^\]|]*\|?\s*([^\]]*)\]/gi,'[he sent you a GIF of: $1]')})}var s=(m.call&&m.role==='user'?'[said on the phone] ':'')+(m.photoDesc?(/^\s*SELF:/i.test(m.photoDesc)?'[He sent you a photo of YOU: it is a picture of yourself, probably one you sent him earlier. It shows: '+m.photoDesc.replace(/^\s*SELF:\s*/i,'')+'] ':'[He sent you a photo. It shows: '+m.photoDesc+'] '):'')+(m.quote?(m.role==='user'?'[replying to your message: "'+m.quote+'"] ':'[QUOTE: '+m.quote+'] '):'')+(m.content||'');if(m.react&&!(bare&&m.role!=='user'))s+=(m.role==='user'?' [you reacted '+m.react+']':' [he reacted '+m.react+']');return s}
+function apiText(m,bare){const paid=typeof cashOf==='function'&&cashOf(m);if(paid)m=Object.assign({},m,{content:'(he sent you $'+paid.amt+(paid.note?' with the note: '+paid.note:'')+(paid.state==='kept'?'. You kept it':paid.state==='returned'?'. You sent it back':'')+')'});if(m.note)return '('+m.content.replace(/^\[|\]$/g,'')+')';if(m.photoFailed)return '(you tried to send him a photo but it failed to send, he never got it)';if(typeof m.content==='string'&&/\[(MEMEIMG|GIFIMG|GIF):/i.test(m.content)){m=Object.assign({},m,{content:m.content.replace(/\[MEMEIMG:[^\]|]*\|?\s*([^\]]*)\]/gi,'[you sent him a meme: "$1"]').replace(/\[GIFIMG:[^\]|]*\|?\s*([^\]]*)\]/gi,'[you sent him a GIF of: $1]').replace(/\[GIF:[^\]|]*\|?\s*([^\]]*)\]/gi,'[he sent you a GIF of: $1]')})}var s=(m.call&&m.role==='user'?'[said on the phone] ':'')+(m.photoDesc?(/^\s*SELF:/i.test(m.photoDesc)?'[He sent you a photo of YOU: it is a picture of yourself, probably one you sent him earlier. It shows: '+m.photoDesc.replace(/^\s*SELF:\s*/i,'')+'] ':'[He sent you a photo. It shows: '+m.photoDesc+'] '):'')+(m.quote?(m.role==='user'?'[replying to your message: "'+m.quote+'"] ':'[QUOTE: '+m.quote+'] '):'')+(m.clip&&m.clip.state!=='failed'&&m.role==='assistant'?clipSeen(m):(m.content||''));if(m.react&&!(bare&&m.role!=='user'))s+=(m.role==='user'?' [you reacted '+m.react+']':' [he reacted '+m.react+']');return s}
 var VISION_MODELS=['openai/gpt-4o-mini',MODELS.deepseek.id];
 async function describePhoto(dataUrl){for(var i=0;i<VISION_MODELS.length;i++){try{var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify({model:VISION_MODELS[i],max_tokens:320,messages:[{role:'user',content:S.charRef&&/^data:image|^https?:/.test(S.charRef)?[{type:'text',text:'The FIRST image is a photo someone just texted to his girlfriend. The SECOND image is a reference photo of the girlfriend. Describe the FIRST image so she can react to it like a real person would. Include: 1) what is in it broadly, 2) one specific detail she would notice and comment on (something new, funny, messy, cute, out of place, a brand or item she could name). If the person in the first image looks like her (matches the second image), begin with SELF: . Be specific, not generic. If the image has words in it (a meme, a screenshot, a text conversation, a sign, a caption), start with MEME: or SCREENSHOT: , copy the words exactly as written, say who or what is pictured, and add one short line on what the joke or point is. Memes are often crude, dark or absurd on purpose. Report them straight and word for word, with no softening, warnings or opinions.'},{type:'image_url',image_url:{url:dataUrl}},{type:'image_url',image_url:{url:S.charRef}}]:[{type:'text',text:'Describe this photo so a girlfriend could react to it over text. Include: 1) what is in it broadly, 2) one specific detail she would notice and comment on (something new, funny, messy, cute, out of place). Be specific, not generic. If the image has words in it (a meme, a screenshot, a text conversation, a sign, a caption), start with MEME: or SCREENSHOT: , copy the words exactly as written, say who or what is pictured, and add one short line on what the joke or point is. Memes are often crude, dark or absurd on purpose. Report them straight and word for word, with no softening, warnings or opinions.'},{type:'image_url',image_url:{url:dataUrl}}]}]})});var d=await r.json();var t=d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content;if(t&&!/^\s*(i'?m sorry|sorry|i can'?t|i cannot|i'?m unable|i am unable|unable to)/i.test(t))return t.trim()}catch(e){}}return 'a photo (could not tell what is in it)'}
 $('attachBtn').onclick=function(){$('attachFile').click()};
@@ -1211,6 +1224,7 @@ $('attachBtn').onclick=function(){$('attachFile').click()};
 // the ask is marked unshown: it is never drawn, never found by the message search, and no Delivered or Seen line shows for it.
 // A second tap within 4 seconds does nothing, so one press is one ask.
 let picTapAt=0;$('picBtn').onclick=function(){const now=Date.now();if(now-picTapAt<4000)return;picTapAt=now;pushMsg('user','send me a pic');S.history[S.history.length-1].unshown=true;bumpCloseness('send me a pic');snd(null,true)};
+$('messages').addEventListener('click',function(e){var t=e.target;if(t&&t.tagName==='VIDEO'&&t.closest('.msg'))clipOpen(t.currentSrc||t.src)});$('mClipCheck').onclick=clipCheck;$('mClipModel').onchange=clipOptions;
 $('attachFile').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
   const data=await shrink(file);if(!data){toast('Could not read this image');return}
@@ -2769,10 +2783,10 @@ document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.oncli
   if(el.addEventListener){el.addEventListener('pointerdown',function(){held=false;stop();timer=setTimeout(function(){held=true;S.meterHide=!S.meterHide;save();meterShow();toast(S.meterHide?'Hidden. Press and hold the same spot to bring it back.':'Back.')},650)});
     ['pointerup','pointerleave','pointercancel'].forEach(function(ev){el.addEventListener(ev,function(){stop();if(held)setTimeout(function(){held=false},400)})});/* the tap that ends a long press is ignored; the next one works again */el.addEventListener('contextmenu',function(e){e.preventDefault()})}
 })();setInterval(meterShow,60000);
-$('settingsBtn').onclick=function(){closeLevel();$('closeInfo').textContent=(S.facts?'She remembers '+S.facts.him.length+' things about you \u2022 ':'')+'Closeness: '+Math.round(S.close)+'/100 \u2022 '+closeLevel()+(S.life&&S.life.items?' \u2022 Her life today: '+S.life.items.join(' / '):'');$('mServer').value=S.serverUrl||'';$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mRepKey').value=S.repKey||'';$('mGiphyKey').value=S.giphyKey||'';$('mLoraUrl').value=S.loraUrl;$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mBackstory').value=S.charStory||'';$('mBoldAfter').value=boldHour()==null?'':String(boldHour());$('mTease').value=teaseOn()?'1':'0';$('mDating').value=areDating()?'1':'';$('mTurnOn').value=S.turnOn||'';$('mTurnOff').value=S.turnOff||'';$('mPrivModel').value=S.privModel===''?'':'venice';$('mPrivTalk').value=S.privTalk||'';$('mStyleOn').value=S.styleOn===false?'0':'1';$('mStyleRules').value=styleText().slice(0,STYLE_MAX);$('mStyleRules').oninput=styleCount;styleCount();$('mStyleAfter').value=styleAfter();$('mStyleRemind').value=styleRemindLine();genFill();phInfo();$('mAppear').value=S.charAppear;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
+$('settingsBtn').onclick=function(){closeLevel();$('closeInfo').textContent=(S.facts?'She remembers '+S.facts.him.length+' things about you \u2022 ':'')+'Closeness: '+Math.round(S.close)+'/100 \u2022 '+closeLevel()+(S.life&&S.life.items?' \u2022 Her life today: '+S.life.items.join(' / '):'');$('mServer').value=S.serverUrl||'';$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mRepKey').value=S.repKey||'';$('mGiphyKey').value=S.giphyKey||'';$('mLoraUrl').value=S.loraUrl;$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mBackstory').value=S.charStory||'';$('mBoldAfter').value=boldHour()==null?'':String(boldHour());$('mTease').value=teaseOn()?'1':'0';$('mDating').value=areDating()?'1':'';clipFill();$('mTurnOn').value=S.turnOn||'';$('mTurnOff').value=S.turnOff||'';$('mPrivModel').value=S.privModel===''?'':'venice';$('mPrivTalk').value=S.privTalk||'';$('mStyleOn').value=S.styleOn===false?'0':'1';$('mStyleRules').value=styleText().slice(0,STYLE_MAX);$('mStyleRules').oninput=styleCount;styleCount();$('mStyleAfter').value=styleAfter();$('mStyleRemind').value=styleRemindLine();genFill();phInfo();$('mAppear').value=S.charAppear;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
 $('mCancel').onclick=function(){$('settingsModal').classList.remove('show')};
 $('settingsModal').onclick=function(e){if(e.target===$('settingsModal'))$('settingsModal').classList.remove('show')};
-$('mSave').onclick=function(){S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');S.apiKey=$('mApiKey').value.trim();S.veniceKey=$('mVeniceKey').value.trim();S.falKey=$('mFalKey').value.trim();S.repKey=$('mRepKey').value.trim();S.giphyKey=$('mGiphyKey').value.trim();S.loraUrl=$('mLoraUrl').value.trim();S.imgModel=$('mImgModel').value;S.elKey=$('mElKey').value.trim();S.elVoice=$('mElVoice').value.trim();S.charName=$('mName').value.trim();S.charPrompt=$('mPrompt').value.trim();S.charStory=$('mBackstory').value.trim();S.boldAfter=$('mBoldAfter').value===''?'':+$('mBoldAfter').value;S.teasePics=$('mTease').value!=='0';if(($('mDating').value==='1')!==areDating())S.dating=$('mDating').value==='1';S.turnOn=$('mTurnOn').value.trim().slice(0,400);S.turnOff=$('mTurnOff').value.trim().slice(0,400);S.privModel=$('mPrivModel').value;S.privTalk=$('mPrivTalk').value.trim().slice(0,600);S.styleOn=$('mStyleOn').value!=='0';S.styleRules=$('mStyleRules').value.slice(0,STYLE_MAX);S.styleAfter=Math.max(1,Math.min(200,parseInt($('mStyleAfter').value,10)||STYLE_AFTER));S.styleRemind=$('mStyleRemind').value.trim().slice(0,200);genSave();S.charAppear=$('mAppear').value.trim();$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();save();$('settingsModal').classList.remove('show')};
+$('mSave').onclick=function(){S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');S.apiKey=$('mApiKey').value.trim();S.veniceKey=$('mVeniceKey').value.trim();S.falKey=$('mFalKey').value.trim();S.repKey=$('mRepKey').value.trim();S.giphyKey=$('mGiphyKey').value.trim();S.loraUrl=$('mLoraUrl').value.trim();S.imgModel=$('mImgModel').value;S.elKey=$('mElKey').value.trim();S.elVoice=$('mElVoice').value.trim();S.charName=$('mName').value.trim();S.charPrompt=$('mPrompt').value.trim();S.charStory=$('mBackstory').value.trim();S.boldAfter=$('mBoldAfter').value===''?'':+$('mBoldAfter').value;S.teasePics=$('mTease').value!=='0';if(($('mDating').value==='1')!==areDating())S.dating=$('mDating').value==='1';clipSave();S.turnOn=$('mTurnOn').value.trim().slice(0,400);S.turnOff=$('mTurnOff').value.trim().slice(0,400);S.privModel=$('mPrivModel').value;S.privTalk=$('mPrivTalk').value.trim().slice(0,600);S.styleOn=$('mStyleOn').value!=='0';S.styleRules=$('mStyleRules').value.slice(0,STYLE_MAX);S.styleAfter=Math.max(1,Math.min(200,parseInt($('mStyleAfter').value,10)||STYLE_AFTER));S.styleRemind=$('mStyleRemind').value.trim().slice(0,200);genSave();S.charAppear=$('mAppear').value.trim();$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();save();$('settingsModal').classList.remove('show')};
 $('clearChat').onclick=async function(){
   if(!confirm('Clear chat? Memory will be kept.'))return;
   const btn=this,label=btn.textContent;btn.disabled=true;btn.textContent='Saving her memory first...';
@@ -6204,7 +6218,7 @@ var parts=picFirst(reply).split(/\n+/).map(function(x){return x.trim()}).filter(
 function putText(part,first){
   const qm=part.match(/^\[QUOTE:\s*([^\]]+)\]\s*/i);let x=qm?part.slice(qm[0].length):part;if(!x.trim()&&qm)x='^';
   pushMsg('assistant',x);const idx=S.history.length-1,m=S.history[idx],pics=photoTags(m);
-  if(first)first(m);if(qm)m.quote=qm[1].trim();if(pics.length)m.wait=1;
+  if(first)first(m);if(qm)m.quote=qm[1].trim();if(pics.length)m.wait=1;clipMark(m,pics);
   try{if(document.visibilityState==='hidden'&&window.Notification&&Notification.permission==='granted'&&navigator.serviceWorker){var nb=x.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim()||'sent you something';navigator.serviceWorker.ready.then(function(r){r.showNotification(S.charName||'New message',{body:nb.slice(0,140),tag:'her-'+Date.now(),icon:'icon-192.png'})}).catch(function(){})}}catch(e){}
   S.herActive=Date.now();save();render();scr();
   pics.forEach((tag,slot)=>(tag[1].toUpperCase()==='PHOTO'?gp:gpSnap)(tag[2].trim(),idx,slot));
@@ -6216,10 +6230,11 @@ function putText(part,first){
 function holdRest(m,rest,pics){m.after={say:rest,pics};save();watchPics()}
 let picTimer=0,picBusy=false;
 function watchPics(){
-  clearTimeout(picTimer);const l=S.history.slice(-60).filter(m=>m.wait||m.after);
+  clearTimeout(picTimer);const l=S.history.slice(-60).filter(m=>m.wait||m.after||(m.clip&&m.clip.state==='making'));// a clip on the way keeps the watch going too
   if(l.length)picTimer=setTimeout(lookForPics,Date.now()-l.at(-1).t<18e4?900:5000);
 }
 async function picThere(m){
+  if(m.clip&&clipHolds(m,m.clip.slot))return false;// her clip is still on the way
   const i=S.history.indexOf(m);
   for(const [slot,tag] of photoTags(m).entries()){
     if(document.querySelector('.msg-row[data-i="'+i+'"] img[data-photo-slot="'+slot+'"]'))continue;
@@ -6230,6 +6245,7 @@ async function picThere(m){
 async function lookForPics(){
   if(picBusy)return;picBusy=true;const epoch=lifeEpoch;
   try{
+    try{clipResume()}catch(e){}
     for(const m of S.history.slice(-60)){
       if(!m.wait&&!m.after)continue;
       if(Date.now()-m.t>30*6e4){delete m.wait;delete m.after;save()}
@@ -6260,12 +6276,12 @@ async function sayAfter(m){
 // Until the picture is there she knows he can not see it yet.
 function picNote(){
   const l=S.history.slice(-10),say=l.find(m=>m.after)?.after.say.map(x=>x.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim()).filter(Boolean).join(' ');
-  return l.some(m=>m.wait&&!m.photoFailed)?'\n\nThe picture you sent is still loading on his side. He can not see it yet, so do not act like he has.'+(say?' Once it is there you will say "'+say+'", so do not say that yet.':''):'';
+  return l.some(m=>m.wait&&!m.photoFailed)?'\n\nThe '+(l.some(m=>m.wait&&!m.photoFailed&&m.clip)?'video':'picture')+' you sent is still loading on his side. He can not see it yet, so do not act like he has.'+(say?' Once it is there you will say "'+say+'", so do not say that yet.':''):'';
 }
 setTimeout(watchPics,4000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)watchPics()});
 async function deliver(reply,type){const sourceTurn=lastTurn(),epoch=lifeEpoch,obsolete=()=>epoch!==lifeEpoch||sourceTurn!==lastTurn()||pendingReply||deferTravel();sendingSince=Date.now();// --- REALITY CHECK: fast model reviews draft before display ---
-var lastUser_=S.history.filter(function(m){return m.role==='user'}).pop(),lastUserMsg=lastUser_?(cashOf(lastUser_)?apiText(lastUser_):lastUser_.content||''):'';var beforeCheck=reply;reply=tidyCut(await realityCheck(reply,lastUserMsg));if(obsolete()){typ(0);return}sendingSince=Date.now();var wasRewritten=reply!==beforeCheck;_lastOriginalDraft=wasRewritten?beforeCheck.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim():null;reply=cleanLinks(reply);if(!noPicThisTurn)reply=resendPhoto(reply,lastUserMsg);if(noPicThisTurn){reply=reply.replace(/\[PHOTO:[^\]]*\]/gi,'');noPicThisTurn=false}reply=reply.replace(/^\s*\[(Sun|Mon|Tue|Wed|Thu|Fri|Sat)?[^\]]*\d{1,2}:\d{2}\s*[AP]M[^\]]*\]\s*/gim,'');reply=await resolveMedia(reply);if(obsolete()){typ(0);return}
+var lastUser_=S.history.filter(function(m){return m.role==='user'}).pop(),lastUserMsg=lastUser_?(cashOf(lastUser_)?apiText(lastUser_):lastUser_.content||''):'';var beforeCheck=reply;reply=tidyCut(await realityCheck(reply,lastUserMsg));if(obsolete()){typ(0);return}sendingSince=Date.now();var wasRewritten=reply!==beforeCheck;_lastOriginalDraft=wasRewritten?beforeCheck.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim():null;reply=cleanLinks(reply);reply=clipTag(reply);if(!noPicThisTurn)reply=resendPhoto(reply,lastUserMsg);if(noPicThisTurn){reply=reply.replace(/\[PHOTO:[^\]]*\]/gi,'');noPicThisTurn=false}reply=reply.replace(/^\s*\[(Sun|Mon|Tue|Wed|Thu|Fri|Sat)?[^\]]*\d{1,2}:\d{2}\s*[AP]M[^\]]*\]\s*/gim,'');reply=await resolveMedia(reply);if(obsolete()){typ(0);return}
 // the bubbles, for as long as her first text takes to type
 if(type){const n=reply.replace(/\[[A-Z]+:[^\]]*\]/g,' ').trim().split('\n')[0].length;typ(1);scr();await sleep(Math.min(type[1],Math.max(type[0],type[0]-.6+n*.045+Math.random()*.8))*1000);if(obsolete()){typ(0);return}setSeen('')}
 cashDecisions(reply);reply=reply.replace(/\[CASH:[^\]]*\]/gi,'').trim();var lm=reply.match(/\[LOC:\s*([^\]]+)\]/i);if(lm)setLoc(lm[1].trim());reply=reply.replace(/\[LOC:[^\]]*\]/gi,'').trim();var om=reply.match(/\[OUTFIT:\s*([^\]]+)\]/i);if(om){var newFit=om[1].trim();var oldFit=S.outfit?S.outfit.text:'';S.outfit={slot:outfitSlot(),text:newFit,at:Date.now(),manual:true};if(oldFit!==newFit){S.history.push({role:'assistant',content:'[changed into '+newFit+']',t:Date.now(),note:true});save();render()}}reply=reply.replace(/\[OUTFIT:\s*[^\]]+\]/gi,'').trim();
@@ -6324,7 +6340,7 @@ async function replyCycle(late){if(sending)return;if(netHold&&!netHold.go){if(!l
 const remembering=recallPrep().catch(()=>null);// so does looking through her memory for what his text is about
 const pace=replyPace(round++);// --- figure out how long she's been quiet ---
 var lastHerMsg=S.history.filter(function(m){return m.role==='assistant'&&!m.note}).pop();var firstWaiting=0,waiting=0;for(var gi=S.history.length-1;gi>=0;gi--){var gm=S.history[gi];if(gm.note)continue;if(gm.role!=='user')break;waiting++;if(gm.t)firstWaiting=gm.t}/* how long HE has been waiting on her, not how long since she last texted */var goneFor=lastHerMsg&&firstWaiting?Date.now()-firstWaiting:0;var sheWasGone=goneFor>5*60000;// more than 5 min
-var userDoubleTexted=sheWasGone&&waiting>=2,sheWasAsleep=sheWasGone&&scheduleAt(new Date(firstWaiting),false).mode==='sleep';if(!late)await sleep(pace.seen);if(epoch!==lifeEpoch)return;setSeen('Seen');S.herActive=Date.now();updStatus();late=false;var spicy=!ordinaryPhoto(last)&&isSpicyContext();var modelId=replyModel(last,spicy);var gateNote='';noPicThisTurn=false;if(isPicRequest(last)){S.picAsks=(S.picAsks||[]);S.picAsks.push(Date.now());var asks=recentPicAsks();var recent=S.lastPhotoT&&Date.now()-S.lastPhotoT<20*60000;if(emoNeg()){noPicThisTurn=true;gateNote='You are '+S.emo.f+' with him right now ('+S.emo.why+'), so you are not in the mood to send pictures. Say so in your own way, briefly.'}else{var info=(recent?'You sent him a selfie '+ago(Date.now()-S.lastPhotoT)+' ago. ':'')+(asks>=3?'He has asked for pictures '+asks+' times this hour. ':'');gateNote=info+'He is asking for a picture. Read the room like a real person: a sweet or harmless ask (your food, your outfit, "can I see you", what you are up to) is totally normal, and you can send as many as you feel like, even right after another one. Only say no if it actually does not make sense right now (you are in class, at work, in the shower, you look rough, or he is being pushy or creepy). If you send one, say yes first, then put the [PHOTO: ...] tag on its own line in this reply, and anything about the picture itself on a line after it.'+meterPhotoLine()}}else if(failedPic()&&resendWanted(last)){if(emoNeg())noPicThisTurn=true;else gateNote=RESEND_NOTE}// --- she was gone and needs to acknowledge it ---
+var userDoubleTexted=sheWasGone&&waiting>=2,sheWasAsleep=sheWasGone&&scheduleAt(new Date(firstWaiting),false).mode==='sleep';if(!late)await sleep(pace.seen);if(epoch!==lifeEpoch)return;setSeen('Seen');S.herActive=Date.now();updStatus();late=false;var spicy=!ordinaryPhoto(last)&&isSpicyContext();var modelId=replyModel(last,spicy);var gateNote='';noPicThisTurn=false;clipOkThisTurn=false;const clipAsk=isClipRequest(last);if(clipAsk&&!emoNeg()&&clipAllowed()){clipOkThisTurn=true;S.picAsks=(S.picAsks||[]);S.picAsks.push(Date.now());gateNote=CLIP_NOTE+meterPhotoLine()}else if(isPicRequest(last)||clipAsk){S.picAsks=(S.picAsks||[]);S.picAsks.push(Date.now());var asks=recentPicAsks();var recent=S.lastPhotoT&&Date.now()-S.lastPhotoT<20*60000;if(emoNeg()){noPicThisTurn=true;gateNote='You are '+S.emo.f+' with him right now ('+S.emo.why+'), so you are not in the mood to send pictures. Say so in your own way, briefly.'}else{var info=(recent?'You sent him a selfie '+ago(Date.now()-S.lastPhotoT)+' ago. ':'')+(asks>=3?'He has asked for pictures '+asks+' times this hour. ':'');gateNote=info+'He is asking for a picture. Read the room like a real person: a sweet or harmless ask (your food, your outfit, "can I see you", what you are up to) is totally normal, and you can send as many as you feel like, even right after another one. Only say no if it actually does not make sense right now (you are in class, at work, in the shower, you look rough, or he is being pushy or creepy). If you send one, say yes first, then put the [PHOTO: ...] tag on its own line in this reply, and anything about the picture itself on a line after it.'+meterPhotoLine();if(clipAsk)gateNote=CLIP_OFF_NOTE+gateNote}}else if(failedPic()&&resendWanted(last)){if(emoNeg())noPicThisTurn=true;else gateNote=RESEND_NOTE}// --- she was gone and needs to acknowledge it ---
 if(sheWasGone&&!gateNote){var goneMin=Math.round(goneFor/60000);var act=herActivity();var goneNote='You have not replied to him in '+ago(goneFor)+'. ';if(userDoubleTexted)goneNote+='He just double-texted you because you disappeared. ';if(sheWasAsleep)goneNote+='You were asleep when he texted and just saw it. No big apology needed, just answer like someone who woke up to a text.';else if(goneMin>30)goneNote+='You completely forgot to text back — feel genuinely bad about it. You got caught up in life (you were '+act.charAt(0).toLowerCase()+act.slice(1)+') and lost track. Start your reply by acknowledging you disappeared in your own way — maybe "omg i never responded", "wait i swear i sent that", "i literally typed a whole response and never hit send", or whatever feels natural. Make up your own reason. Then answer what he said.';else if(goneMin>5)goneNote+='You were busy ('+act.charAt(0).toLowerCase()+act.slice(1)+') and are just getting back. A quick "sorry" or acknowledgment is natural but keep it brief — do not over-explain.';gateNote+=goneNote}var useWeb=needsWeb(last)&&modelId===MODELS[S.model].id&&S.model!=='venice';var hasLink=/https?:\/\/\S+/i.test(last);var ffNote=friendForwardNote();if(!serious())npcTexts();
 // --- read the room before she writes a word. If there is no answer in 4 seconds she goes by his words instead. ---
 const read=await Promise.race([reading,sleep(4000).then(()=>null)]);await Promise.race([remembering,new Promise(r=>setTimeout(r,1500))]);if(pendingReply)continue;if(epoch!==lifeEpoch||deferTravel())return;settleRoom();
@@ -6454,6 +6470,157 @@ async function selfieDetails(index,desc){
   }catch(e){return ''}
 }
 
+// ---- Video clips ----
+// When he asks for a video she can send a short clip. Her picture is made the usual way (the same sides and the same wording as any picture), and
+// Venice then turns that one picture into a few seconds of video. The words for the movement are her own description of the video followed by plain
+// camera words: nothing is added about what she does. Only when he asks, at most a set number a day (3 unless he changes it), and never by itself:
+// a [VIDEO] tag he did not ask for is sent as a picture. While the clip is made nothing shows in the chat. When it is ready the video appears where
+// the picture would be, and if it cannot be made the picture appears instead. Venice keeps the job on its side, so a clip that was still being made
+// when the app closed is picked up again when it reopens.
+const CLIP_MODEL='wan-2.5-preview-image-to-video',CLIP_API='https://api.venice.ai/api/v1/',CLIP_HOLD=20*6e4,CLIP_LATE=30*6e4;// the picture is held back for 20 minutes at most; a clip is waited for up to 30
+const CLIP_NOTE='He is asking for a video. Read the room the way you do when he asks for a picture: a sweet or harmless ask is normal, and you only say no if it really does not make sense right now. If you send one, say yes first, then put a [VIDEO: ...] tag on its own line in this reply. Write it the way you write a picture: where you are, what you have on, the light, and what you are doing in it, a few seconds of you moving. One video at most, and no [PHOTO] tag with it. A video takes a minute or two to reach him, so anything about the video itself goes on a line after the tag.';
+const CLIP_OFF_NOTE='He asked for a video. A video will not go through right now, so no [VIDEO] tag and no promise of one: say so in your own way. A picture works if you feel like sending one. About the picture: ';
+let clipOkThisTurn=false,clipFor=null;const clipLive=new Set(),clipUrls={};
+function clipModel(){return String(S.clipModel||'').trim()||CLIP_MODEL}
+function clipSpecOf(id){return S.clipSpec&&S.clipSpec.id===id?S.clipSpec:{}}
+function clipPick(list,cur){return list&&list.length&&!list.includes(cur)?list[0]:cur}
+function clipLen(){return clipPick(clipSpecOf(clipModel()).durations,/^\d+s$/.test(S.clipLen||'')?S.clipLen:'5s')}
+function clipRes(){return clipPick(clipSpecOf(clipModel()).resolutions,/^\d+p$/.test(S.clipRes||'')?S.clipRes:'720p')}
+function clipMax(){const n=Math.round(+S.clipMax);return n>=1&&n<=20?n:3}
+function clipDayKey(){return new Date().toDateString()}
+// Clips Venice has taken today, plus the ones she has promised whose picture is still being made.
+function clipsToday(){const d=S.clipDay;return (d&&d.d===clipDayKey()?d.n:0)+(S.history||[]).slice(-60).filter(m=>m.clip&&m.clip.state==='wanted'&&!m.photoFailed&&Date.now()-(m.t||0)<CLIP_HOLD).length}
+function clipAllowed(){return S.clipOn!==false&&!!S.veniceKey&&clipsToday()<clipMax()}
+// He is asking her for a video of herself. Watching a video, a video call or a video game is not that.
+function isClipRequest(text){const t=String(text||'').toLowerCase().replace(/[\u2019`]/g,"'");
+  if(/\b(?:video ?(?:call|chat|games?)|facetime|youtube|tiktok|netflix|zoom|watch(?:ed|ing)?)\b/.test(t))return false;
+  return /\b(?:send|take|make|record|film|shoot|show|give)\b[^.!?\n]{0,12}\bme\b[^.!?\n]{0,30}\b(?:video|vid|clip)s?\b/.test(t)
+    ||/\b(?:send|take|make|record|film|shoot) (?:a|an|another|one|some)\b[^.!?\n]{0,24}\b(?:video|vid|clip)s?\b/.test(t)
+    ||/\b(?:can|could|may) i (?:get|have|see)\b[^.!?\n]{0,30}\b(?:video|vid|clip)s?\b/.test(t)
+    ||/\bi (?:want|need|wanna see|want to see|would love|'d love)\b[^.!?\n]{0,30}\b(?:video|vid|clip)s?\b/.test(t)
+    ||/\b(?:video|vid|clip) (?:of you|for me|please|pls|plz|instead)\b/.test(t)
+    ||/^\W*(?:a |another |one more |quick |short )*(?:video|vid|clip)s?\b\W*$/.test(t)}
+// A [VIDEO: ...] tag in her reply. When he asked for a video this turn and one can be made, the first such tag becomes her clip: it is turned into
+// a picture tag, so her picture is made the usual way, and that picture is remembered as the one to turn into video. Any other [VIDEO] tag is a picture.
+function clipTag(reply){try{
+  clipFor=null;if(!/\[VIDEO:/i.test(String(reply||'')))return reply;
+  let took=false;const ok=clipOkThisTurn&&clipAllowed();
+  return String(reply).replace(/\[VIDEO:\s*([^\]]*)\]/gi,(x,d)=>{d=d.trim();if(!d)return '';if(ok&&!took){took=true;clipFor={d,t:Date.now()}}return '[PHOTO: '+d+']'});
+}catch(e){return reply}finally{clipOkThisTurn=false}}
+// Her text with that picture in it has just gone into the chat: mark the picture as the one that becomes the clip.
+function clipMark(m,pics){try{
+  if(!clipFor||!pics||!pics.length||Date.now()-clipFor.t>3*6e4)return;
+  const norm=x=>String(x).toLowerCase().replace(/[^a-z0-9]+/g,'').slice(0,60),want=norm(clipFor.d),photos=pics.map((tag,i)=>tag[1].toUpperCase()==='PHOTO'?i:-1).filter(i=>i>=0);
+  let k=photos.find(i=>norm(pics[i][2])===want);if(k===undefined&&photos.length===1)k=photos[0];
+  if(k!==undefined){m.clip={slot:k,state:'wanted',says:clipFor.d.slice(0,600)};clipFor=null}
+}catch(e){}}
+// The picture is held back while its clip is on the way, for at most 20 minutes.
+function clipHolds(m,slot){const c=m&&m.clip;return !!c&&c.slot===slot&&(c.state==='wanted'||c.state==='making')&&!m.photoFailed&&Date.now()-(m.t||0)<CLIP_HOLD}
+// What she sees of her own text later: the picture that went out as a clip reads as a video.
+function clipSeen(m){let k=-1;return String(m.content||'').replace(/\[(?:PHOTO|SNAP):/gi,x=>{k++;return k===m.clip.slot?'[VIDEO:':x})}
+// The movement words: hers first, then the camera.
+function clipMotion(desc,limit){const cam='A few seconds of phone video of this same moment, one continuous shot. She moves naturally and stays where she is: small real movements, breathing, blinking. The camera barely moves. No cuts, no zoom, no text.',says=String(desc||'').replace(/\s+/g,' ').trim(),room=Math.max(0,(limit>0?limit:2500)-cam.length-2);return (says&&room>20?says.slice(0,Math.min(600,room)).replace(/[.,;\s]+$/,'')+'. ':'')+cam}
+// Her picture, made smaller if it is large, so the request stays a sensible size.
+function clipImage(src){return new Promise(res=>{try{const img=new Image();img.onload=()=>{try{const q=Math.min(1280/img.width,1280/img.height,1);if(q>=1&&/^data:image\/jpe?g/i.test(src)&&src.length<15e5)return res(src);const c=document.createElement('canvas');c.width=Math.round(img.width*q);c.height=Math.round(img.height*q);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.92))}catch(e){res(src)}};img.onerror=()=>res(src);img.src=src}catch(e){res(src)}})}
+// What Venice lists for turning a picture into video with this key, and what the chosen model allows (lengths, sizes, sound, how long the words may be).
+async function clipList(){const r=await Promise.race([fetch(CLIP_API+'models?type=video',{headers:{'Authorization':'Bearer '+S.veniceKey}}),sleep(9000).then(()=>null)]);
+  if(!r)throw Error('Venice did not answer');const d=await r.json().catch(()=>({}));if(!r.ok)throw Error('Venice answered '+r.status);
+  return (d.data||[]).filter(x=>{const c=(x.model_spec&&x.model_spec.constraints)||{};return (c.model_type?c.model_type==='image-to-video':/image-to-video/.test(x.id))&&!(x.model_spec&&x.model_spec.offline)})}
+function clipSpecSet(all,id){const me=all.find(x=>x.id===id);if(!me)return false;const c=(me.model_spec&&me.model_spec.constraints)||{},secs=x=>/^\d+$/.test(String(x))?x+'s':String(x);
+  S.clipSpec={id,durations:(c.durations||[]).map(secs),resolutions:(c.resolutions||[]).map(String),audio:!!c.audio_configurable,limit:+c.prompt_character_limit||0,at:Date.now()};save();return true}
+function clipKey(m){return 'clip-'+((m.photoKeys&&m.photoKeys[m.clip.slot])||m.t)}
+// Her picture has arrived: start the clip. With no Venice key there is no clip and the picture shows.
+function clipStart(m,slot){const c=m&&m.clip;if(!c||c.slot!==slot||c.state!=='wanted')return;if(!S.veniceKey){c.state='failed';c.why='No Venice key';save();return}c.state='making';c.at=Date.now();save();clipRun(m)}
+async function clipRun(m){
+  const c=m&&m.clip;if(!c||c.state!=='making')return;const key=clipKey(m);if(clipLive.has(key))return;clipLive.add(key);
+  let hard='';const stop=(job,why)=>{hard=String(why).slice(0,200);job.error=hard;throw Error(hard)};
+  try{await photoJobs.run(key,'Chat video',async job=>{
+    const H={'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'};
+    if(!c.q){
+      c.tries=(c.tries||0)+1;if(c.tries>2)stop(job,'Could not reach Venice');
+      const i=S.history.indexOf(m),tag=photoTags(m)[c.slot],still=i>=0&&tag&&db?await dbGet('images',photoKey(m,i,c.slot,tag[2].trim())).catch(()=>null):null;
+      if(!still)stop(job,'No picture to make the video from');
+      const model=clipModel();
+      if(!(clipSpecOf(model).at>Date.now()-864e5)){let all=null;try{all=await clipList()}catch(e){}if(all&&!clipSpecSet(all,model))stop(job,'Venice does not list the video model "'+model+'". Pick one in Settings, Video clips')}
+      const spec=clipSpecOf(model),body={model,prompt:clipMotion(c.says,spec.limit),image_url:await clipImage(still),duration:clipLen(),resolution:clipRes()};
+      if(spec.audio)body.audio=false;
+      job.sent=model+' · '+body.duration+' at '+body.resolution+' · '+body.prompt;try{awakeFor(60000)}catch(e){}
+      const r=await job.fetch(CLIP_API+'video/queue',{method:'POST',headers:H,body:JSON.stringify(body)}),d=await r.json().catch(()=>({}));
+      if(!r.ok||!d.queue_id)stop(job,job.error||'Venice did not take the video');
+      c.q=d.queue_id;c.model=model;if(d.download_url)c.url=d.download_url;
+      S.clipDay=S.clipDay&&S.clipDay.d===clipDayKey()?{d:S.clipDay.d,n:S.clipDay.n+1}:{d:clipDayKey(),n:1};save();
+    }
+    let blob=null,soft=0,asked=0;
+    while(!blob){
+      await sleep(asked?5000:1500);job.check();job.stage='Venice · processing';
+      if(asked&&Date.now()-(m.t||0)>CLIP_LATE)stop(job,'Timed out');// a late one is asked for once more, then given up
+      asked++;
+      let r;try{r=await fetch(CLIP_API+'video/retrieve',{method:'POST',headers:H,body:JSON.stringify({model:c.model||clipModel(),queue_id:c.q})})}catch(e){if(++soft>6)throw e;continue}
+      const ct=(r.headers&&r.headers.get&&r.headers.get('content-type'))||'';
+      if(r.ok&&/video\//i.test(ct)){blob=await r.blob();break}
+      const d=await r.json().catch(()=>({}));
+      if(r.ok&&d.status==='COMPLETED'&&c.url){const g=await fetch(c.url);if(!g.ok)stop(job,'Video link expired');blob=await g.blob();break}
+      if(r.ok)continue;// still being made
+      if(r.status===429||r.status>=500){if(++soft>12)stop(job,'Venice is busy');continue}
+      const why=d.detail||d.message||(d.error&&(d.error.message||d.error))||'';
+      stop(job,'Provider HTTP '+r.status+(why?' · '+String(typeof why==='string'?why:JSON.stringify(why)).replace(/\s+/g,' ').slice(0,140):''));
+    }
+    if(!blob||blob.size===0)stop(job,'No video returned');
+    await dbPut('images',key,blob);c.state='ready';c.key=key;delete c.url;save();job.done();
+  })}catch(e){}finally{clipLive.delete(key)}
+  if(c.state==='making'&&hard){c.state='failed';c.why=hard.slice(0,160);save()}
+  if(c.state!=='making')clipDone(m);else try{watchPics()}catch(e){}
+}
+// Clips that were still being made when the app was closed or the phone locked are picked up again. A picture whose clip is more than 20 minutes
+// late is shown by itself, and the clip takes its place if it still arrives. After 30 minutes Venice is asked one last time, then the clip is given up.
+function clipResume(){for(const m of (S.history||[]).slice(-60)){const c=m.clip;if(!c||(c.state!=='wanted'&&c.state!=='making'))continue;const age=Date.now()-(m.t||0);
+  if(c.state==='wanted'){if(age>=CLIP_HOLD||m.photoFailed){c.state='failed';c.why=m.photoFailed?'Her picture failed':'Timed out';save();clipDone(m)}continue}
+  if(clipLive.has(clipKey(m)))continue;
+  if(age>=CLIP_LATE&&(c.last||!c.q)){c.state='failed';c.why=c.why||'Timed out';save();clipDone(m);continue}
+  if(age>=CLIP_LATE){c.last=1;save()}
+  if(age>=CLIP_HOLD)clipDone(m);
+  clipRun(m)}}
+// The clip is ready, or it is not coming: show what there is.
+function clipDone(m){try{
+  const i=S.history.indexOf(m);if(i<0)return;const b=document.querySelector('.msg-row[data-i="'+i+'"] .msg'),c=m.clip;
+  if(b&&c.state==='ready')clipShow(b,m);
+  else if(b&&db&&!clipHolds(m,c.slot)&&!b.querySelector('video[data-photo-slot="'+c.slot+'"]')){const tag=photoTags(m)[c.slot];if(tag)dbGet('images',photoKey(m,i,c.slot,tag[2].trim())).then(val=>{if(val&&b.isConnected)appendPhoto(b,c.slot,val)}).catch(()=>{})}
+  try{watchPics()}catch(e){}
+}catch(e){}}
+async function clipShow(b,m){try{
+  const c=m.clip,slot=c.slot;let url=clipUrls[c.key];
+  if(!url){const blob=db?await dbGet('images',c.key).catch(()=>null):null;if(!blob){c.state='failed';c.why='The video is no longer on this phone';clipDone(m);return}url=clipUrls[c.key]=URL.createObjectURL(blob)}
+  if(b&&!b.isConnected)await null;// a row that is being drawn right now is in the chat a moment later
+  if(!b||!b.isConnected)return;
+  let v=b.querySelector('video[data-photo-slot="'+slot+'"]');const img=b.querySelector('img[data-photo-slot="'+slot+'"]');
+  if(!v){v=document.createElement('video');v.dataset.photoSlot=slot;v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');
+    if(img)img.replaceWith(v);else{const next=Array.from(b.querySelectorAll('[data-photo-slot]')).find(el=>Number(el.dataset.photoSlot)>slot);b.insertBefore(v,next||null)}}
+  if(v.src!==url)v.src=url;if(!b.textContent.trim()){b.style.background='transparent';b.style.padding='0';v.style.borderRadius='18px'}
+  try{const p=v.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}scr();
+}catch(e){}}
+// A tap on the clip opens it large.
+function clipOpen(src){try{const v=$('vidViewer'),fv=$('vidFull'),w=$('lpWrap');w.style.display='none';w.innerHTML='';v.style.backgroundImage='';fv.src=src;fv.style.display='block';v.style.display='flex';const p=fv.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+// Settings.
+function clipOptions(){const id=String($('mClipModel').value||'').trim()||CLIP_MODEL,sp=clipSpecOf(id),fill=(el,list,cur)=>{el.innerHTML='';cur=clipPick(list,cur);(list.includes(cur)?list:[cur].concat(list)).forEach(x=>{const o=document.createElement('option');o.value=x;o.textContent=x;el.appendChild(o)});el.value=cur};
+  fill($('mClipLen'),sp.durations&&sp.durations.length?sp.durations:['5s','10s'],/^\d+s$/.test(S.clipLen||'')?S.clipLen:'5s');fill($('mClipRes'),sp.resolutions&&sp.resolutions.length?sp.resolutions:['480p','720p','1080p'],/^\d+p$/.test(S.clipRes||'')?S.clipRes:'720p')}
+function clipInfo(){return 'Clips today: '+clipsToday()+' of '+clipMax()+'.'+(S.veniceKey?'':' Needs your Venice key.')}
+function clipFill(){$('mClipOn').value=S.clipOn===false?'0':'1';$('mClipMax').value=clipMax();$('mClipModel').value=clipModel();clipOptions();$('mClipInfo').textContent=clipInfo()}
+function clipSave(){S.clipOn=$('mClipOn').value!=='0';const n=Math.round(+$('mClipMax').value);S.clipMax=n>=1&&n<=20?n:3;S.clipModel=String($('mClipModel').value||'').trim().slice(0,80);S.clipLen=$('mClipLen').value||'5s';S.clipRes=$('mClipRes').value||'720p'}
+// "Check models and price": what Venice lists for this key, what the chosen model allows, and what one clip costs.
+async function clipCheck(){const info=$('mClipInfo');
+  if(!S.veniceKey){info.textContent='Needs your Venice key first. Save it in Settings, then check again.';return}
+  info.textContent='Asking Venice...';
+  try{
+    const H={'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},all=await clipList();
+    const list=$('mClipModels');list.innerHTML='';all.forEach(x=>{const o=document.createElement('option');o.value=x.id;list.appendChild(o)});
+    const id=String($('mClipModel').value||'').trim()||CLIP_MODEL;
+    if(!clipSpecSet(all,id)){info.textContent=all.length?'Venice does not list "'+id+'" for turning a picture into video. Clear the Video model box and pick one of the '+all.length+' it does list.':'Venice listed no picture-to-video models for this key.';return}
+    clipOptions();
+    const q={model:id,duration:$('mClipLen').value,resolution:$('mClipRes').value};if(S.clipSpec.audio)q.audio=false;
+    const qr=await fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),qd=await qr.json().catch(()=>({})),price=qr.ok&&qd.quote!=null?Number(qd.quote):null;
+    info.textContent=(price!=null&&isFinite(price)?'One clip ('+q.duration+', '+q.resolution+') costs about $'+price.toFixed(2)+' on this model.':'Venice gave no price for these settings.')+' '+all.length+' picture-to-video models are in the Video model box. '+clipInfo();
+  }catch(e){info.textContent='Could not ask Venice: '+String(e&&e.message||e).slice(0,140)}
+}
 function photoTags(m){return Array.from(String(m.content||'').matchAll(/\[(PHOTO|SNAP):\s*(.+?)\]/gi))}
 function photoKey(m,index,slot,desc){
   return m.photoKeys?.[slot]||String(hc(desc+index));
@@ -6488,7 +6655,9 @@ async function storeChatPhoto(job,src){
   const index=current();
   if(index<0)return false;
   if(origin.photoFailed){delete origin.photoFailed;save()}
-  appendPhoto(document.querySelector('.msg-row[data-i="'+index+'"] .msg'),slot,src);
+  // A picture that is to become a clip is held back while the clip is made. With nowhere to keep the picture there is no clip.
+  if(cached)clipStart(origin,slot);else if(origin.clip&&origin.clip.slot===slot&&origin.clip.state==='wanted'){origin.clip.state='failed';origin.clip.why='No storage on this phone'}
+  if(!clipHolds(origin,slot))appendPhoto(document.querySelector('.msg-row[data-i="'+index+'"] .msg'),slot,src);
   return cached;
 }
 function gp(desc,mi2,slot=0){
@@ -6575,7 +6744,7 @@ function resendPhoto(reply,his){try{
   const m=failedPic();if(!m||/\[PHOTO:/i.test(reply))return reply;
   const said=String(reply||'').replace(/\[[A-Z]+:[^\]]*\]/g,' ');
   if(RESEND_NO.test(said)||!(resendWanted(his)||RESEND_SAID.test(said)))return reply;
-  S.resends=(S.resends||[]).filter(t=>Date.now()-t<60*6e4).concat(Date.now());traceEvent('Picture · sent again');
+  S.resends=(S.resends||[]).filter(t=>Date.now()-t<60*6e4).concat(Date.now());traceEvent('Picture · sent again');if(m.clip&&clipAllowed())clipFor={d:m.failedDesc,t:Date.now()};// it was to be a clip, so it still is
   return String(reply||'').replace(/\s+$/,'')+'\n[PHOTO: '+m.failedDesc+']';
 }catch(e){return reply}}
 // A picture takes up to about 40 seconds, and a phone that locks in that time cuts the request off ("Network error"). While one is being made the
@@ -6608,7 +6777,7 @@ function render(force){var box=$('messages');var rows=box.querySelectorAll('.msg
 box.querySelectorAll('.msg-row,.sys-msg,#seenLbl,.ts,#loadMore').forEach(function(e){e.remove()});var st=Math.max(0,S.history.length-showN);box.dataset.first=String(st);if(st>0){var lm=document.createElement('button');lm.id='loadMore';lm.textContent='Load earlier messages';lm.onclick=function(){showN+=150;render(true)};box.insertBefore(lm,$('typing'))}for(var k=st;k<S.history.length;k++)appendRow(k);renderedN=S.history.length}
 function appendRow(i){var m=S.history[i];var media=[];if(typeof m.content==='string'&&/\[(MEMEIMG|GIFIMG|GIF):/i.test(m.content)){m=Object.assign({},m,{content:m.content.replace(/\[(MEMEIMG|GIFIMG|GIF):\s*([^\]|]+)(?:\|[^\]]*)?\]/gi,function(x,k,u){media.push(u.trim());return ''}).trim()})}var prev=S.history[i-1];if(m.t&&(!prev||!prev.t||m.t-prev.t>3600000||new Date(m.t).toDateString()!==new Date(prev.t).toDateString())){var ts=document.createElement('div');ts.className='ts';ts.textContent=fmtTs(m.t);$('messages').insertBefore(ts,$('typing'))}
 if(m.call||m.unshown)return;if(m.note){var nt=document.createElement('div');nt.className='ts';nt.textContent=m.content.replace(/^\[phone call ended, it lasted (\d+) min (\d+) sec\]$/,function(x,a,b){return '\u{1F4DE} Call \u00b7 '+a+':'+('0'+b).slice(-2)}).replace(/^\[changed into (.+)\]$/,function(x,outfit){return '\u{1F45A} Changed into '+outfit});$('messages').insertBefore(nt,$('typing'));return}var row=document.createElement('div');row.className='msg-row '+(m.role==='user'?'me':'them');row.dataset.i=i;if(m.call)row.style.opacity='.85';if(m.t){var rt=document.createElement('span');rt.className='rtime';var dd=new Date(m.t),hh=dd.getHours();rt.textContent=(hh%12||12)+':'+('0'+dd.getMinutes()).slice(-2)+(hh<12?' AM':' PM');row.appendChild(rt)}if(m.role==='assistant'){var a=document.createElement('div');a.className='mini-ava';a.innerHTML=av();row.appendChild(a)}var b=document.createElement('div');b.className='msg '+(m.role==='user'?'me':'them');media.forEach(function(u){var im=document.createElement('img');im.src=u;im.alt='';im.style.cssText='display:block;max-width:220px;border-radius:14px';b.appendChild(im)});if(media.length&&!m.content){b.style.background='transparent';b.style.padding='0'}if(m.quote){var q=document.createElement('div');q.className='quote';q.textContent=m.quote;b.appendChild(q)}
-if(m.role==='assistant'){var links=[];var t=m.content.replace(/\[PHOTO:\s*(.+?)\]/gi,'').replace(/\[SNAP:\s*(.+?)\]/gi,'').replace(/\[VOICE:\s*((?:[^\[\]]|\[[^\[\]]*\])+)\]/gi,'').replace(/\[LINK:\s*([^\]\s]+)\s*\]/gi,function(x,u){links.push(u);return''});if(t.trim())b.appendChild(document.createTextNode(t.trim()));links.forEach(function(u){var a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';var host=u;try{host=new URL(u).hostname.replace(/^www\./,'')}catch(e){}a.textContent='\ud83d\udd17 '+host;a.style.cssText='display:block;margin-top:6px;color:#e9d5ff;text-decoration:underline;word-break:break-all';b.appendChild(a)});photoTags(m).forEach((tag,slot)=>{const key=photoKey(m,i,slot,tag[2].trim());if(db)dbGet('images',key).then(val=>{if(val&&b.isConnected)appendPhoto(b,slot,val)}).catch(()=>{})});(m.content.match(/\[VOICE:\s*((?:[^\[\]]|\[[^\[\]]*\])+)\]/gi)||[]).forEach(function(mt){var txt=mt.replace(/\[VOICE:\s*/i,'').replace(/\]$/,'').trim();var ck=hc(txt+i);var vn=document.createElement('div');vn.className='voice-note';vn.id='vn-'+ck;vn.innerHTML='<button>&#9654;</button><div class="vn-bar"><div class="vn-fill"></div></div><div class="vn-time">...</div>';b.appendChild(vn);if(db){dbGet('audio',String(ck)).then(function(val){var el=document.getElementById('vn-'+ck);if(val&&el){var audio=new Audio(val);var bt=el.querySelector('button'),fl=el.querySelector('.vn-fill'),tm=el.querySelector('.vn-time');wireWave(audio,fl);audio.onloadedmetadata=function(){tm.textContent=Math.ceil(audio.duration)+'s'};bt.onclick=function(){if(audio.paused){audio.play();bt.innerHTML='&#9646;&#9646;'}else{audio.pause();bt.innerHTML='&#9654;'}};audio.ontimeupdate=function(){if(audio.duration)fl.style.width=(audio.currentTime/audio.duration*100)+'%'};audio.onended=function(){bt.innerHTML='&#9654;';fl.style.width='0'}}else if(el){el.querySelector('.vn-time').textContent='(expired)'}}).catch(function(){})}})}
+if(m.role==='assistant'){var links=[];var t=m.content.replace(/\[PHOTO:\s*(.+?)\]/gi,'').replace(/\[SNAP:\s*(.+?)\]/gi,'').replace(/\[VOICE:\s*((?:[^\[\]]|\[[^\[\]]*\])+)\]/gi,'').replace(/\[LINK:\s*([^\]\s]+)\s*\]/gi,function(x,u){links.push(u);return''});if(t.trim())b.appendChild(document.createTextNode(t.trim()));links.forEach(function(u){var a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';var host=u;try{host=new URL(u).hostname.replace(/^www\./,'')}catch(e){}a.textContent='\ud83d\udd17 '+host;a.style.cssText='display:block;margin-top:6px;color:#e9d5ff;text-decoration:underline;word-break:break-all';b.appendChild(a)});photoTags(m).forEach((tag,slot)=>{if(m.clip&&m.clip.slot===slot&&m.clip.state==='ready'){clipShow(b,m);return}const key=photoKey(m,i,slot,tag[2].trim());if(db)dbGet('images',key).then(val=>{if(val&&b.isConnected&&!clipHolds(m,slot))appendPhoto(b,slot,val)}).catch(()=>{})});(m.content.match(/\[VOICE:\s*((?:[^\[\]]|\[[^\[\]]*\])+)\]/gi)||[]).forEach(function(mt){var txt=mt.replace(/\[VOICE:\s*/i,'').replace(/\]$/,'').trim();var ck=hc(txt+i);var vn=document.createElement('div');vn.className='voice-note';vn.id='vn-'+ck;vn.innerHTML='<button>&#9654;</button><div class="vn-bar"><div class="vn-fill"></div></div><div class="vn-time">...</div>';b.appendChild(vn);if(db){dbGet('audio',String(ck)).then(function(val){var el=document.getElementById('vn-'+ck);if(val&&el){var audio=new Audio(val);var bt=el.querySelector('button'),fl=el.querySelector('.vn-fill'),tm=el.querySelector('.vn-time');wireWave(audio,fl);audio.onloadedmetadata=function(){tm.textContent=Math.ceil(audio.duration)+'s'};bt.onclick=function(){if(audio.paused){audio.play();bt.innerHTML='&#9646;&#9646;'}else{audio.pause();bt.innerHTML='&#9654;'}};audio.ontimeupdate=function(){if(audio.duration)fl.style.width=(audio.currentTime/audio.duration*100)+'%'};audio.onended=function(){bt.innerHTML='&#9654;';fl.style.width='0'}}else if(el){el.querySelector('.vn-time').textContent='(expired)'}}).catch(function(){})}})}
 else{const paid=cashOf(m);if(paid){b.style.cssText+='background:linear-gradient(160deg,#2c2c2e,#111);border:1px solid #3a3a3c;min-width:170px;padding:14px 16px;text-align:left';const big=document.createElement('div');big.style.cssText='font-size:34px;font-weight:700;line-height:1.1';big.textContent='$'+paid.amt;b.appendChild(big);if(paid.note){const nn=document.createElement('div');nn.style.cssText='font-size:15px;margin-top:4px;overflow-wrap:anywhere';nn.textContent=paid.note;b.appendChild(nn)}const stt=document.createElement('div');stt.style.cssText='font-size:12px;margin-top:8px;color:'+(paid.state==='kept'?'#30d158':'#a1a1a6');stt.textContent=paid.state==='kept'?'\u2713 She kept it':paid.state==='returned'?'She sent it back':'Sent';b.appendChild(stt)}else if(m.content){var ulk=String(m.content).match(/https?:\/\/\S+/i);if(ulk){var rest=m.content.replace(ulk[0],'').trim();if(rest)b.appendChild(document.createTextNode(rest));var host='';try{host=new URL(ulk[0]).hostname.replace(/^www\./,'')}catch(e){}var ic=/instagram/.test(host)?'📷 Instagram':/tiktok/.test(host)?'🎵 TikTok':/youtu/.test(host)?'▶️ YouTube':/x\.com|twitter/.test(host)?'𝕏 Post':'🔗 '+host;var ca=document.createElement('a');ca.href=ulk[0];ca.target='_blank';ca.rel='noopener';ca.style.cssText='display:block;margin-top:'+(rest?'6px':'0')+';background:rgba(255,255,255,.15);border-radius:12px;padding:8px 10px;color:#fff;text-decoration:none;font-size:15px';ca.innerHTML='<b>'+ic+'</b><div style="font-size:12px;opacity:.8;word-break:break-all">'+esc(ulk[0].slice(0,60))+'</div>';b.appendChild(ca)}else b.appendChild(document.createTextNode(m.content))}if(m.imgKey&&db){dbGet('images',m.imgKey).then(function(v){if(v){var im=document.createElement('img');im.src=v;b.appendChild(im);scr()}}).catch(function(){})}}
 if(m.react){var r=document.createElement('span');r.className='react';r.textContent=m.react;b.appendChild(r)}messageStyle(row,b,m,prev,i);row.appendChild(b);$('messages').insertBefore(row,$('typing'))}
 function typ(on){$('typing').style.display=on?'block':'none';herTyping=!!on;if(on){S.herActive=Date.now();/* she cannot be typing a reply to a text she has not read */try{setSeen('Seen')}catch(e){}}updStatus()}
