@@ -994,7 +994,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='246';
+const APP_VERSION='247';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -4502,7 +4502,8 @@ function teaseNext(r){try{
   return t.nextNote}catch(e){return ''}}
 // For the picture itself: her invitation and the steps after his yes go through the adult side (his choice).
 // The wording there calls her nude unless clothes are named, so when her own words for the invitation name no clothes and nothing bare, what she is wearing is added.
-function teaseDress(shows,also){try{if(!(teaseFirst()||also)||CLOTHING_WORDS.test(shows)||NUDITY_WORDS.test(shows))return shows;const on=String(currentOutfit()||'').split(/[,;]/).map(x=>x.trim()).filter(x=>x&&!NUDITY_WORDS.test(x)).join(', ');return on?shows+', wearing '+on:shows}catch(e){return shows}}
+const BARE_WORDS=/\bnothing (?:on|at all|else)\b|\bbraless\b|\bshirtless\b|\bbottomless\b/i;
+function teaseDress(shows,also){try{if(!(teaseFirst()||also)||CLOTHING_WORDS.test(shows)||NUDITY_WORDS.test(shows)||BARE_WORDS.test(shows))return shows;const on=String(currentOutfit()||'').split(/[,;]/).map(x=>x.trim()).filter(x=>x&&!NUDITY_WORDS.test(x)).join(', ');return on?shows+', wearing '+on:shows}catch(e){return shows}}
 function teaseFirst(){try{const t=S.tease;return !!t&&typeof t==='object'&&t.step===1&&!t.ok&&Date.now()-t.at<3*6e4}catch(e){return false}}
 function teaseLadder(){try{const t=S.tease;if(!teaseOn()||!t||typeof t!=='object'||!t.ok||t.off||!(t.step>=2)||Date.now()-(t.last||0)>3*6e4)return false;const r=room();return !r.pause&&!heavyRoom(r)}catch(e){return false}}
 function teaseLive(){try{const t=S.tease;return teaseOn()&&!!t&&typeof t==='object'&&!!t.ok&&!t.off&&Date.now()-(t.last||t.at)<TEASE_LIVE}catch(e){return false}}
@@ -6452,7 +6453,7 @@ const dressed=/\b(?:jeans|t-shirt|sweater|hoodie|sundress|clothed|fully dressed|
 // When she names underwear instead, she chose a tease and it stays a flirting picture.
 const asked=!ordinary&&S.history.slice(0,mi2+1).filter(m=>m.role==='user'&&!m.note&&!m.call).slice(-2).some(m=>(latest?.t||0)-(m.t||0)<5*6e4&&NUDE_ASK.test(String(m.content||'').replace(/\[[^\]]*\]/g,' ')));
 const flirting=!ordinary&&twoFlirting(),own=flirting&&!asked&&!isSpicyContext()&&!teaseFirst()&&!teaseLadder(),dreamOn=!!window.seedreamChatPhoto?.enabled();
-const hot=!ordinary&&(flirting||isSpicyContext()||teaseFirst()||teaseLadder()||asked),bare=NUDITY_WORDS.test(desc),named=dressed||CLOTHING_WORDS.test(desc);
+const hot=!ordinary&&(flirting||isSpicyContext()||teaseFirst()||teaseLadder()||asked),bare=NUDITY_WORDS.test(desc)||BARE_WORDS.test(desc),named=!bare&&(dressed||CLOTHING_WORDS.test(desc));
 const adultNow=hot&&(bare||!named&&(asked||!teaseFirst()&&(isSpicyContext()||teaseLadder()))),flirtSide=dreamOn&&hot&&!adultNow;
 const sceneActive=dreamOn?adultNow:!ordinary&&(flirting||!dressed&&(asked||isSpicyContext()||teaseFirst()||teaseLadder()));
 job.photo.active=sceneActive;
