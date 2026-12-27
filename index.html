@@ -4343,9 +4343,9 @@ function meterInfo(){try{const l=(Array.isArray(S.meterLog)?S.meterLog:[]).slice
 // When he asks for a picture: what she is up for on the spicy side follows the meter too.
 const METER_PHOTO=['you are not up for that right now. Say so kindly, or offer a normal one.','not right now. A normal one is fine.','a teasing one at most right now, nothing more.','you are up for it.','you are happy to, as daring as you feel.'];
 function meterPhotoLine(){try{return ' If he means a spicy picture: '+METER_PHOTO[meterBand(meterNow().v)]+' How much you show still goes by how close you two are.'}catch(e){return ''}}
-// TEASE PICTURES (his idea): when she is in the mood she opens with one suggestive picture ("a cleavage pic or something suggestive"), made as an everyday photo. If he takes her up on it, each next picture can go a step further, a few at most. One invitation a night.
+// TEASE PICTURES (his idea): when she is in the mood she opens with one suggestive picture ("a cleavage pic or something suggestive"), sent through the adult side with what she has on named (his choice). If he takes her up on it, each next picture can go a step further, a few at most. One invitation a night.
 const TEASE_MAX=4,TEASE_LIVE=20*6e4;
-const TEASE_SHOWS='a tease, like a cleavage pic or something suggestive, and nothing more than that. If what you have on does not suit it, say what you changed into with [OUTFIT: ...] first (an everyday top, not underwear: the picture shows what you are wearing). Put [PHOTO: ...] on its own line';// "a cleavage pic or something suggestive" are his words
+const TEASE_SHOWS='a tease, like a cleavage pic or something suggestive, and nothing more than that. Say in the tag what you have on in it. If you want something else on, say what you changed into with [OUTFIT: ...] first. Put [PHOTO: ...] on its own line';// "a cleavage pic or something suggestive" are his words
 const TEASE_OPEN='You are in the mood and you feel like inviting him. Send ONE picture now as your invitation: '+TEASE_SHOWS+', and one short line of your own with it. Then see how he takes it: no second picture and no pushing until he answers.';
 const TEASE_ADD=' You can make the invitation a picture, ONE for now: '+TEASE_SHOWS+'. Then see how he takes it: no second picture until he answers.';
 function teaseOn(){return S.teasePics!==false}
@@ -4385,7 +4385,9 @@ function teaseNext(r){try{
   if(took!=='yes'||t.step>=TEASE_MAX||meterBand(meterNow().v)<3)return '';
   t.next=now;t.nextNote='\nYOUR PICTURES: he took you up on your invitation. If you feel like it, send the next one now, a step further than the last: '+(t.step<2?'you in something from your bed or spicy-moment outfits ('+WARDROBE.lingerie.slice(0,4).join('; ')+'). Say what you changed into with [OUTFIT: ...], then [PHOTO: ...] of you in it.':'as daring as you feel. How much you show goes by how close you two are.')+' One picture per text at most, and only while he is into it.';
   return t.nextNote}catch(e){return ''}}
-// For the picture itself: her invitation is always an everyday photo, and the steps after his yes go to the adult side.
+// For the picture itself: her invitation and the steps after his yes go through the adult side (his choice).
+// The wording there calls her nude unless clothes are named, so when her own words for the invitation name no clothes and nothing bare, what she is wearing is added.
+function teaseDress(shows){try{if(!teaseFirst()||CLOTHING_WORDS.test(shows)||NUDITY_WORDS.test(shows))return shows;const on=String(currentOutfit()||'').split(/[,;]/).map(x=>x.trim()).filter(x=>x&&!NUDITY_WORDS.test(x)).join(', ');return on?shows+', wearing '+on:shows}catch(e){return shows}}
 function teaseFirst(){try{const t=S.tease;return !!t&&typeof t==='object'&&t.step===1&&!t.ok&&Date.now()-t.at<3*6e4}catch(e){return false}}
 function teaseLadder(){try{const t=S.tease;if(!teaseOn()||!t||typeof t!=='object'||!t.ok||t.off||!(t.step>=2)||Date.now()-(t.last||0)>3*6e4)return false;const r=room();return !r.pause&&!r.tender&&!r.danger}catch(e){return false}}
 function teaseLive(){try{const t=S.tease;return teaseOn()&&!!t&&typeof t==='object'&&!!t.ok&&!t.off&&Date.now()-(t.last||t.at)<TEASE_LIVE}catch(e){return false}}
@@ -6112,7 +6114,7 @@ var t=truthSheet();
 const latest=S.history.slice(0,mi2+1).reverse().find(m=>m.role==='user'&&!m.note&&!m.call);
 const ordinary=ordinaryPhoto(latest?.content||'')||ordinaryPhoto(desc);
 const dressed=/\b(?:jeans|t-shirt|sweater|hoodie|sundress|clothed|fully dressed|flirty selfie|playful selfie)\b/i.test(desc);
-const sceneActive=!ordinary&&!dressed&&!teaseFirst()&&(isSpicyContext()||teaseLadder());// her invitation picture is always an everyday one; after his yes the next ones are not
+const sceneActive=!ordinary&&!dressed&&(isSpicyContext()||teaseFirst()||teaseLadder());// her invitation picture and the ones after his yes go through the adult side
 job.photo.active=sceneActive;
 const regular=window.standardChatPhoto;
 if(isScenePic(desc))return generateSnap(desc,mi2,job);
@@ -6121,7 +6123,7 @@ if(isScenePic(desc))return generateSnap(desc,mi2,job);
 const dream=window.seedreamChatPhoto;
 if(dream?.enabled()){
   let shows,pose='';
-  if(sceneActive){const here=adultSpot(desc);shows=plainLook(desc).slice(0,270)+(here.place?', '+here.place:'')}
+  if(sceneActive){const here=adultSpot(desc);shows=teaseDress(plainLook(desc).slice(0,270))+(here.place?', '+here.place:'')}
   else{
     pose=everydayPose(desc);
     let scene=null,details='';
