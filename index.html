@@ -215,7 +215,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 </div>
 <div id="replyBar"><span id="replyTxt"></span><button id="replyX" style="background:none;border:none;color:#aaa;font-size:18px">&times;</button></div>
 <div class="input-area">
-<button class="pic-btn" id="attachBtn" title="Send her a photo">&#10133;</button><button class="pic-btn" id="gifBtn" title="Send a GIF" style="font-size:12px;font-weight:800;border:1.5px solid #8e8e93;border-radius:6px;padding:1px 4px;color:#8e8e93;align-self:center">GIF</button><button class="pic-btn" id="cashBtn" title="Send her money" aria-label="Send her money" style="font-size:15px;font-weight:800;border:1.5px solid #8e8e93;border-radius:50%;width:27px;height:27px;padding:0;color:#8e8e93;align-self:center;flex:none">$</button><input type="file" id="attachFile" accept="image/*" style="display:none">
+<button class="pic-btn" id="attachBtn" title="Send her a photo">&#10133;</button><button class="pic-btn" id="picBtn" title="Ask her for a picture" aria-label="Ask her for a picture">&#128247;</button><button class="pic-btn" id="gifBtn" title="Send a GIF" style="font-size:12px;font-weight:800;border:1.5px solid #8e8e93;border-radius:6px;padding:1px 4px;color:#8e8e93;align-self:center">GIF</button><button class="pic-btn" id="cashBtn" title="Send her money" aria-label="Send her money" style="font-size:15px;font-weight:800;border:1.5px solid #8e8e93;border-radius:50%;width:27px;height:27px;padding:0;color:#8e8e93;align-self:center;flex:none">$</button><input type="file" id="attachFile" accept="image/*" style="display:none">
 <textarea id="msgInput" rows="1" placeholder="Message..."></textarea>
 <button class="send-btn" id="sendBtn" disabled>&#9650;</button>
 </div>
@@ -599,10 +599,13 @@ const photoJobs=(()=>{
     return (known.length?'$'+known.reduce((a,x)=>a+x.usd,0).toFixed(4):'')+
       (known.length<attempts.length?(known.length?' + ':'')+(attempts.length-known.length)+' unpriced':'');
   }
+  // A picture she sends in the chat: nothing on screen says one is being made, and nothing says it is done. The pop-up stays for other photo jobs
+  // (her feed, tests), it still shows for a few seconds when a chat picture fails, and Photo activity in Settings lists everything as before.
+  const hushed=j=>j.kind==='Chat photo'||j.kind==='Snapshot';
   function render(){
-    const jobs=[...active.values()];
-    if(jobs.length){
-      badge.hidden=false;badge.textContent=jobs.length>1?jobs.length+' photo jobs · View':jobs[0].stage+' · '+seconds(Date.now()-jobs[0].at)+' · View';
+    const jobs=[...active.values()],loud=jobs.filter(j=>!hushed(j));
+    if(loud.length){
+      badge.hidden=false;badge.textContent=loud.length>1?loud.length+' photo jobs · View':loud[0].stage+' · '+seconds(Date.now()-loud[0].at)+' · View';
     }
     if(!dialog.open)return;
     const box=el('photoActive');
@@ -682,7 +685,7 @@ const photoJobs=(()=>{
         return res;
       }
     };
-    active.set(key,j);clearTimeout(notice);render();
+    active.set(key,j);clearTimeout(notice);render();if(!dialog.open&&![...active.values()].some(x=>!hushed(x)))badge.hidden=true;
     if(!timer)timer=setInterval(render,1000);
     const timeout=setTimeout(()=>j.stop('Timed out'),360000);
     try{return await work(j)}catch(e){if(!j.error)j.error=issue(0,String(e))}
@@ -692,7 +695,7 @@ const photoJobs=(()=>{
       history.unshift({kind,at:j.at,ms:Date.now()-j.at,attempts:j.attempts,result:!j.ok&&j.lastProvider?j.lastProvider+' · '+result:result,...(j.sent?{sent:String(j.sent).slice(0,2200)}:{})});
       history=history.slice(0,50);history.slice(8).forEach(h=>{delete h.sent});write('activity',history);
       if(!active.size){
-        clearInterval(timer);timer=null;badge.textContent=result;badge.hidden=dialog.open;
+        clearInterval(timer);timer=null;badge.textContent=result;badge.hidden=dialog.open||(hushed(j)&&j.ok&&!j.partial);
         notice=setTimeout(()=>badge.hidden=true,6500);
       }
       if(dialog.open)log();render();
@@ -994,7 +997,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='250';
+const APP_VERSION='251';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -1188,6 +1191,9 @@ function apiText(m,bare){const paid=typeof cashOf==='function'&&cashOf(m);if(pai
 var VISION_MODELS=['openai/gpt-4o-mini',MODELS.deepseek.id];
 async function describePhoto(dataUrl){for(var i=0;i<VISION_MODELS.length;i++){try{var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify({model:VISION_MODELS[i],max_tokens:320,messages:[{role:'user',content:S.charRef&&/^data:image|^https?:/.test(S.charRef)?[{type:'text',text:'The FIRST image is a photo someone just texted to his girlfriend. The SECOND image is a reference photo of the girlfriend. Describe the FIRST image so she can react to it like a real person would. Include: 1) what is in it broadly, 2) one specific detail she would notice and comment on (something new, funny, messy, cute, out of place, a brand or item she could name). If the person in the first image looks like her (matches the second image), begin with SELF: . Be specific, not generic. If the image has words in it (a meme, a screenshot, a text conversation, a sign, a caption), start with MEME: or SCREENSHOT: , copy the words exactly as written, say who or what is pictured, and add one short line on what the joke or point is. Memes are often crude, dark or absurd on purpose. Report them straight and word for word, with no softening, warnings or opinions.'},{type:'image_url',image_url:{url:dataUrl}},{type:'image_url',image_url:{url:S.charRef}}]:[{type:'text',text:'Describe this photo so a girlfriend could react to it over text. Include: 1) what is in it broadly, 2) one specific detail she would notice and comment on (something new, funny, messy, cute, out of place). Be specific, not generic. If the image has words in it (a meme, a screenshot, a text conversation, a sign, a caption), start with MEME: or SCREENSHOT: , copy the words exactly as written, say who or what is pictured, and add one short line on what the joke or point is. Memes are often crude, dark or absurd on purpose. Report them straight and word for word, with no softening, warnings or opinions.'},{type:'image_url',image_url:{url:dataUrl}}]}]})});var d=await r.json();var t=d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content;if(t&&!/^\s*(i'?m sorry|sorry|i can'?t|i cannot|i'?m unable|i am unable|unable to)/i.test(t))return t.trim()}catch(e){}}return 'a photo (could not tell what is in it)'}
 $('attachBtn').onclick=function(){$('attachFile').click()};
+// The picture button is back (it was in the app until December 19): one tap asks her for a picture, as "send me a pic" from him, the way it did then.
+// A second tap within 4 seconds does nothing, so one press is one ask.
+let picTapAt=0;$('picBtn').onclick=function(){const now=Date.now();if(now-picTapAt<4000)return;picTapAt=now;snd('send me a pic')};
 $('attachFile').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
   const data=await shrink(file);if(!data){toast('Could not read this image');return}
