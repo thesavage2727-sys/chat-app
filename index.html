@@ -423,6 +423,15 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <label>Quality</label><select id="mClipRes"></select>
 <button class="ref-btn" id="mClipCheck" type="button" style="margin-top:10px">Check models and price</button>
 <div class="train-status" id="mClipInfo" style="display:block"></div>
+<label style="margin-top:16px">Test video</label>
+<p style="color:#aaa;font-size:13px">Makes one clip without going through her, with the model, length and quality above. It uses the last picture she sent in the chat unless you choose one. Type how she moves. You see the price and say yes before anything is made.</p>
+<input type="file" id="mClipFile" accept="image/*" style="display:none">
+<button class="ref-btn" id="mClipPick" type="button">Choose a picture</button>
+<img id="mClipSrc" alt="" style="display:none;width:96px;border-radius:10px;margin-top:8px">
+<textarea id="mClipSays" placeholder="How she moves, e.g. she smiles, tucks her hair behind her ear and waves"></textarea>
+<button class="ref-btn" id="mClipTest" type="button">Make test video</button>
+<div class="train-status" id="mClipStatus"></div>
+<video id="mClipOut" style="display:none;width:100%;border-radius:12px;margin-top:8px" muted loop autoplay playsinline controls></video>
 </div></div>
 
 <div class="s-cat closed" id="catSeedream">
@@ -1025,7 +1034,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='255';
+const APP_VERSION='256';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -1225,6 +1234,7 @@ $('attachBtn').onclick=function(){$('attachFile').click()};
 // A second tap within 4 seconds does nothing, so one press is one ask.
 let picTapAt=0;$('picBtn').onclick=function(){const now=Date.now();if(now-picTapAt<4000)return;picTapAt=now;pushMsg('user','send me a pic');S.history[S.history.length-1].unshown=true;bumpCloseness('send me a pic');snd(null,true)};
 $('messages').addEventListener('click',function(e){var t=e.target;if(t&&t.tagName==='VIDEO'&&t.closest('.msg'))clipOpen(t.currentSrc||t.src)});$('mClipCheck').onclick=clipCheck;$('mClipModel').onchange=clipCheck;// choosing a model shows what it allows and what it costs
+$('mClipTest').onclick=clipTest;$('mClipPick').onclick=function(){$('mClipFile').click()};$('mClipFile').onchange=function(e){var f=e.target.files[0];e.target.value='';if(!f)return;var r=new FileReader();r.onload=function(){clipTestPic=String(r.result||'');var im=$('mClipSrc');im.src=clipTestPic;im.style.display='block'};r.readAsDataURL(f)};
 $('attachFile').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
   const data=await shrink(file);if(!data){toast('Could not read this image');return}
@@ -6533,45 +6543,78 @@ function clipSpecSet(all,id){const me=all.find(x=>x.id===id);if(!me)return false
 function clipKey(m){return 'clip-'+((m.photoKeys&&m.photoKeys[m.clip.slot])||m.t)}
 // Her picture has arrived: start the clip. With no Venice key there is no clip and the picture shows.
 function clipStart(m,slot){const c=m&&m.clip;if(!c||c.slot!==slot||c.state!=='wanted')return;if(!S.veniceKey){c.state='failed';c.why='No Venice key';save();return}c.state='making';c.at=Date.now();save();clipRun(m)}
+// The Venice part of a clip, shared by her clips and the test in Settings. c keeps the job's id, so a clip is asked for once and after that only
+// checked on. Gives back the video. When it throws and c.hard is set, trying again cannot help, and c.hard says why.
+async function clipVenice(job,c,o){
+  const H={'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},stop=why=>{c.hard=String(why).slice(0,200);job.error=c.hard;throw Error(c.hard)};
+  delete c.hard;
+  if(!c.q){
+    c.tries=(c.tries||0)+1;if(c.tries>2)stop('Could not reach Venice');
+    const still=await o.still();if(!still)stop('No picture to make the video from');
+    const model=o.model;
+    if(!(clipSpecOf(model).at>Date.now()-864e5)){let all=null;try{all=await clipList()}catch(e){}if(all&&!clipSpecSet(all,model))stop('Venice does not list the video model "'+model+'". Pick one in Settings, Video clips')}
+    const spec=clipSpecOf(model),body={model,prompt:clipMotion(o.says,spec.limit),image_url:await clipImage(still),duration:clipPick(spec.durations,o.len),resolution:clipPick(spec.resolutions,o.res)};
+    if(spec.audio)body.audio=false;
+    job.sent=model+' · '+body.duration+' at '+body.resolution+' · '+body.prompt;o.sent=job.sent;try{awakeFor(60000)}catch(e){}
+    const r=await job.fetch(CLIP_API+'video/queue',{method:'POST',headers:H,body:JSON.stringify(body)}),d=await r.json().catch(()=>({}));
+    if(!r.ok||!d.queue_id)stop(job.error||'Venice did not take the video');
+    c.q=d.queue_id;c.model=model;if(d.download_url)c.url=d.download_url;if(o.taken)o.taken();
+  }
+  let blob=null,soft=0,asked=0;
+  while(!blob){
+    await sleep(asked?5000:1500);job.check();job.stage='Venice · processing';
+    if(asked&&Date.now()-o.since>CLIP_LATE)stop('Timed out');// a late one is asked for once more, then given up
+    asked++;
+    let r;try{r=await fetch(CLIP_API+'video/retrieve',{method:'POST',headers:H,body:JSON.stringify({model:c.model||o.model,queue_id:c.q})})}catch(e){if(++soft>6)throw e;continue}
+    const ct=(r.headers&&r.headers.get&&r.headers.get('content-type'))||'';
+    if(r.ok&&/video\//i.test(ct)){blob=await r.blob();break}
+    const d=await r.json().catch(()=>({}));
+    if(r.ok&&d.status==='COMPLETED'&&c.url){const g=await fetch(c.url);if(!g.ok)stop('Video link expired');blob=await g.blob();break}
+    if(r.ok)continue;// still being made
+    if(r.status===429||r.status>=500){if(++soft>12)stop('Venice is busy');continue}
+    const why=d.detail||d.message||(d.error&&(d.error.message||d.error))||'';
+    stop('Provider HTTP '+r.status+(why?' · '+String(typeof why==='string'?why:JSON.stringify(why)).replace(/\s+/g,' ').slice(0,140):''));
+  }
+  if(!blob||blob.size===0)stop('No video returned');
+  return blob;
+}
 async function clipRun(m){
   const c=m&&m.clip;if(!c||c.state!=='making')return;const key=clipKey(m);if(clipLive.has(key))return;clipLive.add(key);
-  let hard='';const stop=(job,why)=>{hard=String(why).slice(0,200);job.error=hard;throw Error(hard)};
   try{await photoJobs.run(key,'Chat video',async job=>{
-    const H={'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'};
-    if(!c.q){
-      c.tries=(c.tries||0)+1;if(c.tries>2)stop(job,'Could not reach Venice');
-      const i=S.history.indexOf(m),tag=photoTags(m)[c.slot],still=i>=0&&tag&&db?await dbGet('images',photoKey(m,i,c.slot,tag[2].trim())).catch(()=>null):null;
-      if(!still)stop(job,'No picture to make the video from');
-      const model=clipModel();
-      if(!(clipSpecOf(model).at>Date.now()-864e5)){let all=null;try{all=await clipList()}catch(e){}if(all&&!clipSpecSet(all,model))stop(job,'Venice does not list the video model "'+model+'". Pick one in Settings, Video clips')}
-      const spec=clipSpecOf(model),body={model,prompt:clipMotion(c.says,spec.limit),image_url:await clipImage(still),duration:clipLen(),resolution:clipRes()};
-      if(spec.audio)body.audio=false;
-      job.sent=model+' · '+body.duration+' at '+body.resolution+' · '+body.prompt;try{awakeFor(60000)}catch(e){}
-      const r=await job.fetch(CLIP_API+'video/queue',{method:'POST',headers:H,body:JSON.stringify(body)}),d=await r.json().catch(()=>({}));
-      if(!r.ok||!d.queue_id)stop(job,job.error||'Venice did not take the video');
-      c.q=d.queue_id;c.model=model;if(d.download_url)c.url=d.download_url;
-      S.clipDay=S.clipDay&&S.clipDay.d===clipDayKey()?{d:S.clipDay.d,n:S.clipDay.n+1}:{d:clipDayKey(),n:1};save();
-    }
-    let blob=null,soft=0,asked=0;
-    while(!blob){
-      await sleep(asked?5000:1500);job.check();job.stage='Venice · processing';
-      if(asked&&Date.now()-(m.t||0)>CLIP_LATE)stop(job,'Timed out');// a late one is asked for once more, then given up
-      asked++;
-      let r;try{r=await fetch(CLIP_API+'video/retrieve',{method:'POST',headers:H,body:JSON.stringify({model:c.model||clipModel(),queue_id:c.q})})}catch(e){if(++soft>6)throw e;continue}
-      const ct=(r.headers&&r.headers.get&&r.headers.get('content-type'))||'';
-      if(r.ok&&/video\//i.test(ct)){blob=await r.blob();break}
-      const d=await r.json().catch(()=>({}));
-      if(r.ok&&d.status==='COMPLETED'&&c.url){const g=await fetch(c.url);if(!g.ok)stop(job,'Video link expired');blob=await g.blob();break}
-      if(r.ok)continue;// still being made
-      if(r.status===429||r.status>=500){if(++soft>12)stop(job,'Venice is busy');continue}
-      const why=d.detail||d.message||(d.error&&(d.error.message||d.error))||'';
-      stop(job,'Provider HTTP '+r.status+(why?' · '+String(typeof why==='string'?why:JSON.stringify(why)).replace(/\s+/g,' ').slice(0,140):''));
-    }
-    if(!blob||blob.size===0)stop(job,'No video returned');
+    const blob=await clipVenice(job,c,{model:clipModel(),len:clipLen(),res:clipRes(),says:c.says,since:m.t||Date.now(),
+      still:async()=>{const i=S.history.indexOf(m),tag=photoTags(m)[c.slot];return i>=0&&tag&&db?await dbGet('images',photoKey(m,i,c.slot,tag[2].trim())).catch(()=>null):null},
+      taken:()=>{S.clipDay=S.clipDay&&S.clipDay.d===clipDayKey()?{d:S.clipDay.d,n:S.clipDay.n+1}:{d:clipDayKey(),n:1};save()}});
     await dbPut('images',key,blob);c.state='ready';c.key=key;delete c.url;save();job.done();
   })}catch(e){}finally{clipLive.delete(key)}
-  if(c.state==='making'&&hard){c.state='failed';c.why=hard.slice(0,160);save()}
+  if(c.state==='making'&&c.hard){c.state='failed';c.why=c.hard.slice(0,160);save()}
+  delete c.hard;
   if(c.state!=='making')clipDone(m);else try{watchPics()}catch(e){}
+}
+// The test in Settings: one clip made without her. The picture is the one he chose, or else the last one she sent in the chat. He types how she moves,
+// sees the price and says yes before anything is made, and the clip plays there. It uses the model, length and quality showing in Settings, saved or
+// not, and it does not count toward her clips for the day.
+let clipTestPic='';
+async function clipTestSrc(){
+  if(clipTestPic)return clipTestPic;if(!db)return '';
+  for(let i=S.history.length-1,n=0;i>=0&&n<400;i--,n++){const m=S.history[i];if(m.role!=='assistant')continue;const tags=photoTags(m);
+    for(let k=tags.length-1;k>=0;k--){if(tags[k][1].toUpperCase()!=='PHOTO')continue;const v=await dbGet('images',photoKey(m,i,k,tags[k][2].trim())).catch(()=>null);if(typeof v==='string'&&v)return v}}
+  return '';
+}
+async function clipTest(){
+  const st=$('mClipStatus'),out=$('mClipOut'),say=x=>{st.style.display='block';st.textContent=x;return x};
+  if(!S.veniceKey)return say('Needs your Venice key first. Save it in Settings, then test again.');
+  if(clipLive.has('clip-test'))return say('A test clip is already being made.');
+  const still=await clipTestSrc();if(!still)return say('No picture to use yet. Choose one with the button above.');
+  const model=String($('mClipModel').value||'').trim()||clipModel(),len=$('mClipLen').value||clipLen(),res=$('mClipRes').value||clipRes(),H={'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'};
+  say('Checking the price...');
+  let price=null;try{const q={model,duration:len,resolution:res};if(clipSpecOf(model).audio)q.audio=false;const r=await fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),d=await r.json().catch(()=>({}));if(r.ok&&d.quote!=null&&isFinite(+d.quote))price=+d.quote}catch(e){}
+  if(!confirm(price!=null?'One test clip ('+len+', '+res+') costs about $'+price.toFixed(2)+' in Venice credit. Make it?':'Venice gave no price for this clip. Make it anyway?'))return say('Cancelled. Nothing was made.');
+  clipLive.add('clip-test');out.style.display='none';say('Making the clip. This usually takes a minute or two. Keep the app open.');
+  const c={},o={model,len,res,says:$('mClipSays').value,since:Date.now(),still:async()=>still};let blob=null;
+  try{await photoJobs.run('clip-test-'+Date.now(),'Video test',async job=>{blob=await clipVenice(job,c,o);job.done()})}catch(e){}finally{clipLive.delete('clip-test')}
+  if(!blob)return say(c.hard||('The clip did not finish.'+(c.q?' Venice may still be making it.':'')+' Photo activity has the reason.'));
+  try{if(clipUrls.test)URL.revokeObjectURL(clipUrls.test);clipUrls.test=URL.createObjectURL(blob);out.src=clipUrls.test;out.style.display='block';const p=out.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}
+  return say('Done. Sent: '+(o.sent||''));
 }
 // Clips that were still being made when the app was closed or the phone locked are picked up again. A picture whose clip is more than 20 minutes
 // late is shown by itself, and the clip takes its place if it still arrives. After 30 minutes Venice is asked one last time, then the clip is given up.
