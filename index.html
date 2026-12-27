@@ -1035,7 +1035,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='258';
+const APP_VERSION='259';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -6488,7 +6488,7 @@ async function selfieDetails(index,desc){
 // a [VIDEO] tag he did not ask for is sent as a picture. While the clip is made nothing shows in the chat. When it is ready the video appears where
 // the picture would be, and if it cannot be made the picture appears instead. Venice keeps the job on its side, so a clip that was still being made
 // when the app closed is picked up again when it reopens.
-const CLIP_MODEL='wan-2.5-preview-image-to-video',CLIP_API='https://api.venice.ai/api/v1/',CLIP_HOLD=20*6e4,CLIP_LATE=30*6e4;// the picture is held back for 20 minutes at most; a clip is waited for up to 30
+const CLIP_MODEL='wan-2-7-enhanced-image-to-video',CLIP_API='https://api.venice.ai/api/v1/',CLIP_HOLD=20*6e4,CLIP_LATE=30*6e4;// the picture is held back for 20 minutes at most; a clip is waited for up to 30
 const CLIP_NOTE='He is asking for a video. Read the room the way you do when he asks for a picture: a sweet or harmless ask is normal, and you only say no if it really does not make sense right now. If you send one, say yes first, then put a [VIDEO: ...] tag on its own line in this reply. Write it the way you write a picture: where you are, what you have on, the light, and what you are doing in it, a few seconds of you moving. One video at most, and no [PHOTO] tag with it. A video takes a minute or two to reach him, so anything about the video itself goes on a line after the tag.';
 const CLIP_OFF_NOTE='He asked for a video. A video will not go through right now, so no [VIDEO] tag and no promise of one: say so in your own way. A picture works if you feel like sending one. About the picture: ';
 let clipOkThisTurn=false,clipFor=null;const clipLive=new Set(),clipUrls={},clipBlobs={};
@@ -6496,7 +6496,7 @@ function clipModel(){return String(S.clipModel||'').trim()||CLIP_MODEL}
 function clipSpecOf(id){return S.clipSpec&&S.clipSpec.id===id?S.clipSpec:{}}
 function clipPick(list,cur){return list&&list.length&&!list.includes(cur)?list[0]:cur}
 function clipLen(){return clipPick(clipSpecOf(clipModel()).durations,/^\d+s$/.test(S.clipLen||'')?S.clipLen:'5s')}
-function clipRes(){return clipPick(clipSpecOf(clipModel()).resolutions,/^\d+p$/.test(S.clipRes||'')?S.clipRes:'720p')}
+function clipRes(){return clipPick(clipSpecOf(clipModel()).resolutions,/^\d+p$/.test(S.clipRes||'')?S.clipRes:'1080p')}
 function clipMax(){const n=Math.round(+S.clipMax);return n>=1&&n<=20?n:3}
 function clipDayKey(){return new Date().toDateString()}
 // Clips Venice has taken today, plus the ones she has promised whose picture is still being made.
@@ -6532,9 +6532,11 @@ function clipSeen(m){let k=-1;return String(m.content||'').replace(/\[(?:PHOTO|S
 // The movement words: hers first, then the camera.
 // The line about her face, hair, body and the look of the picture was added on December 27, after his first test clip: a video model redraws what it
 // cannot see, and it is told here to keep what the picture shows. A model that allows only a few words gets the camera words without that line.
-function clipMotion(desc,limit){const a='A few seconds of phone video of this same moment, one continuous shot.',keep='Her face, hair and body stay exactly as they are in the picture, and so do the light, the colors and the look of the picture.',b='She moves naturally and stays where she is: small real movements, breathing, blinking. The camera barely moves. No cuts, no zoom, no text.';let cam=a+' '+keep+' '+b;if(limit>0&&cam.length+40>limit)cam=a+' '+b;if(limit>0&&cam.length>limit)cam=cam.slice(0,limit);const says=String(desc||'').replace(/\s+/g,' ').trim(),room=Math.max(0,(limit>0?limit:2500)-cam.length-2);return (says&&room>20?says.slice(0,Math.min(600,room)).replace(/[.,;\s]+$/,'')+'. ':'')+cam}
+// v259: upgraded model to wan-2-7-enhanced (NSFW-compatible, better quality), bumped to 1080p, raised source image cap to 1920px, strengthened
+// the preservation prompt to say CRITICAL and demand frame-by-frame consistency, added "no morphing" to prevent face/body drift.
+function clipMotion(desc,limit){const a='A few seconds of realistic phone video of this exact same moment, one continuous handheld shot.',keep='CRITICAL: her face, facial features, hair, skin tone and body proportions must stay identical to the source image frame by frame. Preserve the lighting, color grade and depth of field exactly as shown.',b='Minimal natural movement only: subtle breathing, gentle blinking, a slight shift in posture. The camera has the tiniest handheld sway. Absolutely no cuts, no zoom, no morphing, no text overlay.';let cam=a+' '+keep+' '+b;if(limit>0&&cam.length+40>limit)cam=a+' '+b;if(limit>0&&cam.length>limit)cam=cam.slice(0,limit);const says=String(desc||'').replace(/\s+/g,' ').trim(),room=Math.max(0,(limit>0?limit:2500)-cam.length-2);return (says&&room>20?says.slice(0,Math.min(600,room)).replace(/[.,;\s]+$/,'')+'. ':'')+cam}
 // Her picture, made smaller if it is large, so the request stays a sensible size.
-function clipImage(src){return new Promise(res=>{try{const img=new Image();img.onload=()=>{try{const q=Math.min(1280/img.width,1280/img.height,1);if(q>=1&&/^data:image\/jpe?g/i.test(src)&&src.length<15e5)return res(src);const c=document.createElement('canvas');c.width=Math.round(img.width*q);c.height=Math.round(img.height*q);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.92))}catch(e){res(src)}};img.onerror=()=>res(src);img.src=src}catch(e){res(src)}})}
+function clipImage(src){return new Promise(res=>{try{const img=new Image();img.onload=()=>{try{const q=Math.min(1920/img.width,1920/img.height,1);if(q>=1&&/^data:image\/jpe?g/i.test(src)&&src.length<25e5)return res(src);const c=document.createElement('canvas');c.width=Math.round(img.width*q);c.height=Math.round(img.height*q);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.94))}catch(e){res(src)}};img.onerror=()=>res(src);img.src=src}catch(e){res(src)}})}
 // What Venice lists for turning a picture into video with this key, and what the chosen model allows (lengths, sizes, sound, how long the words may be).
 async function clipList(){const r=await Promise.race([fetch(CLIP_API+'models?type=video',{headers:{'Authorization':'Bearer '+S.veniceKey}}),sleep(9000).then(()=>null)]);
   if(!r)throw Error('Venice did not answer');const d=await r.json().catch(()=>({}));if(!r.ok)throw Error('Venice answered '+r.status);
@@ -6660,14 +6662,14 @@ function clipOpen(src){try{const v=$('vidViewer'),fv=$('vidFull'),w=$('lpWrap');
   b.dataset.src=src;b.style.display='block'}catch(e){}}
 // Settings.
 function clipOptions(){const id=String($('mClipModel').value||'').trim()||CLIP_MODEL,sp=clipSpecOf(id),fill=(el,list,cur)=>{el.innerHTML='';cur=clipPick(list,cur);(list.includes(cur)?list:[cur].concat(list)).forEach(x=>{const o=document.createElement('option');o.value=x;o.textContent=x;el.appendChild(o)});el.value=cur};
-  fill($('mClipLen'),sp.durations&&sp.durations.length?sp.durations:['5s','10s'],/^\d+s$/.test(S.clipLen||'')?S.clipLen:'5s');fill($('mClipRes'),sp.resolutions&&sp.resolutions.length?sp.resolutions:['480p','720p','1080p'],/^\d+p$/.test(S.clipRes||'')?S.clipRes:'720p')}
+  fill($('mClipLen'),sp.durations&&sp.durations.length?sp.durations:['5s','10s'],/^\d+s$/.test(S.clipLen||'')?S.clipLen:'5s');fill($('mClipRes'),sp.resolutions&&sp.resolutions.length?sp.resolutions:['480p','720p','1080p'],/^\d+p$/.test(S.clipRes||'')?S.clipRes:'1080p')}
 // The Video model dropdown: every model Venice listed the last time it was asked, and the chosen one always in it.
 function clipMenu(cur){const el=$('mClipModel'),had=!!(S.clipMenu&&S.clipMenu.length),menu=(S.clipMenu||[]).slice().sort((a,b)=>String(a[1]).localeCompare(String(b[1])));cur=String(cur||el.value||'').trim()||clipModel();
   if(!menu.some(x=>x[0]===cur))menu.unshift([cur,cur+(had?' (not on the list from Venice)':'')]);
   el.innerHTML='';menu.forEach(x=>{const o=document.createElement('option');o.value=x[0];o.textContent=x[1];el.appendChild(o)});el.value=cur}
 function clipInfo(){return 'Clips today: '+clipsToday()+' of '+clipMax()+'.'+(S.veniceKey?'':' Needs your Venice key.')}
 function clipFill(){$('mClipOn').value=S.clipOn===false?'0':'1';$('mClipMax').value=clipMax();clipMenu(clipModel());clipOptions();$('mClipInfo').textContent=clipInfo()}
-function clipSave(){S.clipOn=$('mClipOn').value!=='0';const n=Math.round(+$('mClipMax').value);S.clipMax=n>=1&&n<=20?n:3;S.clipModel=String($('mClipModel').value||'').trim().slice(0,80);S.clipLen=$('mClipLen').value||'5s';S.clipRes=$('mClipRes').value||'720p'}
+function clipSave(){S.clipOn=$('mClipOn').value!=='0';const n=Math.round(+$('mClipMax').value);S.clipMax=n>=1&&n<=20?n:3;S.clipModel=String($('mClipModel').value||'').trim().slice(0,80);S.clipLen=$('mClipLen').value||'5s';S.clipRes=$('mClipRes').value||'1080p'}
 // "Check models and price": what Venice lists for this key, what the chosen model allows, and what one clip costs.
 async function clipCheck(){const info=$('mClipInfo');
   if(!S.veniceKey){info.textContent='Needs your Venice key first. Save it in Settings, then check again.';return}
