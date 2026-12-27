@@ -1035,7 +1035,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='257';
+const APP_VERSION='258';
 async function checkUpdate(){try{
   // Only asks for the page's label (a few bytes). The page itself (about 200 KB) is downloaded once after something new was published, not on every open.
   const tag=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(r=>r.ok&&(r.headers.get('etag')||r.headers.get('last-modified'))||'').catch(()=>''),seen=JSON.parse(localStorage.getItem('chat_seen')||'{}');
@@ -6530,7 +6530,9 @@ function clipHolds(m,slot){const c=m&&m.clip;return !!c&&c.slot===slot&&(c.state
 // What she sees of her own text later: the picture that went out as a clip reads as a video.
 function clipSeen(m){let k=-1;return String(m.content||'').replace(/\[(?:PHOTO|SNAP):/gi,x=>{k++;return k===m.clip.slot?'[VIDEO:':x})}
 // The movement words: hers first, then the camera.
-function clipMotion(desc,limit){const cam='A few seconds of phone video of this same moment, one continuous shot. She moves naturally and stays where she is: small real movements, breathing, blinking. The camera barely moves. No cuts, no zoom, no text.',says=String(desc||'').replace(/\s+/g,' ').trim(),room=Math.max(0,(limit>0?limit:2500)-cam.length-2);return (says&&room>20?says.slice(0,Math.min(600,room)).replace(/[.,;\s]+$/,'')+'. ':'')+cam}
+// The line about her face, hair, body and the look of the picture was added on December 27, after his first test clip: a video model redraws what it
+// cannot see, and it is told here to keep what the picture shows. A model that allows only a few words gets the camera words without that line.
+function clipMotion(desc,limit){const a='A few seconds of phone video of this same moment, one continuous shot.',keep='Her face, hair and body stay exactly as they are in the picture, and so do the light, the colors and the look of the picture.',b='She moves naturally and stays where she is: small real movements, breathing, blinking. The camera barely moves. No cuts, no zoom, no text.';let cam=a+' '+keep+' '+b;if(limit>0&&cam.length+40>limit)cam=a+' '+b;if(limit>0&&cam.length>limit)cam=cam.slice(0,limit);const says=String(desc||'').replace(/\s+/g,' ').trim(),room=Math.max(0,(limit>0?limit:2500)-cam.length-2);return (says&&room>20?says.slice(0,Math.min(600,room)).replace(/[.,;\s]+$/,'')+'. ':'')+cam}
 // Her picture, made smaller if it is large, so the request stays a sensible size.
 function clipImage(src){return new Promise(res=>{try{const img=new Image();img.onload=()=>{try{const q=Math.min(1280/img.width,1280/img.height,1);if(q>=1&&/^data:image\/jpe?g/i.test(src)&&src.length<15e5)return res(src);const c=document.createElement('canvas');c.width=Math.round(img.width*q);c.height=Math.round(img.height*q);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.92))}catch(e){res(src)}};img.onerror=()=>res(src);img.src=src}catch(e){res(src)}})}
 // What Venice lists for turning a picture into video with this key, and what the chosen model allows (lengths, sizes, sound, how long the words may be).
