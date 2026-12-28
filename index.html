@@ -522,7 +522,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <div style="margin-top:14px;border-top:1px solid #333;padding-top:10px">
 <label style="display:block">His reference photo (optional)</label>
 <p style="color:#aaa;font-size:13px">Your reference photo. Sent alongside hers so the male figure in private photos looks like you. Used for POV shots (your hands and body), and for photos that show both of you together. Saved on this device only.</p>
-<input type="file" id="seedreamHisFile" accept="image/*" style="display:none">
+<input type="file" id="seedreamHisFile" accept="image/*" multiple style="display:none">
 <button class="ref-btn" id="seedreamHisPick" type="button">Choose your reference photo</button>
 <div id="seedreamHisRef" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
 <button type="button" id="seedreamHisClear" hidden style="background:none;border:0;color:#64b5ff;padding:10px 0;font-size:14px">Remove your reference photo</button>
@@ -8890,7 +8890,9 @@ function showHis(){
 }
 async function keepHis(){try{if(!db)await openDB();await dbPut('images',HIS_KEY,hisRef);return true}catch(e){return false}}
 async function loadHis(){try{if(!db)await openDB();const kept=await dbGet('images',HIS_KEY);if(!hisRef.length&&Array.isArray(kept))hisRef=kept.filter(x=>typeof x==='string'&&x.indexOf('data:image')===0).slice(0,HIS_MAX)}catch(e){}}
-hisPick.onclick=()=>{if(hisRef.length>=HIS_MAX){hisSay('You already have your reference photo. Remove it to choose a new one.');return}hisFile.click()};
+hisPick.onclick=function(){if(hisRef.length>=HIS_MAX){hisSay('You already have your reference photo. Remove it to choose a new one.');return}hisFile.click()};
+if(!hisPick)console.error('seedreamHisPick not found');
+if(!hisFile)console.error('seedreamHisFile not found');
 hisFile.onchange=async()=>{
   await load();await loadHis();
   const chosen=[...hisFile.files];hisFile.value='';if(!chosen.length)return;
