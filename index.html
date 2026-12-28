@@ -4586,7 +4586,12 @@ function teaseNext(r){try{
   if(took==='no'||!t.ok&&took!=='yes'){t.off=1;return ''}
   t.ok=1;
   if(took!=='yes'||t.step>=TEASE_MAX||meterBand(meterNow().v)<3)return '';
-  t.next=now;t.nextNote='\nYOUR PICTURES: he took you up on your invitation. If you feel like it, send the next one now, a step further than the last: '+(t.step<2?'you in something from your bed or spicy-moment outfits ('+WARDROBE.lingerie.slice(0,4).join('; ')+'). Say what you changed into with [OUTFIT: ...], then [PHOTO: ...] of you in it.':'as daring as you feel. How much you show goes by how close you two are.')+' One picture per text at most, and only while he is into it.';
+  const TEASE_STEPS=[
+    'change into something from your lingerie drawer ('+WARDROBE.lingerie.slice(0,4).join('; ')+') and show him — a mirror selfie, biting your lip, letting him see what you put on for him. Say what you changed into with [OUTFIT: ...], then [PHOTO: ...].',
+    'show more skin now — pull your waistband down to show your thong, lift your top to show your bra, or take a pic from behind looking over your shoulder. Still teasing, not bare yet.',
+    'you can go further — topless, hand bra, shirt pulled up over your breasts, towel barely covering. Whatever feels right in the moment. As daring as you feel — how much you show goes by how close you two are.',
+    'as explicit as you want. No holding back if you are feeling it. How much you show goes by how close you two are.'
+  ];t.next=now;t.nextNote='\nYOUR PICTURES: he took you up on your invitation. If you feel like it, send the next one now, a step further than the last: '+TEASE_STEPS[Math.min(t.step-1,TEASE_STEPS.length-1)]+' One picture per text at most, and only while he is into it.';
   return t.nextNote}catch(e){return ''}}
 // For the picture itself: her invitation and the steps after his yes go through the adult side (his choice).
 // The wording there calls her nude unless clothes are named, so when her own words for the invitation name no clothes and nothing bare, what she is wearing is added.
@@ -6547,7 +6552,7 @@ async function selfieDetails(index,desc){
 // the picture would be, and if it cannot be made the picture appears instead. Venice keeps the job on its side, so a clip that was still being made
 // when the app closed is picked up again when it reopens.
 const CLIP_MODEL='wan-2-7-enhanced-image-to-video',CLIP_API='https://api.venice.ai/api/v1/',CLIP_HOLD=20*6e4,CLIP_LATE=30*6e4;// the picture is held back for 20 minutes at most; a clip is waited for up to 30
-const CLIP_NOTE='He is asking for a video. Read the room the way you do when he asks for a picture: a sweet or harmless ask is normal, and you only say no if it really does not make sense right now. If you send one, say yes first, then put a [VIDEO: ...] tag on its own line in this reply. Write it the way you write a picture: where you are, what you have on, the light, and what you are doing in it, a few seconds of you moving. One video at most, and no [PHOTO] tag with it. A video takes a minute or two to reach him, so anything about the video itself goes on a line after the tag.';
+const CLIP_NOTE='He is asking for a video. Read the room the way you do when he asks for a picture: a sweet or harmless ask is normal, and you only say no if it really does not make sense right now. If you send one, say yes first, then put a [VIDEO: ...] tag on its own line in this reply. IMPORTANT: describe a FROZEN MOMENT with subtle natural movement, NOT a big action. Good: "lying on my bed in my bra, breathing softly, playing with my hair, looking at you through the camera." Bad: "I pull my shirt off and toss it." The video is a few seconds of you in that moment — small movements like breathing, blinking, shifting your weight, tucking hair behind your ear, biting your lip. Where you are, what you have on (or don\'t), the light, and the tiny thing you are doing. One video at most, and no [PHOTO] tag with it. A video takes a minute or two to reach him, so anything about the video itself goes on a line after the tag.';
 const CLIP_OFF_NOTE='He asked for a video. A video will not go through right now, so no [VIDEO] tag and no promise of one: say so in your own way. A picture works if you feel like sending one. About the picture: ';
 let clipOkThisTurn=false,clipFor=null;const clipLive=new Set(),clipUrls={},clipBlobs={};
 function clipModel(){return String(S.clipModel||'').trim()||CLIP_MODEL}
@@ -6592,7 +6597,19 @@ function clipSeen(m){let k=-1;return String(m.content||'').replace(/\[(?:PHOTO|S
 // cannot see, and it is told here to keep what the picture shows. A model that allows only a few words gets the camera words without that line.
 // v259: upgraded model to wan-2-7-enhanced (NSFW-compatible, better quality), bumped to 1080p, raised source image cap to 1920px, strengthened
 // the preservation prompt to say CRITICAL and demand frame-by-frame consistency, added "no morphing" to prevent face/body drift.
-function clipMotion(desc,limit){const a='A few seconds of realistic phone video of this exact same moment, one continuous handheld shot.',keep='CRITICAL: her face, eye color, facial features, hair color, skin tone and body proportions must stay identical to the source image frame by frame. Her eye color must not change. Preserve the lighting, color grade and depth of field exactly as shown.',b='Minimal natural movement only: subtle breathing, gentle blinking, a slight shift in posture. The camera has the tiniest handheld sway. Absolutely no cuts, no zoom, no morphing, no text overlay.';let cam=a+' '+keep+' '+b;if(limit>0&&cam.length+40>limit)cam=a+' '+b;if(limit>0&&cam.length>limit)cam=cam.slice(0,limit);const says=String(desc||'').replace(/\s+/g,' ').trim(),room=Math.max(0,(limit>0?limit:2500)-cam.length-2);return (says&&room>20?says.slice(0,Math.min(600,room)).replace(/[.,;\s]+$/,'')+'. ':'')+cam}
+// v262: position-aware motion — reads her pose and adds matching movement instead of the same generic "breathing, blinking" every time.
+function clipPose(desc){const d=String(desc||'').toLowerCase();
+  if(/\b(?:lying|laying|on (?:my|her) (?:back|side|stomach)|in bed|on the bed|face ?down|pillow)\b/.test(d)){
+    if(/stomach|face ?down/.test(d))return 'Her back rises and falls with each slow breath. A slight shift of her hips.';
+    if(/side/.test(d))return 'Her chest rises and falls softly. She shifts her hips slightly, nestling into the sheets.';
+    return 'Her chest rises and falls with slow breathing. Her fingers move subtly on the sheets. A gentle shift of her head on the pillow.'}
+  if(/\b(?:shower|bath|water|wet|steam)\b/.test(d))return 'Water moves on her skin. Steam drifts slowly. She breathes deeply and blinks through the warmth.';
+  if(/\b(?:sitting|couch|chair|counter|edge of)\b/.test(d))return 'She shifts her weight slightly, one small movement of her legs. Her chest rises with a slow breath. She blinks lazily.';
+  if(/\b(?:kneel|all fours|hands and knees|on her knees)\b/.test(d))return 'A subtle sway in her posture. Her back rises and falls with breathing. Her hair shifts with the smallest movement.';
+  if(/\b(?:mirror|reflection)\b/.test(d))return 'She shifts her weight from one foot to the other. Her free hand moves slightly. A slow blink at her reflection.';
+  if(/\b(?:leaning|against|doorframe|wall)\b/.test(d))return 'She settles into the lean with a slight hip shift. Her chest rises with a breath. Her eyes move to the camera.';
+  return 'Subtle breathing, gentle blinking, a slight shift in posture.'}
+function clipMotion(desc,limit){const a='A few seconds of realistic phone video of this exact same moment, one continuous handheld shot.',keep='CRITICAL: her face, eye color, facial features, hair color, skin tone and body proportions must stay identical to the source image frame by frame. Her eye color must not change. Preserve the lighting, color grade and depth of field exactly as shown.',move=clipPose(desc),b=move+' The camera has the tiniest handheld sway. Absolutely no cuts, no zoom, no morphing, no text overlay.';let cam=a+' '+keep+' '+b;if(limit>0&&cam.length+40>limit)cam=a+' '+b;if(limit>0&&cam.length>limit)cam=cam.slice(0,limit);const says=String(desc||'').replace(/\s+/g,' ').trim(),room=Math.max(0,(limit>0?limit:2500)-cam.length-2);return (says&&room>20?says.slice(0,Math.min(600,room)).replace(/[.,;\s]+$/,'')+'. ':'')+cam}
 // Her picture, made smaller if it is large, so the request stays a sensible size.
 function clipImage(src){return new Promise(res=>{try{const img=new Image();img.onload=()=>{try{const q=Math.min(1920/img.width,1920/img.height,1);if(q>=1&&/^data:image\/jpe?g/i.test(src)&&src.length<25e5)return res(src);const c=document.createElement('canvas');c.width=Math.round(img.width*q);c.height=Math.round(img.height*q);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.94))}catch(e){res(src)}};img.onerror=()=>res(src);img.src=src}catch(e){res(src)}})}
 // What Venice lists for turning a picture into video with this key, and what the chosen model allows (lengths, sizes, sound, how long the words may be).
@@ -7620,6 +7637,32 @@ var POSES_SPICY=[
 {id:'bodysuit',t:2,p:'unzipping a bodysuit from the top, zipper pulled down past navel, bare skin underneath, nothing else, peeling it open with one hand'},
 {id:'doorpeek',t:2,p:'only head and one bare leg visible around doorframe, teasing that everything else is nude behind the door, beckoning finger, come hither'},
 {id:'countdown',t:2,p:'holding up fingers counting down from three, topless, teasing as if about to reveal more, playful anticipation, each finger drop shows more'},
+// v262 — 25 more tier-2 poses
+{id:'aftershower',t:2,p:'standing in bathroom after shower, towel dropped to one side, topless, wringing water from hair with both hands, bare stomach and breasts, steam on mirror'},
+{id:'sheetslip',t:2,p:'sitting up in bed, sheet pooled around waist, topless, stretching arms above head, sleepy morning face, messy hair, warm lamp light'},
+{id:'braoff',t:2,p:'just unhooked bra dangling from one finger, other arm barely covering breasts, smirking at camera, bedroom mirror, freshly undressed'},
+{id:'pantsoff',t:2,p:'standing in just a thong, jeans kicked to the floor, topless, one hand on hip, looking at phone in mirror, mid-undressing'},
+{id:'bellybed',t:2,p:'lying on stomach on bed, topless, sheet draped across lower back, chin on folded arms, looking at phone, bare back and side of breast visible'},
+{id:'couchnight',t:2,p:'topless on couch at night, blanket across lap, phone in one hand, dim TV glow on bare skin, relaxed late-night vibe'},
+{id:'kitchentop',t:2,p:'standing in kitchen in just panties, holding coffee mug against bare chest, one breast peeking past the mug, morning light from window'},
+{id:'yogastrip',t:2,p:'pulling sports bra off over head mid-motion, bare breasts exposed, yoga mat visible, post-workout, sweaty skin, hair coming undone'},
+{id:'mirrorpeel',t:2,p:'peeling top off in mirror, shirt halfway over head, bare stomach and bra visible, caught mid-change, one eye peeking through fabric'},
+{id:'phoneabove',t:2,p:'lying on back on bed, phone held high above, topless, breasts visible from above, looking up into camera with parted lips, sheet at waist'},
+{id:'shoulderlean',t:2,p:'leaning against bedroom wall, topless, arms crossed loosely under breasts, one leg bent, casual confident pose, warm light'},
+{id:'hairwet',t:2,p:'fresh out of shower, wet hair plastered to shoulders, topless, towel wrapped low around hips, holding phone up, water droplets on collarbones'},
+{id:'pilowhug',t:2,p:'hugging pillow to chest in bed, topless, pillow barely covering, peeking over the top of it, one breast showing at the side, shy but teasing'},
+{id:'deskchair',t:2,p:'sitting in desk chair in just panties, one leg tucked under her, hand covering one breast, other holding phone, late-night study break vibe'},
+{id:'halfrobe',t:2,p:'robe hanging open completely, nothing underneath, one hand holding robe aside, standing in doorway, bare from neck to thigh, dim hallway light'},
+{id:'phonebed2',t:2,p:'phone propped at foot of bed, she is lying back topless, one hand behind head, other resting on bare stomach, looking at camera from pillows'},
+{id:'standtease',t:2,p:'standing in bedroom in thong only, turned three-quarters to mirror, one arm across breasts, looking at reflection, golden lamp light'},
+{id:'blanketpeek',t:2,p:'wrapped in blanket on couch, blanket slipping off one shoulder exposing bare breast, holding it loosely, cozy and unbothered, TV glow'},
+{id:'floormirror',t:2,p:'sitting on floor in front of full-length mirror, topless, legs crossed, hands in lap, looking at camera through the reflection, candid'},
+{id:'hotspring',t:2,p:'sitting in bathtub, water at waist level, topless, wet skin, steam rising, arms resting on edge of tub, head tilted back, eyes closed, peaceful'},
+{id:'armsup',t:2,p:'arms stretched above head holding doorframe, topless, standing on tiptoes, body elongated, looking at camera over shoulder, bedroom'},
+{id:'curlup',t:2,p:'curled up on bed in just panties, knees pulled to chest, bare back toward camera, looking back over shoulder at phone, intimate and cozy'},
+{id:'onesiestrip',t:2,p:'onesie pajamas pulled down to waist, topless, sitting on bed, fabric bunched around hips, holding phone, messy bun, lazy night'},
+{id:'balconynight',t:2,p:'standing on balcony at night in just panties, bare back to camera, city lights in background, looking over shoulder, moody ambient glow'},
+{id:'caughtchanging',t:2,p:'caught mid-changing in bedroom, old shirt pulled halfway off, bare breasts visible, new outfit laid on bed, surprised playful expression, candid'},
 {id:'arms_x',t:3,p:'arms length selfie, topless, bare breasts visible, holding phone in one hand, confident smirk, bedroom'},
 {id:'high_x',t:3,p:'high angle selfie, phone held above, looking up with mouth open, cleavage or bare chest prominent from above, shot looking down body'},
 {id:'back_x',t:3,p:'selfie from a bit further back, fully nude, head to thighs visible, one arm extended holding phone, nothing hidden'},
@@ -7790,6 +7833,20 @@ var KEYWORDS=[
 [/shirt.*bite|bite.*shirt|hem.*teeth/i,'tshirtbite'],[/facetime|video.*call|laptop|webcam/i,'videocall'],
 [/bathtub|bath.*candle|bubble.*bath/i,'bathtub'],[/bodysuit|unzip|zipper/i,'bodysuit'],
 [/peek.*door|around.*door|beckoning|come.*hither/i,'doorpeek'],[/count.*down|tease.*reveal|about.*to.*show/i,'countdown'],
+// v262 tier-2 keywords for new poses
+[/after.*shower.*topless|towel.*dropped.*standing/i,'aftershower'],[/sheet.*waist.*topless|sitting.*up.*topless/i,'sheetslip'],
+[/bra.*dangling|unhooked.*bra/i,'braoff'],[/jeans.*floor.*thong|just.*thong.*standing/i,'pantsoff'],
+[/stomach.*topless.*sheet|bare.*back.*breast/i,'bellybed'],[/couch.*topless.*night|tv.*glow.*bare/i,'couchnight'],
+[/kitchen.*panties.*coffee|mug.*chest/i,'kitchentop'],[/sports.*bra.*off|pulling.*bra.*off/i,'yogastrip'],
+[/peeling.*top|shirt.*halfway.*off/i,'mirrorpeel'],[/lying.*phone.*above.*topless/i,'phoneabove'],
+[/leaning.*wall.*topless|arms.*crossed.*bare/i,'shoulderlean'],[/wet.*hair.*topless.*towel.*hips/i,'hairwet'],
+[/pillow.*covering|hugging.*pillow.*topless/i,'pilowhug'],[/desk.*chair.*panties|study.*break/i,'deskchair'],
+[/robe.*open.*nothing.*underneath|robe.*bare/i,'halfrobe'],[/propped.*foot.*bed.*topless/i,'phonebed2'],
+[/thong.*mirror.*arm.*across/i,'standtease'],[/blanket.*slipping.*breast|blanket.*bare/i,'blanketpeek'],
+[/floor.*mirror.*topless|sitting.*floor.*bare/i,'floormirror'],[/bathtub.*waist.*topless|tub.*steam/i,'hotspring'],
+[/doorframe.*topless|arms.*above.*door/i,'armsup'],[/curled.*panties|bare.*back.*shoulder/i,'curlup'],
+[/onesie.*pulled.*down|onesie.*waist/i,'onesiestrip'],[/balcony.*night.*panties|city.*lights.*bare/i,'balconynight'],
+[/caught.*changing|mid.*changing.*bare/i,'caughtchanging'],
 [/topless|top off|shirt off|bare.*breast|tits out/i,'topless'],[/bent over|bend over|from behind.*ass/i,'bentover'],
 [/thong|ass.*mirror|booty/i,'thong'],[/nude|naked|nothing on|bare.*all/i,'nude'],
 [/pull.*panties|pulling.*down|underwear.*off/i,'pantiepull'],[/couch|sofa|draped|lounging/i,'oncouch'],
