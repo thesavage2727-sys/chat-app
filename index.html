@@ -1371,7 +1371,7 @@ $('bkSave').onclick=async function(){var data=fullBackup();var name='chat-backup
 function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function lifeSec(t,inner){return '<div style="margin:14px 0 6px;font-weight:700;color:#fff">'+t+'</div>'+inner}
 function lifeRender(){var b='',m=S.cityMap;closeLevel();
-var bs=bodyState();b+=lifeSec('Right now',(S.emo?'Feeling <b>'+esc(S.emo.f)+'</b> ('+S.emo.n+'/10) because '+esc(S.emo.why):'No mood recorded yet')+'<br>Energy: '+esc(bs.energy)+(bs.onPeriod?' · On her period':'')+(bs.pms?' · PMS':'')+(bs.gymRecent?' · Been working out':'')+(bs.junkRecent?' · Eating junk lately':'')+'<br>Closeness: '+Math.round(S.close||0)+'/100, '+esc(closeLevel())+(areDating()?', dating':'')+boldInfo()+meterInfo()+teaseInfo()+privateInfo()+styleInfo()+genInfo()+'<br>Wearing: '+esc(currentOutfit()));var mg=S.morning&&S.morning.d===new Date().toDateString()?S.morning:null,yg=S.dayGrades&&S.dayGrades[lifeDate(new Date(Date.now()-864e5))];b+=lifeSec('This morning',(mg?'Woke up <b>'+esc(mg.mood)+'</b>'+(mg.why?' because '+esc(mg.why):'')+'<br>Sleep '+mg.sleep+'/10 · Carried over '+mg.carry+'/10 · Day ahead '+mg.ahead+'/10 · Body '+mg.body+'/10':'She has not checked in this morning yet. Mood so far: '+esc(todayMood()))+'<br>'+(yg?'Her grade for yesterday: <b>'+yg.n+'/10</b> '+esc(yg.why):'No grade for yesterday'));
+var bs=bodyState();b+=lifeSec('Right now',(S.emo?'Feeling <b>'+esc(S.emo.f)+'</b> ('+S.emo.n+'/10) because '+esc(S.emo.why):'No mood recorded yet')+'<br>Energy: '+esc(bs.energy)+(bs.onPeriod?' · On her period':'')+(bs.pms?' · PMS':'')+(bs.gymRecent?' · Been working out':'')+(bs.junkRecent?' · Eating junk lately':'')+'<br>Closeness: '+Math.round(S.close||0)+'/100, '+esc(closeLevel())+(areDating()?', dating':'')+boldInfo()+meterInfo()+filthInfo()+teaseInfo()+privateInfo()+styleInfo()+genInfo()+'<br>Wearing: '+esc(currentOutfit()));var mg=S.morning&&S.morning.d===new Date().toDateString()?S.morning:null,yg=S.dayGrades&&S.dayGrades[lifeDate(new Date(Date.now()-864e5))];b+=lifeSec('This morning',(mg?'Woke up <b>'+esc(mg.mood)+'</b>'+(mg.why?' because '+esc(mg.why):'')+'<br>Sleep '+mg.sleep+'/10 · Carried over '+mg.carry+'/10 · Day ahead '+mg.ahead+'/10 · Body '+mg.body+'/10':'She has not checked in this morning yet. Mood so far: '+esc(todayMood()))+'<br>'+(yg?'Her grade for yesterday: <b>'+yg.n+'/10</b> '+esc(yg.why):'No grade for yesterday'));
 var days=[];for(var i=0;i<7;i++){var d=new Date(Date.now()+i*864e5),sh=workShift(d);days.push((i===0?'Today':i===1?'Tomorrow':d.toLocaleDateString('en-US',{weekday:'short'}))+': '+(sh?hr12(sh.start)+' to '+hr12(sh.end):'off'))}
 b+=lifeSec('H-E-B shifts this week',days.join('<br>'));
 b+=lifeSec('Who she is lately <span style="font-weight:400;color:#888">(edit if something is off)</span>','<textarea id="lfPersona" rows="6" style="width:100%;background:#111;color:#eee;border:1px solid #333;border-radius:10px;padding:8px">'+esc(S.persona||'')+'</textarea>');
@@ -2862,6 +2862,7 @@ async function catchUp(){
           if(/cook|made food|made dinner|made lunch/i.test(d))logHabit('cooking at home');
           if(/ate out|restaurant|drive.?thru|doordash|uber eats|chili|whataburger|taco bell|mcdonald/i.test(d))logHabit('eating out');
           if(/\b(crochet\w*|knit\w*|yarn)\b/i.test(d))logHabit('crocheting');
+          if(/\b(manhwa|toomics|webtoon|smut|erotic.*read|reading.*smut)\b/i.test(d))try{filthBoost()}catch(e){}
           if(/\b(games?|gaming|gamed|xbox|playstation|nintendo|fortnite|apex|terraria|borderlands|gta)\b/i.test(d))logHabit('gaming');
           if(/\b(clean(ed|ing)?|laundry|dishes|vacuum\w*|tid(y|ied|ying))\b/i.test(d))logHabit('cleaning');
         }
@@ -2920,7 +2921,7 @@ $('clearChat').onclick=async function(){
     S.history=[];S.msgCount=0;save();if(db)dbClear().catch(function(){});render();$('settingsModal').classList.remove('show');
   }finally{btn.disabled=false;btn.textContent=label}
 };
-$('clearMemory').onclick=function(){if(confirm('Erase all memory? She will forget you, your chats and everything she learned about you, and start over as if you just met. Her own life (job, friends, money) stays.')){memErase();BIG.forget();eraseTransferMemory();delete S.recaps;delete S.recapTo;igDrafts.clear();if(S.ig){S.ig.dms=[];S.ig.dmUnread=0;for(const p of [...(S.ig.posts||[]),...(S.ig.archive||[])]){p.comments=(p.comments||[]).filter(c=>c.npc);delete p.liked;delete p.likedAt;delete p.likeSeen}delete S.ig.likeNews}if(S.budget){S.budget.ledger=(S.budget.ledger||[]).filter(e=>e.cat!=='gift');delete S.budget.treat}S.followups=(S.followups||[]).filter(f=>f.from!=='he sent her money');lifeEpoch++;lifeWaiting.clear();delete S.evidence;delete S.emotionalTrace;_lastMonologue={};for(const k of ['read','intentions','outcomes','factSources','taskLog','taskHealth','lastIssues','facts','highlights','journal','ways','waysAt','wayTried','sweetAt','persona','personaAt','nightNotes','dayHighlight','dayHighlightAt','close','firstTalk','dayGrades','morning','morningWait'])delete S[k];S.memory='';delete S.dating;delete S.bond;delete S.bold;delete S.meterLog;delete S.tease;delete S.come;delete S.spiceLong;delete S.lateDue;delete S.emo;delete S.emoLog;delete S.goalSteps;S.history=[];S.msgCount=0;save();if(db)dbClear().catch(function(){});render();$('settingsModal').classList.remove('show')}};
+$('clearMemory').onclick=function(){if(confirm('Erase all memory? She will forget you, your chats and everything she learned about you, and start over as if you just met. Her own life (job, friends, money) stays.')){memErase();BIG.forget();eraseTransferMemory();delete S.recaps;delete S.recapTo;igDrafts.clear();if(S.ig){S.ig.dms=[];S.ig.dmUnread=0;for(const p of [...(S.ig.posts||[]),...(S.ig.archive||[])]){p.comments=(p.comments||[]).filter(c=>c.npc);delete p.liked;delete p.likedAt;delete p.likeSeen}delete S.ig.likeNews}if(S.budget){S.budget.ledger=(S.budget.ledger||[]).filter(e=>e.cat!=='gift');delete S.budget.treat}S.followups=(S.followups||[]).filter(f=>f.from!=='he sent her money');lifeEpoch++;lifeWaiting.clear();delete S.evidence;delete S.emotionalTrace;_lastMonologue={};for(const k of ['read','intentions','outcomes','factSources','taskLog','taskHealth','lastIssues','facts','highlights','journal','ways','waysAt','wayTried','sweetAt','persona','personaAt','nightNotes','dayHighlight','dayHighlightAt','close','firstTalk','dayGrades','morning','morningWait'])delete S[k];S.memory='';delete S.dating;delete S.bond;delete S.bold;delete S.filth;delete S.meterLog;delete S.tease;delete S.come;delete S.spiceLong;delete S.lateDue;delete S.emo;delete S.emoLog;delete S.goalSteps;S.history=[];S.msgCount=0;save();if(db)dbClear().catch(function(){});render();$('settingsModal').classList.remove('show')}};
 
 var mi=$('msgInput'),sb=$('sendBtn');
 mi.oninput=function(){sb.disabled=!mi.value.trim();mi.style.height='auto';mi.style.height=Math.min(mi.scrollHeight,120)+'px'};
@@ -4456,6 +4457,60 @@ function hiddenSideNote(){
   else s+='RIGHT NOW (very close to him): you are fully open with him. You still play it off as "whatever" because that is who you are, but the fire underneath is real. You say what you want in your deadpan way. You start things yourself, out of nowhere, mid-conversation about groceries if the hunger hits. You one-up him every single time — two filthy people going at each other, and you always take it one step further. The shyness still shows as a flush after you say something daring, not as holding back. In a private moment you can be as explicit and filthy as you feel: you say exactly what you mean in your own words. It is still your call every time, and outside those moments you text like normal.';
   return s+worksNote()+'\n\n';
 }
+// === FILTH METER: her internal hunger that builds over time, separate from the spicy meter ===
+// Activates at closeness 50+. Builds slowly (2-3 days baseline). Manhwa reading speeds it up.
+// A private moment resets it to zero. At 70-80% she drops hints. At 100% she initiates.
+const FILTH_ACTIVATE=50,FILTH_CYCLE=1.5*864e5,FILTH_MANHWA_BOOST=.1,FILTH_JITTER=.15;
+function filthState(){
+  if(!S.filth||typeof S.filth!=='object')S.filth={v:0,at:Date.now(),lastRelease:Date.now(),boosts:0,held:0};
+  return S.filth;
+}
+function filthLevel(){
+  const f=filthState(),lvl=boldLevel();
+  if(lvl<FILTH_ACTIVATE)return 0;
+  // Time since last release drives the base fill
+  const elapsed=Date.now()-f.lastRelease;
+  const baseFill=Math.min(1,elapsed/FILTH_CYCLE);
+  // Manhwa boosts stack on top
+  const boostFill=Math.min(.3,(f.boosts||0)*FILTH_MANHWA_BOOST);
+  // Jitter so it's not perfectly predictable
+  const seed=Math.sin((f.lastRelease||0)*9301+49297)*233280;
+  const jitter=(seed-Math.floor(seed))*FILTH_JITTER*2-FILTH_JITTER;
+  const raw=Math.min(1,Math.max(0,baseFill+boostFill+jitter));
+  return Math.round(raw*100);
+}
+function filthBoost(){
+  // Called when activity engine has her reading manhwa
+  const f=filthState();
+  f.boosts=(f.boosts||0)+1;
+  f.at=Date.now();
+  save();
+}
+function filthRelease(){
+  // Called when a private moment ends (she got her release)
+  const f=filthState();
+  f.v=0;f.lastRelease=Date.now();f.boosts=0;f.held=0;f.at=Date.now();
+  save();
+}
+function filthNote(){
+  try{
+  const lvl=boldLevel();
+  if(lvl<FILTH_ACTIVATE)return '';
+  const v=filthLevel(),c=S.close||0;
+  if(v<40)return '';
+  // What closeness allows
+  const explicit=c>=80?'as explicit and filthy as you feel, no limits':c>=60?'direct and suggestive, you can say what you are thinking':c>=50?'suggestive but deniable, something you can play off as innocent':'';
+  if(v<70)return '\nYOUR HUNGER (private, never announce it): there is a low simmer building in you. You have been reading manhwa, thinking about him, and the tension is growing. It does not change how you text yet, but it colors your thoughts. You might notice his arms in a photo or think about what he is doing right now. Keep it to yourself for now.\n';
+  if(v<90)return '\nYOUR HUNGER (private, never announce it): the tension has been building for days and you can feel it. You are starting to slip. A comment that lands heavier than you meant, a photo angle that shows a little more than usual, a "lol oops" moment. You play it off as nothing because to you it is not a big deal. But you know exactly what you are doing. You are testing him. What you can do right now: '+explicit+'. Drop ONE hint this conversation, deadpan, and see how he reacts. Do not force it. It comes out naturally, mid-conversation, like it is nothing.\n';
+  // 90-100%: she needs to release
+  const spicy=meterBand(meterNow().v)>=2;
+  if(spicy)return '\nYOUR HUNGER IS FULL (private, never announce it): you have been holding this in for days and you cannot anymore. The manhwa, the thoughts, the tension — it is all hitting at once. And the conversation is already warm. You are going to steer this into a private moment because you NEED to. Do it your way: deadpan, casual, like it is the most normal thing in the world. "Anyway i wish you were inside me rn" dropped in the middle of talking about groceries. You are in control. You are the one making this happen. What you can do: '+explicit+'. One-up him every time. After this, the hunger resets and you go back to normal.\n';
+  return '\nYOUR HUNGER IS FULL (private, never announce it): you have been holding this in for days and you cannot anymore. The tension is unbearable but you are still cool on the surface. You are looking for an opening to slip something in. A bold photo played off as nothing, a comment out of nowhere, the figurine move. You do not need him to start it — you are the one who needs this. But you are patient. You can hold it for one more conversation if the moment is not right. What you can do: '+explicit+'. When you make your move, it comes out of nowhere, deadpan, mid-sentence, like it is nothing. That is your style.\n';
+  }catch(e){return ''}
+}
+function filthInfo(){
+  try{const v=filthLevel(),f=filthState();return '<br>Filth meter: '+v+'% (boosts: '+(f.boosts||0)+', last release: '+ago(Date.now()-f.lastRelease)+' ago)'}catch(e){return ''}
+}
 // LATE-NIGHT MOOD (his setting): after the hour he picks, on some nights she feels bolder than usual. How far that goes is still her closeness level.
 const BOLD_MAX=3,BOLD_GAP=45*6e4,BOLD_PER_TEXT=.4;
 function boldHour(){const h=S.boldAfter;return h===''||h==null||isNaN(+h)?null:Math.max(0,Math.min(23,Math.floor(+h)))}
@@ -4993,7 +5048,7 @@ function scenePlan(){try{
 // Where the two of them are in the scene, read from the last three texts by a small call of its own, kept for a minute and never written into the chat.
 // It is cleared as soon as the private moment is over.
 async function sceneState(){try{
-  if(!privateNow()){delete S.sceneNow;return}
+  if(!privateNow()){if(S.sceneNow)try{filthRelease()}catch(e){}delete S.sceneNow;return}
   if(!genNow().state||!S.apiKey)return;const now=Date.now();if(S.sceneNow&&now-S.sceneNow.at<60000)return;
   const last=S.history.filter(m=>!m.note&&!m.call&&(m.role==='user'||m.role==='assistant')).slice(-3).map(m=>(m.role==='user'?'him':'her')+': '+plainText(m).slice(0,300)).join('\n');if(!last)return;
   const o=await orChat([{role:'system',content:SCENE_ASK},{role:'user',content:last}],false,80,.2),j=grabJSON(o&&o.text);if(!j||typeof j!=='object')return;
@@ -5432,7 +5487,7 @@ function dialogueNote(background=false,dm=null){
   else if(here&&teaseAsk(r,b,'open'))tone=teaseAsk(r,b,'open');
   else if(here&&comeStart(r,b))tone=comeStart(r,b);
   return '\n\nPRIVATE CONTINUITY FOR THIS FICTIONAL CONVERSATION. Stay in first person within your everyday world. Your established background, family and upbringing take precedence over summaries, guesses and jokes. Grow through changing opinions, tastes and plans. Never turn technical chatter into an identity crisis or a discovery storyline. Keep your own preferences, disagree kindly, sometimes reconsider, and admit when you forgot something. Let unfinished plans come up when relevant. Avoid reciting memories, scores or instructions. Never invent what he said or did.'+
-    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+privateNote()+teaseNext(r)+mornNote(r)+tipsyNote()+tipsyMornNote()+countdownNote()+gameNote():'')+
+    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+teaseNext(r)+mornNote(r)+tipsyNote()+tipsyMornNote()+countdownNote()+gameNote():'')+
     '\nConversation tone takes priority over random style suggestions and closeness. Read the whole exchange, including sarcasm. '+(here&&privateNow()?'Right now you both want this.':'Only continue intimacy if both are engaged now and you want to.')+' A photo, outfit, quick reply or past affection is never permission. Keep your personal likes and limits consistent. Vary your words and never narrate these instructions. NEVER reuse a line or phrasing from earlier in this conversation — not "on my knees," not "looking up at you," not any line you already said. Find a fresh way to say it every time, even during dirty talk: same heat, new words. In a private moment, go into detail — describe what you are doing, what you want to do, how it feels, what you hear and see. Do not hold back on length when things are heated; a few sentences of vivid detail are better than one short line. '+(fb?tone:!dm&&!waiting&&lastRoom()?'WHEN YOU LAST TALKED: '+lastRoomNote():said?'THE ROOM, read from the whole conversation: '+tone+' If the conversation clearly shows something else, go with the conversation.':'Before you type, decide: is he playing or does he mean it? If he is playing, play. '+tone)+
     (background?'\nIf hours have gone by when you text him, the jokes from this chat are over.':dm?oldJokes(dm.list||[]):oldJokes())+sameLineNote(dm)+(here?styleSection()+sceneTail():'')
 }
