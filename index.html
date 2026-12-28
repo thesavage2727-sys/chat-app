@@ -519,6 +519,15 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <p style="color:#aaa;font-size:13px">Made by Seedream the same way as her private chat photos, and the same as NSFW Test when Seedream is on: your words go into the adult wording as the pose, with the full-body adult reference photo above (or her regular full-body photo when none is there). Photo activity shows exactly what was sent. A request Venice refuses is shown as refused and is not sent again another way.</p>
 <output id="seedreamAdultTestStatus" aria-live="polite" style="display:block;white-space:pre-line;margin-top:8px;font-size:13px;color:#ccc"></output>
 <img id="seedreamAdultImg" alt="Adult test" style="display:none;width:100%;border-radius:12px;margin-top:8px">
+<div style="margin-top:14px;border-top:1px solid #333;padding-top:10px">
+<label style="display:block">His reference photo (optional)</label>
+<p style="color:#aaa;font-size:13px">Your reference photo. Sent alongside hers so the male figure in private photos looks like you. Used for POV shots (your hands and body), and for photos that show both of you together. Saved on this device only.</p>
+<input type="file" id="seedreamHisFile" accept="image/*" style="display:none">
+<button class="ref-btn" id="seedreamHisPick" type="button">Choose your reference photo</button>
+<div id="seedreamHisRef" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
+<button type="button" id="seedreamHisClear" hidden style="background:none;border:0;color:#64b5ff;padding:10px 0;font-size:14px">Remove your reference photo</button>
+<output id="seedreamHisStatus" aria-live="polite" style="display:block;white-space:pre-line;margin-top:8px;font-size:13px;color:#ccc"></output>
+</div>
 </div>
 </div></div>
 
@@ -8814,7 +8823,8 @@ function show(){
 // Saved on this device only, next to her other pictures.
 function load(){return loading||(loading=(async()=>{try{if(!db)await openDB();const saved=await dbGet('images',KEY);if(Array.isArray(saved)&&!refs.length)refs=saved.filter(x=>typeof x==='string'&&x.indexOf('data:image')===0).slice(0,MAX)}catch(e){}
   try{const kept=await dbGet('images',ADULT);if(!adult.length&&Array.isArray(kept))adult=kept.filter(x=>typeof x==='string'&&x.indexOf('data:image')===0).slice(0,ADULT_MAX)}catch(e){}
-  show();showAdult()})())}
+  try{const kept=await dbGet('images',HIS_KEY);if(!hisRef.length&&Array.isArray(kept))hisRef=kept.filter(x=>typeof x==='string'&&x.indexOf('data:image')===0).slice(0,HIS_MAX)}catch(e){}
+  show();showAdult();showHis()})())}
 async function keep(){try{if(!db)await openDB();await dbPut('images',KEY,refs);return true}catch(e){return false}}
 // The whole picture is sent, never cropped. Venice takes pictures between about 256x256 and 33 megapixels, so a big phone photo is scaled down to 2048 on its long side.
 function fit(file){return new Promise(res=>{const r=new FileReader();r.onerror=()=>res(null);r.onload=()=>{const im=new Image();im.onerror=()=>res(null);im.onload=()=>{
@@ -8860,6 +8870,37 @@ adultFile.onchange=async()=>{
   adultSay((adult.length?adultNow()+(saved?' Saved on this device.':' They could not be saved, so choose them again after closing the app.'):'')+(bad?'\n'+bad+' could not be read or '+(bad===1?'was':'were')+' too small.':'')+(skipped?'\n'+skipped+' left out, the limit is '+ADULT_MAX+'.':''));
 };
 adultClear.onclick=async()=>{await load();adult=[];const saved=await keepAdult();showAdult();adultSay('Adult reference photo removed from this device. Her private photos go with the first photo above (her full body) alone.'+(saved?'':'\nThe change could not be saved.'))};
+// --- HIS REFERENCE PHOTO ---
+const HIS_KEY='seedreamHisRefs',HIS_MAX=1,hisPick=el('seedreamHisPick'),hisFile=el('seedreamHisFile'),hisBox=el('seedreamHisRef'),hisClear=el('seedreamHisClear'),hisStatus=el('seedreamHisStatus');
+let hisRef=[];
+const hisSay=m=>{hisStatus.textContent=m};
+function showHis(){
+  hisBox.textContent='';
+  hisRef.forEach((src,i)=>{
+    const box=document.createElement('span'),im=document.createElement('img'),x=document.createElement('button');
+    box.style.cssText='position:relative;display:inline-block';
+    im.src=src;im.alt='His reference photo';im.style.cssText='width:56px;height:56px;object-fit:cover;border-radius:8px;display:block';
+    x.type='button';x.textContent='\u00d7';x.setAttribute('aria-label','Remove his reference photo');
+    x.style.cssText='position:absolute;top:-7px;right:-7px;width:24px;min-width:0;height:24px;margin:0;padding:0;border:0;border-radius:50%;background:#555;color:#fff;font-size:15px;line-height:24px';
+    x.onclick=async()=>{hisRef.splice(i,1);const saved=await keepHis();showHis();hisSay(hisRef.length?'Your reference photo is set.'+(saved?'':'\nThe change could not be saved.'):'Your reference photo removed. Private photos will show her only.'+(saved?'':'\nThe change could not be saved.'))};
+    box.append(im,x);hisBox.appendChild(box);
+  });
+  hisClear.hidden=!hisRef.length;
+  hisPick.textContent=hisRef.length?'Your reference photo chosen':'Choose your reference photo';
+}
+async function keepHis(){try{if(!db)await openDB();await dbPut('images',HIS_KEY,hisRef);return true}catch(e){return false}}
+async function loadHis(){try{if(!db)await openDB();const kept=await dbGet('images',HIS_KEY);if(!hisRef.length&&Array.isArray(kept))hisRef=kept.filter(x=>typeof x==='string'&&x.indexOf('data:image')===0).slice(0,HIS_MAX)}catch(e){}}
+hisPick.onclick=async()=>{await loadHis();if(hisRef.length>=HIS_MAX){hisSay('You already have your reference photo. Remove it to choose a new one.');return}hisFile.click()};
+hisFile.onchange=async()=>{
+  await loadHis();
+  const chosen=[...hisFile.files];hisFile.value='';if(!chosen.length)return;
+  const room=HIS_MAX-hisRef.length;let bad=0;
+  hisSay('Reading photo...');
+  for(const f of chosen.slice(0,room)){const src=await fit(f);if(src)hisRef.push(src);else bad++}
+  const saved=await keepHis();showHis();
+  hisSay(hisRef.length?'Your reference photo set.'+(saved?' Saved on this device.':' It could not be saved, so choose it again after closing the app.')+(bad?'\nThe photo could not be read or was too small.':''):'');
+};
+hisClear.onclick=async()=>{await loadHis();hisRef=[];const saved=await keepHis();showHis();hisSay('Your reference photo removed. Private photos will show her only.'+(saved?'':'\nThe change could not be saved.'))};
 // Free check before anything is paid for. If Venice cannot be asked, the request still names the exact model and Venice refuses a name it does not have.
 async function listed(){
   try{
@@ -9161,6 +9202,26 @@ function adultBust(shows,kind){
   return size+' with a soft forward hang and a slight droop'+look+', breasts covering the ribs down to the top of her waist.'+tail;
 }
 const ADULT_ROOM={bed:'her bedroom',bath:'her bathroom',kitchen:'her kitchen',couch:'her living room',balcony:'her balcony',pool:'by the pool',stairs:'the stairs in her apartment',laundry:'her laundry room',gym:'the gym'};
+// --- HIS PRESENCE IN PHOTOS ---
+// Detect whether the scene describes him being in it, and how: POV (his hands/body from his perspective) or together (both fully visible).
+const HIS_POV=/\bhis hands?\b|\bhe (?:grabs?|holds?|touches?|pulls?|pushes?|grips?|wraps?|slides?|runs?|moves?|cups?|lifts?|reaches?|pins?)\b|\bfrom (?:his|your) (?:perspective|point of view|pov|view|angle)\b|\bhe is (?:behind|above|on top|over|next to|beside|underneath|under|below)\b|\bpulling (?:her|my)\b|\bhand on\b|\bhands on\b|\bhis (?:chest|body|arms?|legs?|lap|thighs?|stomach|abs|mouth|lips|tongue|fingers?)\b|\bstraddling\b|\bon (?:his|your) lap\b/i;
+const HIS_TOGETHER=/\bboth of (?:us|them)\b|\btogether\b|\bside by side\b|\bnext to (?:him|each other|her)\b|\bholding (?:each other|her|him)\b|\bfacing (?:each other|him|her)\b|\blying (?:together|with)\b|\bin bed (?:together|with)\b|\bcuddling\b|\bspooning\b|\bkissing\b|\bhe (?:is )?(?:visible|shown|in the (?:photo|picture|pic|shot|frame))\b|\bus (?:in bed|on the|in the)\b/i;
+function hisMode(text){
+  if(HIS_TOGETHER.test(text))return 'together';
+  if(HIS_POV.test(text))return 'pov';
+  return 'solo';
+}
+// Lock line for two people: her reference is Image 1, his is Image 2 (or 3 when she has 2 refs).
+function lockLinePair(herN,hisN){
+  const herImg=herN===1?'the reference photo':'the first reference photo (her full body)';
+  const hisImg='the '+(herN===1?'second':'third')+' reference photo (the man)';
+  return 'New photo of two people. The woman: copy her face, facial features, hair color and length, skin tone, body shape and proportions exactly from '+herImg+'. The man: copy his face, facial features, skin tone, hair color and body from '+hisImg+'. Do not beautify either person or change the size or shape of any part of their face or body. Use the reference photos only for who each person is: do not copy their pose, framing, camera distance, background, lighting or clothes. The new photo: ';
+}
+// Lock line for POV: his reference is used for skin tone and hands only, her reference is Image 1.
+function lockLinePOV(herN,hisN){
+  const hisImg='the '+(herN===1?'second':'third')+' reference photo (the man)';
+  return lockLine(herN).replace('The new photo: ','A man\'s hands and partial body are also visible, shot from his first-person perspective. Copy the man\'s skin tone and hand appearance from '+hisImg+'. The new photo: ');
+}
 function adultPrompt(n,shows,kind){
   shows=String(shows||'').replace(/\s+/g,' ').replace(/^[\s,.;]+|[\s,.;]+$/g,'');
   // His prompt opens with "Nude", so the opening words the adult boxes used to put in front are not repeated.
@@ -9184,7 +9245,17 @@ function adultPrompt(n,shows,kind){
     'Setting: '+room+', lived-in and unstyled.\n'+
     light+'iPhone HDR, real skin texture, no beauty filter, no retouching, no bokeh, slightly off-level framing.'+
     (BUST_MOUTH.test(shows)?'\nPose action: her own mouth is on her own breast, lips around the nipple, head tilted down toward her chest. This is the main action of the photo.':'')+
-    (BUST_HELD.test(shows)&&!BUST_MOUTH.test(shows)?'\nPose action: her hands are on her own breasts. This is the main action of the photo.':'');
+    (BUST_HELD.test(shows)&&!BUST_MOUTH.test(shows)?'\nPose action: her hands are on her own breasts. This is the main action of the photo.':'')+
+    adultHisNote(shows);
+}
+// When his reference is set, add a note about the male figure depending on the mode.
+const HIS_BODY='brown skin, Mexican, 5\'9, 170 lbs, uncircumcised with foreskin, about 7 inches';
+function adultHisNote(shows){
+  if(!hisRef.length)return '';
+  const mode=hisMode(shows);
+  if(mode==='together')return '\nA man is also in the photo, fully visible. Two distinct people, clearly different faces and bodies. They are together in the frame. The man: '+HIS_BODY+'. The man\'s face and appearance are taken from his reference photo.';
+  if(mode==='pov')return '\nA man\'s hands and partial body are visible in the frame, shot from his first-person point of view. The man: '+HIS_BODY+'. His skin tone, hands and body match his reference photo. His face is not in the frame. The camera is where his eyes would be.';
+  return '';
 }
 // The trained model's adult prompt (Flux on Replicate), in the layout he chose for it: her age, then who she is, how the photo is taken, the words, then the camera look.
 // The trained model is sent no reference photos, so its own words for her ("ohwx woman", "ohwx body proportions") stand where the sentences about Image 1 and Image 2 were.
@@ -9212,9 +9283,16 @@ async function chatPhoto(shows,clothed,job,opt){
   // A private photo goes with one full-body photo only: the adult one when he has added it, otherwise her regular one. His prompt describes her in words.
   // The flirting side (opt.flirt): underwear, lingerie and suggestive pictures that are not nude. It goes with one full-body photo, her regular one
   // and never the adult one, and with the everyday phone wording without "fully clothed". What she has on comes from her own words. The adult side is untouched.
-  const flirt=!clothed&&!!(opt&&opt.flirt),grown=!clothed&&!flirt&&adult.length>0,use=clothed?refs.slice(0,2):[grown?adult[0]:refs[0]],named=count(use.length)+(grown?', her adult full-body reference':flirt?', flirting side':'');
+  const flirt=!clothed&&!!(opt&&opt.flirt),grown=!clothed&&!flirt&&adult.length>0;
+  // Build the reference photo array. For adult photos with his reference set, add his photo after hers.
+  const herUse=clothed?refs.slice(0,2):[grown?adult[0]:refs[0]];
+  const scene=!clothed&&!flirt,him=scene&&hisRef.length>0&&hisMode(shows)!=='solo',mode=him?hisMode(shows):'solo';
+  const use=him?[...herUse,...hisRef]:herUse;
+  const named=count(herUse.length)+(grown?', her adult full-body reference':flirt?', flirting side':'')+(him?', + his reference ('+mode+')':'');
     // A private photo has its own wording (adultPrompt, above). An everyday selfie is worded as before.
-  const prompt=clothed?lockLine(use.length)+phoneSelfie('the same woman',shows,true,true,opt&&opt.kind):flirt?lockLine(1)+phoneSelfie('the same woman',shows,false,true,opt&&opt.kind):adultPrompt(use.length,shows,opt&&opt.kind);
+    // When his reference is included, use the pair or POV lock line so Venice knows which reference is which person.
+  const herN=herUse.length;
+  const prompt=clothed?lockLine(herN)+phoneSelfie('the same woman',shows,true,true,opt&&opt.kind):flirt?lockLine(1)+phoneSelfie('the same woman',shows,false,true,opt&&opt.kind):him&&mode==='together'?lockLinePair(herN,1)+adultPrompt(herN,shows,opt&&opt.kind).replace(/^[^,]+of a 26-year-old woman/,'a 26-year-old woman and a man'):him&&mode==='pov'?lockLinePOV(herN,1)+adultPrompt(herN,shows,opt&&opt.kind):adultPrompt(herN,shows,opt&&opt.kind);
   if(prompt.length>LIMIT)return fail('The photo description is too long for Seedream');
   job.sent=MODEL+' · '+named+' · '+prompt;// shown in Photo activity
   const got=await ask(job,prompt,use.map(r=>r.slice(r.indexOf(',')+1)),SHAPE),r=got.r;
@@ -9283,6 +9361,7 @@ async function scenePhoto(shows,job){
 }
 chatPhoto.scene=scenePhoto;chatPhoto.scenePrompt=scenePrompt;
 chatPhoto.adult=v=>{if(v!==undefined)adult=[].concat(v||[]).filter(Boolean).slice(0,ADULT_MAX);return adult.slice()};// read or set the adult reference photos (used by the checks)
+chatPhoto.his=()=>hisRef.slice();// read his reference photos (used by photo generation)
 window.seedreamChatPhoto=chatPhoto;
 // The adult side's own prompt window, next to its reference photos, so he does not have to find the NSFW prompt box in another section.
 // It makes the same request NSFW Test makes when Seedream is on: his words go inside the lock and the phone wording, behind the same opening words that box has always put in front of them.
