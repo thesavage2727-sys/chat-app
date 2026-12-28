@@ -9395,7 +9395,7 @@ function adultHisNote(shows){
   if(!hisRef.length)return '';
   const mode=hisMode(shows);
   const wantsExplicit=HIS_GENITAL_CUE.test(shows);
-  if(mode==='together')return '\nTwo people in this photo: a woman and a man, clearly two separate people with different faces and bodies. The man: '+HIS_BUILD+'.'+(wantsExplicit?' '+HIS_EXPLICIT+'.':'')+' The man\'s face and appearance are taken from his reference photo.';
+  if(mode==='together')return '\nTwo people in this photo: a woman and a man, clearly two separate people with different faces and bodies. Each person has exactly two arms and two hands — four arms total, clearly separated, no limbs merging or blending between the two people. The man: '+HIS_BUILD+'.'+(wantsExplicit?' '+HIS_EXPLICIT+'.':'')+' The man\'s face and appearance are taken from his reference photo.';
   if(mode==='pov')return '\nPOV: shot from the man\'s eye level, camera exactly where his eyes are, looking straight down or ahead at her. ONLY the man\'s hands and forearms enter the frame from the bottom or sides. No male legs, no male feet, no male torso, no male face visible. Just two brown-skinned male hands'+(wantsExplicit?', and his penis ('+HIS_EXPLICIT+')':'')+' — everything else in the frame is her. His hands match his reference photo\'s skin tone. The camera angle is his literal point of view: what he would see from where he is.';
   return '';
 }
