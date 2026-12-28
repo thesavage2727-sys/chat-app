@@ -9251,12 +9251,17 @@ function adultPrompt(n,shows,kind){
     adultHisNote(shows);
 }
 // When his reference is set, add a note about the male figure depending on the mode.
-const HIS_BODY='26-year-old adult male, brown skin, Mexican, 5\'9, 170 lbs, uncircumcised with foreskin, about 7 inches';
+// Split into parts so POV only gets hands, and explicit anatomy only appears when the scene names it.
+const HIS_SKIN='brown skin';
+const HIS_BUILD='26-year-old adult male, '+HIS_SKIN+', 5\'9, 170 lbs';
+const HIS_EXPLICIT='uncircumcised with foreskin, about 7 inches';
+const HIS_GENITAL_CUE=/\b(?:cock|dick|penis|shaft|inside|enter|penetrat|riding|fuck|sex|blow|suck|mouth.*cock|cock.*mouth|stroking|jerk|grab.*cock|hand.*cock)\b/i;
 function adultHisNote(shows){
   if(!hisRef.length)return '';
   const mode=hisMode(shows);
-  if(mode==='together')return '\nA man is also in the photo, fully visible. Two distinct people, clearly different faces and bodies. They are together in the frame. The man: '+HIS_BODY+'. The man\'s face and appearance are taken from his reference photo.';
-  if(mode==='pov')return '\nA man\'s hands and partial body are visible in the frame, shot from his first-person point of view. The man: '+HIS_BODY+'. His skin tone, hands and body match his reference photo. His face is not in the frame. The camera is where his eyes would be.';
+  const wantsExplicit=HIS_GENITAL_CUE.test(shows);
+  if(mode==='together')return '\nTwo people in this photo: a woman and a man, clearly two separate people with different faces and bodies. The man: '+HIS_BUILD+'.'+(wantsExplicit?' '+HIS_EXPLICIT+'.':'')+' The man\'s face and appearance are taken from his reference photo.';
+  if(mode==='pov')return '\nPOV: the camera is the man\'s eyes. ONLY the man\'s hands and forearms enter the frame. No male legs, no male feet, no male torso, no male face. Just two brown-skinned male hands'+(wantsExplicit?', and his penis ('+HIS_EXPLICIT+')':'')+' — everything else in the frame is her. His hands match his reference photo\'s skin tone.';
   return '';
 }
 // The trained model's adult prompt (Flux on Replicate), in the layout he chose for it: her age, then who she is, how the photo is taken, the words, then the camera look.
