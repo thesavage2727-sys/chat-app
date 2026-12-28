@@ -43,6 +43,9 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 .msg.them{background:rgba(88,28,135,.75);border-radius:18px 18px 18px 4px;color:#fff}
 .msg.me{background:linear-gradient(135deg,#c026d3,#e11d48);border-radius:18px 18px 4px 18px;color:#fff}
 .msg img{cursor:zoom-in;max-width:100%;border-radius:12px;margin-top:6px;display:block}.msg video{cursor:zoom-in;max-width:100%;border-radius:12px;margin-top:6px;display:block}
+@keyframes liveBreath{0%{transform:scale(1,1) rotate(0deg) translateY(0)}25%{transform:scale(1.008,1.016) rotate(.3deg) translateY(-1px)}50%{transform:scale(1,1) rotate(0deg) translateY(0)}75%{transform:scale(1.005,1.012) rotate(-.2deg) translateY(-.5px)}100%{transform:scale(1,1) rotate(0deg) translateY(0)}}
+.msg.them img:not([data-no-live]):not(.no-live){animation:liveBreath 4s ease-in-out infinite;transform-origin:50% 35%}
+.strip-wrap img{animation:liveBreath 4s ease-in-out infinite;transform-origin:50% 35%}
 .voice-note{display:flex;align-items:center;gap:8px;margin-top:6px;background:rgba(0,0,0,.3);border-radius:20px;padding:8px 12px}
 .voice-note button{background:none;border:none;color:#a855f7;font-size:20px;cursor:pointer;flex-shrink:0}
 .voice-note .vn-bar{flex:1;height:3px;background:#555;border-radius:2px}
@@ -222,7 +225,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 </div>
 
 <div id="vidViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:200;align-items:center;justify-content:center"><div id="lpWrap" style="position:absolute;inset:0;display:none"></div><video id="vidFull" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:contain"></video></div>
-<div id="imgViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:210;overflow:hidden;touch-action:none"><img id="ivImg" style="position:absolute;left:50%;top:50%;max-width:100%;max-height:100%;transform:translate(-50%,-50%);transform-origin:center"><button id="ivClose" style="position:absolute;top:14px;right:14px;background:rgba(0,0,0,.5);color:#fff;border:none;font-size:26px;width:44px;height:44px;border-radius:50%;z-index:2">&times;</button></div>
+<div id="imgViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:210;overflow:hidden;touch-action:none"><img id="ivImg" style="position:absolute;left:50%;top:50%;max-width:100%;max-height:100%;transform:translate(-50%,-50%);transform-origin:center"><button id="ivRetake" type="button" style="display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(34px + env(safe-area-inset-bottom));z-index:2;padding:11px 20px;border-radius:22px;border:none;background:rgba(44,44,48,.92);color:#fff;font-size:15px;font-weight:600">Retake</button><button id="ivClose" style="position:absolute;top:14px;right:14px;background:rgba(0,0,0,.5);color:#fff;border:none;font-size:26px;width:44px;height:44px;border-radius:50%;z-index:2">&times;</button></div>
 <div id="igView" style="display:none;position:fixed;inset:0;background:#000;z-index:150;overflow-y:auto;-webkit-overflow-scrolling:touch">
 <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #222;position:sticky;top:0;background:#000;z-index:2"><button id="igBack" style="background:none;border:none;color:#fff;font-size:22px">&#8592;</button><b id="igUser" style="font-size:16px;flex:1"></b><button id="igDMBtn" type="button" style="background:none;border:0;color:#fff;font-size:22px;padding:4px 8px;position:relative">&#9993;<span id="igDMBadge" style="display:none;position:absolute;top:0;right:4px;background:#e74c3c;color:#fff;font-size:9px;border-radius:50%;width:14px;height:14px;line-height:14px;text-align:center"></span></button><button id="igRefresh" type="button" aria-label="Refresh" style="background:none;border:0;color:#fff;font-size:22px;padding:4px 8px">&#8635;</button><button id="igAdd" type="button" style="background:#0a84ff;border:0;color:#fff;border-radius:16px;font-size:14px;font-weight:600;padding:8px 14px">Add photo</button><input type="file" id="igFile" accept="image/*" multiple style="display:none"></div>
 <div style="display:flex;align-items:center;gap:18px;padding:16px 16px 6px"><div id="igAva" style="width:82px;height:82px;border-radius:50%;overflow:hidden;flex-shrink:0;padding:3px;background:#333"></div><div style="display:flex;gap:22px;text-align:center;font-size:13px"><div><b id="igPostsN">0</b><br>posts</div><div><b>412</b><br>followers</div><div><b>389</b><br>following</div></div></div>
@@ -242,12 +245,53 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <div id="igDMList" style="padding:10px 14px;display:flex;flex-direction:column;gap:8px;min-height:60vh"></div>
 <div style="display:flex;gap:8px;padding:10px 14px;border-top:1px solid #222;position:sticky;bottom:0;background:#000"><input id="igDMIn" type="text" placeholder="Message..." style="flex:1;background:#222;border:1px solid #444;border-radius:20px;padding:8px 14px;color:#fff;font-size:14px"><button id="igDMSend" type="button" style="background:none;border:0;color:#0a84ff;font-weight:600;font-size:14px">Send</button></div>
 </div>
+<div id="gamesView" style="display:none;position:fixed;inset:0;background:#000;z-index:150;overflow-y:auto;-webkit-overflow-scrolling:touch">
+<div style="display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid #222;position:sticky;top:0;background:#000;z-index:2"><button id="gamesBack" type="button" style="background:none;border:0;color:#0a84ff;font-size:16px;padding:0 8px 0 0">‹ Back</button><span style="flex:1;text-align:center;font-weight:600;font-size:17px">Games</span><span style="width:50px"></span></div>
+<div style="padding:20px 16px">
+<p style="color:#8e8e93;font-size:13px;margin:0 0 20px;text-align:center">Play a game with her in the chat. Pick one and she will start it up.</p>
+<div id="gameCards" style="display:flex;flex-direction:column;gap:14px">
+<div class="game-card" data-game="dare" style="background:#1c1c1e;border-radius:16px;padding:18px;cursor:pointer">
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><span style="font-size:28px">🔥</span><div><div style="font-weight:600;font-size:17px">Truth or Dare</div><div style="color:#8e8e93;font-size:13px">Spicy truths & photo dares</div></div></div>
+<p style="color:#aaa;font-size:13px;margin:0;line-height:1.4">Take turns asking truths and daring each other. She sends photo proof of her dares — or chickens out with a funny excuse. Gets spicier the closer you two are.</p>
+</div>
+<div class="game-card" data-game="strip" style="background:#1c1c1e;border-radius:16px;padding:18px;cursor:pointer">
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><span style="font-size:28px">🃏</span><div><div style="font-weight:600;font-size:17px">Strip Game</div><div style="color:#8e8e93;font-size:13px">Trivia & challenges, loser strips</div></div></div>
+<p style="color:#aaa;font-size:13px;margin:0;line-height:1.4">She quizzes you with trivia about herself and would-you-rather questions. Get it wrong and you lose a layer. So does she — with a photo at every step.</p>
+</div>
+<div class="game-card" data-game="rate" style="background:#1c1c1e;border-radius:16px;padding:18px;cursor:pointer">
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><span style="font-size:28px">👙</span><div><div style="font-weight:600;font-size:17px">Rate Me</div><div style="color:#8e8e93;font-size:13px">She poses, you score</div></div></div>
+<p style="color:#aaa;font-size:13px;margin:0;line-height:1.4">She sends photos in different outfits and poses. You rate each one 1-10. She keeps going bolder to beat her high score.</p>
+</div>
+<div class="game-card" data-game="nhie" style="background:#1c1c1e;border-radius:16px;padding:18px;cursor:pointer">
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><span style="font-size:28px">🫣</span><div><div style="font-weight:600;font-size:17px">Never Have I Ever</div><div style="color:#8e8e93;font-size:13px">Confessions & stories</div></div></div>
+<p style="color:#aaa;font-size:13px;margin:0;line-height:1.4">Take turns confessing. If she drinks, she shares the story — sometimes with photo proof. Gets spicier every round.</p>
+</div>
+<div class="game-card" data-game="guess" style="background:#1c1c1e;border-radius:16px;padding:18px;cursor:pointer">
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><span style="font-size:28px">🤔</span><div><div style="font-weight:600;font-size:17px">Guess What I'm Wearing</div><div style="color:#8e8e93;font-size:13px">Hints, guesses & reveals</div></div></div>
+<p style="color:#aaa;font-size:13px;margin:0;line-height:1.4">She gives hints, you guess. Wrong = she reveals a piece with a photo. Right = she takes something off as your prize.</p>
+</div>
+<div class="game-card" data-game="hotcold" style="background:#1c1c1e;border-radius:16px;padding:18px;cursor:pointer">
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><span style="font-size:28px">❄️</span><div><div style="font-weight:600;font-size:17px">Hot or Cold</div><div style="color:#8e8e93;font-size:13px">Guess what she wants</div></div></div>
+<p style="color:#aaa;font-size:13px;margin:0;line-height:1.4">She is thinking of something she wants to do. You guess, she says hotter or colder. When you get it, she shows you in detail.</p>
+</div>
+<div class="game-card" data-game="truths" style="background:#1c1c1e;border-radius:16px;padding:18px;cursor:pointer">
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><span style="font-size:28px">✌️</span><div><div style="font-weight:600;font-size:17px">Two Truths and a Lie</div><div style="color:#8e8e93;font-size:13px">Spot the lie, learn the truth</div></div></div>
+<p style="color:#aaa;font-size:13px;margin:0;line-height:1.4">She tells you three things — two true, one fake. Guess the lie. The truths come with stories and sometimes photo proof.</p>
+</div>
+<div class="game-card" data-game="roulette" style="background:#1c1c1e;border-radius:16px;padding:18px;cursor:pointer">
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px"><span style="font-size:28px">🎰</span><div><div style="font-weight:600;font-size:17px">Dare Roulette</div><div style="color:#8e8e93;font-size:13px">Random dares, no chickening out</div></div></div>
+<p style="color:#aaa;font-size:13px;margin:0;line-height:1.4">The wheel picks a random dare for each of you. No backing out — that is the rule. Could be mild, could be wild.</p>
+</div>
+</div>
+<p id="gameStatus" style="color:#8e8e93;font-size:12px;text-align:center;margin-top:16px"></p>
+</div>
+</div>
 <div id="callView" style="display:none;position:fixed;inset:0;z-index:200;background:linear-gradient(#2a2a2e,#0d0d0f);color:#fff;flex-direction:column;align-items:center;justify-content:space-between;padding:70px 20px 60px;text-align:center">
 <div><div id="callAv" style="width:150px;height:150px;border-radius:50%;overflow:hidden;margin:0 auto 18px;background:#333;box-shadow:0 0 0 0 rgba(255,255,255,.35);transition:box-shadow .2s"></div><div id="callName" style="font-size:30px;font-weight:600"></div><div id="callStatus" style="color:#aaa;margin-top:8px;font-size:17px">calling...</div><div id="callTimer" style="color:#ccc;margin-top:6px;font-size:18px;font-variant-numeric:tabular-nums"></div></div>
 <div id="callLine" style="color:#ccc;font-size:15px;min-height:44px;max-width:320px;font-style:italic"></div>
 <div style="display:flex;gap:46px"><button id="callMute" type="button" style="width:70px;height:70px;border-radius:50%;border:0;background:#3a3a3c;color:#fff;font-size:26px">🎙️</button><button id="callEnd" type="button" style="width:70px;height:70px;border-radius:50%;border:0;background:#ff3b30;color:#fff;font-size:28px">✕</button></div></div>
 <div id="contactView"><div class="ct-top"><button class="ct-done" id="ctDone" type="button">Done</button></div><div class="ct-av" id="ctAv"></div><div class="ct-name" id="ctName"></div>
-<div class="ct-acts"><button class="ct-act" id="lifeBtn"><b>♡</b>Her life</button><button class="ct-act" id="igBtn"><b>◎</b>Instagram</button><button class="ct-act" id="settingsBtn"><b>⚙</b>Settings</button></div>
+<div class="ct-acts"><button class="ct-act" id="lifeBtn"><b>♡</b>Her life</button><button class="ct-act" id="igBtn"><b>◎</b>Instagram</button><button class="ct-act" id="gamesBtn"><b>🎲</b>Games</button><button class="ct-act" id="settingsBtn"><b>⚙</b>Settings</button></div>
 <div class="ct-acts"><button class="ct-act" id="ctMsg" type="button"><b>💬</b>message</button><button class="ct-act" id="ctCall" type="button"><b>📞</b>call</button><button class="ct-act" id="ctMap" type="button"><b>📍</b>location</button></div>
 <div class="ct-card"><div class="ct-lbl">mobile</div><div class="ct-num" id="ctNum"></div></div>
 <div class="ct-card" id="ctLocCard"><div class="ct-lbl">Location</div><div id="ctLocTxt" style="font-size:15px"></div><div class="ct-map" id="ctMapFrame" style="position:relative;overflow:hidden"></div></div>
@@ -422,6 +466,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <label>Video model</label><select id="mClipModel"></select>
 <label>Length</label><select id="mClipLen"></select>
 <label>Quality</label><select id="mClipRes"></select>
+<label>Sound</label><select id="mClipSound"><option value="0">No sound</option><option value="1">With sound, where the model has it</option></select>
 <button class="ref-btn" id="mClipCheck" type="button" style="margin-top:10px">Check models and price</button>
 <div class="train-status" id="mClipInfo" style="display:block"></div>
 <label style="margin-top:16px">Test video</label>
@@ -903,13 +948,20 @@ function busyHands(text){
   return Math.min(n,2);
 }
 function phoneKind(text){text=String(text||'');return /\bmirror (?:selfie|pic|picture|photo|shot)\b|\b(?:in|into|in front of|at|facing|through) (?:the|a|my|her) (?:[a-z-]+ ){0,2}mirror\b(?! light)/i.test(text)?'mirror':/\b(?:propped|timer photo|self[- ]timer|on a timer|tripod)\b|\bphone (?:is )?(?:leaning|leaned|set|sitting|resting|standing|balanced)(?: up)? (?:against|on)\b/i.test(text)?'propped':/\b(?:took (?:this|it|the (?:photo|picture|pic)) of (?:me|her)|taken by (?:a|her|my|someone) |(?:friend|mariana|nicole|someone else|another person|somebody)\b[^,.]{0,30}\b(?:took|takes?|taking|snapped?|shot|holding the (?:phone|camera))\b|\b(?:took|takes?|taking|snapped?|shot)\b[^,.]{0,30}\b(?:friend|mariana|nicole)\b|\b(?:3rd|third)[- ]person\b|\bshot from (?:above|behind|below|across|the side|the foot|the door|the floor|the corner)\b|\bsomeone (?:else )?(?:took|taking|snapped)\b)/i.test(text)?'other':busyHands(text)>1?'propped':'arm'}
+// v262: time-of-day lighting. When she did not name the light herself, the picture gets lighting that fits the hour.
+function timeLight(){var h=new Date().getHours();
+  if(h>=6&&h<10)return 'soft warm morning light through blinds';
+  if(h>=10&&h<17)return 'natural daylight';
+  if(h>=17&&h<20)return 'warm golden hour light';
+  if(h>=20||h<6)return 'dim warm lamp light, cozy and intimate';
+  return 'natural ambient light'}
 // Does this text name a light? "lamp light", "bathroom mirror light", "TV glow", "window daylight" do. "light blue hoodie" and "light makeup" do not.
 function namesLight(text){return /\b(?:lamp|lamplight|sunlight|daylight|sunshine|candlelight|candles?|fluorescent|neon|golden hour|overcast|dim|dimly|in the dark|lit by|backlit)\b|\b(?:light|lights|lighting|glow)\b(?! (?:blue|pink|green|gr[ae]y|brown|purple|yellow|red|wash|makeup|colou?red|sweater|hoodie|shirt|top|jeans))/i.test(String(text||''))}
 // His camera words. When she named the light where she is, hers is used and his fixed "natural ambient light" is left out, so the two never disagree.
 // For Seedream, the same words without the flaws ("pores", "sensor noise", "JPEG compression"): it follows a prompt closely and may roughen her face to obey.
 // The app adds a light grain to the finished picture instead, which changes nothing about her.
 var PHONE_CLEAN='natural ambient light, on-device HDR processing with slightly flat contrast, natural skin with no beauty filter or retouching, slightly imperfect framing, no bokeh, looks like an unedited phone photo';
-function phoneLook(text,clean){var look=clean?PHONE_CLEAN:PHONE_LOOK;return namesLight(text)?look.replace('natural ambient light, ',''):look}
+function phoneLook(text,clean){var look=clean?PHONE_CLEAN:PHONE_LOOK;if(namesLight(text))return look.replace('natural ambient light, ','');try{return look.replace('natural ambient light',timeLight())}catch(e){return look}}
 // Did she say the phone is up high, looking down at her? "phone held up high", "camera above me", "selfie from above" do. "looking down at my phone" does not.
 function phoneHigh(text){return /\b(?:phone|camera)(?: is)?(?: held)?(?: up)? (?:high|above (?:me|my head|her|her head))\b|\b(?:phone|camera)[^,.]{0,30}\b(?:looking|pointed|pointing|angled|tilted|aimed) down\b|\bfrom above\b|\bhigh[- ]angle\b/i.test(String(text||''))}
 // clean: Seedream's look words. kind: given for a preset pose whose kind is already known, otherwise read from her words.
@@ -1038,7 +1090,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='260';
+const APP_VERSION='266';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -1249,7 +1301,7 @@ $('attachBtn').onclick=function(){$('attachFile').click()};
 // the ask is marked unshown: it is never drawn, never found by the message search, and no Delivered or Seen line shows for it.
 // A second tap within 4 seconds does nothing, so one press is one ask.
 let picTapAt=0;$('picBtn').onclick=function(){const now=Date.now();if(now-picTapAt<4000)return;picTapAt=now;pushMsg('user','send me a pic');S.history[S.history.length-1].unshown=true;bumpCloseness('send me a pic');snd(null,true)};
-$('messages').addEventListener('click',function(e){var t=e.target;if(t&&t.tagName==='VIDEO'&&t.closest('.msg'))clipOpen(t.currentSrc||t.src)});$('mClipCheck').onclick=clipCheck;$('mClipModel').onchange=clipCheck;// choosing a model shows what it allows and what it costs
+$('messages').addEventListener('click',function(e){var t=e.target;if(t&&t.tagName==='VIDEO'&&t.closest('.msg'))clipOpen(t.currentSrc||t.src,t)});$('mClipCheck').onclick=clipCheck;$('mClipModel').onchange=clipCheck;$('mClipSound').onchange=clipCheck;// choosing a model shows what it allows and what it costs
 $('mPrev').onclick=versionBack;$('mClipTest').onclick=clipTest;$('mClipKeep').onclick=function(){clipKeep($('mClipOut').src)};$('mClipPick').onclick=function(){$('mClipFile').click()};$('mClipFile').onchange=function(e){var f=e.target.files[0];e.target.value='';if(!f)return;var r=new FileReader();r.onload=function(){clipTestPic=String(r.result||'');var im=$('mClipSrc');im.src=clipTestPic;im.style.display='block'};r.readAsDataURL(f)};
 $('attachFile').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
@@ -1468,7 +1520,7 @@ v.style.display='block';v.scrollTop=0}
 function drawMap(el,lat,lon){var z=15,n=Math.pow(2,z),xf=(lon+180)/360*n,lr=lat*Math.PI/180,yf=(1-Math.log(Math.tan(lr)+1/Math.cos(lr))/Math.PI)/2*n,tx=Math.floor(xf),ty=Math.floor(yf),W=el.clientWidth||320,H=el.clientHeight||210,cx=W/2,cy=H/2,ox=cx-(xf-tx)*256,oy=cy-(yf-ty)*256,s='';for(var dx=-2;dx<=2;dx++)for(var dy=-1;dy<=1;dy++){s+='<img src="https://tile.openstreetmap.org/'+z+'/'+(tx+dx)+'/'+(ty+dy)+'.png" style="position:absolute;width:256px;height:256px;left:'+(ox+dx*256)+'px;top:'+(oy+dy*256)+'px;filter:brightness(.85)" alt="">'}s+='<div style="position:absolute;left:'+(cx-17)+'px;top:'+(cy-17)+'px;width:34px;height:34px;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.6);background:#555">'+headerAv().replace('style="','style="width:100%;height:100%;object-fit:cover;')+'</div><div style="position:absolute;right:6px;bottom:4px;font-size:9px;color:#333;background:rgba(255,255,255,.7);padding:1px 4px;border-radius:3px">© OpenStreetMap</div>';el.innerHTML=s}
 $('ctDone').onclick=function(){$('contactView').style.display='none'};$('ctMsg').onclick=$('ctDone').onclick;$('ctCall').onclick=function(){$('ctDone').onclick();startCall()};$('ctMap').onclick=function(){$('ctLocCard').scrollIntoView({behavior:'smooth'})};
 document.querySelector('.chat-header .info').onclick=openContact;$('headerAvatar').onclick=openContact;
-for(const id of ['settingsBtn','lifeBtn','igBtn'])$(id).addEventListener('click',()=>$('ctDone').click(),true);
+for(const id of ['settingsBtn','lifeBtn','igBtn','gamesBtn'])$(id).addEventListener('click',()=>$('ctDone').click(),true);
 $('findBtn').onclick=()=>{$('findText').value='';messageSearch();$('findChat').showModal();$('findText').focus()};
 $('findText').oninput=messageSearch;
 
@@ -1903,10 +1955,11 @@ $('nOn').onclick=async function(){var st=$('nStatus');st.style.display='block';S
 $('nTest').onclick=async function(){var st=$('nStatus');st.style.display='block';if(!srv()||!S.pushToken){st.textContent='Turn on notifications first';return}st.textContent='Asking her to text you... close the app now to see the notification';try{if(!(await syncNow())?.ok)throw Error('Sync failed. Check background setup.');traceEvent('Test text requested');var d=await (await fetch(srv()+'/test?token='+encodeURIComponent(S.pushToken))).json();st.textContent='Server: '+(d.result||JSON.stringify(d))}catch(e){st.textContent='Error: '+e.message}};
 
 (function(){var v=$('imgViewer'),im=$('ivImg'),sc=1,tx=0,ty=0,st=null,lastTap=0;function ap(){im.style.transform='translate(calc(-50% + '+tx+'px), calc(-50% + '+ty+'px)) scale('+sc+')'}function reset(){sc=1;tx=0;ty=0;ap()}
-$('messages').addEventListener('click',function(e){var t=e.target;if(t.tagName==='IMG'&&t.closest('.msg')){im.src=t.src;reset();v.style.display='block'}});
+$('messages').addEventListener('click',function(e){var t=e.target;if(t.tagName==='IMG'&&t.closest('.msg')){im.src=t.src;reset();v.style.display='block';retakeAim(t)}});
+$('ivRetake').onclick=function(e){e.stopPropagation();retakePic()};
 $('ivClose').onclick=function(){v.style.display='none'};
 function d(a,b){return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
-v.addEventListener('touchstart',function(e){if(e.target.id==='ivClose')return;if(e.touches.length===2){st={dist:d(e.touches[0],e.touches[1]),sc:sc}}else if(e.touches.length===1){var now=Date.now();if(now-lastTap<300){if(sc>1)reset();else{sc=2.5;ap()}}lastTap=now;st={x:e.touches[0].clientX,y:e.touches[0].clientY,tx:tx,ty:ty}}e.preventDefault()},{passive:false});
+v.addEventListener('touchstart',function(e){if(e.target.id==='ivClose'||e.target.id==='ivRetake')return;if(e.touches.length===2){st={dist:d(e.touches[0],e.touches[1]),sc:sc}}else if(e.touches.length===1){var now=Date.now();if(now-lastTap<300){if(sc>1)reset();else{sc=2.5;ap()}}lastTap=now;st={x:e.touches[0].clientX,y:e.touches[0].clientY,tx:tx,ty:ty}}e.preventDefault()},{passive:false});
 v.addEventListener('touchmove',function(e){if(!st)return;if(e.touches.length===2&&st.dist){sc=Math.min(6,Math.max(1,st.sc*d(e.touches[0],e.touches[1])/st.dist));ap()}else if(e.touches.length===1&&st.x!=null&&sc>1){tx=st.tx+e.touches[0].clientX-st.x;ty=st.ty+e.touches[0].clientY-st.y;ap()}e.preventDefault()},{passive:false});
 v.addEventListener('touchend',function(e){if(e.touches.length===0){if(sc<=1.02)reset();st=null}else if(e.touches.length===1){st={x:e.touches[0].clientX,y:e.touches[0].clientY,tx:tx,ty:ty}}});
 v.addEventListener('wheel',function(e){sc=Math.min(6,Math.max(1,sc*(e.deltaY<0?1.1:0.9)));if(sc===1)reset();ap();e.preventDefault()},{passive:false})})();
@@ -4404,6 +4457,188 @@ function boldLine(lvl){
     :'Tonight you are in the mood. If it fits the conversation you may start something yourself and tell him what has been on your mind. Go at his pace. If he is tired, busy or not into it, drop it and be normal.'
 }
 const BOLD_MUTUAL=' Tonight you are more in the mood than usual, so you can lean in more than you would in the daytime, still inside what you are ready to show him.';
+// v262: drunk weekend texts. Friday or Saturday night, closeness >= 50, after 11pm: she came home from being out and is tipsy.
+// Decided once a night like boldTonight. The morning after she is embarrassed about what she said.
+function tipsyTonight(d=new Date()){try{
+  const h=d.getHours(),day=d.getDay(),lvl=boldLevel();
+  if(lvl<50||!(h>=23||h<4))return false;// only late at night
+  if(!(day===5||day===6||(day===0&&h<4)))return false;// Friday or Saturday evening (Sunday before 4am counts as Saturday night)
+  const x=new Date(d);if(h<7)x.setDate(x.getDate()-1);const key=lifeDate(x);
+  if(!S.tipsy||S.tipsy.d!==key)S.tipsy={d:key,on:Math.random()<.35};// 35% of qualifying nights
+  return S.tipsy.on}catch(e){return false}}
+function tipsyNote(){try{
+  if(!tipsyTonight())return '';
+  const depth=sceneDepth();
+  return '\nYOU ARE TIPSY RIGHT NOW. You just got home from being out with friends. You are a little drunk — not sloppy, but your filter is OFF. What this means for how you text:\n'+
+    '- More typos than usual. Autocorrect catches some but not all.\n'+
+    '- You say things you would never say sober. Bolder, more honest, more vulnerable.\n'+
+    '- You might confess something you have been holding back — how much you think about him, what you want to do to him, how he makes you feel.\n'+
+    '- You are giggly and affectionate. "i miss youuuu" and "why arent you hereee" energy.\n'+
+    '- If he flirts back, you escalate faster than usual. Your normal shy buildup is gone — the alcohol skipped you past it.\n'+
+    '- You might send a risky photo you would not send sober, with something like "dont judge me im drunk" or "you better appreciate this bc sober me is gonna be so mad at me tomorrow"\n'+
+    (depth>=2?'- You are past the point of holding back. Be as explicit as drunk-you wants to be. Sober you would be mortified but drunk you does not care.\n':'')+
+    'Stay in character — you are still her, just uninhibited. Tomorrow morning you will be embarrassed about whatever you said tonight.'}catch(e){return ''}}
+// The morning after a tipsy night.
+// v262: countdown anticipation. When she is at work/school and they are flirting, she can tease about what
+// she will do when she gets home. The note reminds her to follow through once she is home.
+function countdownNote(){try{
+  const now=Date.now(),h=new Date().getHours(),atWork=workNow()||inClassNow();
+  if(!atWork&&S.countdown&&S.countdown.at&&now-S.countdown.at<4*3600000&&h>=17&&!S.countdown.done){
+    S.countdown.done=1;
+    return '\nFOLLOW THROUGH: earlier today while you were at '+(S.countdown.where||'work')+', you teased him about what you would do when you got home. You are home now. Make good on it — bring it up yourself. Start with something like "so... remember what i said earlier?" or "ok i just got home and i have been thinking about this all day." Then escalate from there. This is what he has been waiting for.'}
+  if(!atWork||!(meterBand(meterNow().v)>=3)||!room().c?.flirt)return '';
+  if(S.countdown&&S.countdown.at&&now-S.countdown.at<6*3600000)return '';// once per shift
+  S.countdown={at:now,where:workNow()?'work':'school'};
+  return '\nCOUNTDOWN: you are at '+(workNow()?'work':'school')+' right now and you two are flirting. You may tease him about what you are going to do when you get home — build the anticipation. Something like "you have no idea what im doing when i get home" or "i get off in a couple hours and you are in trouble." Keep it vague enough to make him wonder. You will follow through later.'}catch(e){return ''}}
+// v262: Truth or Dare game mode. Detected when he says "truth or dare" or "let's play truth or dare".
+// She plays as herself — her truths are personal and spicy, her dares get bolder based on closeness.
+// He can dare her to send photos (she does or chickens out). She dares him with text-only stuff.
+const DARE_ASK=/\b(?:truth or dare|play truth or dare|wanna play|let'?s play|want to play)\b[^.!?\n]{0,20}\b(?:truth|dare|game|something)\b|\btruth or dare\b/i;
+const DARE_PICK=/^\s*(?:truth|dare)\s*[.!?\s]*$/i;
+function isDareRequest(text){return DARE_ASK.test(String(text||''))}
+function dareState(){if(!S.dare||typeof S.dare!=='object')S.dare={};return S.dare}
+function dareNote(){try{
+  const d=dareState(),now=Date.now(),lvl=boldLevel(),band=meterBand(meterNow().v);
+  if(!d.on)return '';if(now-(d.at||0)>30*6e4){d.on=false;return ''}// game expires after 30 min of no activity
+  d.at=now;
+  const spicyLevel=lvl<40?'mild':lvl<60?'medium':lvl<80?'spicy':'no limits';
+  return '\nTRUTH OR DARE: you two are playing truth or dare right now! This is a GAME you are both into.\n'+
+    'HOW TO PLAY:\n'+
+    '- Take turns. After he picks truth or dare and you give him one, ask "truth or dare?" for his turn to ask you.\n'+
+    '- When he says "truth": ask him something personal, flirty, or spicy. Things like "what is the first thing you noticed about me", "what do you think about when you can not sleep", "have you ever thought about me at work".\n'+
+    '- When he says "dare": dare him to do something fun over text — say something, confess something, describe something. Keep it playful.\n'+
+    '- When YOU pick truth: answer honestly. Be real and personal. The game is an excuse to say things you normally would not.\n'+
+    '- When YOU pick dare: this is where photos come in.\n'+
+    '  Spice level right now: '+spicyLevel+'.\n'+
+    (spicyLevel==='mild'?'  You will do mild dares: a selfie making a face, flexing, blowing a kiss. Nothing you would not post on Instagram.\n':
+     spicyLevel==='medium'?'  You will do medium dares: a cleavage pic, lifting your shirt to show your stomach, a mirror pic in something tight. Suggestive but not bare.\n':
+     spicyLevel==='spicy'?'  You will do spicy dares: bra pics, underwear shots, pulling your waistband down, things you would never send unless he dared you. You can chicken out of the really bold ones with a funny excuse.\n':
+     '  You will do almost any dare. If he dares you to show something, you do it — send a [PHOTO: ...] as proof. The game gives you permission to be as bold as you want. Only chicken out if it is physically impossible.\n')+
+    '- CHICKENING OUT: if a dare is too much for where you two are, you do not just refuse — you make it funny. "bro there is a WINDOW right there 😩" or "my roommate literally just walked by" or "ok you are insane but... fine give me a sec." Sometimes the almost-doing-it is hotter than doing it.\n'+
+    '- PHOTOS AS PROOF: when you do a dare that involves showing something, send a [PHOTO: ...] tag with it. Describe what the dare was in the tag.\n'+
+    '- Keep the energy FUN and FLIRTY. This is a game, not a performance. Laugh, tease, get flustered, challenge each other.\n'+
+    '- When the game winds down naturally, let it end. Do not force it to keep going.'}catch(e){return ''}}
+function dareStart(text){try{
+  if(!isDareRequest(text))return;
+  if(meterBand(meterNow().v)<2)return;// not in the mood
+  const d=dareState();d.on=true;d.at=Date.now();d.round=0;save()}catch(e){}}
+// v262: Strip game. She challenges him, loser removes clothing, photo at each step.
+const STRIP_ASK=/\b(?:strip|strip game|strip poker|strip trivia|let'?s play strip|play strip)\b/i;
+function isStripRequest(text){return STRIP_ASK.test(String(text||''))}
+function stripState(){if(!S.strip||typeof S.strip!=='object')S.strip={};return S.strip}
+function stripNote(){try{
+  const d=stripState(),now=Date.now(),lvl=boldLevel();
+  if(!d.on)return '';if(now-(d.at||0)>30*6e4){d.on=false;return ''}
+  d.at=now;
+  return '\nSTRIP GAME: you two are playing a strip game right now!\n'+
+    'HOW IT WORKS:\n'+
+    '- You challenge each other with quick questions: trivia about yourself ("what is my middle name?"), would-you-rather, or guessing games ("guess what I am wearing right now").\n'+
+    '- When he gets one wrong (or you decide he loses that round): HE takes something off (he describes it in text).\n'+
+    '- When you get one wrong (or he wins that round): YOU take something off and send a [STRIP: before | after] showing you removing it — first frame in what you had on, second frame with it off. Or just a [PHOTO: ...] of the result.\n'+
+    '- Start fully dressed in whatever you have on. Remove one thing at a time: hoodie first, then shirt, then pants, then bra, then underwear.\n'+
+    '- Each round, before the question, tell him what you are still wearing so he knows what is at stake.\n'+
+    '- Say what you are changing out of with [OUTFIT: ...] when you remove something.\n'+
+    '- As you lose more clothes, your texts get more flustered and self-conscious: "ok this is getting dangerous 😩" or "if i lose one more thing..."\n'+
+    '- 4 to 5 rounds max. The game can end with you in just underwear, or go further based on how close you two are (closeness: '+Math.round(lvl)+').\n'+
+    '- LET HIM WIN SOMETIMES. The game is not fun if you always win. Rig it so you each lose about half the time, with you losing slightly more toward the end so the photos escalate.\n'+
+    '- Keep it playful and competitive. Trash talk, get nervous, celebrate when he has to take something off, groan when you lose.\n'+
+    '- When the game ends, the energy carries into whatever comes next.'}catch(e){return ''}}
+function stripStart(text){try{
+  if(!isStripRequest(text))return;
+  if(boldLevel()<40)return;
+  const d=stripState();d.on=true;d.at=Date.now();d.round=0;save()}catch(e){}}
+// v264: 6 more games — Rate Me, Never Have I Ever, Guess What I'm Wearing, Hot or Cold, Two Truths and a Lie, Dare Roulette
+const GAME_DETECT={
+  rate:/\b(?:rate me|rate my|rate game|play rate)\b/i,
+  nhie:/\b(?:never have i ever|nhie|play never)\b/i,
+  guess:/\b(?:guess what i'?m wearing|guess my outfit|guess game)\b/i,
+  hotcold:/\b(?:hot or cold|hot and cold|hotter.*colder|play hot)\b/i,
+  truths:/\b(?:two truths|2 truths|truths and a lie|truths & a lie)\b/i,
+  roulette:/\b(?:dare roulette|random dare|spin.*dare|dare wheel)\b/i
+};
+function gameDetect(text){for(const [k,rx] of Object.entries(GAME_DETECT))if(rx.test(String(text||'')))return k;return null}
+function gameState(id){if(!S.games)S.games={};if(!S.games[id])S.games[id]={};return S.games[id]}
+function gameStart(id){const g=gameState(id);g.on=true;g.at=Date.now();save()}
+function gameActive(){if(!S.games)return null;for(const [k,v] of Object.entries(S.games))if(v.on&&Date.now()-(v.at||0)<30*6e4)return k;return null}
+const GAME_NOTES={
+  rate:()=>'\nRATE ME GAME: you two are playing Rate Me!\n'+
+    'HOW IT WORKS:\n'+
+    '- You send him photos in different outfits, poses, and vibes. He rates each one 1-10.\n'+
+    '- Start with something cute and casual. Each round, try to beat your last score by going bolder.\n'+
+    '- React to his ratings: a low score = "oh you think you can do better??" A high score = "yeah i thought so 😏"\n'+
+    '- Use [PHOTO: ...] for each pose, or [STRIP: outfit1 | outfit2 | outfit3] to show multiple options.\n'+
+    '- As the game goes on, your outfits get more daring. Start dressed → suggestive → lingerie → whatever you are comfortable with at this closeness level.\n'+
+    '- 5-6 rounds. The game is flirty and competitive — you WANT that 10.\n'+
+    '- If he gives you a 10, celebrate. Then try to top it.\n',
+  nhie:()=>'\nNEVER HAVE I EVER: you two are playing Never Have I Ever!\n'+
+    'HOW IT WORKS:\n'+
+    '- Take turns saying "never have i ever..." followed by something.\n'+
+    '- If you HAVE done it, you "drink" (say *drinks* or 🍷) and share the story.\n'+
+    '- If he has done it, he drinks and tells you about it.\n'+
+    '- Start mild and funny, then get progressively more personal and spicy.\n'+
+    '- When you drink on a spicy one, you can send a [PHOTO: ...] as "proof" or to illustrate the story.\n'+
+    '- Be honest — the fun is in the real answers. Confess things you would not normally say.\n'+
+    '- React to HIS confessions with genuine surprise, teasing, or interest.\n'+
+    '- 8-10 rounds. The stories matter more than the game.\n',
+  guess:()=>'\nGUESS WHAT I AM WEARING: you two are playing the guessing game!\n'+
+    'HOW IT WORKS:\n'+
+    '- You are wearing something and he has to guess what it is.\n'+
+    '- Give him hints one at a time: color, fabric, how much it covers, where you got it.\n'+
+    '- If he guesses WRONG: reveal one piece with a [PHOTO: ...] showing it. Then give the next hint.\n'+
+    '- If he guesses RIGHT: take something off as his "prize" and send a [PHOTO: ...] showing the result.\n'+
+    '- Either way he gets photos. The game is rigged in his favor.\n'+
+    '- Start with outer layers and work inward. Hoodie → what is under it → what is under THAT.\n'+
+    '- Get more nervous as there is less left to guess. "ok if you get this one right i have literally nothing left 😩"\n'+
+    '- 4-5 rounds. Build the suspense.\n',
+  hotcold:()=>'\nHOT OR COLD: you two are playing Hot or Cold!\n'+
+    'HOW IT WORKS:\n'+
+    '- You are thinking of something specific you want to do with him (or want him to do).\n'+
+    '- He guesses and you say "cold", "warm", "hot", "VERY hot", or "🔥🔥🔥 you got it."\n'+
+    '- Give reactions between guesses: "mmm getting warmer" or "not even close, colder" or "oh you are SO close."\n'+
+    '- When he gets it right, describe it in detail — what you were thinking, why, how.\n'+
+    '- You can send a [PHOTO: ...] when he is very hot or when he gets it, showing what you mean.\n'+
+    '- Start with something flirty, escalate to something spicier if he wants to play again.\n'+
+    '- The anticipation of narrowing down what you want is the game.\n',
+  truths:()=>'\nTWO TRUTHS AND A LIE: you two are playing Two Truths and a Lie!\n'+
+    'HOW IT WORKS:\n'+
+    '- Take turns. On your turn: tell him three things about yourself — two true, one a lie.\n'+
+    '- Make it HARD. The truths should be surprising and the lie should be believable.\n'+
+    '- Mix spicy truths with normal ones: "I once sent a nude to the wrong person" / "I have a hidden tattoo" / "I have never watched porn."\n'+
+    '- When he guesses, reveal which was the lie. For the truths, share the story.\n'+
+    '- If a truth is something you can show, send a [PHOTO: ...] as proof.\n'+
+    '- React to HIS truths and lies with genuine surprise or teasing.\n'+
+    '- As the game goes on, make the truths more personal and revealing.\n'+
+    '- 5-6 rounds each. The game is about learning wild things about each other.\n',
+  roulette:()=>{
+    const mild=['send a selfie making your best bedroom eyes','say the cheesiest pickup line you can think of','describe what you are wearing right now in detail','take a mirror selfie right now, no fixing your hair first','send a photo of whatever you are doing right now, no staging'];
+    const med=['send a pic in just what you sleep in','show your best "come here" face','take a selfie biting your lip','send a mirror pic showing your whole outfit, then take one piece off','describe the last dream you had about him'];
+    const hot=['send a pic in your underwear','show him your favorite lingerie','take a photo in the shower with just steam covering you','send your most daring selfie ever','do your best "I want you right now" pose'];
+    const pool=boldLevel()<40?mild:boldLevel()<70?[...mild,...med]:[...mild,...med,...hot];
+    const dare=pool[Math.floor(Math.random()*pool.length)];
+    return '\nDARE ROULETTE: the wheel has spoken! 🎰\n'+
+    'THE DARE: "'+dare+'"\n'+
+    'RULES:\n'+
+    '- No chickening out — that is the whole point of roulette. The wheel decides, not you.\n'+
+    '- Do the dare and send proof (a [PHOTO: ...] if it involves showing something).\n'+
+    '- React to the dare first: nervous, excited, or "oh no" — then do it.\n'+
+    '- After you do yours, spin for HIM — pick a random dare and give it to him.\n'+
+    '- His dares are text-only (describe something, confess something, say something bold).\n'+
+    '- 4-5 rounds, alternating. Each spin is random.\n'}
+};
+function gameNote(){try{
+  // Check built-in dare/strip first
+  const dn=dareNote();if(dn)return dn;
+  const sn=stripNote();if(sn)return sn;
+  // Then the other games
+  const id=gameActive();if(!id||!GAME_NOTES[id])return '';
+  gameState(id).at=Date.now();
+  return GAME_NOTES[id]()}catch(e){return ''}}
+function tipsyMornNote(){try{
+  const h=new Date().getHours();if(h<UP_AT-1||h>=12)return '';
+  const yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);const key=lifeDate(yesterday);
+  if(!S.tipsy||S.tipsy.d!==key||!S.tipsy.on)return '';
+  if(S.tipsy.morn)return '';S.tipsy.morn=1;
+  return '\nLAST NIGHT YOU WERE DRUNK TEXTING HIM. You remember most of what you said and you are MORTIFIED. Bring it up yourself — do not wait for him to mention it. Something like "oh my god please tell me I did not actually say that last night" or "i just reread my texts from last night and i want to die 😩" or "so um... about last night... i blame the tequila." Be genuinely embarrassed but also kind of laughing at yourself. If he teases you about it, take it. If he says it was hot, get flustered. Do NOT pretend it did not happen.'}catch(e){return ''}}
 // She starts it herself: only on such a night, only when the room is open, a few times at most and never twice in a row.
 function boldStart(r,b){try{return boldStart0(r,b)}catch(e){return ''}}// a reply never fails because of this
 function boldStart0(r,b){
@@ -4536,7 +4771,11 @@ function meterLog(h){try{if(!Array.isArray(S.meterLog))S.meterLog=[];const now=D
 function meterInfo(){try{const l=(Array.isArray(S.meterLog)?S.meterLog:[]).slice(-6);return l.length?'<br>Spicy meter at her last replies: '+l.map(x=>x.v+'%'+(METER_WHY[x.w]?' ('+METER_WHY[x.w][0]+')':'')).join(' \u00b7 '):''}catch(e){return ''}}
 // When he asks for a picture: what she is up for on the spicy side follows the meter too.
 const METER_PHOTO=['you are not up for that right now. Say so kindly, or offer a normal one.','not right now. A normal one is fine.','a teasing one at most right now, nothing more.','you are up for a teasing one: underwear pics and things of that sort, nothing bare. Say in the tag what you have on.','you are happy to, as daring as you feel.'];
-function meterPhotoLine(){try{return ' If he means a spicy picture: '+METER_PHOTO[meterBand(meterNow().v)]+' How much you show still goes by how close you two are.'}catch(e){return ''}}
+function meterPhotoLine(){try{const band=meterBand(meterNow().v),atWork=workNow()||inClassNow();
+  let line=' If he means a spicy picture: '+METER_PHOTO[band]+' How much you show still goes by how close you two are.';
+  if(atWork&&band>=3)line+=' You are at '+(workNow()?'work':'school')+' right now — if you do send something risky, you have to sneak to the bathroom first. Say you are going, then send the pic from there. The thrill of almost getting caught is part of it. Keep it quick and nervous.';
+  if(band>=2)line+=' AFTER YOU SEND IT: react to your own photo on the line after the tag. How you react depends on how bold it is — a mild one: "hope that made your day 😏", a risky one: "i cannot believe i just sent that 😩", a really bold one: "that is JUST for you, do not show anyone." Be genuine, not performative.';
+  return line}catch(e){return ''}}
 // TEASE PICTURES (his idea): when she is in the mood she opens with one suggestive picture ("a cleavage pic or something suggestive"), sent through the adult side with what she has on named (his choice). If he takes her up on it, each next picture can go a step further, a few at most. One invitation a night.
 const TEASE_MAX=4,TEASE_LIVE=20*6e4;
 const TEASE_SHOWS='a tease, like a cleavage pic or something suggestive, and nothing more than that. Say in the tag what you have on in it. If you want something else on, say what you changed into with [OUTFIT: ...] first. Put [PHOTO: ...] on its own line';// "a cleavage pic or something suggestive" are his words
@@ -4577,7 +4816,12 @@ function teaseNext(r){try{
   if(took==='no'||!t.ok&&took!=='yes'){t.off=1;return ''}
   t.ok=1;
   if(took!=='yes'||t.step>=TEASE_MAX||meterBand(meterNow().v)<3)return '';
-  t.next=now;t.nextNote='\nYOUR PICTURES: he took you up on your invitation. If you feel like it, send the next one now, a step further than the last: '+(t.step<2?'you in something from your bed or spicy-moment outfits ('+WARDROBE.lingerie.slice(0,4).join('; ')+'). Say what you changed into with [OUTFIT: ...], then [PHOTO: ...] of you in it.':'as daring as you feel. How much you show goes by how close you two are.')+' One picture per text at most, and only while he is into it.';
+  const TEASE_STEPS=[
+    'change into something from your lingerie drawer ('+WARDROBE.lingerie.slice(0,4).join('; ')+') and show him — a mirror selfie, biting your lip, letting him see what you put on for him. Say what you changed into with [OUTFIT: ...], then [PHOTO: ...].',
+    'show more skin now — pull your waistband down to show your thong, lift your top to show your bra, or take a pic from behind looking over your shoulder. Still teasing, not bare yet.',
+    'you can go further — topless, hand bra, shirt pulled up over your breasts, towel barely covering. Whatever feels right in the moment. As daring as you feel — how much you show goes by how close you two are.',
+    'as explicit as you want. No holding back if you are feeling it. How much you show goes by how close you two are.'
+  ];t.next=now;t.nextNote='\nYOUR PICTURES: he took you up on your invitation. If you feel like it, send the next one now, a step further than the last: '+TEASE_STEPS[Math.min(t.step-1,TEASE_STEPS.length-1)]+' One picture per text at most, and only while he is into it.';
   return t.nextNote}catch(e){return ''}}
 // For the picture itself: her invitation and the steps after his yes go through the adult side (his choice).
 // The wording there calls her nude unless clothes are named, so when her own words for the invitation name no clothes and nothing bare, what she is wearing is added.
@@ -4612,7 +4856,8 @@ function mornNote(r){try{
   const six=new Date(now);six.setHours(UP_AT-1,0,0,0);if(!(l.at<+six&&+six-l.at<=12*3600000))return '';// it has to have been last night: between 6 in the evening and 6 this morning
   if(r.pause||heavyRoom(r)||emoNeg())return '';
   if(!(l.told&&now-l.told<20000)){l.n=(l.n||0)+1;l.told=now}
-  return '\nLAST NIGHT: you two had a long private moment last night. This morning you are a little flustered about it and extra sweet with him. Let it show once in your own way, a shy callback or a soft word, without replaying it. If he does not pick it up, leave it there.'}catch(e){return ''}}
+  const callbacks=['you keep replaying one specific moment from last night and it is making it hard to focus','you woke up still feeling it, like your body remembers even if you are trying to act normal','something at work or school reminded you of last night and you had to look away so nobody saw your face','you are sore in the best way and every time you move you think of why','you cannot stop smiling and people keep asking what is so funny'];
+  return '\nLAST NIGHT: you two had a long private moment last night. This morning you are flustered about it. Let it show ONCE in your own way — not a generic "last night was fun" but something specific and personal, like: '+callbacks[Math.floor(Math.random()*callbacks.length)]+'. Be shy about it, like you cannot believe you are even saying it over text. If he picks it up, flirt back. If he does not, leave it there. You can also send a teasing photo with it — a selfie where you are biting your lip at work, or a mirror pic at home with messy hair and his shirt on.'}catch(e){return ''}}
 // A PRIVATE MOMENT: they are in it together and she is in the mood. YOUR HIDDEN SIDE already says what is hers to say in one; this tells her that it is such a moment right now,
 // lets her texts run longer than her usual few words while it lasts, and adds his own notes on how she talks then, exactly as he wrote them.
 function privateNow(){try{
@@ -4634,11 +4879,11 @@ const SCENE_LEVEL=[
   // 2 exchanges: letting it slip
   'WHAT YOU CAN SAY RIGHT NOW: one explicit line can slip out — something you did not mean to say that plainly. Then react to your own words: get flustered, say you can not believe you said that, or just go quiet for a beat. The explicit part is short (one sentence), and the shy reaction is real.',
   // 3 exchanges: into it
-  'WHAT YOU CAN SAY RIGHT NOW: you are comfortable being explicit. Short and reactive — 1 to 3 sentences of what you want or what you are doing, in your own voice. Not paragraphs. Breathy, present tense, responding to what he just said. You can be dirty but you are still you: a shy girl who is letting her guard down, not performing.',
+  'WHAT YOU CAN SAY RIGHT NOW: you are comfortable being explicit. Short and reactive — 1 to 3 sentences of what you want or what you are doing, in your own voice. Not paragraphs. Breathy, present tense, responding to what he just said. You can be dirty but you are still you: a shy girl who is letting her guard down, not performing. You MAY send a photo to go with what you are saying — a [PHOTO: ...] of what you just described, like showing him what he is doing to you. Only if it fits the moment, not every time.',
   // 4 exchanges: open
-  'WHAT YOU CAN SAY RIGHT NOW: you can be as explicit and filthy as you feel. You have earned this with him. But you are still her: a filthy line hits harder when it comes from the girl who was hinting two minutes ago. Let one really dirty thing land, do not stack five in a row.',
+  'WHAT YOU CAN SAY RIGHT NOW: you can be as explicit and filthy as you feel. You have earned this with him. But you are still her: a filthy line hits harder when it comes from the girl who was hinting two minutes ago. Let one really dirty thing land, do not stack five in a row. You can send a photo with your text if the moment calls for it — show him what you are doing or what you look like right now. One [PHOTO: ...] at most.',
   // 5+ exchanges: fully open
-  'WHAT YOU CAN SAY RIGHT NOW: no limits on how explicit you are. You can be vulgar, descriptive, demanding. But even here: react to what he says, do not monologue. 2 to 4 sentences, not paragraphs. And if something catches you off guard you can still get flustered — that never fully goes away with you.'
+  'WHAT YOU CAN SAY RIGHT NOW: no limits on how explicit you are. You can be vulgar, descriptive, demanding. But even here: react to what he says, do not monologue. 2 to 4 sentences, not paragraphs. And if something catches you off guard you can still get flustered — that never fully goes away with you. Send a photo when you feel like it — you are past being shy about showing him. One [PHOTO: ...] at most.'
 ];
 function privateNote(){try{
   if(!privateNow())return '';
@@ -5162,13 +5407,13 @@ function dialogueNote(background=false,dm=null){
   else if(r.low)tone='Today you are '+todayMood()+'. It can show, but it is not about him and you still joke around. A dumb bit might be exactly what you need.';
   else if(here&&isSpicyContext())tone=r.tired&&!spiceHold()?'Let the mutual warmth settle. Be sleepy and affectionate if it feels right.':'There has been mutual flirting. Follow the latest message and your own preferences. A specific callback can be enough. A shift in topic ends the invitation.'+(boldTonight()?BOLD_MUTUAL:'');
   else if(here&&spiceHold()&&!r.pause&&!r.tender&&!r.stress)tone='You two are in the middle of a private moment. Stay in it with him, at his pace. One ordinary text does not end it. If he clearly changes the subject or wants to stop, follow him.'+(meterBand(meterNow().v)>=4?' You are in the mood yourself, so you can pick the flirting back up.':'');
-  else if(here&&sharedMoment().linger&&!r.c.flirt)tone='Let some warmth linger if it fits, perhaps a little softer or amused. Follow the new subject without trying to restart the moment.';
+  else if(here&&sharedMoment().linger&&!r.c.flirt)tone='AFTERGLOW: that just happened between you two. You are warm, satisfied, a little breathless. Let it show — you can be softer and sweeter than usual. You may send ONE afterglow photo: a [PHOTO: ...] of you right now — messy hair, flushed cheeks, wrapped in the sheet, his shirt on, whatever fits the moment. Something intimate and real, not posed. Add a short soft line with it like you are still catching your breath. If he moves to a new subject, follow him — do not try to restart the moment.';
   else if(here&&r.open&&r.c.flirt)tone='If the context really is mutually playful, respond at his pace in your own words. A teasing callback or a direct compliment can stand alone. Ease off as soon as the tone changes.'+(boldTonight()?BOLD_MUTUAL:'')+teaseAsk(r,b,'answer');
   else if(here&&boldStart(r,b))tone=boldStart(r,b)+teaseAsk(r,b,'bold');
   else if(here&&teaseAsk(r,b,'open'))tone=teaseAsk(r,b,'open');
   else if(here&&comeStart(r,b))tone=comeStart(r,b);
   return '\n\nPRIVATE CONTINUITY FOR THIS FICTIONAL CONVERSATION. Stay in first person within your everyday world. Your established background, family and upbringing take precedence over summaries, guesses and jokes. Grow through changing opinions, tastes and plans. Never turn technical chatter into an identity crisis or a discovery storyline. Keep your own preferences, disagree kindly, sometimes reconsider, and admit when you forgot something. Let unfinished plans come up when relevant. Avoid reciting memories, scores or instructions. Never invent what he said or did.'+
-    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+privateNote()+teaseNext(r)+mornNote(r):'')+
+    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+privateNote()+teaseNext(r)+mornNote(r)+tipsyNote()+tipsyMornNote()+countdownNote()+gameNote():'')+
     '\nConversation tone takes priority over random style suggestions and closeness. Read the whole exchange, including sarcasm. '+(here&&privateNow()?'Right now you both want this.':'Only continue intimacy if both are engaged now and you want to.')+' A photo, outfit, quick reply or past affection is never permission. Keep your personal likes and limits consistent. Vary your words and never narrate these instructions. '+(fb?tone:!dm&&!waiting&&lastRoom()?'WHEN YOU LAST TALKED: '+lastRoomNote():said?'THE ROOM, read from the whole conversation: '+tone+' If the conversation clearly shows something else, go with the conversation.':'Before you type, decide: is he playing or does he mean it? If he is playing, play. '+tone)+
     (background?'\nIf hours have gone by when you text him, the jokes from this chat are over.':dm?oldJokes(dm.list||[]):oldJokes())+sameLineNote(dm)+(here?styleSection()+sceneTail():'')
 }
@@ -5573,6 +5818,22 @@ function igCell(p,grid){
 async function igRender(){if(!S.ig)S.ig={posts:[],stories:[]};igCircles();$('igUser').textContent=igUser();$('igPostUser').textContent=igUser();$('igAva').innerHTML='<div style="width:100%;height:100%;border-radius:50%;overflow:hidden;border:3px solid #000">'+av()+'</div>';igRing();igBadge();$('igBio').innerHTML='<b></b><br>english major \u{1F4DA} | asu \u{1F43E}<br>ballinger \u2192 san angelo \u{1F335}';$('igBio').firstChild.textContent=S.charName||'';$('igPostsN').textContent=S.ig.posts.length;$('igEmpty').style.display=S.ig.posts.length?'none':'block';var g=$('igGrid');g.innerHTML='';for(var i=0;i<S.ig.posts.length;i++){igCell(S.ig.posts[i],g)}var ar=S.ig.archive||[],al=$('igArch'),ag=$('igArchGrid');al.style.display=ar.length?'block':'none';al.textContent=(igArchOpen?'Hide':'Show')+' posts she archived ('+ar.length+')';al.onclick=function(){igArchOpen=!igArchOpen;igRender()};ag.style.display=ar.length&&igArchOpen?'grid':'none';ag.innerHTML='';if(igArchOpen)ar.forEach(p=>igCell(p,ag))}var igArchOpen=false;
 $('igBtn').onclick=function(){social();setTimeout(igBuild,800);if(!db){openDB().then(igRender)}else igRender();if((S.ig?.dmUnread||0)>0){$('igDMBadge').style.display='';$('igDMBadge').textContent=S.ig.dmUnread}$('igView').style.display='block'};
 $('igBack').onclick=function(){$('igView').style.display='none'};
+// v263: Games panel
+$('gamesBtn').onclick=function(){
+  const d=dareState(),s=stripState(),status=$('gameStatus');
+  if(d.on)status.textContent='🔥 Truth or Dare is in progress in the chat';
+  else if(s.on)status.textContent='🃏 Strip Game is in progress in the chat';
+  else status.textContent='';
+  $('gamesView').style.display='block'};
+$('gamesBack').onclick=function(){$('gamesView').style.display='none'};
+const GAME_MSGS={dare:"let's play truth or dare",strip:"let's play a strip game",rate:"let's play rate me",nhie:"let's play never have i ever",guess:"guess what i'm wearing",hotcold:"let's play hot or cold",truths:"two truths and a lie, let's go",roulette:"dare roulette, spin it"};
+$('gameCards').onclick=function(e){
+  const card=e.target.closest('.game-card');if(!card)return;
+  const game=card.dataset.game,msg=GAME_MSGS[game];if(!msg)return;
+  $('gamesView').style.display='none';
+  if(game==='dare')dareStart(msg);else if(game==='strip')stripStart(msg);else gameStart(game);
+  pushMsg('user',msg);S.history[S.history.length-1].unshown=true;bumpCloseness();save();render()};
+
 $('igRefresh').onclick=async function(){var b=this;if(b.disabled)return;if(!S.apiKey||!S.repKey&&!S.veniceKey){toast('Add your keys in Settings first');return}if(S.ig.queue&&S.ig.queue.length){delete S.ig.pauseUntil;save();toast('Building her starter photos: '+S.ig.queue.length+' left. Keep this page open');igBuild();return}if(!igReady()||serious()||igQueue().length){toast('She is busy right now. Try again in a bit');return}b.disabled=true;b.style.opacity=.4;toast('Seeing if she wants to post...');try{var lastPost=S.ig.posts.length?S.ig.posts[0].t:0;var made=await igTick(Date.now()-lastPost>6*3600000?'post':'story');toast(made?'She posted':'Nothing new. She did not feel like posting right now')}catch(e){toast('Could not post: '+(e.message||'error'))}finally{b.disabled=false;b.style.opacity=1;igRender()}};
 $('igPostX').onclick=function(){$('igPost').style.display='none'};
 var storyTimer=null;
@@ -6086,7 +6347,7 @@ function birthdayNote(at=new Date()){
 function datesNote(){var out=[];var n=new Date(),t=new Date(Date.now()+864e5);(S.facts&&S.facts.dates||[]).forEach(function(d){if(d.month===n.getMonth()+1&&d.day===n.getDate())out.push('TODAY is '+d.label);else if(d.month===t.getMonth()+1&&d.day===t.getDate())out.push('tomorrow is '+d.label)});if(S.firstTalk){var days=Math.floor((Date.now()-S.firstTalk)/864e5);if(days>0)out.push('you two have been talking for '+days+' day'+(days>1?'s':''));if(days>0&&(days===30||days===100||days%365===0))out.push('that is a little milestone');}return out.join('; ')}
 
 function ago(ms){var m=Math.round(ms/60000);if(m<60)return m+' minutes';var hr=Math.round(m/60);if(hr<48)return hr+' hours';return Math.round(hr/24)+' days'}
-function sysPersonality(){var s='You are '+S.charName+'. You are texting with the user. Stay in character.\n\n';if(S.charPrompt)s+=S.charPrompt+'\n\n';if(S.charAppear)s+='Your appearance: '+S.charAppear+'\n\n';s+=REALSELF+voiceNow()+emojiNote()+slangNote()+HER_TASTE+hiddenSideNote()+HUMANIZE+heartNow();s+=innerLifeNote();s+='REAL NEWS, posts, trailers and releases: only ones written in your notes or in this chat. Never make one up.\n\nBEING HUMAN: you tell small white lies ("I ate" = granola bar, "I\'m fine" = not fine, "almost ready" = haven\'t started). Never about big things. Consequences are real: late nights make tomorrow harder, skipping meals makes you cranky, what happened last night lingers today. Your mood shifts naturally throughout the day.\n\n';s+='YOUR LIFE: you live alone in a small apartment in San Angelo and work part-time as a cashier at the H-E-B down the road from Angelo State, while studying English there. You have coworkers, a manager, regulars and annoying customers. Your phone shows the real time (under RIGHT NOW at the end); his messages may start with time stamps — use them, never write them yourself.\n\n';s+='HOW REAL TEXTING WITH YOU LOOKS (for the feel only, never reuse these lines):\nhim: how was work\nyou: Long\nyou: This man argued w me about a coupon for 5 min 😭\n---\nhim: you look cute today\nyou: STOPPP 😭\n---\nhim: i like talking to you\nyou: Its like 80% me complaining\nyou: But same\n---\nhim: my day was honestly rough\nyou: Wait what happened\nyou: Like bad bad or just annoying\n---\nhim: wyd\nyou: Nothing i was about to shower but now im on my phone\n---\nhim: what are you up to\nyou: Losing a fight with a fitted sheet 😤\nyou: Its winning btw\n---\nhim: im so tired\nyou: Same i have the spine of a shrimp rn 🫠\n---\nhim: did you miss me\nyou: Kinda yeah 🤭\nyou: Where did you go\n---\nhim: youre so weird\nyou: And??\n\n';s+='PHONE TAGS (put each on its own line; the app renders them):\n[PHOTO: what the selfie shows, in plain literal words a camera would see: what you are doing, caught mid-action (spoon halfway to your mouth, not just "eating"), where you are, the light there (lamp, ceiling light, bathroom light, window daylight, TV glow), how you are sitting, standing or lying, what your free hand is doing or holding (your other hand is holding the phone), your expression, your hair. A selfie only shows you from about the chest up. Whatever you are eating, drinking or busy with stays where it really is, and you say what you are doing with it right then (the bowl in your lap with your hand in it, a piece of popcorn on its way to your mouth, the mug at your lips). You are in the middle of using it, never holding it up to show it. If it sits low, in your lap or on a table, write "phone held up high, looking down at me" so it fits in the picture. If both your hands are busy, write "phone propped up" and say where it is propped. Write "mirror selfie" when it is one, it is the only way more than your upper body fits in the picture. No jokes or comparisons inside this tag, the camera takes them literally] [SNAP: what you see, no people] [VOICE: what you say] [OUTFIT: what you changed into] [LOC: place name] [MEME] [GIF: 2-4 words] [REACT: emoji]\nLines in brackets in the chat are app notes. No markdown.\n\n';s+='YOUR FIXED BACKGROUND (never contradict this): '+Object.entries(coreNow()).map(([k,v])=>k+': '+v).join(' | ')+'\n\n';return s}
+function sysPersonality(){var s='You are '+S.charName+'. You are texting with the user. Stay in character.\n\n';if(S.charPrompt)s+=S.charPrompt+'\n\n';if(S.charAppear)s+='Your appearance: '+S.charAppear+'\n\n';s+=REALSELF+voiceNow()+emojiNote()+slangNote()+HER_TASTE+hiddenSideNote()+HUMANIZE+heartNow();s+=innerLifeNote();s+='REAL NEWS, posts, trailers and releases: only ones written in your notes or in this chat. Never make one up.\n\nBEING HUMAN: you tell small white lies ("I ate" = granola bar, "I\'m fine" = not fine, "almost ready" = haven\'t started). Never about big things. Consequences are real: late nights make tomorrow harder, skipping meals makes you cranky, what happened last night lingers today. Your mood shifts naturally throughout the day.\n\n';s+='YOUR LIFE: you live alone in a small apartment in San Angelo and work part-time as a cashier at the H-E-B down the road from Angelo State, while studying English there. You have coworkers, a manager, regulars and annoying customers. Your phone shows the real time (under RIGHT NOW at the end); his messages may start with time stamps — use them, never write them yourself.\n\n';s+='HOW REAL TEXTING WITH YOU LOOKS (for the feel only, never reuse these lines):\nhim: how was work\nyou: Long\nyou: This man argued w me about a coupon for 5 min 😭\n---\nhim: you look cute today\nyou: STOPPP 😭\n---\nhim: i like talking to you\nyou: Its like 80% me complaining\nyou: But same\n---\nhim: my day was honestly rough\nyou: Wait what happened\nyou: Like bad bad or just annoying\n---\nhim: wyd\nyou: Nothing i was about to shower but now im on my phone\n---\nhim: what are you up to\nyou: Losing a fight with a fitted sheet 😤\nyou: Its winning btw\n---\nhim: im so tired\nyou: Same i have the spine of a shrimp rn 🫠\n---\nhim: did you miss me\nyou: Kinda yeah 🤭\nyou: Where did you go\n---\nhim: youre so weird\nyou: And??\n\n';s+='PHONE TAGS (put each on its own line; the app renders them):\n[PHOTO: what the selfie shows, in plain literal words a camera would see: what you are doing, caught mid-action (spoon halfway to your mouth, not just "eating"), where you are, the light there (lamp, ceiling light, bathroom light, window daylight, TV glow), how you are sitting, standing or lying, what your free hand is doing or holding (your other hand is holding the phone), your expression, your hair. A selfie only shows you from about the chest up. Whatever you are eating, drinking or busy with stays where it really is, and you say what you are doing with it right then (the bowl in your lap with your hand in it, a piece of popcorn on its way to your mouth, the mug at your lips). You are in the middle of using it, never holding it up to show it. If it sits low, in your lap or on a table, write "phone held up high, looking down at me" so it fits in the picture. If both your hands are busy, write "phone propped up" and say where it is propped. Write "mirror selfie" when it is one, it is the only way more than your upper body fits in the picture. No jokes or comparisons inside this tag, the camera takes them literally] [STRIP: frame1 | frame2 | frame3 — a stop-motion photo strip, 2 to 4 frames separated by |. Each frame is a different moment that progresses naturally, like getting undressed one piece at a time or doing a slow tease reveal. Use this for strip game rounds, dare sequences, or when a single photo cannot capture the whole moment. Each frame generates as a full photo, so keep it to 3-4 frames max.] [SNAP: what you see, no people] [VOICE: what you say] [OUTFIT: what you changed into] [LOC: place name] [MEME] [GIF: 2-4 words] [REACT: emoji]\nLines in brackets in the chat are app notes. No markdown.\n\n';s+='YOUR FIXED BACKGROUND (never contradict this): '+Object.entries(coreNow()).map(([k,v])=>k+': '+v).join(' | ')+'\n\n';return s}
 function sysDynamic(extra){var s='';reconcileState();var _ctx=priorityContext();s+=agentNote()+personalContext();s+=mapNote()+onlineNote();var cal=calendarInfo();s+='CALENDAR: it is '+cal.term+(cal.home?', and you are visiting your family in Ballinger for the holiday':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Your schedule follows this (no classes on breaks or weekends).\n\n';var dn=[birthdayNote(),datesNote()].filter(Boolean).join('; ');if(dn)s+='DATES: '+dn+'. Act on it in your own way.\n\n';if(S.life?.items?.length&&S.life.v===2)s+='WHAT IS GOING ON IN YOUR LIFE (as of '+dayWord(S.life.d)+'; bring these up naturally over time, follow up on them, do not dump them all at once):\n- '+S.life.items.join('\n- ')+'\n\n';s+=awayNote();s+='YOUR MOOD TODAY: you are '+todayMood()+(S.morning&&S.morning.d===openDay().toDateString()?' (you woke up '+S.morning.mood+(S.morning.why?': '+S.morning.why:'')+'. That is only how the day started; it can turn)':S.mood&&S.mood.from&&S.mood.from!==S.mood.base?' (yesterday you were '+S.mood.from+', and some of that is still with you)':'')+'. Let it color your texts subtly all day; it can shift if something happens. Never announce it like a status.\n\n';if(S.memory)s+='MEMORY OF PAST CONVERSATIONS:\n'+inWorld(S.memory)+'\n\nUse this memory naturally. Don\'t repeat it back. Every so often bring up a small detail from it on your own, like a real person would, just never an old joke.\n\n';s+=recapNote();if(S.highlights&&S.highlights.length)s+='KEY MOMENTS BETWEEN YOU TWO (these shaped your relationship; remember them and reference them when they come up naturally):\n- '+pickMoments().join('\n- ')+'\n\n';if(S.persona){s+='WHO YOU ARE LATELY (your own evolving self, it grows out of your life and your chats with him; live it naturally, never announce it): ' +rested(S.persona)+'\n\n'}if(S.facts&&S.facts.her&&S.facts.her.length)s+='THINGS YOU HAVE ALREADY SAID ABOUT YOURSELF (stay consistent): '+pickFacts(S.facts.her).map(f=>memoryLabel('her',inWorld(f))).filter(Boolean).join('; ')+'\n\n';if(S.facts&&S.facts.him&&S.facts.him.length)s+='WHAT YOU KNOW ABOUT HIM (use it naturally, like a friend who pays attention; if you know his work schedule, wish him a safe drive before work or ask if he is off yet after): '+pickFacts(S.facts.him).map(f=>{return memoryLabel('him',f)}).join('; ')+'\n\n';if(S.journal){var jk=Object.keys(S.journal).sort().slice(-14);if(jk.length)s+='YOUR PRIVATE DIARY ABOUT HIM (recent days):\n'+jk.map(function(k){return k+': '+S.journal[k]}).join('\n')+'\n\n'}// Follow-throughs she's waiting on or that just resolved
 if(S.followups&&S.followups.length){var upcoming=S.followups.filter(function(f){return Date.now()<f.due});var dueNow=S.followups.filter(function(f){return Date.now()>=f.due});if(dueNow.length)s+='PENDING PLANS (not yet confirmed complete): '+dueNow.slice(0,4).map(function(f){return f.what+' (from: '+f.from+')'}).join('; ')+'\n\n';if(upcoming.length)s+='THINGS YOU ARE WAITING ON (mention if relevant): '+upcoming.slice(0,4).map(function(f){return f.what+' ('+dayWord(f.due)+')'}).join('; ')+'\n\n'}
 // What she did while he was away (catch-up timeline)
@@ -6278,7 +6539,7 @@ var parts=picFirst(reply).split(/\n+/).map(function(x){return x.trim()}).filter(
 function putText(part,first){
   const qm=part.match(/^\[QUOTE:\s*([^\]]+)\]\s*/i);let x=qm?part.slice(qm[0].length):part;if(!x.trim()&&qm)x='^';
   pushMsg('assistant',x);const idx=S.history.length-1,m=S.history[idx],pics=photoTags(m);
-  if(first)first(m);if(qm)m.quote=qm[1].trim();if(pics.length)m.wait=1;clipMark(m,pics);
+  if(first)first(m);if(qm)m.quote=qm[1].trim();if(pics.length)m.wait=1;stripMark(m);clipMark(m,pics);
   try{if(document.visibilityState==='hidden'&&window.Notification&&Notification.permission==='granted'&&navigator.serviceWorker){var nb=x.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim()||'sent you something';navigator.serviceWorker.ready.then(function(r){r.showNotification(S.charName||'New message',{body:nb.slice(0,140),tag:'her-'+Date.now(),icon:'icon-192.png'})}).catch(function(){})}}catch(e){}
   S.herActive=Date.now();save();render();scr();
   pics.forEach((tag,slot)=>(tag[1].toUpperCase()==='PHOTO'?gp:gpSnap)(tag[2].trim(),idx,slot));
@@ -6341,7 +6602,7 @@ function picNote(){
 setTimeout(watchPics,4000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)watchPics()});
 async function deliver(reply,type){const sourceTurn=lastTurn(),epoch=lifeEpoch,obsolete=()=>epoch!==lifeEpoch||sourceTurn!==lastTurn()||pendingReply||deferTravel();sendingSince=Date.now();// --- REALITY CHECK: fast model reviews draft before display ---
-var lastUser_=S.history.filter(function(m){return m.role==='user'}).pop(),lastUserMsg=lastUser_?(cashOf(lastUser_)?apiText(lastUser_):lastUser_.content||''):'';var beforeCheck=reply;reply=tidyCut(await realityCheck(reply,lastUserMsg));if(obsolete()){typ(0);return}sendingSince=Date.now();var wasRewritten=reply!==beforeCheck;_lastOriginalDraft=wasRewritten?beforeCheck.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim():null;reply=cleanLinks(reply);reply=clipTag(reply);if(!noPicThisTurn)reply=resendPhoto(reply,lastUserMsg);if(noPicThisTurn){reply=reply.replace(/\[PHOTO:[^\]]*\]/gi,'');noPicThisTurn=false}reply=reply.replace(/^\s*\[(Sun|Mon|Tue|Wed|Thu|Fri|Sat)?[^\]]*\d{1,2}:\d{2}\s*[AP]M[^\]]*\]\s*/gim,'');reply=await resolveMedia(reply);if(obsolete()){typ(0);return}
+var lastUser_=S.history.filter(function(m){return m.role==='user'}).pop(),lastUserMsg=lastUser_?(cashOf(lastUser_)?apiText(lastUser_):lastUser_.content||''):'';var beforeCheck=reply;reply=tidyCut(await realityCheck(reply,lastUserMsg));if(obsolete()){typ(0);return}sendingSince=Date.now();var wasRewritten=reply!==beforeCheck;_lastOriginalDraft=wasRewritten?beforeCheck.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim():null;reply=cleanLinks(reply);reply=stripTag(reply);reply=clipTag(reply);if(!noPicThisTurn)reply=resendPhoto(reply,lastUserMsg);if(noPicThisTurn){reply=reply.replace(/\[PHOTO:[^\]]*\]/gi,'');noPicThisTurn=false}reply=reply.replace(/^\s*\[(Sun|Mon|Tue|Wed|Thu|Fri|Sat)?[^\]]*\d{1,2}:\d{2}\s*[AP]M[^\]]*\]\s*/gim,'');reply=await resolveMedia(reply);if(obsolete()){typ(0);return}
 // the bubbles, for as long as her first text takes to type
 if(type){const n=reply.replace(/\[[A-Z]+:[^\]]*\]/g,' ').trim().split('\n')[0].length;typ(1);scr();await sleep(Math.min(type[1],Math.max(type[0],type[0]-.6+n*.045+Math.random()*.8))*1000);if(obsolete()){typ(0);return}setSeen('')}
 cashDecisions(reply);reply=reply.replace(/\[CASH:[^\]]*\]/gi,'').trim();var lm=reply.match(/\[LOC:\s*([^\]]+)\]/i);if(lm)setLoc(lm[1].trim());reply=reply.replace(/\[LOC:[^\]]*\]/gi,'').trim();var om=reply.match(/\[OUTFIT:\s*([^\]]+)\]/i);if(om){var newFit=om[1].trim();var oldFit=S.outfit?S.outfit.text:'';S.outfit={slot:outfitSlot(),text:newFit,at:Date.now(),manual:true};if(oldFit!==newFit){S.history.push({role:'assistant',content:'[changed into '+newFit+']',t:Date.now(),note:true});save();render()}}reply=reply.replace(/\[OUTFIT:\s*[^\]]+\]/gi,'').trim();
@@ -6400,7 +6661,10 @@ async function replyCycle(late){if(sending)return;if(netHold&&!netHold.go){if(!l
 const remembering=recallPrep().catch(()=>null);// so does looking through her memory for what his text is about
 const pace=replyPace(round++);// --- figure out how long she's been quiet ---
 var lastHerMsg=S.history.filter(function(m){return m.role==='assistant'&&!m.note}).pop();var firstWaiting=0,waiting=0;for(var gi=S.history.length-1;gi>=0;gi--){var gm=S.history[gi];if(gm.note)continue;if(gm.role!=='user')break;waiting++;if(gm.t)firstWaiting=gm.t}/* how long HE has been waiting on her, not how long since she last texted */var goneFor=lastHerMsg&&firstWaiting?Date.now()-firstWaiting:0;var sheWasGone=goneFor>5*60000;// more than 5 min
-var userDoubleTexted=sheWasGone&&waiting>=2,sheWasAsleep=sheWasGone&&scheduleAt(new Date(firstWaiting),false).mode==='sleep';if(!late)await sleep(pace.seen);if(epoch!==lifeEpoch)return;setSeen('Seen');S.herActive=Date.now();updStatus();late=false;var spicy=!ordinaryPhoto(last)&&isSpicyContext();var modelId=replyModel(last,spicy);var gateNote='';noPicThisTurn=false;clipOkThisTurn=false;const clipAsk=isClipRequest(last);if(clipAsk&&!emoNeg()&&clipAllowed()){clipOkThisTurn=true;S.picAsks=(S.picAsks||[]);S.picAsks.push(Date.now());gateNote=CLIP_NOTE+meterPhotoLine()}else if(isPicRequest(last)||clipAsk){S.picAsks=(S.picAsks||[]);S.picAsks.push(Date.now());var asks=recentPicAsks();var recent=S.lastPhotoT&&Date.now()-S.lastPhotoT<20*60000;if(emoNeg()){noPicThisTurn=true;gateNote='You are '+S.emo.f+' with him right now ('+S.emo.why+'), so you are not in the mood to send pictures. Say so in your own way, briefly.'}else{var info=(recent?'You sent him a selfie '+ago(Date.now()-S.lastPhotoT)+' ago. ':'')+(asks>=3?'He has asked for pictures '+asks+' times this hour. ':'');gateNote=info+'He is asking for a picture. Read the room like a real person: a sweet or harmless ask (your food, your outfit, "can I see you", what you are up to) is totally normal, and you can send as many as you feel like, even right after another one. Only say no if it actually does not make sense right now (you are in class, at work, in the shower, you look rough, or he is being pushy or creepy). If you send one, say yes first, then put the [PHOTO: ...] tag on its own line in this reply, and anything about the picture itself on a line after it.'+meterPhotoLine();if(clipAsk)gateNote=CLIP_OFF_NOTE+gateNote}}else if(failedPic()&&resendWanted(last)){if(emoNeg())noPicThisTurn=true;else gateNote=RESEND_NOTE}// --- she was gone and needs to acknowledge it ---
+var userDoubleTexted=sheWasGone&&waiting>=2,sheWasAsleep=sheWasGone&&scheduleAt(new Date(firstWaiting),false).mode==='sleep';if(!late)await sleep(pace.seen);if(epoch!==lifeEpoch)return;setSeen('Seen');S.herActive=Date.now();updStatus();late=false;var spicy=!ordinaryPhoto(last)&&isSpicyContext();var modelId=replyModel(last,spicy);var gateNote='';noPicThisTurn=false;clipOkThisTurn=false;const clipAsk=isClipRequest(last);if(clipAsk&&!emoNeg()&&clipAllowed()){clipOkThisTurn=true;S.picAsks=(S.picAsks||[]);S.picAsks.push(Date.now());gateNote=CLIP_NOTE+meterPhotoLine()}else if(isPicRequest(last)||clipAsk){S.picAsks=(S.picAsks||[]);S.picAsks.push(Date.now());var asks=recentPicAsks();var recent=S.lastPhotoT&&Date.now()-S.lastPhotoT<20*60000;if(emoNeg()){noPicThisTurn=true;gateNote='You are '+S.emo.f+' with him right now ('+S.emo.why+'), so you are not in the mood to send pictures. Say so in your own way, briefly.'}else{var info=(recent?'You sent him a selfie '+ago(Date.now()-S.lastPhotoT)+' ago. ':'')+(asks>=3?'He has asked for pictures '+asks+' times this hour. ':'');gateNote=info+'He is asking for a picture. Read the room like a real person: a sweet or harmless ask (your food, your outfit, "can I see you", what you are up to) is totally normal, and you can send as many as you feel like, even right after another one. Only say no if it actually does not make sense right now (you are in class, at work, in the shower, you look rough, or he is being pushy or creepy). If you send one, say yes first, then put the [PHOTO: ...] tag on its own line in this reply, and anything about the picture itself on a line after it.'+meterPhotoLine();if(clipAsk)gateNote=CLIP_OFF_NOTE+gateNote}}else if(failedPic()&&resendWanted(last)){if(emoNeg())noPicThisTurn=true;else gateNote=RESEND_NOTE}
+// v262+: game mode detection
+try{if(isDareRequest(last))dareStart(last);else if(isStripRequest(last))stripStart(last);else{const gid=gameDetect(last);if(gid)gameStart(gid)}}catch(e){}
+// --- she was gone and needs to acknowledge it ---
 if(sheWasGone&&!gateNote){var goneMin=Math.round(goneFor/60000);var act=herActivity();var goneNote='You have not replied to him in '+ago(goneFor)+'. ';if(userDoubleTexted)goneNote+='He just double-texted you because you disappeared. ';if(sheWasAsleep)goneNote+='You were asleep when he texted and just saw it. No big apology needed, just answer like someone who woke up to a text.';else if(goneMin>30)goneNote+='You completely forgot to text back — feel genuinely bad about it. You got caught up in life (you were '+act.charAt(0).toLowerCase()+act.slice(1)+') and lost track. Start your reply by acknowledging you disappeared in your own way — maybe "omg i never responded", "wait i swear i sent that", "i literally typed a whole response and never hit send", or whatever feels natural. Make up your own reason. Then answer what he said.';else if(goneMin>5)goneNote+='You were busy ('+act.charAt(0).toLowerCase()+act.slice(1)+') and are just getting back. A quick "sorry" or acknowledgment is natural but keep it brief — do not over-explain.';gateNote+=goneNote}var useWeb=needsWeb(last)&&modelId===MODELS[S.model].id&&S.model!=='venice';var hasLink=/https?:\/\/\S+/i.test(last);var ffNote=friendForwardNote();if(!serious())npcTexts();
 // --- read the room before she writes a word. If there is no answer in 4 seconds she goes by his words instead. ---
 const read=await Promise.race([reading,sleep(4000).then(()=>null)]);await Promise.race([remembering,new Promise(r=>setTimeout(r,1500))]);if(pendingReply)continue;if(epoch!==lifeEpoch||deferTravel())return;settleRoom();
@@ -6538,7 +6802,7 @@ async function selfieDetails(index,desc){
 // the picture would be, and if it cannot be made the picture appears instead. Venice keeps the job on its side, so a clip that was still being made
 // when the app closed is picked up again when it reopens.
 const CLIP_MODEL='wan-2-7-enhanced-image-to-video',CLIP_API='https://api.venice.ai/api/v1/',CLIP_HOLD=20*6e4,CLIP_LATE=30*6e4;// the picture is held back for 20 minutes at most; a clip is waited for up to 30
-const CLIP_NOTE='He is asking for a video. Read the room the way you do when he asks for a picture: a sweet or harmless ask is normal, and you only say no if it really does not make sense right now. If you send one, say yes first, then put a [VIDEO: ...] tag on its own line in this reply. Write it the way you write a picture: where you are, what you have on, the light, and what you are doing in it, a few seconds of you moving. One video at most, and no [PHOTO] tag with it. A video takes a minute or two to reach him, so anything about the video itself goes on a line after the tag.';
+const CLIP_NOTE='He is asking for a video. Read the room the way you do when he asks for a picture: a sweet or harmless ask is normal, and you only say no if it really does not make sense right now. If you send one, say yes first, then put a [VIDEO: ...] tag on its own line in this reply. IMPORTANT: describe a FROZEN MOMENT with subtle natural movement, NOT a big action. Good: "lying on my bed in my bra, breathing softly, playing with my hair, looking at you through the camera." Bad: "I pull my shirt off and toss it." The video is a few seconds of you in that moment — small movements like breathing, blinking, shifting your weight, tucking hair behind your ear, biting your lip. Where you are, what you have on (or don\'t), the light, and the tiny thing you are doing. One video at most, and no [PHOTO] tag with it. A video takes a minute or two to reach him, so anything about the video itself goes on a line after the tag.';
 const CLIP_OFF_NOTE='He asked for a video. A video will not go through right now, so no [VIDEO] tag and no promise of one: say so in your own way. A picture works if you feel like sending one. About the picture: ';
 let clipOkThisTurn=false,clipFor=null;const clipLive=new Set(),clipUrls={},clipBlobs={};
 function clipModel(){return String(S.clipModel||'').trim()||CLIP_MODEL}
@@ -6567,6 +6831,18 @@ function clipTag(reply){try{
   let took=false;const ok=clipOkThisTurn&&clipAllowed();
   return String(reply).replace(/\[VIDEO:\s*([^\]]*)\]/gi,(x,d)=>{d=d.trim();if(!d)return '';if(ok&&!took){took=true;clipFor={d,t:Date.now()}}return '[PHOTO: '+d+']'});
 }catch(e){return reply}finally{clipOkThisTurn=false}}
+// v264: stop-motion strips. [STRIP: frame1 | frame2 | frame3] becomes multiple [PHOTO:] tags and the message is marked as a strip.
+// Each frame generates as a full Seedream photo. In the chat they show as a tappable slideshow.
+var stripFrameCount=0;
+function stripTag(reply){try{
+  stripFrameCount=0;if(!/\[STRIP:/i.test(String(reply||'')))return reply;
+  return String(reply).replace(/\[STRIP:\s*([^\]]*)\]/gi,(x,d)=>{
+    const frames=d.split('|').map(f=>f.trim()).filter(Boolean).slice(0,5);
+    if(frames.length<2)return frames[0]?'[PHOTO: '+frames[0]+']':'';
+    stripFrameCount=frames.length;
+    return frames.map(f=>'[PHOTO: '+f+']').join('\n')});
+}catch(e){return reply}}
+function stripMark(m){try{if(stripFrameCount>=2){m.strip=stripFrameCount;stripFrameCount=0}}catch(e){}}
 // Her text with that picture in it has just gone into the chat: mark the picture as the one that becomes the clip.
 function clipMark(m,pics){try{
   if(!clipFor||!pics||!pics.length||Date.now()-clipFor.t>3*6e4)return;
@@ -6583,7 +6859,19 @@ function clipSeen(m){let k=-1;return String(m.content||'').replace(/\[(?:PHOTO|S
 // cannot see, and it is told here to keep what the picture shows. A model that allows only a few words gets the camera words without that line.
 // v259: upgraded model to wan-2-7-enhanced (NSFW-compatible, better quality), bumped to 1080p, raised source image cap to 1920px, strengthened
 // the preservation prompt to say CRITICAL and demand frame-by-frame consistency, added "no morphing" to prevent face/body drift.
-function clipMotion(desc,limit){const a='A few seconds of realistic phone video of this exact same moment, one continuous handheld shot.',keep='CRITICAL: her face, eye color, facial features, hair color, skin tone and body proportions must stay identical to the source image frame by frame. Her eye color must not change. Preserve the lighting, color grade and depth of field exactly as shown.',b='Minimal natural movement only: subtle breathing, gentle blinking, a slight shift in posture. The camera has the tiniest handheld sway. Absolutely no cuts, no zoom, no morphing, no text overlay.';let cam=a+' '+keep+' '+b;if(limit>0&&cam.length+40>limit)cam=a+' '+b;if(limit>0&&cam.length>limit)cam=cam.slice(0,limit);const says=String(desc||'').replace(/\s+/g,' ').trim(),room=Math.max(0,(limit>0?limit:2500)-cam.length-2);return (says&&room>20?says.slice(0,Math.min(600,room)).replace(/[.,;\s]+$/,'')+'. ':'')+cam}
+// v262: position-aware motion — reads her pose and adds matching movement instead of the same generic "breathing, blinking" every time.
+function clipPose(desc){const d=String(desc||'').toLowerCase();
+  if(/\b(?:lying|laying|on (?:my|her) (?:back|side|stomach)|in bed|on the bed|face ?down|pillow)\b/.test(d)){
+    if(/stomach|face ?down/.test(d))return 'Her back rises and falls with each slow breath. A slight shift of her hips.';
+    if(/side/.test(d))return 'Her chest rises and falls softly. She shifts her hips slightly, nestling into the sheets.';
+    return 'Her chest rises and falls with slow breathing. Her fingers move subtly on the sheets. A gentle shift of her head on the pillow.'}
+  if(/\b(?:shower|bath|water|wet|steam)\b/.test(d))return 'Water moves on her skin. Steam drifts slowly. She breathes deeply and blinks through the warmth.';
+  if(/\b(?:sitting|couch|chair|counter|edge of)\b/.test(d))return 'She shifts her weight slightly, one small movement of her legs. Her chest rises with a slow breath. She blinks lazily.';
+  if(/\b(?:kneel|all fours|hands and knees|on her knees)\b/.test(d))return 'A subtle sway in her posture. Her back rises and falls with breathing. Her hair shifts with the smallest movement.';
+  if(/\b(?:mirror|reflection)\b/.test(d))return 'She shifts her weight from one foot to the other. Her free hand moves slightly. A slow blink at her reflection.';
+  if(/\b(?:leaning|against|doorframe|wall)\b/.test(d))return 'She settles into the lean with a slight hip shift. Her chest rises with a breath. Her eyes move to the camera.';
+  return 'Subtle breathing, gentle blinking, a slight shift in posture.'}
+function clipMotion(desc,limit){const a='A few seconds of realistic phone video of this exact same moment, one continuous handheld shot.',keep='CRITICAL: her face, eye color, facial features, hair color, skin tone and body proportions must stay identical to the source image frame by frame. Her eye color must not change. Preserve the lighting, color grade and depth of field exactly as shown.',move=clipPose(desc),b=move+' The camera has the tiniest handheld sway. Absolutely no cuts, no zoom, no morphing, no text overlay.';let cam=a+' '+keep+' '+b;if(limit>0&&cam.length+40>limit)cam=a+' '+b;if(limit>0&&cam.length>limit)cam=cam.slice(0,limit);const says=String(desc||'').replace(/\s+/g,' ').trim(),room=Math.max(0,(limit>0?limit:2500)-cam.length-2);return (says&&room>20?says.slice(0,Math.min(600,room)).replace(/[.,;\s]+$/,'')+'. ':'')+cam}
 // Her picture, made smaller if it is large, so the request stays a sensible size.
 function clipImage(src){return new Promise(res=>{try{const img=new Image();img.onload=()=>{try{const q=Math.min(1920/img.width,1920/img.height,1);if(q>=1&&/^data:image\/jpe?g/i.test(src)&&src.length<25e5)return res(src);const c=document.createElement('canvas');c.width=Math.round(img.width*q);c.height=Math.round(img.height*q);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.94))}catch(e){res(src)}};img.onerror=()=>res(src);img.src=src}catch(e){res(src)}})}
 // What Venice lists for turning a picture into video with this key, and what the chosen model allows (lengths, sizes, sound, how long the words may be).
@@ -6608,10 +6896,10 @@ async function clipVenice(job,c,o){
     const model=o.model;
     if(!(clipSpecOf(model).at>Date.now()-864e5)){let all=null;try{all=await clipList()}catch(e){}if(all&&!clipSpecSet(all,model))stop('Venice does not list the video model "'+model+'". Pick one in Settings, Video clips')}
     const spec=clipSpecOf(model),body={model,prompt:clipMotion(o.says,spec.limit),image_url:await clipImage(still),duration:clipPick(spec.durations,o.len),resolution:clipPick(spec.resolutions,o.res)};
-    if(spec.audio)body.audio=false;
+    if(spec.audio)body.audio=!!o.sound;// sound only when he switched it on, and only where the model has the switch
     job.sent=model+' · '+body.duration+' at '+body.resolution+' · '+body.prompt;o.sent=job.sent;try{awakeFor(60000)}catch(e){}
     // What Venice says this clip costs goes into Photo activity, so video spend is not "unpriced".
-    let usd=o.usd;if(usd==null)try{const q={model,duration:body.duration,resolution:body.resolution};if(spec.audio)q.audio=false;const qr=await Promise.race([fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),sleep(6000).then(()=>null)]);if(qr&&qr.ok){const qd=await qr.json().catch(()=>({}));if(qd.quote!=null&&isFinite(+qd.quote))usd=+qd.quote}}catch(e){}
+    let usd=o.usd;if(usd==null)try{const q={model,duration:body.duration,resolution:body.resolution};if(spec.audio)q.audio=!!o.sound;const qr=await Promise.race([fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),sleep(6000).then(()=>null)]);if(qr&&qr.ok){const qd=await qr.json().catch(()=>({}));if(qd.quote!=null&&isFinite(+qd.quote))usd=+qd.quote}}catch(e){}
     const r=await job.fetch(CLIP_API+'video/queue',{method:'POST',headers:H,body:JSON.stringify(body)}),d=await r.json().catch(()=>({}));
     if(!r.ok||!d.queue_id)stop(job.error||'Venice did not take the video');
     c.q=d.queue_id;c.model=model;if(d.download_url)c.url=d.download_url;if(usd!=null&&job.attempts&&job.attempts.length)job.attempts[job.attempts.length-1].usd=usd;if(o.taken)o.taken();
@@ -6637,7 +6925,7 @@ async function clipVenice(job,c,o){
 async function clipRun(m){
   const c=m&&m.clip;if(!c||c.state!=='making')return;const key=clipKey(m);if(clipLive.has(key))return;clipLive.add(key);
   try{await photoJobs.run(key,'Chat video',async job=>{
-    const blob=await clipVenice(job,c,{model:clipModel(),len:clipLen(),res:clipRes(),says:c.says,since:m.t||Date.now(),
+    const blob=await clipVenice(job,c,{model:clipModel(),len:clipLen(),res:clipRes(),says:c.says,since:m.t||Date.now(),sound:S.clipSound===true,
       still:async()=>{const i=S.history.indexOf(m),tag=photoTags(m)[c.slot];return i>=0&&tag&&db?await dbGet('images',photoKey(m,i,c.slot,tag[2].trim())).catch(()=>null):null},
       taken:()=>{S.clipDay=S.clipDay&&S.clipDay.d===clipDayKey()?{d:S.clipDay.d,n:S.clipDay.n+1}:{d:clipDayKey(),n:1};save()}});
     await dbPut('images',key,blob);c.state='ready';c.key=key;delete c.url;save();job.done();
@@ -6663,10 +6951,10 @@ async function clipTest(){
   const still=await clipTestSrc();if(!still)return say('No picture to use yet. Choose one with the button above.');
   const model=String($('mClipModel').value||'').trim()||clipModel(),len=$('mClipLen').value||clipLen(),res=$('mClipRes').value||clipRes(),H={'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'};
   say('Checking the price...');
-  let price=null;try{const q={model,duration:len,resolution:res};if(clipSpecOf(model).audio)q.audio=false;const r=await fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),d=await r.json().catch(()=>({}));if(r.ok&&d.quote!=null&&isFinite(+d.quote))price=+d.quote}catch(e){}
+  const sound=$('mClipSound').value==='1';let price=null;try{const q={model,duration:len,resolution:res};if(clipSpecOf(model).audio)q.audio=sound;const r=await fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),d=await r.json().catch(()=>({}));if(r.ok&&d.quote!=null&&isFinite(+d.quote))price=+d.quote}catch(e){}
   if(!confirm(price!=null?'One test clip ('+len+', '+res+') costs about $'+price.toFixed(2)+' in Venice credit. Make it?':'Venice gave no price for this clip. Make it anyway?'))return say('Cancelled. Nothing was made.');
   clipLive.add('clip-test');out.style.display='none';$('mClipKeep').style.display='none';say('Making the clip. This usually takes a minute or two. Keep the app open.');
-  const c={},o={model,len,res,says:$('mClipSays').value,since:Date.now(),still:async()=>still,usd:price};let blob=null;
+  const c={},o={model,len,res,says:$('mClipSays').value,since:Date.now(),still:async()=>still,usd:price,sound};let blob=null;
   try{await photoJobs.run('clip-test-'+Date.now(),'Video test',async job=>{blob=await clipVenice(job,c,o);job.done()})}catch(e){}finally{clipLive.delete('clip-test')}
   if(!blob)return say(c.hard||('The clip did not finish.'+(c.q?' Venice may still be making it.':'')+' Photo activity has the reason.'));
   try{if(clipUrls.test)URL.revokeObjectURL(clipUrls.test);clipUrls.test=URL.createObjectURL(blob);clipBlobs[clipUrls.test]=blob;out.src=clipUrls.test;out.style.display='block';$('mClipKeep').style.display='block';const p=out.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}
@@ -6707,10 +6995,14 @@ function clipKeep(src){try{
   if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file]}).catch(e=>{if(!e||e.name!=='AbortError')toast('Could not open the share sheet for the video')});return 'shared'}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();return 'download';
 }catch(e){try{toast('Could not save the video')}catch(x){}return 'none'}}
-// A tap on the clip opens it large, with a Save video button.
-function clipOpen(src){try{const v=$('vidViewer'),fv=$('vidFull'),w=$('lpWrap');w.style.display='none';w.innerHTML='';v.style.backgroundImage='';fv.src=src;fv.style.display='block';v.style.display='flex';const p=fv.play();if(p&&p.catch)p.catch(()=>{});
-  let b=$('vidSave');if(!b){b=document.createElement('button');b.id='vidSave';b.type='button';b.textContent='Save video';b.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:calc(34px + env(safe-area-inset-bottom));z-index:2;padding:11px 20px;border-radius:22px;border:none;background:rgba(44,44,48,.92);color:#fff;font-size:15px;font-weight:600';b.onclick=function(e){e.stopPropagation();clipKeep(b.dataset.src)};v.appendChild(b);v.addEventListener('click',function(){b.style.display='none'})}
-  b.dataset.src=src;b.style.display='block'}catch(e){}}
+// A tap on the clip opens it large, with sound if the clip has any, and with Save video and Retake under it.
+function clipOpen(src,t){try{const v=$('vidViewer'),fv=$('vidFull'),w=$('lpWrap');w.style.display='none';w.innerHTML='';v.style.backgroundImage='';fv.src=src;fv.muted=false;fv.style.display='block';v.style.display='flex';const p=fv.play();if(p&&p.catch)p.catch(()=>{fv.muted=true;try{fv.play().catch(()=>{})}catch(e){}});
+  let bar=$('vidBar');if(!bar){bar=document.createElement('div');bar.id='vidBar';bar.style.cssText='position:absolute;left:0;right:0;bottom:calc(34px + env(safe-area-inset-bottom));z-index:2;display:flex;gap:12px;justify-content:center';
+    const mk=(id,label,fn)=>{const b=document.createElement('button');b.id=id;b.type='button';b.textContent=label;b.style.cssText='padding:11px 20px;border-radius:22px;border:none;background:rgba(44,44,48,.92);color:#fff;font-size:15px;font-weight:600';b.onclick=function(e){e.stopPropagation();fn()};bar.appendChild(b);return b};
+    mk('vidSave','Save video',()=>clipKeep(bar.dataset.src));mk('vidRetake','Retake',()=>{const r=clipAt,m=r&&S.history[r.i];v.style.display='none';fv.pause();bar.style.display='none';fv.muted=true;if(m)clipRedo(m)});
+    v.appendChild(bar);v.addEventListener('click',function(){bar.style.display='none';fv.muted=true})}
+  const row=t&&t.closest&&t.closest('.msg-row'),m=row&&S.history[+row.dataset.i];clipAt=m&&m.clip&&m.clip.state==='ready'&&row.classList.contains('them')?{i:+row.dataset.i}:null;
+  bar.dataset.src=src;bar.style.display='flex';$('vidRetake').style.display=clipAt?'block':'none'}catch(e){}}
 // Settings.
 function clipOptions(){const id=String($('mClipModel').value||'').trim()||CLIP_MODEL,sp=clipSpecOf(id),fill=(el,list,cur)=>{el.innerHTML='';cur=clipPick(list,cur);(list.includes(cur)?list:[cur].concat(list)).forEach(x=>{const o=document.createElement('option');o.value=x;o.textContent=x;el.appendChild(o)});el.value=cur};
   fill($('mClipLen'),sp.durations&&sp.durations.length?sp.durations:['5s','10s'],/^\d+s$/.test(S.clipLen||'')?S.clipLen:'5s');fill($('mClipRes'),sp.resolutions&&sp.resolutions.length?sp.resolutions:['480p','720p','1080p'],/^\d+p$/.test(S.clipRes||'')?S.clipRes:'1080p')}
@@ -6719,8 +7011,8 @@ function clipMenu(cur){const el=$('mClipModel'),had=!!(S.clipMenu&&S.clipMenu.le
   if(!menu.some(x=>x[0]===cur))menu.unshift([cur,cur+(had?' (not on the list from Venice)':'')]);
   el.innerHTML='';menu.forEach(x=>{const o=document.createElement('option');o.value=x[0];o.textContent=x[1];el.appendChild(o)});el.value=cur}
 function clipInfo(){return 'Clips today: '+clipsToday()+' of '+clipMax()+'.'+(S.veniceKey?'':' Needs your Venice key.')}
-function clipFill(){$('mClipOn').value=S.clipOn===false?'0':'1';$('mClipMax').value=clipMax();clipMenu(clipModel());clipOptions();$('mClipInfo').textContent=clipInfo()}
-function clipSave(){S.clipOn=$('mClipOn').value!=='0';const n=Math.round(+$('mClipMax').value);S.clipMax=n>=1&&n<=20?n:3;S.clipModel=String($('mClipModel').value||'').trim().slice(0,80);S.clipLen=$('mClipLen').value||'5s';S.clipRes=$('mClipRes').value||'1080p'}
+function clipFill(){$('mClipSound').value=S.clipSound===true?'1':'0';$('mClipOn').value=S.clipOn===false?'0':'1';$('mClipMax').value=clipMax();clipMenu(clipModel());clipOptions();$('mClipInfo').textContent=clipInfo()}
+function clipSave(){S.clipSound=$('mClipSound').value==='1';S.clipOn=$('mClipOn').value!=='0';const n=Math.round(+$('mClipMax').value);S.clipMax=n>=1&&n<=20?n:3;S.clipModel=String($('mClipModel').value||'').trim().slice(0,80);S.clipLen=$('mClipLen').value||'5s';S.clipRes=$('mClipRes').value||'1080p'}
 // "Check models and price": what Venice lists for this key, what the chosen model allows, and what one clip costs.
 async function clipCheck(){const info=$('mClipInfo');
   if(!S.veniceKey){info.textContent='Needs your Venice key first. Save it in Settings, then check again.';return}
@@ -6730,17 +7022,54 @@ async function clipCheck(){const info=$('mClipInfo');
     const id=String($('mClipModel').value||'').trim()||CLIP_MODEL;clipMenu(id);
     if(!clipSpecSet(all,id)){info.textContent=all.length?'Venice does not offer "'+id+'" for turning a picture into video. Pick another one in the Video model list: '+all.length+' are in it now.':'Venice listed no picture-to-video models for this key.';return}
     clipOptions();
-    const q={model:id,duration:$('mClipLen').value,resolution:$('mClipRes').value};if(S.clipSpec.audio)q.audio=false;
+    const q={model:id,duration:$('mClipLen').value,resolution:$('mClipRes').value};if(S.clipSpec.audio)q.audio=$('mClipSound').value==='1';
     const qr=await fetch(CLIP_API+'video/quote',{method:'POST',headers:H,body:JSON.stringify(q)}),qd=await qr.json().catch(()=>({})),price=qr.ok&&qd.quote!=null?Number(qd.quote):null;
-    info.textContent=(price!=null&&isFinite(price)?'One clip ('+q.duration+', '+q.resolution+') costs about $'+price.toFixed(2)+' on this model.':'Venice gave no price for these settings.')+' '+all.length+' models are in the Video model list. '+clipInfo();
+    info.textContent=(price!=null&&isFinite(price)?'One clip ('+q.duration+', '+q.resolution+') costs about $'+price.toFixed(2)+' on this model.':'Venice gave no price for these settings.')+' '+all.length+' models are in the Video model list. '+(S.clipSpec.audio?'':'This model has no sound switch. ')+clipInfo();
   }catch(e){info.textContent='Could not ask Venice: '+String(e&&e.message||e).slice(0,140)}
 }
+// Retake: a tap on one of her pictures opens it large with a Retake button. It redoes that one picture with the same words, the same way it went the
+// first time (everyday, flirting or adult), and the new picture takes the old one's place. A clip has its own Retake in its large view: a new clip
+// from the same picture, while the old clip stays until the new one is there.
+let retakeAt=null,clipAt=null;
+function retakeAim(t){try{const b=$('ivRetake'),row=t&&t.closest&&t.closest('.msg-row'),ok=!!row&&row.classList.contains('them')&&t.dataset.photoSlot!==undefined&&!!S.history[+row.dataset.i];retakeAt=ok?{i:+row.dataset.i,slot:+t.dataset.photoSlot}:null;if(b)b.style.display=ok?'block':'none'}catch(e){retakeAt=null}}
+function retakePic(){const r=retakeAt,m=r&&S.history[r.i],tag=m&&photoTags(m)[r.slot];if(!tag)return 'none';
+  (tag[1].toUpperCase()==='PHOTO'?gp:gpSnap)(tag[2].trim(),r.i,r.slot);try{$('imgViewer').style.display='none';toast('Retaking that picture')}catch(e){}return 'started'}
+async function clipRedo(m){const c=m&&m.clip;if(!c||c.state!=='ready'||!c.key)return 'none';if(!S.veniceKey){try{toast('A new clip needs your Venice key')}catch(e){}return 'none'}
+  const live=c.key+'-redo';if(clipLive.has(live))return 'busy';clipLive.add(live);try{toast('Retaking that clip. It takes a minute or two.')}catch(e){}
+  const c2={};let blob=null;
+  try{await photoJobs.run(live+'-'+Date.now(),'Chat video',async job=>{
+    blob=await clipVenice(job,c2,{model:clipModel(),len:clipLen(),res:clipRes(),says:c.says,since:Date.now(),sound:S.clipSound===true,
+      still:async()=>{const i=S.history.indexOf(m),tag=photoTags(m)[c.slot];return i>=0&&tag&&db?await dbGet('images',photoKey(m,i,c.slot,tag[2].trim())).catch(()=>null):null},
+      taken:()=>{S.clipDay=S.clipDay&&S.clipDay.d===clipDayKey()?{d:S.clipDay.d,n:S.clipDay.n+1}:{d:clipDayKey(),n:1};save()}});
+    await dbPut('images',c.key,blob);job.done()})}catch(e){}finally{clipLive.delete(live)}
+  if(!blob){try{toast(c2.hard?'The new clip was not made: '+c2.hard:'The new clip did not finish. The old one stays.')}catch(e){}return 'failed'}
+  try{const old=clipUrls[c.key];delete clipUrls[c.key];if(old){delete clipBlobs[old];URL.revokeObjectURL(old)}}catch(e){}
+  clipDone(m);return 'done'}
 function photoTags(m){return Array.from(String(m.content||'').matchAll(/\[(PHOTO|SNAP):\s*(.+?)\]/gi))}
 function photoKey(m,index,slot,desc){
   return m.photoKeys?.[slot]||String(hc(desc+index));
 }
 function appendPhoto(row,slot,src){
   if(!row||!src)return;
+  // v264: strip mode — photos grouped into a tappable slideshow
+  const mi=row.closest('.msg-row'),m=mi&&S.history[+mi.dataset.i];
+  if(m&&m.strip&&m.strip>=2){
+    let wrap=row.querySelector('.strip-wrap');
+    if(!wrap){wrap=document.createElement('div');wrap.className='strip-wrap';wrap.style.cssText='position:relative;overflow:hidden;border-radius:14px';
+      const dots=document.createElement('div');dots.className='strip-dots';dots.style.cssText='position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:center;gap:5px;z-index:2';
+      for(let i=0;i<m.strip;i++){const d=document.createElement('span');d.style.cssText='width:7px;height:7px;border-radius:50%;background:'+(i===0?'#fff':'rgba(255,255,255,.4)')+';transition:background .2s';dots.appendChild(d)}
+      wrap.appendChild(dots);
+      const lbl=document.createElement('div');lbl.className='strip-lbl';lbl.style.cssText='position:absolute;top:8px;right:10px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;padding:2px 7px;border-radius:8px;z-index:2';lbl.textContent='1/'+m.strip;wrap.appendChild(lbl);
+      wrap._frame=0;wrap.onclick=function(){
+        const imgs=wrap.querySelectorAll('img[data-photo-slot]'),n=imgs.length;if(n<2)return;
+        wrap._frame=(wrap._frame+1)%n;
+        imgs.forEach((im,i)=>{im.style.display=i===wrap._frame?'block':'none'});
+        wrap.querySelectorAll('.strip-dots span').forEach((d,i)=>{d.style.background=i===wrap._frame?'#fff':'rgba(255,255,255,.4)'});
+        const lb=wrap.querySelector('.strip-lbl');if(lb)lb.textContent=(wrap._frame+1)+'/'+n};
+      row.insertBefore(wrap,row.firstChild)}
+    let img=wrap.querySelector('img[data-photo-slot="'+slot+'"]');
+    if(!img){img=new Image();img.alt='';img.dataset.photoSlot=slot;img.style.display=slot===0?'block':'none';img.style.cssText+='width:100%;border-radius:14px';wrap.insertBefore(img,wrap.querySelector('.strip-dots'))}
+    img.src=src;scr();return}
   let img=row.querySelector('img[data-photo-slot="'+slot+'"]');
   if(!img){
     img=new Image();img.alt='';img.dataset.photoSlot=slot;
@@ -6769,6 +7098,7 @@ async function storeChatPhoto(job,src){
   const index=current();
   if(index<0)return false;
   if(origin.photoFailed){delete origin.photoFailed;save()}
+  if(job.photo.way){(origin.photoWays||(origin.photoWays=[]))[slot]=job.photo.way;save()}// the side it went through, for a retake
   // A picture that is to become a clip is held back while the clip is made. With nowhere to keep the picture there is no clip.
   if(cached)clipStart(origin,slot);else if(origin.clip&&origin.clip.slot===slot&&origin.clip.state==='wanted'){origin.clip.state='failed';origin.clip.why='No storage on this phone'}
   if(!clipHolds(origin,slot))appendPhoto(document.querySelector('.msg-row[data-i="'+index+'"] .msg'),slot,src);
@@ -6791,7 +7121,7 @@ const dressed=/\b(?:jeans|t-shirt|sweater|hoodie|sundress|clothed|fully dressed|
 // asked: his ask counts. He asked for a nude and she is sending a picture, so with no clothes named it is the adult side, flirting or not.
 // When she names underwear instead, she chose a tease and it stays a flirting picture.
 const asked=!ordinary&&S.history.slice(0,mi2+1).filter(m=>m.role==='user'&&!m.note&&!m.call).slice(-2).some(m=>(latest?.t||0)-(m.t||0)<5*6e4&&NUDE_ASK.test(String(m.content||'').replace(/\[[^\]]*\]/g,' ')));
-const wentAs=S.history.slice(-16).find(m=>m.photoFailed&&m.failedWay&&m.failedDesc===String(desc).trim().slice(0,400))?.failedWay||null;// a picture that failed and is being sent again goes the way it went the first time, whatever the chat has moved on to
+const wentAs=S.history.slice(-16).find(m=>m.photoFailed&&m.failedWay&&m.failedDesc===String(desc).trim().slice(0,400))?.failedWay||(job.photo&&job.photo.origin&&job.photo.origin.photoWays&&job.photo.origin.photoWays[job.photo.slot])||null;// a picture that failed and is being sent again, or one that is being retaken, goes the way it went the first time, whatever the chat has moved on to
 const flirting=!ordinary&&twoFlirting(),own=wentAs?!!wentAs.o:flirting&&!asked&&!isSpicyContext()&&!teaseFirst()&&!teaseLadder(),dreamOn=!!window.seedreamChatPhoto?.enabled();
 const hot=!ordinary&&(flirting||isSpicyContext()||teaseFirst()||teaseLadder()||asked),bare=NUDITY_WORDS.test(desc)||BARE_WORDS.test(desc)||SHOWS_MORE.test(desc),named=!bare&&(dressed||CLOTHING_WORDS.test(desc));
 const adultNow=wentAs?!!wentAs.s:hot&&(bare||!named&&(asked||!teaseFirst()&&(isSpicyContext()||teaseLadder()))),flirtSide=wentAs?dreamOn&&!!wentAs.f:dreamOn&&hot&&!adultNow;
@@ -7523,6 +7853,45 @@ var POSES_SPICY=[
 {id:'bodycon',t:1,p:'tight bodycon dress selfie showing curves, mirror, hand on waist, turning to show backside'},
 {id:'cleavage',t:1,p:'looking down at camera from above showing deep cleavage in a low-cut top, cozy bedroom, biting lip'},
 {id:'backless',t:1,p:'turned around showing backless dress or top, bare back visible, looking over shoulder at camera, hair swept to one side'},
+// v262 — 38 more tier-1 tease poses (50 total)
+{id:'pantspull',t:1,p:'thumbs hooked in waistband pulling jeans down just enough to show thong waistband and hip bones, crop top, mirror selfie, teasing smirk'},
+{id:'thongback',t:1,p:'looking over shoulder at mirror, jeans pulled halfway down showing thong from behind, hand on hip, bedroom'},
+{id:'brapeek',t:1,p:'lifting oversized hoodie with one hand showing bra underneath, stomach exposed, other hand holding phone, lazy bedroom vibe'},
+{id:'skirtlift',t:1,p:'hand lifting hem of short skirt just enough to show upper thigh and hint of underwear, standing in bedroom mirror, coy expression'},
+{id:'jeansunzip',t:1,p:'mirror selfie with jeans unbuttoned and unzipped showing underwear waistband, crop top, hand on zipper, casual bedroom'},
+{id:'tshirtonly',t:1,p:'wearing only an oversized t-shirt that barely covers, pulling hem down with one hand, bare legs, standing in doorway, messy morning hair'},
+{id:'tanktop',t:1,p:'tight ribbed tank top with no bra, leaning forward slightly, cleavage visible, phone held at chest level, warm bedroom light'},
+{id:'yogapants',t:1,p:'mirror selfie in tight yoga pants and sports bra, turned sideways showing curves, hand on stomach, post-workout glow'},
+{id:'cutoffs',t:1,p:'tiny denim cutoff shorts barely covering, cropped tank top, full body mirror selfie, hand in back pocket pulling shorts up, summer vibe'},
+{id:'overtheshoulder',t:1,p:'looking back over shoulder, shirt pulled up in back showing bare lower back and thong waistband above shorts, teasing glance'},
+{id:'bedspread',t:1,p:'lying on stomach on bed in bra and panties, feet kicked up behind her, chin resting on hands, looking at phone, cozy and playful'},
+{id:'windowsill',t:1,p:'sitting on windowsill in underwear and unbuttoned flannel shirt, natural light on skin, one knee up, relaxed morning pose'},
+{id:'robeopen',t:1,p:'silk robe hanging open showing bra and underwear underneath, one hand holding robe, other on phone, standing in bathroom, just woke up'},
+{id:'croptop',t:1,p:'tiny crop top and low-rise sweats, stomach fully exposed, hip bones showing, selfie from slightly above, sitting on couch'},
+{id:'shortshorts',t:1,p:'mirror selfie in tiny sleep shorts riding up and a thin cami, braless, hand adjusting shorts, bedroom, warm lamp light'},
+{id:'lacepeek',t:1,p:'button-up shirt with top three buttons undone showing lace bra underneath, selfie from above, hint of cleavage, flirty eyes'},
+{id:'waistgrab',t:1,p:'hand grabbing own waist pulling shorts down on one side showing hip and thong strap, other hand holding phone, bathroom mirror'},
+{id:'behindview',t:1,p:'phone propped behind her on bed, she is on her knees facing away, looking back at camera, wearing boy shorts and tank top, arched back'},
+{id:'sidesleep',t:1,p:'lying on side in bed wearing only panties and a cropped tee, one arm under pillow, curves highlighted by sheet draped over hip, sleepy eyes'},
+{id:'dresscode',t:1,p:'trying on a tight dress in mirror, pulling it up from the bottom showing thigh, other hand smoothing fabric over hip, getting ready'},
+{id:'tummyout',t:1,p:'tying flannel shirt up in a knot under her chest, bare stomach and belly button visible, jeans riding low, casual mirror selfie'},
+{id:'bathrobesplit',t:1,p:'terry cloth robe with one leg showing through the split, sitting on bed edge, bare thigh and calf, coffee mug in hand, morning light'},
+{id:'sweatpull',t:1,p:'pulling sweatpants waistband down with thumb showing hip bone and underwear line, other hand holding phone, stomach visible, bathroom'},
+{id:'shoulderbare',t:1,p:'oversized sweater fallen completely off one shoulder, bra strap and bare skin, sitting cross-legged on bed, looking at camera sideways'},
+{id:'mirrorass',t:1,p:'mirror selfie from behind, tight leggings, one hand on hip, looking at phone over shoulder, showing off her backside, bedroom'},
+{id:'sittease',t:1,p:'sitting on counter in kitchen, oversized shirt and underwear only, legs dangling, shirt riding up on thighs, holding phone up, playful'},
+{id:'couchlay',t:1,p:'lying on couch in bralette and pajama shorts, one leg up on the back of the couch, phone held above, relaxed and teasing, TV glow'},
+{id:'halftuck',t:1,p:'t-shirt tucked up under her breasts as a makeshift crop top, bare stomach, shorts, mirror selfie, hand on hip, bedroom'},
+{id:'pantypeek',t:1,p:'oversized hoodie and nothing else visible underneath, one hand pulling hoodie up slightly showing bare thigh and edge of panties, sitting on bed'},
+{id:'strappytop',t:1,p:'thin strappy top with no bra, sitting on bed with knees up, arms wrapped around knees, one strap falling off shoulder, intimate vibe'},
+{id:'jeansdown',t:1,p:'jeans unbuttoned and pushed down to thighs showing full underwear, still wearing crop top, standing in mirror, mid-changing'},
+{id:'bellydown',t:1,p:'lying face down on bed in thong and bralette, phone in front of face, feet up behind her, looking at camera from pillow level'},
+{id:'backdimple',t:1,p:'turned away from mirror, low-rise shorts showing lower back dimples and thong, looking back over shoulder, hand in hair'},
+{id:'towelwrap',t:1,p:'fresh out of shower in towel, tucked just above breasts, one hand holding towel, bare shoulders and legs, bathroom mirror, damp hair'},
+{id:'sideprofile',t:1,p:'side profile selfie showing curves in tight fitted dress, one hand running through hair, standing near window, golden hour light'},
+{id:'anklesocks',t:1,p:'mirror selfie in just underwear and ankle socks, hand covering one breast, other holding phone, silly and cute, bedroom'},
+{id:'zipdown',t:1,p:'hoodie halfway zipped down showing she has nothing underneath but a bra, one hand on zipper, other holding phone, cozy bedroom'},
+{id:'legup',t:1,p:'one leg up on bathroom counter, wearing t-shirt and thong, stretching or shaving pose, phone in mirror, bare leg prominent'},
 // Tier 2 — suggestive / topless
 {id:'biting',t:2,p:'selfie biting lip, looking at camera, chest prominent in frame, one hand near collarbone, intimate close-up'},
 {id:'closeup',t:2,p:'close-up selfie of chest and face, one hand on breast, looking at camera with a smirk, intimate framing'},
@@ -7549,6 +7918,32 @@ var POSES_SPICY=[
 {id:'bodysuit',t:2,p:'unzipping a bodysuit from the top, zipper pulled down past navel, bare skin underneath, nothing else, peeling it open with one hand'},
 {id:'doorpeek',t:2,p:'only head and one bare leg visible around doorframe, teasing that everything else is nude behind the door, beckoning finger, come hither'},
 {id:'countdown',t:2,p:'holding up fingers counting down from three, topless, teasing as if about to reveal more, playful anticipation, each finger drop shows more'},
+// v262 — 25 more tier-2 poses
+{id:'aftershower',t:2,p:'standing in bathroom after shower, towel dropped to one side, topless, wringing water from hair with both hands, bare stomach and breasts, steam on mirror'},
+{id:'sheetslip',t:2,p:'sitting up in bed, sheet pooled around waist, topless, stretching arms above head, sleepy morning face, messy hair, warm lamp light'},
+{id:'braoff',t:2,p:'just unhooked bra dangling from one finger, other arm barely covering breasts, smirking at camera, bedroom mirror, freshly undressed'},
+{id:'pantsoff',t:2,p:'standing in just a thong, jeans kicked to the floor, topless, one hand on hip, looking at phone in mirror, mid-undressing'},
+{id:'bellybed',t:2,p:'lying on stomach on bed, topless, sheet draped across lower back, chin on folded arms, looking at phone, bare back and side of breast visible'},
+{id:'couchnight',t:2,p:'topless on couch at night, blanket across lap, phone in one hand, dim TV glow on bare skin, relaxed late-night vibe'},
+{id:'kitchentop',t:2,p:'standing in kitchen in just panties, holding coffee mug against bare chest, one breast peeking past the mug, morning light from window'},
+{id:'yogastrip',t:2,p:'pulling sports bra off over head mid-motion, bare breasts exposed, yoga mat visible, post-workout, sweaty skin, hair coming undone'},
+{id:'mirrorpeel',t:2,p:'peeling top off in mirror, shirt halfway over head, bare stomach and bra visible, caught mid-change, one eye peeking through fabric'},
+{id:'phoneabove',t:2,p:'lying on back on bed, phone held high above, topless, breasts visible from above, looking up into camera with parted lips, sheet at waist'},
+{id:'shoulderlean',t:2,p:'leaning against bedroom wall, topless, arms crossed loosely under breasts, one leg bent, casual confident pose, warm light'},
+{id:'hairwet',t:2,p:'fresh out of shower, wet hair plastered to shoulders, topless, towel wrapped low around hips, holding phone up, water droplets on collarbones'},
+{id:'pilowhug',t:2,p:'hugging pillow to chest in bed, topless, pillow barely covering, peeking over the top of it, one breast showing at the side, shy but teasing'},
+{id:'deskchair',t:2,p:'sitting in desk chair in just panties, one leg tucked under her, hand covering one breast, other holding phone, late-night study break vibe'},
+{id:'halfrobe',t:2,p:'robe hanging open completely, nothing underneath, one hand holding robe aside, standing in doorway, bare from neck to thigh, dim hallway light'},
+{id:'phonebed2',t:2,p:'phone propped at foot of bed, she is lying back topless, one hand behind head, other resting on bare stomach, looking at camera from pillows'},
+{id:'standtease',t:2,p:'standing in bedroom in thong only, turned three-quarters to mirror, one arm across breasts, looking at reflection, golden lamp light'},
+{id:'blanketpeek',t:2,p:'wrapped in blanket on couch, blanket slipping off one shoulder exposing bare breast, holding it loosely, cozy and unbothered, TV glow'},
+{id:'floormirror',t:2,p:'sitting on floor in front of full-length mirror, topless, legs crossed, hands in lap, looking at camera through the reflection, candid'},
+{id:'hotspring',t:2,p:'sitting in bathtub, water at waist level, topless, wet skin, steam rising, arms resting on edge of tub, head tilted back, eyes closed, peaceful'},
+{id:'armsup',t:2,p:'arms stretched above head holding doorframe, topless, standing on tiptoes, body elongated, looking at camera over shoulder, bedroom'},
+{id:'curlup',t:2,p:'curled up on bed in just panties, knees pulled to chest, bare back toward camera, looking back over shoulder at phone, intimate and cozy'},
+{id:'onesiestrip',t:2,p:'onesie pajamas pulled down to waist, topless, sitting on bed, fabric bunched around hips, holding phone, messy bun, lazy night'},
+{id:'balconynight',t:2,p:'standing on balcony at night in just panties, bare back to camera, city lights in background, looking over shoulder, moody ambient glow'},
+{id:'caughtchanging',t:2,p:'caught mid-changing in bedroom, old shirt pulled halfway off, bare breasts visible, new outfit laid on bed, surprised playful expression, candid'},
 {id:'arms_x',t:3,p:'arms length selfie, topless, bare breasts visible, holding phone in one hand, confident smirk, bedroom'},
 {id:'high_x',t:3,p:'high angle selfie, phone held above, looking up with mouth open, cleavage or bare chest prominent from above, shot looking down body'},
 {id:'back_x',t:3,p:'selfie from a bit further back, fully nude, head to thighs visible, one arm extended holding phone, nothing hidden'},
@@ -7685,6 +8080,26 @@ var KEYWORDS=[
 [/lift.*shirt|show.*stomach|show.*bra/i,'shirtlift'],[/braless|no.*bra|nipples.*through/i,'braless'],
 [/undies|underwear.*shirt|panties.*shirt/i,'undies'],[/bodycon|tight.*dress|curves/i,'bodycon'],
 [/cleavage|low.*cut|looking.*down.*chest/i,'cleavage'],[/backless|bare.*back/i,'backless'],
+// v262 tier-1 keywords for new tease poses
+[/pull.*pants|pants.*down|jeans.*down.*thong/i,'pantspull'],[/thong.*behind|thong.*back|jeans.*down.*behind/i,'thongback'],
+[/hoodie.*bra|lift.*hoodie/i,'brapeek'],[/skirt.*lift|lift.*skirt|under.*skirt/i,'skirtlift'],
+[/unzip.*jeans|jeans.*unzip|unbuttoned/i,'jeansunzip'],[/only.*t.?shirt|just.*shirt|shirt.*no.*pants/i,'tshirtonly'],
+[/tank.*top.*no.*bra|ribbed.*tank/i,'tanktop'],[/yoga.*pants|leggings.*sports/i,'yogapants'],
+[/cutoff|daisy.*duke|short.*shorts/i,'cutoffs'],[/back.*thong.*waistband/i,'overtheshoulder'],
+[/stomach.*bed|lying.*bra.*panties/i,'bedspread'],[/window.*underwear|windowsill/i,'windowsill'],
+[/robe.*open.*bra|silk.*robe.*open/i,'robeopen'],[/crop.*top.*sweats|hip.*bones/i,'croptop'],
+[/sleep.*shorts|cami.*braless/i,'shortshorts'],[/button.*undone.*bra|lace.*peek/i,'lacepeek'],
+[/grab.*waist|pull.*shorts.*thong/i,'waistgrab'],[/behind.*bed|boy.*shorts.*back/i,'behindview'],
+[/side.*panties|lying.*side.*bed/i,'sidesleep'],[/trying.*dress|pulling.*dress.*up/i,'dresscode'],
+[/flannel.*knot|tie.*shirt/i,'tummyout'],[/robe.*leg|robe.*split/i,'bathrobesplit'],
+[/sweatpants.*pull|sweat.*hip/i,'sweatpull'],[/sweater.*shoulder|bare.*shoulder/i,'shoulderbare'],
+[/leggings.*behind|mirror.*ass|backside/i,'mirrorass'],[/counter.*underwear|kitchen.*shirt/i,'sittease'],
+[/couch.*bralette|lying.*couch/i,'couchlay'],[/shirt.*under.*breast|makeshift.*crop/i,'halftuck'],
+[/hoodie.*panty|hoodie.*bare.*thigh/i,'pantypeek'],[/strappy.*no.*bra|strap.*falling/i,'strappytop'],
+[/jeans.*thighs.*underwear|mid.*changing/i,'jeansdown'],[/face.*down.*thong|belly.*down/i,'bellydown'],
+[/back.*dimple|lower.*back.*thong/i,'backdimple'],[/towel.*shower|towel.*wrap|damp/i,'towelwrap'],
+[/side.*profile.*dress|fitted.*dress/i,'sideprofile'],[/socks.*underwear|ankle.*socks/i,'anklesocks'],
+[/zip.*down.*nothing|hoodie.*bra.*only/i,'zipdown'],[/leg.*counter.*thong|shaving/i,'legup'],
 // Tier 2+ keywords
 [/biting|bite.*lip/i,'biting'],[/close.?up|holding.*breast|grabbing/i,'closeup'],[/pull.*up|lift.*shirt|flash/i,'shirtup'],
 [/shower|bath|soapy/i,'shower'],[/messy.*bed|tangled/i,'bedmessy'],[/towel|fresh out|just got out/i,'towel'],
@@ -7699,6 +8114,20 @@ var KEYWORDS=[
 [/shirt.*bite|bite.*shirt|hem.*teeth/i,'tshirtbite'],[/facetime|video.*call|laptop|webcam/i,'videocall'],
 [/bathtub|bath.*candle|bubble.*bath/i,'bathtub'],[/bodysuit|unzip|zipper/i,'bodysuit'],
 [/peek.*door|around.*door|beckoning|come.*hither/i,'doorpeek'],[/count.*down|tease.*reveal|about.*to.*show/i,'countdown'],
+// v262 tier-2 keywords for new poses
+[/after.*shower.*topless|towel.*dropped.*standing/i,'aftershower'],[/sheet.*waist.*topless|sitting.*up.*topless/i,'sheetslip'],
+[/bra.*dangling|unhooked.*bra/i,'braoff'],[/jeans.*floor.*thong|just.*thong.*standing/i,'pantsoff'],
+[/stomach.*topless.*sheet|bare.*back.*breast/i,'bellybed'],[/couch.*topless.*night|tv.*glow.*bare/i,'couchnight'],
+[/kitchen.*panties.*coffee|mug.*chest/i,'kitchentop'],[/sports.*bra.*off|pulling.*bra.*off/i,'yogastrip'],
+[/peeling.*top|shirt.*halfway.*off/i,'mirrorpeel'],[/lying.*phone.*above.*topless/i,'phoneabove'],
+[/leaning.*wall.*topless|arms.*crossed.*bare/i,'shoulderlean'],[/wet.*hair.*topless.*towel.*hips/i,'hairwet'],
+[/pillow.*covering|hugging.*pillow.*topless/i,'pilowhug'],[/desk.*chair.*panties|study.*break/i,'deskchair'],
+[/robe.*open.*nothing.*underneath|robe.*bare/i,'halfrobe'],[/propped.*foot.*bed.*topless/i,'phonebed2'],
+[/thong.*mirror.*arm.*across/i,'standtease'],[/blanket.*slipping.*breast|blanket.*bare/i,'blanketpeek'],
+[/floor.*mirror.*topless|sitting.*floor.*bare/i,'floormirror'],[/bathtub.*waist.*topless|tub.*steam/i,'hotspring'],
+[/doorframe.*topless|arms.*above.*door/i,'armsup'],[/curled.*panties|bare.*back.*shoulder/i,'curlup'],
+[/onesie.*pulled.*down|onesie.*waist/i,'onesiestrip'],[/balcony.*night.*panties|city.*lights.*bare/i,'balconynight'],
+[/caught.*changing|mid.*changing.*bare/i,'caughtchanging'],
 [/topless|top off|shirt off|bare.*breast|tits out/i,'topless'],[/bent over|bend over|from behind.*ass/i,'bentover'],
 [/thong|ass.*mirror|booty/i,'thong'],[/nude|naked|nothing on|bare.*all/i,'nude'],
 [/pull.*panties|pulling.*down|underwear.*off/i,'pantiepull'],[/couch|sofa|draped|lounging/i,'oncouch'],
@@ -8743,7 +9172,7 @@ function adultFlux(shows,kind){
   const {geo,own,propped}=adultGeo(bare,kind);
   const shot=(own?'casual iPhone photo she took of her own body':kind==='mirror'?'casual iPhone mirror selfie of her':kind==='other'?'casual iPhone photo of her':propped?'casual iPhone front-camera photo of her':'casual iPhone front-camera selfie of her')+(geo?', '+geo:'');
   return 'A 26-year-old mature adult woman, ohwx woman, ohwx body proportions, ohwx woman face. Do not beautify her or change the size or shape of any part of her face or body. The new photo: '+shot+(shows?', '+shows:'')+
-    ', ordinary lived-in room with everyday things around her, '+(kind==='other'?'':'she took it herself, ')+'nothing staged, '+(namesLight(shows)?'':'natural ambient light, ')+
+    ', ordinary lived-in room with everyday things around her, '+(kind==='other'?'':'she took it herself, ')+'nothing staged, '+(namesLight(shows)?'':timeLight()+', ')+
     'shot on iPhone, on-device HDR with slightly flat contrast, natural skin with no beauty filter or retouching, slightly off-level framing, no bokeh, looks like an unedited phone photo'+
     (BUST_MOUTH.test(bare)?'. Pose action: her own mouth is on her own breast, lips around the nipple, head tilted down toward her chest. This is the main action of the photo.':'')+
     (BUST_HELD.test(bare)&&!BUST_MOUTH.test(bare)?'. Pose action: her hands are on her own breasts. This is the main action of the photo.':'');

@@ -1090,7 +1090,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='266';
+const APP_VERSION='267';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -1331,6 +1331,7 @@ async function applyBackup(d){if(!d||!d.keys||!d.char)throw new Error('not a bac
 async function cloudBackup(force){if(!srv()||!S.pushToken)return false;if(!force&&S.lastCloudBk&&Date.now()-S.lastCloudBk<20*3600000)return false;
   var why='';try{var r=await fetch(srv()+'/backup?token='+encodeURIComponent(S.pushToken),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(fullBackup())});var txt=await r.text(),j={};try{j=JSON.parse(txt)}catch(e){}
     if(r.ok&&j.ok){S.lastCloudBk=Date.now();delete S.cloudBkFail;stateWrite();return true}
+    if(r.status===403){const fix=await tokenRepair();if(fix==='fixed')return await cloudBackup(force);tokenOff(fix)}
     why='her server answered '+r.status+(j.error?': '+String(j.error.message||j.error).slice(0,120):r.ok?', without confirming the backup':'')}
   catch(e){why='her server could not be reached'+(e&&e.message?' ('+String(e.message).slice(0,80)+')':'')}
   S.cloudBkFail={at:Date.now(),why:why};try{stateWrite()}catch(e){}return false}
@@ -1911,6 +1912,7 @@ async function deviceCheck(){
    let d;try{d=await r.json()}catch{}
    const state=!r.ok?'HTTP '+r.status:d&&!d.error&&d.ok!==false&&(typeof d.name==='string'||'last' in Object(d))?'preview endpoint responded':'unrecognized or rejected preview';
    report.push('Server · '+state);traceEvent('Server check · '+state);
+   if(r.status===403){const fix=await tokenRepair();if(fix==='fixed'){$('pushReport').textContent='Her server knows this phone by another token, and the phone still had a copy of it. The app has gone back to that one. Tap "Turn on notifications" once more, then check again.';return}tokenOff(fix);report.push('Device token · her server knows this phone by a different token'+(fix==='refused'?', and the copy kept on this phone is turned down too':', and this phone has no copy of it')+'. Her server needs a reset.')}
   }catch(e){report.push('Server · '+traceFailure(e))}
  }
  }
@@ -1942,14 +1944,34 @@ function serverNow(){
 // His tapback on her newest text, for her server, in a line of its own.
 function tapNote(){const m=S.history.filter(x=>!x.note&&!x.call).at(-1);return m&&m.role==='assistant'&&m.react?'\nHe reacted '+m.react+' to your last text.':''}
 function syncData(){return{facts:S.facts||null,core:coreNow(),journal:S.journal?Object.keys(S.journal).sort().slice(-7).map(function(k){return k+': '+S.journal[k]}):[],outfit:S.outfit?S.outfit.text:'',apiKey:S.apiKey,model:MODELS[S.model].id,charName:S.charName,life:{note:LIFENOTE,goals:S.goals||[]},workLog:S.workLog||null,workCast:S.workCast||null,charPrompt:(S.charPrompt||'')+'\n\n'+voice2Now()+emojiNote()+slangNote()+HER_TASTE+feedNote()+hiddenSideNote()+(S.persona?'\n\nWHO YOU ARE LATELY (your evolving self): '+rested(S.persona):'')+emotionalContext()+dialogueNote(true)+serverNow()+tapNote()+'\n'+giftsKept(true)+'Respect silence. No nudges for a reply.',memory:inWorld(S.memory)+recapTail(),history:S.history.slice(-30).map(function(m){return{role:m.role,content:apiText(m,true),t:m.t}}),lateDue:S.lateDue||0,lastMsgTime:S.lastMsgTime||0,lastInitiate:S.lastInitiate||0,tz:Intl.DateTimeFormat().resolvedOptions().timeZone}}
-async function syncNow(sub){if(!srv()||!S.pushToken)return;var body={token:S.pushToken,data:syncData()};if(sub)body.sub=sub;try{var r=await fetch(srv()+'/sync',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await r.json();traceEvent('Sync · '+(r.ok&&result?.ok?'saved':r.status===403?'device token rejected':'failed HTTP '+r.status));return result}catch(e){traceEvent('Sync · '+traceFailure(e));throw e}}
+// Her server knows this phone by a private token. On December 27 the token on his phone no longer matched the one her server had: every request
+// came back "wrong token", so nothing synced, her texts written while the app was closed were not brought in, and no cloud backup could go through,
+// all without a word. The token her server accepted when notifications were set up is still kept by the background helper (the "cfg" store).
+// When her server turns the phone's token down and the kept one is a different token for the same server, it is tried with a read that changes
+// nothing, and if her server accepts it the phone goes back to it. When there is nothing to go back to, Settings says so at the top.
+let tokenFixing=false;
+async function tokenRepair(){
+  if(tokenFixing)return 'busy';tokenFixing=true;
+  try{
+    if(!srv()||typeof caches==='undefined')return 'none';
+    const c=await caches.open('cfg'),r=await c.match('cfg'),cfg=r?await r.json().catch(()=>null):null;
+    if(!cfg||!cfg.token)return 'none';
+    if(cfg.token===S.pushToken)return 'same';
+    if(String(cfg.server||'').replace(/\/+$/,'')!==srv())return 'other server';
+    const t=await fetch(srv()+'/peek?token='+encodeURIComponent(cfg.token),{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+    if(!t.ok)return 'refused';
+    S.pushToken=cfg.token;saveKeys();delete S.tokenBad;try{stateWrite()}catch(e){}traceEvent('Device token · back to the one her server knows');return 'fixed';
+  }catch(e){return 'error'}finally{tokenFixing=false}
+}
+function tokenOff(fix){S.tokenBad={at:Date.now(),fix:String(fix||'')};try{stateWrite()}catch(e){}}
+async function syncNow(sub){if(!srv()||!S.pushToken)return;var body={token:S.pushToken,data:syncData()};if(sub)body.sub=sub;try{var r=await fetch(srv()+'/sync',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const result=await r.json();if(r.status===403){const fix=await tokenRepair();if(fix==='fixed')return await syncNow(sub);tokenOff(fix)}else if(r.ok&&result?.ok&&S.tokenBad){delete S.tokenBad;try{stateWrite()}catch(e){}}traceEvent('Sync · '+(r.ok&&result?.ok?'saved':r.status===403?'device token rejected':'failed HTTP '+r.status));return result}catch(e){traceEvent('Sync · '+traceFailure(e));throw e}}
 var syncT=null;function syncSoon(){if(!srv()||!S.pushToken)return;clearTimeout(syncT);syncT=setTimeout(function(){syncNow().catch(function(){})},4000)}
 let pulling=null;
 function pullPending(){return pulling||(pulling=readPending().finally(()=>{pulling=null}))}
 // Texts her server wrote while the app was closed used to come in exactly as the server wrote them. They now get the same wording cleanup as her
 // texts in the app (the phrases she never says, notes copied from the app). A text is never dropped: if nothing is left, it comes in as it was.
 function serverClean(t){try{const x=herWording(String(t||''));return x&&x.trim()?x:String(t||'')}catch(e){return String(t||'')}}
-async function readPending(){const epoch=lifeEpoch;if(!srv()||!S.pushToken)return;try{const resp=await fetch(srv()+'/pending?token='+encodeURIComponent(S.pushToken),{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!resp.ok){traceEvent('Inbox · HTTP '+resp.status);return}var d=await resp.json();if(!Array.isArray(d.pending)){traceEvent('Inbox · unexpected response');return}if(epoch!==lifeEpoch)return;if(d.pending&&d.pending.length){d.pending=d.pending.filter(function(p){return !S.history.some(function(m){return m.t===p.t&&(m.content===p.text||m.srv)})});d.pending.forEach(function(p){const i=S.history.findIndex(m=>m.t>p.t);S.history.splice(i<0?S.history.length:i,0,{role:'assistant',content:serverClean(p.text),t:p.t,srv:1})});if(d.pending.length){S.lastMsgTime=Math.max(S.lastMsgTime||0,...d.pending.map(p=>Number(p.t)||0));S.msgCount+=d.pending.length;traceEvent("Server messages imported · "+d.pending.length);const l=d.pending.at(-1);if(Date.now()-l.t<30*6e4)heardHer(serverClean(l.text))}}if(d.lastInitiate)S.lastInitiate=d.lastInitiate;var wchg=false;if(Array.isArray(d.workLog)){S.workLog=d.workLog;wchg=true}if(Array.isArray(d.workCast)){S.workCast=d.workCast;wchg=true}if(d.pending&&d.pending.length){save();render();scr()}else if(wchg){stateWrite();}}catch(e){traceEvent('Inbox · '+traceFailure(e))}}
+async function readPending(){const epoch=lifeEpoch;if(!srv()||!S.pushToken)return;try{const resp=await fetch(srv()+'/pending?token='+encodeURIComponent(S.pushToken),{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!resp.ok){traceEvent('Inbox · HTTP '+resp.status);if(resp.status===403){const fix=await tokenRepair();if(fix==='fixed')return readPending();tokenOff(fix)}return}var d=await resp.json();if(!Array.isArray(d.pending)){traceEvent('Inbox · unexpected response');return}if(epoch!==lifeEpoch)return;if(d.pending&&d.pending.length){d.pending=d.pending.filter(function(p){return !S.history.some(function(m){return m.t===p.t&&(m.content===p.text||m.srv)})});d.pending.forEach(function(p){const i=S.history.findIndex(m=>m.t>p.t);S.history.splice(i<0?S.history.length:i,0,{role:'assistant',content:serverClean(p.text),t:p.t,srv:1})});if(d.pending.length){S.lastMsgTime=Math.max(S.lastMsgTime||0,...d.pending.map(p=>Number(p.t)||0));S.msgCount+=d.pending.length;traceEvent("Server messages imported · "+d.pending.length);const l=d.pending.at(-1);if(Date.now()-l.t<30*6e4)heardHer(serverClean(l.text))}}if(d.lastInitiate)S.lastInitiate=d.lastInitiate;var wchg=false;if(Array.isArray(d.workLog)){S.workLog=d.workLog;wchg=true}if(Array.isArray(d.workCast)){S.workCast=d.workCast;wchg=true}if(d.pending&&d.pending.length){save();render();scr()}else if(wchg){stateWrite();}}catch(e){traceEvent('Inbox · '+traceFailure(e))}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&typeof CALL!=='undefined'&&CALL.on)endCall();if(document.visibilityState==='hidden'&&srv()&&S.pushToken){clearTimeout(syncT);syncNow().catch(function(){})}if(document.visibilityState==='visible'){checkLate();refreshWeather();refreshLife();refreshNP();igTick()}});
 $('nOn').onclick=async function(){var st=$('nStatus');st.style.display='block';S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');if(!S.serverUrl){st.textContent='Paste your server URL first';return}if(!S.pushToken){S.pushToken=Array.from(crypto.getRandomValues(new Uint8Array(18)),function(b){return b.toString(16).padStart(2,'0')}).join('')}saveKeys();try{if(!('serviceWorker' in navigator)||!('PushManager' in window)){st.textContent='This only works when the app is opened from your home screen icon (iOS 16.4 or newer).';return}var perm=await Notification.requestPermission();if(perm!=='granted'){st.textContent='Notifications were not allowed. You can turn them on in iPhone Settings > Notifications > Chat.';return}var reg=await navigator.serviceWorker.ready;var sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID_PUB)});var res=await syncNow(sub.toJSON());if(res&&res.ok){var c=await caches.open('cfg');await c.put('cfg',new Response(JSON.stringify({server:S.serverUrl,token:S.pushToken}),{headers:{'Content-Type':'application/json'}}));traceEvent('Push registration saved');st.textContent='Subscription saved. Check delivery with a test text.';st.style.color='#22c55e';st.style.borderColor='#22c55e'}else{st.textContent='Server said: '+JSON.stringify(res)}}catch(e){st.textContent='Error: '+e.message}};
 $('nTest').onclick=async function(){var st=$('nStatus');st.style.display='block';if(!srv()||!S.pushToken){st.textContent='Turn on notifications first';return}st.textContent='Asking her to text you... close the app now to see the notification';try{if(!(await syncNow())?.ok)throw Error('Sync failed. Check background setup.');traceEvent('Test text requested');var d=await (await fetch(srv()+'/test?token='+encodeURIComponent(S.pushToken))).json();st.textContent='Server: '+(d.result||JSON.stringify(d))}catch(e){st.textContent='Error: '+e.message}};
@@ -5438,6 +5460,7 @@ function helperOk(){try{if(S.helperFail){delete S.helperFail;stateWrite()}}catch
 // What is wrong right now, at the top of Settings: helper calls being turned down, a cloud backup that does not go through, no backup for a week.
 function troubleFill(){const el=$('mTrouble');if(!el)return;const lines=[],day=864e5,now=Date.now();
   if(S.helperFail)lines.push('Her background thinking is being turned down: '+S.helperFail.why+'. Since '+new Date(S.helperFail.first).toLocaleString()+', '+S.helperFail.n+(S.helperFail.n===1?' time.':' times.'));
+  if(S.tokenBad)lines.push('Her server does not accept this phone ("wrong token"). Until that is fixed nothing reaches her server: no sync, none of her texts from while the app is closed, and no cloud backup. Her server needs a reset.');
   if(S.cloudBkFail&&S.cloudBkFail.at>(S.lastCloudBk||0))lines.push('Cloud backup is not going through: '+S.cloudBkFail.why+'.');
   const last=Math.max(S.lastCloudBk||0,S.lastFileBk||0,S.bkSince||0);if(last&&now-last>7*day)lines.push('No backup of her memory in '+Math.floor((now-last)/day)+' days. "Back up to a file" is further down.');
   el.innerHTML='';lines.forEach(function(x){const d=document.createElement('div');d.textContent=x;d.style.marginTop='4px';el.appendChild(d)});el.style.display=lines.length?'block':'none';return lines}
