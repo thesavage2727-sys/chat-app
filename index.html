@@ -1418,7 +1418,7 @@ dbg+='<b>World events:</b> '+(S.worldEvents&&S.worldEvents.length?S.worldEvents.
 dbg+='<b>NPCs:</b> '+(S.npcs&&S.npcs.length?S.npcs.map(function(p){return esc(p.name)+' ('+esc(p.role)+')'}).join(', '):'none')+'<br>';
 dbg+='<b>Last thought:</b> '+(_lastMonologue.text?esc(_lastMonologue.text.slice(0,80))+'…':'none yet')+'<br>';
 if(S.read)dbg+='<b>The room:</b> '+esc(S.read.room)+' ('+S.read.sure+'/10)'+(S.read.means?', '+esc(S.read.means):'')+(S.read.clue?' <span style="color:#777">because: '+esc(S.read.clue)+'</span>':'')+'<br>';
-dbg+='<b>Semester:</b> '+esc(semesterState().period)+' (stress '+semesterState().stress+'/10)<br>';
+// semester debug line removed — no school
 dbg+='<b>Friend text:</b> '+(S.npcText&&Date.now()-S.npcText.at<1800000?esc(S.npcText.from)+': '+esc(S.npcText.text.slice(0,40)):'none')+'<br>';
 dbg+='<b>Car gas:</b> '+(S.possessions?Math.round(S.possessions.car.gas*100)+'%':'?')+(S.possessions&&S.possessions.car.issues.length?' ⚠ '+esc(S.possessions.car.issues.join(', ')):'')+'<br>';
 dbg+='<b>Habits:</b> '+(S.habits&&S.habits.formed&&S.habits.formed.length?S.habits.formed.map(function(h){return esc(h.action)}).join(', '):'none yet')+'<br>';
@@ -1466,9 +1466,9 @@ function endCall(){if(!CALL.on)return;CALL.on=false;try{CALL.rec&&CALL.rec.abort
 $('callBtn').onclick=startCall;$('callEnd').onclick=endCall;$('callMute').onclick=function(){CALL.muted=!CALL.muted;this.style.background=CALL.muted?'#fff':'#3a3a3c';this.textContent=CALL.muted?'🔇':'🎙️';if(CALL.muted){try{CALL.rec&&CALL.rec.abort()}catch(e){}try{CALL.mr&&CALL.mr.state==='recording'&&CALL.mr.stop()}catch(e){}callSet('Muted','')}else callListen()};$('callAv').onclick=function(){if(CALL.stopTalk)CALL.stopTalk()};
 
 // --- her location (Find My style) + contact card
-var ASU={n:'Angelo State University',lat:31.4410,lon:-100.4612},HOME={n:'her apartment',lat:31.4352,lon:-100.4558};
+var HOME={n:'her apartment',lat:31.4352,lon:-100.4558};
 function fakeNum(){var x=Math.abs(hc(S.charName||'her'))%100;return '(325) 555-01'+('0'+x).slice(-2)}
-async function geoFind(q){S.geo=S.geo||{};var k=q.toLowerCase();if(S.geo[k])return S.geo[k];try{var r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=us&viewbox=-100.56,31.56,-100.33,31.36&bounded=1&q='+encodeURIComponent(q));var d=await r.json();if(d&&d.length){var best=d.map(function(x){return{lat:+x.lat,lon:+x.lon}}).sort(function(a,b){return Math.hypot(a.lat-ASU.lat,a.lon-ASU.lon)-Math.hypot(b.lat-ASU.lat,b.lon-ASU.lon)})[0];S.geo[k]=best;save();return best}}catch(e){}return null}
+async function geoFind(q){S.geo=S.geo||{};var k=q.toLowerCase();if(S.geo[k])return S.geo[k];try{var r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=us&viewbox=-100.56,31.56,-100.33,31.36&bounded=1&q='+encodeURIComponent(q));var d=await r.json();if(d&&d.length){var best=d.map(function(x){return{lat:+x.lat,lon:+x.lon}}).sort(function(a,b){return Math.hypot(a.lat-HOME.lat,a.lon-HOME.lon)-Math.hypot(b.lat-HOME.lat,b.lon-HOME.lon)})[0];S.geo[k]=best;save();return best}}catch(e){}return null}
 // Real drive time via OSRM (OpenStreetMap routing) — actual roads, speed limits, turns
 // Returns {minutes, miles} or null. Cached in S.routes.
 async function osrmDrive(from,to){
@@ -1523,7 +1523,7 @@ async function cacheRoutes(){
 }
 setTimeout(cacheRoutes,15000); // run 15s after load
 async function placeCoords(name){var m=S.cityMap&&S.cityMap.list?S.cityMap.list.filter(function(x){return x.name.toLowerCase()===String(name).toLowerCase()})[0]:null;var c=null;if(m)c=await geoFind(m.name+' '+m.street+' San Angelo TX');if(!c)c=await geoFind(name+' San Angelo TX');if(!c&&m)c=await geoFind(m.name+' San Angelo');return c}
-function classAt(d){return calendarInfo(d).inClassTerm&&d.getDay()>=1&&d.getDay()<=5&&[9,10,13].includes(d.getHours())}
+function classAt(){return false}// no school
 function inClassNow(){return false}
 function herPlace(){var now=Date.now(),h=new Date().getHours();if(onRoadHome())return{n:'the highway between Austin and San Angelo, on the drive back',lat:null,lon:null};if(calendarInfo().home)return{n:'her parents\u2019 house in Austin',lat:30.2672,lon:-97.7431};if(workNow())return{n:'H-E-B (at work)',lat:(S.hebLoc||{}).lat||31.4417,lon:(S.hebLoc||{}).lon||-100.4683,key:'work'};const a=scheduleAt(),o=S.locOverride;
 if(a.place===o?.n&&o.until>now&&o.lat)return o;
@@ -2033,10 +2033,7 @@ var lifeLocks=new Set(),lifeWaiting=new Map(),lifeEpoch=0;
 function lastTurn(){return S.history.slice().reverse().find(m=>!m.note&&!m.call&&/^(user|assistant)$/.test(m.role))}
 // === SCHOOL WORK AND LATE NIGHTS ===
 // Worked out from the date and never stored, so it is the same every time the app looks and it can never get stuck.
-var COURSES={fall:'British Lit, Creative Writing, Intro to Teaching',spring:'Shakespeare, Young Adult Lit, Linguistics'};
-// week of the semester, weekday (1 = Monday), which class, what, hour it is due (24 = midnight), and whether it is a big one
-var SCHOOLWORK=[[2,4,0,'a 3 page essay',9,1],[3,2,2,'a quiz',13],[4,5,1,'a reading response',24],[5,3,0,'a discussion post',24],[6,4,1,'a 4 page paper',9,1],[7,3,2,'a midterm',13,1],[9,2,0,'a close reading paper',9,1],[10,4,2,'a quiz',13],[11,3,1,'a presentation',13,1],[12,5,2,'a reading response',24],[13,2,0,'an outline for the final paper',24],[14,4,1,'a 5 page paper',9,1]];
-var FINALS=[[0,0,'the final paper',24,1],[2,2,'the final exam',9,1],[3,1,'the final project',24,1]];
+// school data removed — no school
 var _school={},_late={},_deciding=false;
 // The games she plays are read from her Personality text, so they stay on his phone and follow his edits.
 const GAME_NAMES=/\b(?:terraria|minecraft|borderlands|fortnite|apex|gta|stardew valley|the sims|animal crossing|zelda|pokemon|mario kart|call of duty|warzone|valorant|league of legends|overwatch|roblox|skyrim|fallout|halo|elden ring|hollow knight|genshin impact)\b/gi;
@@ -2046,21 +2043,11 @@ function herGame(){
   const name=(lately||[])[0]||(text.split(/[.!?,]\s/).find(x=>/favorite/i.test(x)&&x.match(GAME_NAMES))||'').match(GAME_NAMES)?.[0]||known[0]||'';
   return known.find(x=>x.toLowerCase()===name.toLowerCase())||name;
 }
-// The semester she is in, or the next one if she is on break.
-function schoolTerm(d=new Date()){
-  const y=d.getFullYear(),plus=(a,n)=>new Date(a.getFullYear(),a.getMonth(),a.getDate()+n),spring=n=>{const a=nthDow(n,0,1,3);return {name:'spring',key:n+'spring',start:a,finals:plus(a,112)}};
-  const a=spring(y),f=nthDow(y,7,1,4),b={name:'fall',key:y+'fall',start:f,finals:plus(f,105)};
-  return d<plus(a.finals,5)?a:d<plus(b.finals,5)?b:spring(y+1);
-}
-function courses(t=schoolTerm()){return (S.courses?.k===t.key&&S.courses.v||COURSES[t.name]).split(',').map(x=>x.trim()).filter(Boolean)}
-function schoolwork(d=new Date()){
-  const t=schoolTerm(d),names=courses(t),id=t.key+names.join();if(_school.id===id)return _school.list;
-  const make=(day,c,what,hr,big)=>{const due=new Date(day);due.setHours(hr===24?23:hr,hr===24?59:0,0,0);return {what,course:names[c%names.length],due,big:!!big,study:/quiz|midterm|exam/.test(what),k:Math.round(Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/864e5)}};
-  const list=SCHOOLWORK.map(([w,dow,c,what,hr,big])=>make(new Date(t.start.getFullYear(),t.start.getMonth(),t.start.getDate()+w*7+dow-1),c,what,hr,big)).filter(x=>calendarInfo(x.due).inClassTerm)
-    .concat(FINALS.map(([n,c,what,hr,big])=>make(new Date(t.finals.getFullYear(),t.finals.getMonth(),t.finals.getDate()+n),c,what,hr,big)));
-  _school={id,list};return list;
-}
-function doingIt(x){return x.study?'Cramming for '+x.what.replace(/^an? |^the /,'the ')+' in '+x.course:(/presentation|project|outline/.test(x.what)?'Finishing ':'Writing ')+x.what.replace(/^an? |^the /,'her ')+' for '+x.course+' last minute'}
+// school functions stubbed — no school
+function schoolTerm(){return{name:'none',key:'none',start:new Date(),finals:new Date()}}
+function courses(){return[]}
+function schoolwork(){return[]}
+function doingIt(){return''}
 // Does she stay up on this night (after midnight it still counts as the evening before)? Null when she goes to bed on time.
 // No dice. A free morning, a weekend, a game she is in the middle of, a bad day or school work she is avoiding keep her up.
 // Being tired, an early start or a late night yesterday send her to bed.
@@ -2068,17 +2055,15 @@ function lateNight(d=new Date(),back=0){
   const day=new Date(d);if(day.getHours()<7)day.setDate(day.getDate()-1);day.setHours(12,0,0,0);
   const next=new Date(day);next.setDate(next.getDate()+1);const cal=calendarInfo(day,true),key=lifeDate(day);// by the calendar: leaving her family's a few hours early does not turn that evening into a late night
   if(cal.home||calendarInfo(next,true).home)return null;
-  const due=schoolwork(day).find(x=>x.due.toDateString()===next.toDateString()&&x.due.getHours()<20);
-  if(due)return {until:due.big?(workShift(day)?.end>17?2.75:2):.75,what:doingIt(due),school:due};
   if(S.nights&&key in S.nights)return S.nights[key];
   const now=new Date(),mins=now.getHours()*60+now.getMinutes(),tonight=new Date(+now-(mins<420?864e5:0)).toDateString()===day.toDateString(),id=key+back;
   const live=tonight&&!_deciding&&(mins>=1260||mins<420);if(!live&&id in _late)return _late[id];
-  const start=workShift(next)?.start<11||calendarInfo(next).inClassTerm&&next.getDay()%6!==0,eve=new Date(day);eve.setDate(eve.getDate()-1);eve.setHours(20);
-  let want=(start?-1:2)+([5,6].includes(day.getDay())?1:0)+(cal.inClassTerm||/finals/.test(cal.term)?0:.5)-(back<6&&lateNight(eve,back+1)?2:0),game='';
+  const start=workShift(next)?.start<11,eve=new Date(day);eve.setDate(eve.getDate()-1);eve.setHours(20);
+  let want=(start?-1:2)+([5,6].includes(day.getDay())?1:0)+0.5-(back<6&&lateNight(eve,back+1)?2:0),game='';
   if(live){
     _deciding=true;try{
       const energy=bodyState().energy,on=Date.now()-S.doing?.at<4*3600000&&(S.doing.what||'').match(GAME_NAMES);
-      want+=(on?2.5:0)+(feelingBad()||/stressed|slightly down/.test(S.mood?.m||'')?1:0)+(schoolwork(day).some(x=>x.due>now&&x.due-now<4*864e5)?1:0)-({exhausted:3,tired:1.5,'slightly tired':.5}[energy]||0);
+      want+=(on?2.5:0)+(feelingBad()||/stressed|slightly down/.test(S.mood?.m||'')?1:0)-({exhausted:3,tired:1.5,'slightly tired':.5}[energy]||0);
     }finally{_deciding=false}
   }
   game=want>=3?herGame():'';
@@ -2090,20 +2075,13 @@ function lateNight(d=new Date(),back=0){
 }
 function stillUp(d=new Date()){const n=lateNight(d),h=d.getHours()+d.getMinutes()/60;return n&&(h>=23||h<7&&h<n.until)?n:null}
 // The evening she finally does it. Due at midnight: that evening. Due in the morning: the night before.
-function crunch(d=new Date()){
-  const tonight=schoolwork(d).find(x=>x.due.getHours()===23&&x.due.toDateString()===d.toDateString());if(tonight)return {from:20,to:23.75,item:tonight};
-  const n=d.getHours()>=7?lateNight(d):null;return n?.school?{from:21,to:23,item:n.school}:null;
-}
-// She does it at the last minute: the evening it is due, or the night before. Until then she is not behind.
-function schoolPlan(x,d){
-  const at=new Date(x.due);if(at.getHours()===23)at.setHours(20,0,0,0);else{at.setDate(at.getDate()-1);at.setHours(21,0,0,0)}
-  return Math.abs(d-Date.now())<6e5&&+at>+d?', set for '+whenBy(at)+', so NOT TIME YET':'';
-}
+function crunch(){return null}// no school
+function schoolPlan(){return ''}// no school
 function schoolNote(){return ''}// no school
 // What a late night feels like, now and the morning after.
 function lateNote(d=new Date()){
   const h=d.getHours(),up=stillUp(d);
-  if(up)return up.school?'\n\nIT IS LATE AND YOU ARE STILL DOING '+(up.school.study?'YOUR STUDYING':'YOUR SCHOOL WORK')+' ('+up.what.charAt(0).toLowerCase()+up.what.slice(1).replace(/\bher\b/,'your')+'). You did this to yourself. His texts are a welcome distraction.':h>=23||h<7?'\n\nIT IS LATE AND YOU ARE STILL UP '+up.what.toUpperCase()+'. You said one more a while ago. You are wide awake and a little loopy'+(up.game?', and you answer between things happening in the game':'')+'. You know tomorrow is going to hurt.':'';
+  if(up)return h>=23||h<7?'\n\nIT IS LATE AND YOU ARE STILL UP '+up.what.toUpperCase()+'. You said one more a while ago. You are wide awake and a little loopy'+(up.game?', and you answer between things happening in the game':'')+'. You know tomorrow is going to hurt.':'';
   const y=new Date(d);y.setDate(y.getDate()-1);y.setHours(20);const n=h>=7&&h<14?lateNight(y):null;
   return n&&n.until>=1?'\n\nLAST NIGHT you were up until about '+clockHour(n.until)+(n.school?' finishing '+n.school.what.replace(/^an? /,'your ')+' for '+n.school.course:n.game?' playing '+n.game:' watching shows')+'. You are feeling it and might complain about it, even though it is your own fault.':'';
 }
@@ -2286,7 +2264,7 @@ function nextUp(a){const w=isNight()&&workShift(dayBack(new Date(),0));return is
 function scheduleAt(d=new Date(),live=true){
   const h=d.getHours()+d.getMinutes()/60, cal=calendarInfo(d), sh=workShift(d);
   if(h<UP_AT)cal.home=calendarInfo(dayBack(d),true).home&&!leftFamily(dayStart(d)-1);// she wakes up where she went to bed
-  const classes=cal.inClassTerm&&!cal.home&&d.getDay()%6!==0?[[9,11,'class'],[13,14,'class']]:[];
+  const classes=[];// no school
   const drive=driveToWork(), depart=sh&&sh.start-(drive+5)/60;
   const slots=sh?[[depart-35/60,depart,'prepare'],[depart,sh.start,'drive'],[sh.start,sh.end,'work'],[sh.end,sh.end+drive/60,'drive home']]:[];
   const up=lateNight(d),due=crunch(d);
@@ -2461,8 +2439,7 @@ function ledger(day,amount,what,cat){
 }
 // Real numbers, checked Dec 2026: H-E-B cashiers make about $14 to $15 an hour and are paid weekly.
 // $650 is a budget studio near campus (they start around $600, the city average is about $775).
-// Class-season hours barely cover living by herself, so a student aid refund lands at the start of each semester, like most students.
-const WAGE=14.5,TAKE_HOME=0.91,AID=1000,BILLS={rent:650,utilities:100,phone:50,insurance:80};
+const WAGE=14.5,TAKE_HOME=0.91,BILLS={rent:650,utilities:100,phone:50,insurance:80};
 function paidHours(d){const s=workShift(d);if(!s)return 0;const n=s.end-s.start;return n>=6?n-.5:n}
 function paycheck(thursday){
   let hours=0;
@@ -2480,7 +2457,7 @@ function billPlan(){
  for(let i=1;i<=35;i++){
   d.setDate(d.getDate()+1);
   if(d.getDay()===4)balance+=paycheck(d).net;
-  if(aidDue(d)&&b.lastAid!==lifeDate(d))balance+=AID;
+  // aid removed — no school
   if(d.getDay()===0)balance-=50;
   if(d.getDate()===1)balance-=bills;
   if(balance<lowest){lowest=balance;if(!firstRisk&&balance<0)firstRisk=lifeDate(d)}
@@ -2523,12 +2500,11 @@ function moneyOutlook(){
   const b=S.budget,now=new Date(),used=recentSpending(7),treat=now-(b.treat?.at||0)<14*864e5?Math.max(0,b.treat.left):0,key=JSON.stringify(b.repair)+todayKey()+b.balance+'|'+used+'|'+treat;
   if(_outlook.key===key)return _outlook.v;
   const bills=Object.values(b.monthlyBills).reduce((a,v)=>a+v,0),d=new Date();d.setHours(12,0,0,0);
-  // Walk three rent days ahead, so summer money and the aid refund are not all spent in one month.
+  // Walk three rent days ahead so money is not all spent in one month.
   let left=b.balance,days=0,toRent=0,first=null,weekly=Infinity;
   for(let rents=0;rents<3&&days<100;){
     d.setDate(d.getDate()+1);days++;
     if(d.getDay()===4)left+=paycheck(d).net;
-    if(aidDue(d)&&b.lastAid!==lifeDate(d))left+=AID;
     if(d.getDay()===0)left-=50;
     if(d.getDate()===1){left-=bills;rents++;if(first===null){first=left;toRent=days;weekly=left/Math.max(7,days)*7}else weekly=Math.min(weekly,left/days*7)}
   }
@@ -2554,8 +2530,7 @@ function budgetTick(){
       if(pay.net>0){b.lastCheckAmt=pay.net;ledger(day,pay.net,'H-E-B paycheck ('+pay.hours+' hours)','income');b.lastPay=+d}
       b.lastPayDay=day;
     }
-    // Aid refund: one week into each semester.
-    if(aidDue(d)&&b.lastAid!==day){ledger(day,AID,'student aid refund','income');b.lastAid=day}
+    // aid refund removed — no school
 
 
     // Groceries every Sunday, less when money is short.
@@ -3808,7 +3783,6 @@ async function worldTick(){
   var budgetNote=S.budget?'has about $'+S.budget.balance+' in her account':'tight on money as usual';
   var cal=calendarInfo();
   initPossessions();
-  var sem=semesterState();
   var carNote='Car: '+S.possessions.car.type+' (gas '+Math.round(S.possessions.car.gas*100)+'%'+(S.possessions.car.issues.length?', '+S.possessions.car.issues.join(', '):'')+')';
   var phoneNote='Phone: '+S.possessions.phone.condition;
   var aptNote=S.possessions.apartment.issues.length?'Apartment: '+S.possessions.apartment.issues.join(', '):'';
@@ -3893,7 +3867,7 @@ function conflict(at){
   if(cal.home)return 'she is with family in Austin';
   const c=crunch(d);if(c&&h+2>c.from)return 'she has '+c.item.what+' for '+c.item.course+(c.item.study?' tomorrow':' due');
   if(sh&&h+2>sh.start-1&&h<sh.end+.5)return 'she works '+hr12(sh.start)+' to '+hr12(sh.end);
-  if(cal.inClassTerm&&d.getDay()%6!==0&&h<15&&h+2>9)return 'she has class';
+  // class conflict removed — no school
   if((S.outings||[]).some(o=>!o.done&&!o.skipped&&at<o.until&&at+2*3600000>o.at))return 'she already has plans';
   return '';
 }
@@ -4051,7 +4025,6 @@ function reconcileState(){
   dropVague();budgetTick();normalizeEvents();var issues=[];
   var b=bodyState(),h=new Date().getHours(),hf=h+new Date().getMinutes()/60;
   var budget=S.budget?S.budget.balance:null;
-  var sem=typeof semesterState==='function'?semesterState():null;
   var doing=Date.now()-S.doing?.at<2700000&&S.doing&&S.doing.what?S.doing.what:'';
   var car=S.possessions?S.possessions.car:null;
   S._reconciled={};
@@ -4062,10 +4035,6 @@ function reconcileState(){
   // Can't spend money she doesn't have
   if(budget!==null&&budget<10&&doing&&/\b(restaurants?|movie theater|at the movies|shopping|mall|bars?|eat(ing)? out|doordash|uber eats|target|walmart)\b/i.test(doing)){
     issues.push('Only $'+budget+' but doing costly activity');S._reconciled.cantAfford=true;
-  }
-  // Should be studying during finals
-  if(sem&&sem.stress>=8&&doing&&/\b(party|bars?|club|hanging out|movies?|bowling)\b/i.test(doing)){
-    issues.push('Finals week but out having fun');S._reconciled.shouldBeStudying=true;
   }
   // Too tired for high-energy stuff
   if(b.energy==='exhausted'&&doing&&/\b(gym|workout|running|hik(e|ing)|party|danc(e|ing))\b/i.test(doing)){
@@ -4109,7 +4078,7 @@ function reconcileContext(){
   var r=S._reconciled;if(!r)return '';var s='';
   if(r.cantAfford)s+='REALITY CHECK: you cannot afford what you said you were doing. You have $'+(S.budget?S.budget.balance:'???')+'. Acknowledge this naturally — change plans, feel bad, or figure it out.\n';
   if(r.needsGas)s+='REALITY CHECK: your car is almost out of gas. You need gas before driving anywhere.\n';
-  if(r.shouldBeStudying)s+='REALITY CHECK: it is finals week. Part of you feels guilty for not studying right now.\n';
+  // shouldBeStudying removed — no school
   if(r.tooTired)s+='REALITY CHECK: you are exhausted. Your body is fighting you on whatever you are doing.\n';
   if(r.lateForWork)s+='REALITY CHECK: you need to leave for work soon. You should be getting ready, not '+(S.doing?S.doing.what:'this')+'.\n';
   if(s)s+='\n';
@@ -4122,7 +4091,6 @@ function priorityContext(){
   var items=[];
   var b=bodyState();
   var budget=S.budget?S.budget.balance:null;
-  var sem=typeof semesterState==='function'?semesterState():null;
   var sh=workShift();
   var h=new Date().getHours();
   // Budget
@@ -4138,12 +4106,7 @@ function priorityContext(){
   else if(S.worldEvents&&S.worldEvents.length)items.push({key:'worldEvents',priority:4});
   // NPC text
   if(S.npcText&&Date.now()-S.npcText.at<1800000)items.push({key:'npcText',priority:8});
-  // Semester
-  if(sem){
-    if(sem.stress>=7)items.push({key:'semester',priority:9});
-    else if(sem.stress>=4)items.push({key:'semester',priority:5});
-    else items.push({key:'semester',priority:2});
-  }
+  // semester priority removed — no school
   // Possessions
   if(S.possessions){
     var hasIssues=(S.possessions.car&&(S.possessions.car.gas<0.2||S.possessions.car.issues.length))||
@@ -4237,7 +4200,7 @@ async function morningCheck(){
   var ahead=[...new Set([8,11,14,17,20].map(function(h){var t=new Date();t.setHours(h,0,0,0);try{return scheduleAt(t,false).what}catch(e){return ''}}).filter(Boolean))].join(', ');
   var due=(S.intentions||[]).filter(function(x){return x.due&&x.due-Date.now()<36*3600000}).slice(0,4);
   var body=[b.onPeriod?'on her period':'',b.pms?'PMS':'',b.comfort||'',b.gymRecent?'sore from working out':'',b.junkRecent?'been eating junk':''].filter(Boolean).join(', ')||'nothing unusual';
-  var o=await orChat([{role:'system',content:'You are '+S.charName+'. '+(sl.hours<.5?'You never went to sleep, and now it is morning.':'You just woke up.')+' These are the facts of your morning. Decide for yourself how you feel about each one; nobody else decides it for you. You may shrug off something that looks bad, or be bothered by something small.\n\n1. SLEEP: '+String(sl.note||'a normal night').replace(/\bshe was\b/g,'you were').replace(/\bshe\b/g,'you').replace(/, was up/,', were up').replace(/ and has not/,' and have not')+' (about '+Math.round(sl.hours??8)+' hours).\n2. WHAT YOU WENT TO BED CARRYING: '+(g?'You graded yesterday '+g.n+'/10: '+g.why+'. ':'')+(S.nightNotes?.[yk]?'Your thoughts last night: '+S.nightNotes[yk]+' ':'')+feel+'.\n3. WHAT IS AHEAD TODAY: '+cal.term+'.'+workTodayNote()+' Plan: '+(ahead||'nothing fixed')+'.'+(schoolNote()?' School: '+schoolNote()+'.':'')+(todos().length?' To do: '+todoLines().join('; ')+'.':'')+(due.length?' Things due soon: '+JSON.stringify(due).slice(0,400):'')+'\n4. YOUR BODY: '+body+'.\n\nWho you are: '+String(S.persona||S.charPrompt||'').slice(0,400)+'\n\nScore each of the four from 1 (weighing on you) to 10 (lifting you up), then say how you woke up in a few of your own words (like "groggy but kind of excited"), and one short line on why. Reply with JSON only: {"sleep":5,"carry":5,"ahead":5,"body":5,"mood":"","why":""}'},{role:'user',content:'good morning'}],false,160);
+  var o=await orChat([{role:'system',content:'You are '+S.charName+'. '+(sl.hours<.5?'You never went to sleep, and now it is morning.':'You just woke up.')+' These are the facts of your morning. Decide for yourself how you feel about each one; nobody else decides it for you. You may shrug off something that looks bad, or be bothered by something small.\n\n1. SLEEP: '+String(sl.note||'a normal night').replace(/\bshe was\b/g,'you were').replace(/\bshe\b/g,'you').replace(/, was up/,', were up').replace(/ and has not/,' and have not')+' (about '+Math.round(sl.hours??8)+' hours).\n2. WHAT YOU WENT TO BED CARRYING: '+(g?'You graded yesterday '+g.n+'/10: '+g.why+'. ':'')+(S.nightNotes?.[yk]?'Your thoughts last night: '+S.nightNotes[yk]+' ':'')+feel+'.\n3. WHAT IS AHEAD TODAY: '+cal.term+'.'+workTodayNote()+' Plan: '+(ahead||'nothing fixed')+'.'+(todos().length?' To do: '+todoLines().join('; ')+'.':'')+(due.length?' Things due soon: '+JSON.stringify(due).slice(0,400):'')+'\n4. YOUR BODY: '+body+'.\n\nWho you are: '+String(S.persona||S.charPrompt||'').slice(0,400)+'\n\nScore each of the four from 1 (weighing on you) to 10 (lifting you up), then say how you woke up in a few of your own words (like "groggy but kind of excited"), and one short line on why. Reply with JSON only: {"sleep":5,"carry":5,"ahead":5,"body":5,"mood":"","why":""}'},{role:'user',content:'good morning'}],false,160);
   var j=grabJSON(o.text);if(epoch!==lifeEpoch)return;
   var sc=function(x){x=Math.round(Number(x));return x>=1&&x<=10?x:null};
   var m={d:d,at:Date.now(),sleep:sc(j?.sleep),carry:sc(j?.carry),ahead:sc(j?.ahead),body:sc(j?.body),mood:String(j?.mood||'').replace(/[.\n]+$/,'').trim().slice(0,60),why:inWorld(String(j?.why||'')).slice(0,140)};
@@ -4308,19 +4271,19 @@ var _cal={};// the calendar only depends on the date, so each day is worked out 
 // base: the calendar alone. Without it, "home" (she is with her family) also ends at the moment she left to drive back (leftFamily).
 function calendarInfo(dd,base){if(!dd&&isNight()){const n={...calendarInfo(new Date(),true),home:calendarInfo(openDay(),true).home};if(n.home&&!base&&leftFamily())n.home=false;return n}const d=dd?new Date(dd):new Date(),k=d.toDateString();if(!_cal[k]){if(Object.keys(_cal).length>500)_cal={};_cal[k]=calendarDay(d)}const c={..._cal[k]};if(c.home&&!base&&leftFamily(+d))c.home=false;return c}
 function calendarDay(dd){var d=dd?new Date(dd):new Date(),y=d.getFullYear(),m=d.getMonth(),day=d.getDate(),md=(m+1)*100+day;var term,home=false;
-// Angelo State's pattern: fall starts the 4th Monday of August and finals begin 15 weeks later. Spring starts the day after MLK Day,
-// break is the week of the 3rd Monday of March, and finals begin 16 weeks after MLK Day.
+// Calendar: seasons and holidays only (no school)
 var day0=new Date(y,m,day),plus=function(a,n){return new Date(a.getFullYear(),a.getMonth(),a.getDate()+n)};
-var mlk=nthDow(y,0,1,3),sFin=plus(mlk,112),fall=nthDow(y,7,1,4),fFin=plus(fall,105),sb=nthDow(y,2,1,3),tg=nthDow(y,10,4,4);
-if(day0<=mlk||day0>=plus(fFin,5))term='winter break (fall finals are over, spring classes start in late January)';
-else if(day0<sFin)term='spring semester';else if(day0<plus(sFin,5))term='spring finals week';
-else if(day0<fall)term='summer break';else if(day0<fFin)term='fall semester';else term='fall finals week';
+var tg=nthDow(y,10,4,4);
+// Season-based terms instead of school semesters
+if(m>=11||m<=1)term='winter';
+else if(m>=2&&m<=4)term='spring';
+else if(m>=5&&m<=7)term='summer';
+else term='fall';
 home=md>=1224&&md<=1226;
-if(day0>=sb&&day0<plus(sb,7))term='spring break';
-if(m===10&&day>=tg.getDate()-1&&day<=tg.getDate()+3){term='Thanksgiving break';home=day>=tg.getDate()&&day<=tg.getDate()+1}
-var labor=+day0===+nthDow(y,8,1,1),weeksToFinals=/spring sem/.test(term)?(sFin-day0)/6048e5:/fall sem/.test(term)?(fFin-day0)/6048e5:null;
+if(m===10&&day>=tg.getDate()-1&&day<=tg.getDate()+3){term='Thanksgiving';home=day>=tg.getDate()&&day<=tg.getDate()+1}
+var labor=+day0===+nthDow(y,8,1,1);
 var hol={'0101':'New Year\'s Day','1231':'New Year\'s Eve','0214':'Valentine\'s Day','0704':'Fourth of July','1031':'Halloween','1224':'Christmas Eve','1225':'Christmas Day','1226':'the day after Christmas','0317':'St. Patrick\'s Day'};var key=('0'+(m+1)).slice(-2)+('0'+day).slice(-2);var holiday=hol[key]||'';if(m===10&&day===tg.getDate())holiday='Thanksgiving';if(labor)holiday='Labor Day';
-var inClassTerm=/semester/.test(term)&&!labor;return{weeksToFinals:weeksToFinals,term:term,home:home,holiday:holiday,inClassTerm:inClassTerm}}
+return{weeksToFinals:null,term:term,home:home,holiday:holiday,inClassTerm:false}}
 var WCODES={0:'clear sky',1:'mostly clear',2:'partly cloudy',3:'overcast',45:'foggy',48:'foggy',51:'light drizzle',53:'drizzle',55:'heavy drizzle',61:'light rain',63:'rain',65:'heavy rain',71:'light snow',73:'snow',75:'heavy snow',80:'rain showers',81:'rain showers',82:'heavy showers',95:'thunderstorms',96:'thunderstorms with hail',99:'thunderstorms with hail'};
 async function refreshWeather(){var cal=calendarInfo();var loc=cal.home?{n:'Austin, TX',lat:30.2672,lon:-97.7431}:{n:'San Angelo, TX',lat:31.4638,lon:-100.437};if(S.weather&&Date.now()-S.weather.at<3600000&&S.weather.place===loc.n)return;try{var r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+loc.lat+'&longitude='+loc.lon+'&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FChicago&forecast_days=1',{signal:AbortSignal.timeout(25000)});var d=await r.json();if(!Number.isFinite(d.current?.temperature_2m))throw Error();S.weather={at:Date.now(),place:loc.n,temp:Math.round(d.current.temperature_2m),desc:WCODES[d.current.weather_code]||'',wind:Math.round(d.current.wind_speed_10m),hi:Math.round(d.daily.temperature_2m_max[0]),lo:Math.round(d.daily.temperature_2m_min[0])};save();return true}catch(e){throw e}}
 function weatherLine(){var w=S.weather;if(!w)return'';return'WEATHER WHERE YOU ARE ('+w.place+'): '+w.temp+'°F and '+w.desc+', wind '+w.wind+' mph, today high '+w.hi+' / low '+w.lo+'. Dress for it and mention it when natural (cold, hot, rain).\n\n'}
@@ -4558,7 +4521,7 @@ function tipsyNote(){try{
 // v262: countdown anticipation. When she is at work/school and they are flirting, she can tease about what
 // she will do when she gets home. The note reminds her to follow through once she is home.
 function countdownNote(){try{
-  const now=Date.now(),h=new Date().getHours(),atWork=workNow()||inClassNow();
+  const now=Date.now(),h=new Date().getHours(),atWork=workNow();
   if(!atWork&&S.countdown&&S.countdown.at&&now-S.countdown.at<4*3600000&&h>=17&&!S.countdown.done){
     S.countdown.done=1;
     return '\nFOLLOW THROUGH: earlier today while you were at '+(S.countdown.where||'work')+', you teased him about what you would do when you got home. You are home now. Make good on it — bring it up yourself. Start with something like "so... remember what i said earlier?" or "ok i just got home and i have been thinking about this all day." Then escalate from there. This is what he has been waiting for.'}
@@ -4847,7 +4810,7 @@ function meterLog(h){try{if(!Array.isArray(S.meterLog))S.meterLog=[];const now=D
 function meterInfo(){try{const l=(Array.isArray(S.meterLog)?S.meterLog:[]).slice(-6);return l.length?'<br>Spicy meter at her last replies: '+l.map(x=>x.v+'%'+(METER_WHY[x.w]?' ('+METER_WHY[x.w][0]+')':'')).join(' \u00b7 '):''}catch(e){return ''}}
 // When he asks for a picture: what she is up for on the spicy side follows the meter too.
 const METER_PHOTO=['you are not up for that right now. Say so kindly, or offer a normal one.','not right now. A normal one is fine.','a teasing one at most right now, nothing more.','you are up for a teasing one: underwear pics and things of that sort, nothing bare. Say in the tag what you have on.','you are happy to, as daring as you feel.'];
-function meterPhotoLine(){try{const band=meterBand(meterNow().v),atWork=workNow()||inClassNow();
+function meterPhotoLine(){try{const band=meterBand(meterNow().v),atWork=workNow();
   let line=' If he means a spicy picture: '+METER_PHOTO[band]+' How much you show still goes by how close you two are.';
   if(atWork&&band>=3)line+=' You are at work right now — if you do send something risky, you have to sneak to the bathroom first. Say you are going, then send the pic from there. The thrill of almost getting caught is part of it. Keep it quick and nervous.';
   if(band>=2)line+=' AFTER YOU SEND IT: react to your own photo on the line after the tag. How you react depends on how bold it is — a mild one: "hope that made your day 😏", a risky one: "i cannot believe i just sent that 😩", a really bold one: "that is JUST for you, do not show anyone." Be genuine, not performative.';
@@ -5141,7 +5104,7 @@ function ticWords(list=S.history){try{
   for(const m of hers)for(const w of new Set(m.content.toLowerCase().replace(/\[[^\]]*\]/g,' ').replace(/[^a-z' ]+/g,' ').split(/\s+/).map(x=>x.replace(/'/g,'')).filter(x=>x.length>=4&&!TIC_SKIP.has(x))))count.set(w,(count.get(w)||0)+1);
   return [...count].filter(([w,n])=>n>=3&&w!==name&&!his.includes(w)).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0])}catch(e){return []}}
 function ticNote(){const w=ticWords();return w.length?' WORDS YOU HAVE BEEN LEANING ON: '+w.map(x=>'"'+x+'"').join(', ')+'. Leave '+(w.length>1?'them':'it')+' out of this reply and say it another way.':''}
-var LIFENOTE='YOUR LIFE: you live by yourself in a small apartment in San Angelo (your own place, your own bills, your own mess). Your apartment is full of things people do not expect from you: pink stuff, Kuromi everywhere, crochet projects on the couch, figurine shelves, Squishmallows piled on the bed. You work as a cashier at the H-E-B to pay rent. You are content with your job and have no plans to change it. This overrides anything in your background about a different job, school or living situation.\nFAMILY: your mom and dad live in Austin, about three and a half hours away. They are the sweetest, most supportive people alive. You are an only child. You love them but you do not visit much because you moved out to do your own thing and they let you. You feel like the black sheep even though you are not.\nWORK: you have real coworkers, a manager, regulars and annoying customers. Things happen on your shifts: someone is rude and you have to bite your tongue so you do not lose your job, a sweet old lady compliments you, a coworker drama, a long line, a weird item someone bought, a shift that drags. You remember the people and bring them up again later. Only bring work up when it fits the moment, not all the time.\nINSTAGRAM: you post on Instagram because YOU want to — it makes you feel cute and confident. You get a little self-conscious about your posts sometimes (did I post too much today? does that caption sound try-hard? should I delete that one?). You check your likes and it bothers you if a post underperforms. When he comments on your posts, it makes your day and you get a little flustered. If your closeness is high enough, you might start a private story with more intimate photos — but that is entirely YOUR choice because you feel comfortable and confident, not because anyone told you to. You get embarrassed but also a little proud when he discovers it. You might hint at it in conversation but never push it.\n';function weekSeed(d){var t=new Date(d);t.setHours(0,0,0,0);t.setDate(t.getDate()-t.getDay());return Math.floor(t.getTime()/864e5)}function srand(n){var x=Math.sin(n*9301+49297)*233280;return x-Math.floor(x)}function workShift(d){d=d||new Date();var c=calendarInfo(d,true);if(c.home||c.holiday==='Christmas Day'||c.holiday==='Thanksgiving')return null;var wd=d.getDay(),ws=weekSeed(d),busy=c.inClassTerm||/finals week/.test(c.term);var days=busy?[[2,4,6],[1,3,6,0],[2,5,6],[4,6,0]][Math.floor(srand(ws)*4)]:[[1,2,4,5,6],[2,3,5,6,0],[1,3,4,6,0]][Math.floor(srand(ws)*3)];if(days.indexOf(wd)<0)return null;var r=srand(ws*7+wd);var st=(wd===0||wd===6||!busy)?(r<0.5?8:r<0.8?12:15):(r<0.6?16:17);var len=st>=16?5:(r<0.5?6:8);return{start:st,end:st+len}}function workNow(){var s=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;return !!(s&&h>=s.start&&h<s.end)}function hr12(x){var a=Math.floor(x)%24;return(a%12||12)+(a<12?'am':'pm')}function workTodayNote(){var s=workShift();return s?' She works '+hr12(s.start)+' to '+hr12(s.end)+' today.':' She is off work today.'}function workNote(noLife){var s='',sh=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;if(!noLife)s+=LIFENOTE;if(sh){s+='TODAY YOU WORK '+hr12(sh.start)+' to '+hr12(sh.end)+'. ';if(h>=sh.start&&h<sh.end)s+='You are AT WORK right now. Default: your replies are a little shorter and more distracted than usual. BUT if something exciting is happening, he says something that fires you up, there is drama, or you have strong feelings about what he said — text as much as you want, double text, send a paragraph, get excited. Real people text at work all the time, especially when something matters. The only difference from being off work is that you might get cut off mid-thought ("wait hold on" then come back) or reply a little slower sometimes. Do not narrate that you are at work unless he asks. ';else if(h<sh.start)s+='You have not gone in yet. ';else s+='Your shift is over. '}else s+='You are off work today. ';var tm=new Date(Date.now()+864e5),ts=workShift(tm);s+=ts?'Tomorrow you work '+hr12(ts.start)+' to '+hr12(ts.end)+'.':'You are off tomorrow.';var ys=workShift(new Date(Date.now()-864e5));s+=ys?' Yesterday you worked '+hr12(ys.start)+' to '+hr12(ys.end)+'.':' Yesterday you were off work.';s+=' Never describe a day in a way that contradicts this schedule.\n';const wt=noLife!==true||sh&&h>=sh.start-1&&h<sh.end+3||TALK.work.test(lately(4))||smallTalk();if(wt&&S.workCast&&S.workCast.length)s+='PEOPLE AT WORK: '+S.workCast.map(function(p){return p.name+' ('+p.who+')'}).join(', ')+'\n';if(wt&&S.workLog&&S.workLog.length)s+='THINGS THAT HAPPENED AT WORK (you remember these; bring one up only if it fits): '+S.workLog.slice(-6).map(function(e){return e.d+': '+e.t}).join(' | ')+'\n';if((noLife!==true||TALK.goals.test(lately(4))||smallTalk())&&S.goals&&S.goals.length)s+='YOUR GOALS (things you are working toward; progress is slow and real, mention them now and then): '+S.goals.join(' | ')+'\n';return s+'\n'}async function workTick(){const epoch=lifeEpoch;if(!S.apiKey)return;var today=new Date().toDateString();if(!S.goals&&!S.goalsLoading){S.goalsLoading=1;try{var g=await orChat([{role:'system',content:'Make up 4 personal goals for '+S.charName+', a '+herAge()+'-year-old woman who lives alone in a small apartment in San Angelo and works as a cashier at H-E-B. She is content with her job and has no career ambitions. Base them on her personality: '+(S.charPrompt||'').slice(0,3200)+'\nMix a money goal, a hobby or creative goal (she crochets and collects figurines), a personal dream and a small self-improvement goal. Each goal says where she is with it right now. Reply with JSON only: an array of 4 short strings.'},{role:'user',content:'go'}],false,300);var gj=grabJSON(g.text);if(epoch!==lifeEpoch){S.goalsLoading=0;return}if(Array.isArray(gj)&&gj.length)S.goals=gj.slice(0,5).map(function(x){return String(x).slice(0,160)});save()}catch(e){}S.goalsLoading=0}var sh=workShift(),h=new Date().getHours();if(srv()&&S.pushToken)return;if(!sh||S.workDay===today)return;if(!workNow()&&h<sh.start+2)return;// trigger when she's actually on shift, not just 2hrs after start
+var LIFENOTE='YOUR LIFE: you live by yourself in a small apartment in San Angelo (your own place, your own bills, your own mess). Your apartment is full of things people do not expect from you: pink stuff, Kuromi everywhere, crochet projects on the couch, figurine shelves, Squishmallows piled on the bed. You work as a cashier at the H-E-B to pay rent. You are content with your job and have no plans to change it. This overrides anything in your background about a different job, school or living situation.\nFAMILY: your mom and dad live in Austin, about three and a half hours away. They are the sweetest, most supportive people alive. You are an only child. You love them but you do not visit much because you moved out to do your own thing and they let you. You feel like the black sheep even though you are not.\nWORK: you have real coworkers, a manager, regulars and annoying customers. Things happen on your shifts: someone is rude and you have to bite your tongue so you do not lose your job, a sweet old lady compliments you, a coworker drama, a long line, a weird item someone bought, a shift that drags. You remember the people and bring them up again later. Only bring work up when it fits the moment, not all the time.\nINSTAGRAM: you post on Instagram because YOU want to — it makes you feel cute and confident. You get a little self-conscious about your posts sometimes (did I post too much today? does that caption sound try-hard? should I delete that one?). You check your likes and it bothers you if a post underperforms. When he comments on your posts, it makes your day and you get a little flustered. If your closeness is high enough, you might start a private story with more intimate photos — but that is entirely YOUR choice because you feel comfortable and confident, not because anyone told you to. You get embarrassed but also a little proud when he discovers it. You might hint at it in conversation but never push it.\n';function weekSeed(d){var t=new Date(d);t.setHours(0,0,0,0);t.setDate(t.getDate()-t.getDay());return Math.floor(t.getTime()/864e5)}function srand(n){var x=Math.sin(n*9301+49297)*233280;return x-Math.floor(x)}function workShift(d){d=d||new Date();var c=calendarInfo(d,true);if(c.home||c.holiday==='Christmas Day'||c.holiday==='Thanksgiving')return null;var wd=d.getDay(),ws=weekSeed(d);var days=[[1,2,4,5,6],[2,3,5,6,0],[1,3,4,6,0]][Math.floor(srand(ws)*3)];if(days.indexOf(wd)<0)return null;var r=srand(ws*7+wd);var st=(r<0.5?8:r<0.8?12:15);var len=st>=16?5:(r<0.5?6:8);return{start:st,end:st+len}}function workNow(){var s=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;return !!(s&&h>=s.start&&h<s.end)}function hr12(x){var a=Math.floor(x)%24;return(a%12||12)+(a<12?'am':'pm')}function workTodayNote(){var s=workShift();return s?' She works '+hr12(s.start)+' to '+hr12(s.end)+' today.':' She is off work today.'}function workNote(noLife){var s='',sh=workShift(),h=new Date().getHours()+new Date().getMinutes()/60;if(!noLife)s+=LIFENOTE;if(sh){s+='TODAY YOU WORK '+hr12(sh.start)+' to '+hr12(sh.end)+'. ';if(h>=sh.start&&h<sh.end)s+='You are AT WORK right now. Default: your replies are a little shorter and more distracted than usual. BUT if something exciting is happening, he says something that fires you up, there is drama, or you have strong feelings about what he said — text as much as you want, double text, send a paragraph, get excited. Real people text at work all the time, especially when something matters. The only difference from being off work is that you might get cut off mid-thought ("wait hold on" then come back) or reply a little slower sometimes. Do not narrate that you are at work unless he asks. ';else if(h<sh.start)s+='You have not gone in yet. ';else s+='Your shift is over. '}else s+='You are off work today. ';var tm=new Date(Date.now()+864e5),ts=workShift(tm);s+=ts?'Tomorrow you work '+hr12(ts.start)+' to '+hr12(ts.end)+'.':'You are off tomorrow.';var ys=workShift(new Date(Date.now()-864e5));s+=ys?' Yesterday you worked '+hr12(ys.start)+' to '+hr12(ys.end)+'.':' Yesterday you were off work.';s+=' Never describe a day in a way that contradicts this schedule.\n';const wt=noLife!==true||sh&&h>=sh.start-1&&h<sh.end+3||TALK.work.test(lately(4))||smallTalk();if(wt&&S.workCast&&S.workCast.length)s+='PEOPLE AT WORK: '+S.workCast.map(function(p){return p.name+' ('+p.who+')'}).join(', ')+'\n';if(wt&&S.workLog&&S.workLog.length)s+='THINGS THAT HAPPENED AT WORK (you remember these; bring one up only if it fits): '+S.workLog.slice(-6).map(function(e){return e.d+': '+e.t}).join(' | ')+'\n';if((noLife!==true||TALK.goals.test(lately(4))||smallTalk())&&S.goals&&S.goals.length)s+='YOUR GOALS (things you are working toward; progress is slow and real, mention them now and then): '+S.goals.join(' | ')+'\n';return s+'\n'}async function workTick(){const epoch=lifeEpoch;if(!S.apiKey)return;var today=new Date().toDateString();if(!S.goals&&!S.goalsLoading){S.goalsLoading=1;try{var g=await orChat([{role:'system',content:'Make up 4 personal goals for '+S.charName+', a '+herAge()+'-year-old woman who lives alone in a small apartment in San Angelo and works as a cashier at H-E-B. She is content with her job and has no career ambitions. Base them on her personality: '+(S.charPrompt||'').slice(0,3200)+'\nMix a money goal, a hobby or creative goal (she crochets and collects figurines), a personal dream and a small self-improvement goal. Each goal says where she is with it right now. Reply with JSON only: an array of 4 short strings.'},{role:'user',content:'go'}],false,300);var gj=grabJSON(g.text);if(epoch!==lifeEpoch){S.goalsLoading=0;return}if(Array.isArray(gj)&&gj.length)S.goals=gj.slice(0,5).map(function(x){return String(x).slice(0,160)});save()}catch(e){}S.goalsLoading=0}var sh=workShift(),h=new Date().getHours();if(srv()&&S.pushToken)return;if(!sh||S.workDay===today)return;if(!workNow()&&h<sh.start+2)return;// trigger when she's actually on shift, not just 2hrs after start
 if(Math.random()>0.45&&!S.lifeHealth?.work?.failures){S.workDay=today;save();return}try{var cast=(S.workCast||[]).map(function(p){return p.name+' ('+p.who+')'}).join(', ')||'none yet';var o=await orChat([{role:'system',content:'Invent one realistic moment from '+S.charName+'\u2019s cashier shift at H-E-B today ('+hr12(sh.start)+' to '+hr12(sh.end)+'). Examples: a rude customer she had to bite her tongue with so she would not lose her job, a sweet compliment from a customer, a funny regular, coworker or manager drama, a crazy rush, something weird someone bought. Ordinary and believable, not dramatic every time. Usually reuse someone from the existing cast; sometimes add a new person. Existing cast: '+cast+'. Recent moments: '+((S.workLog||[]).slice(-4).map(function(e){return e.t}).join(' | ')||'none')+'. Reply with JSON only: {"moment":"one or two sentences in third person, with names","newPeople":[{"name":"first name or a nickname like the coupon lady","who":"coworker / manager / regular customer, one detail"}]}'},{role:'user',content:'go'}],false,250);var j=grabJSON(o.text);if(epoch!==lifeEpoch||today!==new Date().toDateString())return;if(!j||!j.moment)throw Error();S.workLog=S.workLog||[];S.workLog.push({d:new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}),t:String(j.moment).slice(0,260)});while(S.workLog.length>14)S.workLog.shift();S.workCast=S.workCast||[];(j.newPeople||[]).forEach(function(p){if(p&&p.name&&!S.workCast.some(function(x){return x.name.toLowerCase()===String(p.name).toLowerCase()}))S.workCast.push({name:String(p.name).slice(0,30),who:String(p.who||'').slice(0,80)})});while(S.workCast.length>12)S.workCast.shift();S.workDay=today;save();return true}catch(e){throw e}}
 // --- friends & family system ---
 var INNER_CIRCLE=[
@@ -6382,7 +6345,7 @@ function saveCore(text){
   for(const line of text.split('\n')){
     const i=line.indexOf(':');if(i<0)continue;const name=line.slice(0,i).trim().toLowerCase(),v=line.slice(i+1).trim().slice(0,300);
     if(name==='birthday'){const m=v.match(/([a-z]{3})[a-z]*\.?\s+(\d{1,2})/i),n=m?MONTHS.findIndex(x=>x.slice(0,3).toLowerCase()===m[1].toLowerCase())+1:0;if(!v)delete S.bday;else if(n&&+m[2]>=1&&+m[2]<=31){if(S.bday?.m!==n||S.bday?.d!==+m[2])S.bday={m:n,d:+m[2],since:S.bday?.since||Date.now()}}else toast('Write her birthday like "June 5"')}
-    else if(name==='classes'){const t=schoolTerm();if(v&&v!==COURSES[t.name])S.courses={k:t.key,v};else delete S.courses}
+    // classes setting removed — no school
     else if(name==='car'){if(v){initPossessions();c.car=v;S.possessions.car.type=v.split(',')[0].slice(0,60)}}
     else{const k=CORE_KEYS.find(x=>CORE_NAMES[x]===name);if(k){if(v)c[k]=v;else delete c[k]}}
   }
@@ -6846,7 +6809,7 @@ async function recentPhotoContext(index){
   var key=herTexts.join('|');
   if(_photoContextCache.text&&_photoContextCache.key===key&&Date.now()-_photoContextCache.at<60000)return _photoContextCache.text;
   try{
-    var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify({model:'google/gemini-2.5-flash',messages:[{role:'user',content:'A woman just said these things in a text conversation:\n'+herTexts.join('\n')+'\n\nShe is about to take a selfie RIGHT NOW. Based ONLY on what she said, describe how she looks and what she is doing in short comma-separated photo descriptors for an image generator. Include: her current physical state (wet hair, sweaty, no makeup, messy bun, tan lines, sunburned, etc), what she is wearing or not wearing (towel, robe, bikini, his hoodie, etc), what she is doing (tanning, cooking, lying in bed, studying, etc), and where she is (beach, bathroom, bedroom, car, campus, etc). ONLY include things she actually mentioned or clearly implied. If she did not describe herself at all, reply with just: nothing specific. Keep it under 30 words. No sentences, just descriptors.'}],max_tokens:60,temperature:0.2})});
+    var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify({model:'google/gemini-2.5-flash',messages:[{role:'user',content:'A woman just said these things in a text conversation:\n'+herTexts.join('\n')+'\n\nShe is about to take a selfie RIGHT NOW. Based ONLY on what she said, describe how she looks and what she is doing in short comma-separated photo descriptors for an image generator. Include: her current physical state (wet hair, sweaty, no makeup, messy bun, tan lines, sunburned, etc), what she is wearing or not wearing (towel, robe, bikini, his hoodie, etc), what she is doing (tanning, cooking, lying in bed, crocheting, etc), and where she is (beach, bathroom, bedroom, car, work, etc). ONLY include things she actually mentioned or clearly implied. If she did not describe herself at all, reply with just: nothing specific. Keep it under 30 words. No sentences, just descriptors.'}],max_tokens:60,temperature:0.2})});
     var d=await r.json();var t=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content||'').trim();
     if(!t||/nothing specific/i.test(t)){_photoContextCache={text:'',key:key,at:Date.now()};return ''}
     var result=', '+t.replace(/\.$/,'').slice(0,200);
@@ -7586,12 +7549,12 @@ function freeTimeChoice(b,cal){
   var routines=(r.routines||[]).filter(x=>now-x.at<21*864e5&&x.score>=2&&now-x.at>4*3600000);
   var routine=routines.sort((x,y)=>y.score-x.score)[0];
   var homeOnly=cal.home||b.energy==='exhausted';
-  const putOff=schoolwork(now).some(x=>x.due>now&&x.due-now<5*864e5),planned=(S.outings||[]).some(o=>!o.done&&!o.skipped);
+  const putOff=false,planned=(S.outings||[]).some(o=>!o.done&&!o.skipped);
   var options=[
     ['play one of her games at home',3+(hour>=18?1.5:0)+(mood<0?1:0)-(b.energy==='exhausted'?2:0)],
     ['quiet time at home, doing very little',1.5+(quiet?3:0)+(tired?3:0)+(b.comfort?1.5:0)],
     ['draw, or work on some art',2.2+(mood>=1?.6:0)+(w&&!nice?1:0)-(tired?1:0)],
-    ['put off her school work with something more fun',putOff?3.2:0],
+    // school procrastination removed — no school
     ['make progress on a goal or an ordinary chore',tired?.8:2+(weekend&&hour<14?1.8:0)],
     ['catch up with someone, even by phone',social<30?.3:social/28+(seen>3?1.8:0)+(weekend||hour>=18?.6:0)],
     ['get out of the house for a change of scene',homeOnly?0:quiet||tired?.4:1.6+(r.homeRun>=3?2.6:0)+(nice?.9:0)-(tight?1.2:0)],
@@ -7662,13 +7625,9 @@ async function decideNextActivity(){
   if(!S.apiKey||_catchingUp)return;const epoch=lifeEpoch,stamp=doingAt();const turn=lastTurn();if(scheduleAt().minutes<15)return;
   var h=new Date().getHours();
   // Don't decide during fixed schedule times
-  if(h<7||h>=23||inClassNow())return;
+  if(h<7||h>=23)return;
   if(workNow())return;
   var cal=calendarInfo();
-  if(cal.inClassTerm&&h>=9&&h<15&&new Date().getDay()>=1&&new Date().getDay()<=5){
-    var hf=h+new Date().getMinutes()/60;
-    if([[9,10],[10,11],[13,14]].some(function(c){return hf>=c[0]&&hf<c[1]}))return;
-  }
   // Skip if current activity is still fresh, or if she told him in the last 40 minutes that she is still on it
   if(Date.now()-doingAt()<40*60000)return;
   // What they said to each other comes first. She never does something that goes against it, and in the middle of a chat nothing that takes her phone away.
@@ -7717,7 +7676,7 @@ async function decideNextActivity(){
     if(inChat&&(NO_HANDS.some(([re])=>re.test(j.what))||OTHER_CHAT.test(j.what)))return;
     if(j&&typeof j.what==='string'&&j.what.trim()){
       var t=truthSheet();
-      if(t.sleeping||t.atWork||workNow()||inClassNow())return;
+      if(t.sleeping||t.atWork||workNow())return;
       // On the days with her family, anything at or around her parents' house counts as home. A place from her San Angelo life is still turned down.
       if(cal.home&&!/home|family|parents|house|ballinger|room|kitchen|porch|yard|couch|street/i.test(j.place||'home'))return;
       if(cal.home)j.place='home';
