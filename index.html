@@ -9215,12 +9215,12 @@ function hisMode(text){
 function lockLinePair(herN,hisN){
   const herImg=herN===1?'the reference photo':'the first reference photo (her full body)';
   const hisImg='the '+(herN===1?'second':'third')+' reference photo (the man)';
-  return 'New photo of two people. The woman: copy her face, facial features, hair color and length, skin tone, body shape and proportions exactly from '+herImg+'. The man: copy his face, facial features, skin tone, hair color and body from '+hisImg+'. Do not beautify either person or change the size or shape of any part of their face or body. Use the reference photos only for who each person is: do not copy their pose, framing, camera distance, background, lighting or clothes. The new photo: ';
+  return 'New photo of two adults. The woman (26-year-old adult female): copy her face, facial features, hair color and length, skin tone, body shape and proportions exactly from '+herImg+'. The man (26-year-old adult male): copy his face, facial features, skin tone, hair color and body from '+hisImg+'. Do not beautify either person or change the size or shape of any part of their face or body. Use the reference photos only for who each person is: do not copy their pose, framing, camera distance, background, lighting or clothes. The new photo: ';
 }
 // Lock line for POV: his reference is used for skin tone and hands only, her reference is Image 1.
 function lockLinePOV(herN,hisN){
   const hisImg='the '+(herN===1?'second':'third')+' reference photo (the man)';
-  return lockLine(herN).replace('The new photo: ','A man\'s hands and partial body are also visible, shot from his first-person perspective. Copy the man\'s skin tone and hand appearance from '+hisImg+'. The new photo: ');
+  return lockLine(herN).replace('The new photo: ','A 26-year-old adult male\'s hands and partial body are also visible, shot from his first-person perspective. Copy the man\'s skin tone and hand appearance from '+hisImg+'. The new photo: ');
 }
 function adultPrompt(n,shows,kind){
   shows=String(shows||'').replace(/\s+/g,' ').replace(/^[\s,.;]+|[\s,.;]+$/g,'');
@@ -9249,7 +9249,7 @@ function adultPrompt(n,shows,kind){
     adultHisNote(shows);
 }
 // When his reference is set, add a note about the male figure depending on the mode.
-const HIS_BODY='brown skin, Mexican, 5\'9, 170 lbs, uncircumcised with foreskin, about 7 inches';
+const HIS_BODY='26-year-old adult male, brown skin, Mexican, 5\'9, 170 lbs, uncircumcised with foreskin, about 7 inches';
 function adultHisNote(shows){
   if(!hisRef.length)return '';
   const mode=hisMode(shows);
@@ -9292,7 +9292,7 @@ async function chatPhoto(shows,clothed,job,opt){
     // A private photo has its own wording (adultPrompt, above). An everyday selfie is worded as before.
     // When his reference is included, use the pair or POV lock line so Venice knows which reference is which person.
   const herN=herUse.length;
-  const prompt=clothed?lockLine(herN)+phoneSelfie('the same woman',shows,true,true,opt&&opt.kind):flirt?lockLine(1)+phoneSelfie('the same woman',shows,false,true,opt&&opt.kind):him&&mode==='together'?lockLinePair(herN,1)+adultPrompt(herN,shows,opt&&opt.kind).replace(/^[^,]+of a 26-year-old woman/,'a 26-year-old woman and a man'):him&&mode==='pov'?lockLinePOV(herN,1)+adultPrompt(herN,shows,opt&&opt.kind):adultPrompt(herN,shows,opt&&opt.kind);
+  const prompt=clothed?lockLine(herN)+phoneSelfie('the same woman',shows,true,true,opt&&opt.kind):flirt?lockLine(1)+phoneSelfie('the same woman',shows,false,true,opt&&opt.kind):him&&mode==='together'?lockLinePair(herN,1)+adultPrompt(herN,shows,opt&&opt.kind).replace(/^[^,]+of a 26-year-old woman/,'a 26-year-old adult woman and a 26-year-old adult man'):him&&mode==='pov'?lockLinePOV(herN,1)+adultPrompt(herN,shows,opt&&opt.kind):adultPrompt(herN,shows,opt&&opt.kind);
   if(prompt.length>LIMIT)return fail('The photo description is too long for Seedream');
   job.sent=MODEL+' · '+named+' · '+prompt;// shown in Photo activity
   const got=await ask(job,prompt,use.map(r=>r.slice(r.indexOf(',')+1)),SHAPE),r=got.r;
