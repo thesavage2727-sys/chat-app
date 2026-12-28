@@ -4245,12 +4245,12 @@ async function morningCheck(){
   delete S.morningWait;todayMood();save();return true;
 }
 var WARDROBE={
-sleep:['oversized band tee and cotton sleep shorts','matching satin pajama set, light pink','old hoodie and fuzzy pajama pants','tank top and plaid pajama pants','long sleep shirt and fuzzy socks','grey sweatshirt and boxer-style sleep shorts'],
-morning:['messy bun, oversized hoodie and leggings','sports bra under an open zip hoodie and joggers','towel-dried hair, soft bathrobe worn closed over a tank top','baggy tee and bike shorts','crewneck sweatshirt and pajama shorts'],
-class:['oversized black hoodie, leggings and sneakers','light wash mom jeans, cropped white tee and a flannel','oversized sweater, straight-leg jeans and white sneakers','denim jacket over a sundress with sneakers','black joggers, fitted long-sleeve top and a claw clip','cardigan over a ribbed tank top and wide-leg jeans','graphic crewneck, biker shorts and high socks','zip-up fleece, cargo pants and a baseball cap','sundress and white sneakers','baby tee and light wash jeans','graphic tee, bike shorts and sneakers','ribbed tank top and linen pants'],
-afternoon:['ribbed tank top and cutoff denim shorts','oversized graphic tee and biker shorts','sundress and sandals','cropped hoodie and sweatpants','tube top and high-waisted jeans','baby tee and low-rise cargo pants','oversized sweater, leggings and boots','puffer jacket over a hoodie and jeans'],
-evening:['comfy oversized tee and sleep shorts','cropped hoodie and matching sweatpants','spaghetti-strap top and pajama pants','soft lounge set, sage green','his-style flannel over a tank top and leggings'],
-out:['black bodycon dress and strappy heels','corset top, mini skirt and boots','satin slip dress with a cropped leather jacket','halter top, flared jeans and platform sandals','sparkly going-out top and black leather pants','little black dress and gold hoops','off-shoulder top, denim mini skirt and cowboy boots','black turtleneck, leather jacket and straight-leg jeans','sweater dress, tights and knee-high boots','fitted long-sleeve top, dark jeans and a long coat'],
+sleep:['oversized band tee and cotton sleep shorts','matching satin pajama set, pastel pink','old black hoodie and fuzzy pajama pants','tank top and plaid pajama pants','long sleep shirt and fuzzy socks','grey sweatshirt and boxer-style sleep shorts'],
+morning:['messy bun, oversized black hoodie and leggings','chunky knit arm warmers she crocheted and a baggy tee','towel-dried hair, soft bathrobe worn closed over a tank top','oversized band tee and bike shorts','crewneck sweatshirt and pajama shorts'],
+class:['oversized black hoodie, leggings and Converse','black band tee, dark jeans and platform sneakers','oversized dark sweater, straight-leg jeans and Converse','black joggers, fitted long-sleeve top and a claw clip','dark graphic crewneck, biker shorts and high socks','zip-up black hoodie, cargo pants and a beanie','dark graphic tee, bike shorts and platform sneakers','baggy black jeans and a cropped band tee'],
+afternoon:['oversized graphic tee and biker shorts','cropped black hoodie and sweatpants','baby tee and low-rise cargo pants','dark oversized sweater, leggings and boots','black tank top and cutoff denim shorts','puffer jacket over a black hoodie and jeans'],
+evening:['chunky knit arm warmers and satin shorts, Y2K cute','cropped hoodie and matching sweatpants in pink','spaghetti-strap top and fuzzy pajama pants','soft lounge set, pastel pink','oversized band tee and fuzzy socks, crocheting on the couch'],
+out:['black bodycon dress and platform boots','corset top, mini skirt and boots','satin slip dress with a cropped leather jacket','halter top, flared jeans and platform sandals','all black: turtleneck, leather jacket and straight-leg jeans','little black dress and gold hoops','off-shoulder top, dark mini skirt and boots','sweater dress, tights and knee-high boots','fitted long-sleeve top, dark jeans and a long coat','black crop top, cargo pants and chunky sneakers'],
 lingerie:['black lace bralette and matching panties','red satin slip with lace trim','white lace teddy','sheer black chemise set','pink satin cami and shorts set','strappy black lingerie set with garter belt','silk robe over a lace bra and panties'],
 work:['her H-E-B work polo with her name tag, jeans and comfortable sneakers, hair pulled back'],
 gym:['matching sports bra and leggings set','oversized tee knotted at the waist and bike shorts','tank top and running shorts']};
@@ -4260,12 +4260,12 @@ function outfitSlot(){
   if(hr<7||now.mode==='sleep')return 'sleep';if(workNow())return 'work';
   if(/\b(gym|work(?:ing)? ?out|yoga|pilates|jog(?:ging)?|for a run)\b/i.test(about))return 'gym';
   if(out&&hr>=17&&(now.mode==='outing'||/\b(bar|club|party|concert|dinner|movies?|theater|downtown|bowling|date|karaoke|live music)\b/i.test(about)))return 'out';
-  if(hr<9)return 'morning';if(hr<15)return d.getDay()%6===0||!calendarInfo().inClassTerm?'afternoon':'class';if(hr<18||out)return 'afternoon';
+  if(hr<9)return 'morning';if(hr<15)return out?'class':'afternoon';if(hr<18||out)return 'afternoon';
   return hr>=23?'sleep':'evening';
 }
 // Nobody wears a sundress at 38 degrees. Only for clothes she wears outside.
 function fitsWeather(list,slot){
-  const w=S.weather,t=Number(w?.temp);if(!Number.isFinite(t)||!/^(class|afternoon|out)$/.test(slot))return list;
+  const w=S.weather,t=Number(w?.temp);if(!Number.isFinite(t)||!/^(class|afternoon|out)$/.test(slot))return list;// class slot = her daytime outside clothes (dark, simple)
   const wet=/rain|drizzle|shower|storm|snow/i.test(w.desc||''),keep=list.filter(x=>!(t<60&&/\b(?:shorts|sundress|sandals|tube top|mini skirt|slip dress|halter|bodycon|little black dress|tank top and|baby tee|graphic tee)\b/i.test(x)&&!/flannel/i.test(x))&&!(t>84&&/sweater|fleece|hoodie|cardigan|flannel|crewneck|jacket|coat|turtleneck|leather|long-sleeve|tights/i.test(x))&&!(wet&&/sandals|sundress|heels/i.test(x)));
   return keep.length?keep:list;
 }
@@ -4274,7 +4274,7 @@ function fitsWeather(list,slot){
 // given the day (a holiday included), the weather, where she is, what she is doing and how she feels. Her answer replaces the usual one, and the change is said once in the chat.
 // With no key, no connection or no usable answer the usual outfit stays, as before. Her work uniform is never up for choice.
 var outfitThought=null;// the question that is out right now: {done: a promise}
-const OUTFIT_FOR={sleep:'going to bed',morning:'the morning at home',class:'a class day on campus',afternoon:'the afternoon',evening:'the evening in',out:'going out tonight',gym:'working out'};
+const OUTFIT_FOR={sleep:'going to bed',morning:'the morning at home',class:'going out during the day (her dark, simple style)',afternoon:'the afternoon',evening:'the evening in (her cozy, cute Y2K side)',out:'going out tonight',gym:'working out'};
 // Anything that needs her outfit to be final (her reply, a photo) waits for her answer here, nine seconds at most.
 function outfitSettled(){return outfitThought?Promise.race([outfitThought.done,new Promise(function(r){setTimeout(r,9000)})]).catch(function(){}):Promise.resolve()}
 function outfitSay(before){if(before&&S.outfit&&before!==S.outfit.text&&S.history.length>0)S.history.push({role:'assistant',content:'[changed into '+S.outfit.text+']',t:Date.now(),note:true})}
@@ -8445,7 +8445,7 @@ function photoScene(desc,index,live){
   if(!place)return null;
   if(place!=='gym'){
     let outfit=currentOutfit();
-    if(!S.outfit.manual&&!/^(at home|bedroom|kitchen)/.test(place)&&['sleep','lingerie'].includes(S.outfit.slot))outfit=WARDROBE.class[1];
+    if(!S.outfit.manual&&!/^(at home|bedroom|kitchen)/.test(place)&&['sleep','lingerie'].includes(S.outfit.slot))outfit=WARDROBE.afternoon[0];
     return {angle:place+', ',outfit};
   }
   const poses=[
