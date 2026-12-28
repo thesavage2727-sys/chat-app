@@ -904,13 +904,20 @@ function busyHands(text){
   return Math.min(n,2);
 }
 function phoneKind(text){text=String(text||'');return /\bmirror (?:selfie|pic|picture|photo|shot)\b|\b(?:in|into|in front of|at|facing|through) (?:the|a|my|her) (?:[a-z-]+ ){0,2}mirror\b(?! light)/i.test(text)?'mirror':/\b(?:propped|timer photo|self[- ]timer|on a timer|tripod)\b|\bphone (?:is )?(?:leaning|leaned|set|sitting|resting|standing|balanced)(?: up)? (?:against|on)\b/i.test(text)?'propped':/\b(?:took (?:this|it|the (?:photo|picture|pic)) of (?:me|her)|taken by (?:a|her|my|someone) |(?:friend|mariana|nicole|someone else|another person|somebody)\b[^,.]{0,30}\b(?:took|takes?|taking|snapped?|shot|holding the (?:phone|camera))\b|\b(?:took|takes?|taking|snapped?|shot)\b[^,.]{0,30}\b(?:friend|mariana|nicole)\b|\b(?:3rd|third)[- ]person\b|\bshot from (?:above|behind|below|across|the side|the foot|the door|the floor|the corner)\b|\bsomeone (?:else )?(?:took|taking|snapped)\b)/i.test(text)?'other':busyHands(text)>1?'propped':'arm'}
+// v262: time-of-day lighting. When she did not name the light herself, the picture gets lighting that fits the hour.
+function timeLight(){var h=new Date().getHours();
+  if(h>=6&&h<10)return 'soft warm morning light through blinds';
+  if(h>=10&&h<17)return 'natural daylight';
+  if(h>=17&&h<20)return 'warm golden hour light';
+  if(h>=20||h<6)return 'dim warm lamp light, cozy and intimate';
+  return 'natural ambient light'}
 // Does this text name a light? "lamp light", "bathroom mirror light", "TV glow", "window daylight" do. "light blue hoodie" and "light makeup" do not.
 function namesLight(text){return /\b(?:lamp|lamplight|sunlight|daylight|sunshine|candlelight|candles?|fluorescent|neon|golden hour|overcast|dim|dimly|in the dark|lit by|backlit)\b|\b(?:light|lights|lighting|glow)\b(?! (?:blue|pink|green|gr[ae]y|brown|purple|yellow|red|wash|makeup|colou?red|sweater|hoodie|shirt|top|jeans))/i.test(String(text||''))}
 // His camera words. When she named the light where she is, hers is used and his fixed "natural ambient light" is left out, so the two never disagree.
 // For Seedream, the same words without the flaws ("pores", "sensor noise", "JPEG compression"): it follows a prompt closely and may roughen her face to obey.
 // The app adds a light grain to the finished picture instead, which changes nothing about her.
 var PHONE_CLEAN='natural ambient light, on-device HDR processing with slightly flat contrast, natural skin with no beauty filter or retouching, slightly imperfect framing, no bokeh, looks like an unedited phone photo';
-function phoneLook(text,clean){var look=clean?PHONE_CLEAN:PHONE_LOOK;return namesLight(text)?look.replace('natural ambient light, ',''):look}
+function phoneLook(text,clean){var look=clean?PHONE_CLEAN:PHONE_LOOK;if(namesLight(text))return look.replace('natural ambient light, ','');try{return look.replace('natural ambient light',timeLight())}catch(e){return look}}
 // Did she say the phone is up high, looking down at her? "phone held up high", "camera above me", "selfie from above" do. "looking down at my phone" does not.
 function phoneHigh(text){return /\b(?:phone|camera)(?: is)?(?: held)?(?: up)? (?:high|above (?:me|my head|her|her head))\b|\b(?:phone|camera)[^,.]{0,30}\b(?:looking|pointed|pointing|angled|tilted|aimed) down\b|\bfrom above\b|\bhigh[- ]angle\b/i.test(String(text||''))}
 // clean: Seedream's look words. kind: given for a preset pose whose kind is already known, otherwise read from her words.
@@ -1039,7 +1046,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='261';
+const APP_VERSION='262';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -7548,6 +7555,45 @@ var POSES_SPICY=[
 {id:'bodycon',t:1,p:'tight bodycon dress selfie showing curves, mirror, hand on waist, turning to show backside'},
 {id:'cleavage',t:1,p:'looking down at camera from above showing deep cleavage in a low-cut top, cozy bedroom, biting lip'},
 {id:'backless',t:1,p:'turned around showing backless dress or top, bare back visible, looking over shoulder at camera, hair swept to one side'},
+// v262 — 38 more tier-1 tease poses (50 total)
+{id:'pantspull',t:1,p:'thumbs hooked in waistband pulling jeans down just enough to show thong waistband and hip bones, crop top, mirror selfie, teasing smirk'},
+{id:'thongback',t:1,p:'looking over shoulder at mirror, jeans pulled halfway down showing thong from behind, hand on hip, bedroom'},
+{id:'brapeek',t:1,p:'lifting oversized hoodie with one hand showing bra underneath, stomach exposed, other hand holding phone, lazy bedroom vibe'},
+{id:'skirtlift',t:1,p:'hand lifting hem of short skirt just enough to show upper thigh and hint of underwear, standing in bedroom mirror, coy expression'},
+{id:'jeansunzip',t:1,p:'mirror selfie with jeans unbuttoned and unzipped showing underwear waistband, crop top, hand on zipper, casual bedroom'},
+{id:'tshirtonly',t:1,p:'wearing only an oversized t-shirt that barely covers, pulling hem down with one hand, bare legs, standing in doorway, messy morning hair'},
+{id:'tanktop',t:1,p:'tight ribbed tank top with no bra, leaning forward slightly, cleavage visible, phone held at chest level, warm bedroom light'},
+{id:'yogapants',t:1,p:'mirror selfie in tight yoga pants and sports bra, turned sideways showing curves, hand on stomach, post-workout glow'},
+{id:'cutoffs',t:1,p:'tiny denim cutoff shorts barely covering, cropped tank top, full body mirror selfie, hand in back pocket pulling shorts up, summer vibe'},
+{id:'overtheshoulder',t:1,p:'looking back over shoulder, shirt pulled up in back showing bare lower back and thong waistband above shorts, teasing glance'},
+{id:'bedspread',t:1,p:'lying on stomach on bed in bra and panties, feet kicked up behind her, chin resting on hands, looking at phone, cozy and playful'},
+{id:'windowsill',t:1,p:'sitting on windowsill in underwear and unbuttoned flannel shirt, natural light on skin, one knee up, relaxed morning pose'},
+{id:'robeopen',t:1,p:'silk robe hanging open showing bra and underwear underneath, one hand holding robe, other on phone, standing in bathroom, just woke up'},
+{id:'croptop',t:1,p:'tiny crop top and low-rise sweats, stomach fully exposed, hip bones showing, selfie from slightly above, sitting on couch'},
+{id:'shortshorts',t:1,p:'mirror selfie in tiny sleep shorts riding up and a thin cami, braless, hand adjusting shorts, bedroom, warm lamp light'},
+{id:'lacepeek',t:1,p:'button-up shirt with top three buttons undone showing lace bra underneath, selfie from above, hint of cleavage, flirty eyes'},
+{id:'waistgrab',t:1,p:'hand grabbing own waist pulling shorts down on one side showing hip and thong strap, other hand holding phone, bathroom mirror'},
+{id:'behindview',t:1,p:'phone propped behind her on bed, she is on her knees facing away, looking back at camera, wearing boy shorts and tank top, arched back'},
+{id:'sidesleep',t:1,p:'lying on side in bed wearing only panties and a cropped tee, one arm under pillow, curves highlighted by sheet draped over hip, sleepy eyes'},
+{id:'dresscode',t:1,p:'trying on a tight dress in mirror, pulling it up from the bottom showing thigh, other hand smoothing fabric over hip, getting ready'},
+{id:'tummyout',t:1,p:'tying flannel shirt up in a knot under her chest, bare stomach and belly button visible, jeans riding low, casual mirror selfie'},
+{id:'bathrobesplit',t:1,p:'terry cloth robe with one leg showing through the split, sitting on bed edge, bare thigh and calf, coffee mug in hand, morning light'},
+{id:'sweatpull',t:1,p:'pulling sweatpants waistband down with thumb showing hip bone and underwear line, other hand holding phone, stomach visible, bathroom'},
+{id:'shoulderbare',t:1,p:'oversized sweater fallen completely off one shoulder, bra strap and bare skin, sitting cross-legged on bed, looking at camera sideways'},
+{id:'mirrorass',t:1,p:'mirror selfie from behind, tight leggings, one hand on hip, looking at phone over shoulder, showing off her backside, bedroom'},
+{id:'sittease',t:1,p:'sitting on counter in kitchen, oversized shirt and underwear only, legs dangling, shirt riding up on thighs, holding phone up, playful'},
+{id:'couchlay',t:1,p:'lying on couch in bralette and pajama shorts, one leg up on the back of the couch, phone held above, relaxed and teasing, TV glow'},
+{id:'halftuck',t:1,p:'t-shirt tucked up under her breasts as a makeshift crop top, bare stomach, shorts, mirror selfie, hand on hip, bedroom'},
+{id:'pantypeek',t:1,p:'oversized hoodie and nothing else visible underneath, one hand pulling hoodie up slightly showing bare thigh and edge of panties, sitting on bed'},
+{id:'strappytop',t:1,p:'thin strappy top with no bra, sitting on bed with knees up, arms wrapped around knees, one strap falling off shoulder, intimate vibe'},
+{id:'jeansdown',t:1,p:'jeans unbuttoned and pushed down to thighs showing full underwear, still wearing crop top, standing in mirror, mid-changing'},
+{id:'bellydown',t:1,p:'lying face down on bed in thong and bralette, phone in front of face, feet up behind her, looking at camera from pillow level'},
+{id:'backdimple',t:1,p:'turned away from mirror, low-rise shorts showing lower back dimples and thong, looking back over shoulder, hand in hair'},
+{id:'towelwrap',t:1,p:'fresh out of shower in towel, tucked just above breasts, one hand holding towel, bare shoulders and legs, bathroom mirror, damp hair'},
+{id:'sideprofile',t:1,p:'side profile selfie showing curves in tight fitted dress, one hand running through hair, standing near window, golden hour light'},
+{id:'anklesocks',t:1,p:'mirror selfie in just underwear and ankle socks, hand covering one breast, other holding phone, silly and cute, bedroom'},
+{id:'zipdown',t:1,p:'hoodie halfway zipped down showing she has nothing underneath but a bra, one hand on zipper, other holding phone, cozy bedroom'},
+{id:'legup',t:1,p:'one leg up on bathroom counter, wearing t-shirt and thong, stretching or shaving pose, phone in mirror, bare leg prominent'},
 // Tier 2 — suggestive / topless
 {id:'biting',t:2,p:'selfie biting lip, looking at camera, chest prominent in frame, one hand near collarbone, intimate close-up'},
 {id:'closeup',t:2,p:'close-up selfie of chest and face, one hand on breast, looking at camera with a smirk, intimate framing'},
@@ -7710,6 +7756,26 @@ var KEYWORDS=[
 [/lift.*shirt|show.*stomach|show.*bra/i,'shirtlift'],[/braless|no.*bra|nipples.*through/i,'braless'],
 [/undies|underwear.*shirt|panties.*shirt/i,'undies'],[/bodycon|tight.*dress|curves/i,'bodycon'],
 [/cleavage|low.*cut|looking.*down.*chest/i,'cleavage'],[/backless|bare.*back/i,'backless'],
+// v262 tier-1 keywords for new tease poses
+[/pull.*pants|pants.*down|jeans.*down.*thong/i,'pantspull'],[/thong.*behind|thong.*back|jeans.*down.*behind/i,'thongback'],
+[/hoodie.*bra|lift.*hoodie/i,'brapeek'],[/skirt.*lift|lift.*skirt|under.*skirt/i,'skirtlift'],
+[/unzip.*jeans|jeans.*unzip|unbuttoned/i,'jeansunzip'],[/only.*t.?shirt|just.*shirt|shirt.*no.*pants/i,'tshirtonly'],
+[/tank.*top.*no.*bra|ribbed.*tank/i,'tanktop'],[/yoga.*pants|leggings.*sports/i,'yogapants'],
+[/cutoff|daisy.*duke|short.*shorts/i,'cutoffs'],[/back.*thong.*waistband/i,'overtheshoulder'],
+[/stomach.*bed|lying.*bra.*panties/i,'bedspread'],[/window.*underwear|windowsill/i,'windowsill'],
+[/robe.*open.*bra|silk.*robe.*open/i,'robeopen'],[/crop.*top.*sweats|hip.*bones/i,'croptop'],
+[/sleep.*shorts|cami.*braless/i,'shortshorts'],[/button.*undone.*bra|lace.*peek/i,'lacepeek'],
+[/grab.*waist|pull.*shorts.*thong/i,'waistgrab'],[/behind.*bed|boy.*shorts.*back/i,'behindview'],
+[/side.*panties|lying.*side.*bed/i,'sidesleep'],[/trying.*dress|pulling.*dress.*up/i,'dresscode'],
+[/flannel.*knot|tie.*shirt/i,'tummyout'],[/robe.*leg|robe.*split/i,'bathrobesplit'],
+[/sweatpants.*pull|sweat.*hip/i,'sweatpull'],[/sweater.*shoulder|bare.*shoulder/i,'shoulderbare'],
+[/leggings.*behind|mirror.*ass|backside/i,'mirrorass'],[/counter.*underwear|kitchen.*shirt/i,'sittease'],
+[/couch.*bralette|lying.*couch/i,'couchlay'],[/shirt.*under.*breast|makeshift.*crop/i,'halftuck'],
+[/hoodie.*panty|hoodie.*bare.*thigh/i,'pantypeek'],[/strappy.*no.*bra|strap.*falling/i,'strappytop'],
+[/jeans.*thighs.*underwear|mid.*changing/i,'jeansdown'],[/face.*down.*thong|belly.*down/i,'bellydown'],
+[/back.*dimple|lower.*back.*thong/i,'backdimple'],[/towel.*shower|towel.*wrap|damp/i,'towelwrap'],
+[/side.*profile.*dress|fitted.*dress/i,'sideprofile'],[/socks.*underwear|ankle.*socks/i,'anklesocks'],
+[/zip.*down.*nothing|hoodie.*bra.*only/i,'zipdown'],[/leg.*counter.*thong|shaving/i,'legup'],
 // Tier 2+ keywords
 [/biting|bite.*lip/i,'biting'],[/close.?up|holding.*breast|grabbing/i,'closeup'],[/pull.*up|lift.*shirt|flash/i,'shirtup'],
 [/shower|bath|soapy/i,'shower'],[/messy.*bed|tangled/i,'bedmessy'],[/towel|fresh out|just got out/i,'towel'],
@@ -8768,7 +8834,7 @@ function adultFlux(shows,kind){
   const {geo,own,propped}=adultGeo(bare,kind);
   const shot=(own?'casual iPhone photo she took of her own body':kind==='mirror'?'casual iPhone mirror selfie of her':kind==='other'?'casual iPhone photo of her':propped?'casual iPhone front-camera photo of her':'casual iPhone front-camera selfie of her')+(geo?', '+geo:'');
   return 'A 26-year-old mature adult woman, ohwx woman, ohwx body proportions, ohwx woman face. Do not beautify her or change the size or shape of any part of her face or body. The new photo: '+shot+(shows?', '+shows:'')+
-    ', ordinary lived-in room with everyday things around her, '+(kind==='other'?'':'she took it herself, ')+'nothing staged, '+(namesLight(shows)?'':'natural ambient light, ')+
+    ', ordinary lived-in room with everyday things around her, '+(kind==='other'?'':'she took it herself, ')+'nothing staged, '+(namesLight(shows)?'':timeLight()+', ')+
     'shot on iPhone, on-device HDR with slightly flat contrast, natural skin with no beauty filter or retouching, slightly off-level framing, no bokeh, looks like an unedited phone photo'+
     (BUST_MOUTH.test(bare)?'. Pose action: her own mouth is on her own breast, lips around the nipple, head tilted down toward her chest. This is the main action of the photo.':'')+
     (BUST_HELD.test(bare)&&!BUST_MOUTH.test(bare)?'. Pose action: her hands are on her own breasts. This is the main action of the photo.':'');
