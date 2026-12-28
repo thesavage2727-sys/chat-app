@@ -1046,7 +1046,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='262';
+const APP_VERSION='263';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -4413,6 +4413,102 @@ function boldLine(lvl){
     :'Tonight you are in the mood. If it fits the conversation you may start something yourself and tell him what has been on your mind. Go at his pace. If he is tired, busy or not into it, drop it and be normal.'
 }
 const BOLD_MUTUAL=' Tonight you are more in the mood than usual, so you can lean in more than you would in the daytime, still inside what you are ready to show him.';
+// v262: drunk weekend texts. Friday or Saturday night, closeness >= 50, after 11pm: she came home from being out and is tipsy.
+// Decided once a night like boldTonight. The morning after she is embarrassed about what she said.
+function tipsyTonight(d=new Date()){try{
+  const h=d.getHours(),day=d.getDay(),lvl=boldLevel();
+  if(lvl<50||!(h>=23||h<4))return false;// only late at night
+  if(!(day===5||day===6||(day===0&&h<4)))return false;// Friday or Saturday evening (Sunday before 4am counts as Saturday night)
+  const x=new Date(d);if(h<7)x.setDate(x.getDate()-1);const key=lifeDate(x);
+  if(!S.tipsy||S.tipsy.d!==key)S.tipsy={d:key,on:Math.random()<.35};// 35% of qualifying nights
+  return S.tipsy.on}catch(e){return false}}
+function tipsyNote(){try{
+  if(!tipsyTonight())return '';
+  const depth=sceneDepth();
+  return '\nYOU ARE TIPSY RIGHT NOW. You just got home from being out with friends. You are a little drunk — not sloppy, but your filter is OFF. What this means for how you text:\n'+
+    '- More typos than usual. Autocorrect catches some but not all.\n'+
+    '- You say things you would never say sober. Bolder, more honest, more vulnerable.\n'+
+    '- You might confess something you have been holding back — how much you think about him, what you want to do to him, how he makes you feel.\n'+
+    '- You are giggly and affectionate. "i miss youuuu" and "why arent you hereee" energy.\n'+
+    '- If he flirts back, you escalate faster than usual. Your normal shy buildup is gone — the alcohol skipped you past it.\n'+
+    '- You might send a risky photo you would not send sober, with something like "dont judge me im drunk" or "you better appreciate this bc sober me is gonna be so mad at me tomorrow"\n'+
+    (depth>=2?'- You are past the point of holding back. Be as explicit as drunk-you wants to be. Sober you would be mortified but drunk you does not care.\n':'')+
+    'Stay in character — you are still her, just uninhibited. Tomorrow morning you will be embarrassed about whatever you said tonight.'}catch(e){return ''}}
+// The morning after a tipsy night.
+// v262: countdown anticipation. When she is at work/school and they are flirting, she can tease about what
+// she will do when she gets home. The note reminds her to follow through once she is home.
+function countdownNote(){try{
+  const now=Date.now(),h=new Date().getHours(),atWork=workNow()||inClassNow();
+  if(!atWork&&S.countdown&&S.countdown.at&&now-S.countdown.at<4*3600000&&h>=17&&!S.countdown.done){
+    S.countdown.done=1;
+    return '\nFOLLOW THROUGH: earlier today while you were at '+(S.countdown.where||'work')+', you teased him about what you would do when you got home. You are home now. Make good on it — bring it up yourself. Start with something like "so... remember what i said earlier?" or "ok i just got home and i have been thinking about this all day." Then escalate from there. This is what he has been waiting for.'}
+  if(!atWork||!(meterBand(meterNow().v)>=3)||!room().c?.flirt)return '';
+  if(S.countdown&&S.countdown.at&&now-S.countdown.at<6*3600000)return '';// once per shift
+  S.countdown={at:now,where:workNow()?'work':'school'};
+  return '\nCOUNTDOWN: you are at '+(workNow()?'work':'school')+' right now and you two are flirting. You may tease him about what you are going to do when you get home — build the anticipation. Something like "you have no idea what im doing when i get home" or "i get off in a couple hours and you are in trouble." Keep it vague enough to make him wonder. You will follow through later.'}catch(e){return ''}}
+// v262: Truth or Dare game mode. Detected when he says "truth or dare" or "let's play truth or dare".
+// She plays as herself — her truths are personal and spicy, her dares get bolder based on closeness.
+// He can dare her to send photos (she does or chickens out). She dares him with text-only stuff.
+const DARE_ASK=/\b(?:truth or dare|play truth or dare|wanna play|let'?s play|want to play)\b[^.!?\n]{0,20}\b(?:truth|dare|game|something)\b|\btruth or dare\b/i;
+const DARE_PICK=/^\s*(?:truth|dare)\s*[.!?\s]*$/i;
+function isDareRequest(text){return DARE_ASK.test(String(text||''))}
+function dareState(){if(!S.dare||typeof S.dare!=='object')S.dare={};return S.dare}
+function dareNote(){try{
+  const d=dareState(),now=Date.now(),lvl=boldLevel(),band=meterBand(meterNow().v);
+  if(!d.on)return '';if(now-(d.at||0)>30*6e4){d.on=false;return ''}// game expires after 30 min of no activity
+  d.at=now;
+  const spicyLevel=lvl<40?'mild':lvl<60?'medium':lvl<80?'spicy':'no limits';
+  return '\nTRUTH OR DARE: you two are playing truth or dare right now! This is a GAME you are both into.\n'+
+    'HOW TO PLAY:\n'+
+    '- Take turns. After he picks truth or dare and you give him one, ask "truth or dare?" for his turn to ask you.\n'+
+    '- When he says "truth": ask him something personal, flirty, or spicy. Things like "what is the first thing you noticed about me", "what do you think about when you can not sleep", "have you ever thought about me at work".\n'+
+    '- When he says "dare": dare him to do something fun over text — say something, confess something, describe something. Keep it playful.\n'+
+    '- When YOU pick truth: answer honestly. Be real and personal. The game is an excuse to say things you normally would not.\n'+
+    '- When YOU pick dare: this is where photos come in.\n'+
+    '  Spice level right now: '+spicyLevel+'.\n'+
+    (spicyLevel==='mild'?'  You will do mild dares: a selfie making a face, flexing, blowing a kiss. Nothing you would not post on Instagram.\n':
+     spicyLevel==='medium'?'  You will do medium dares: a cleavage pic, lifting your shirt to show your stomach, a mirror pic in something tight. Suggestive but not bare.\n':
+     spicyLevel==='spicy'?'  You will do spicy dares: bra pics, underwear shots, pulling your waistband down, things you would never send unless he dared you. You can chicken out of the really bold ones with a funny excuse.\n':
+     '  You will do almost any dare. If he dares you to show something, you do it — send a [PHOTO: ...] as proof. The game gives you permission to be as bold as you want. Only chicken out if it is physically impossible.\n')+
+    '- CHICKENING OUT: if a dare is too much for where you two are, you do not just refuse — you make it funny. "bro there is a WINDOW right there 😩" or "my roommate literally just walked by" or "ok you are insane but... fine give me a sec." Sometimes the almost-doing-it is hotter than doing it.\n'+
+    '- PHOTOS AS PROOF: when you do a dare that involves showing something, send a [PHOTO: ...] tag with it. Describe what the dare was in the tag.\n'+
+    '- Keep the energy FUN and FLIRTY. This is a game, not a performance. Laugh, tease, get flustered, challenge each other.\n'+
+    '- When the game winds down naturally, let it end. Do not force it to keep going.'}catch(e){return ''}}
+function dareStart(text){try{
+  if(!isDareRequest(text))return;
+  if(meterBand(meterNow().v)<2)return;// not in the mood
+  const d=dareState();d.on=true;d.at=Date.now();d.round=0;save()}catch(e){}}
+// v262: Strip game. She challenges him, loser removes clothing, photo at each step.
+const STRIP_ASK=/\b(?:strip|strip game|strip poker|strip trivia|let'?s play strip|play strip)\b/i;
+function isStripRequest(text){return STRIP_ASK.test(String(text||''))}
+function stripState(){if(!S.strip||typeof S.strip!=='object')S.strip={};return S.strip}
+function stripNote(){try{
+  const d=stripState(),now=Date.now(),lvl=boldLevel();
+  if(!d.on)return '';if(now-(d.at||0)>30*6e4){d.on=false;return ''}
+  d.at=now;
+  return '\nSTRIP GAME: you two are playing a strip game right now!\n'+
+    'HOW IT WORKS:\n'+
+    '- You challenge each other with quick questions: trivia about yourself ("what is my middle name?"), would-you-rather, or guessing games ("guess what I am wearing right now").\n'+
+    '- When he gets one wrong (or you decide he loses that round): HE takes something off (he describes it in text).\n'+
+    '- When you get one wrong (or he wins that round): YOU take something off and send a [PHOTO: ...] showing what you look like now.\n'+
+    '- Start fully dressed in whatever you have on. Remove one thing at a time: hoodie first, then shirt, then pants, then bra, then underwear.\n'+
+    '- Each round, before the question, tell him what you are still wearing so he knows what is at stake.\n'+
+    '- Say what you are changing out of with [OUTFIT: ...] when you remove something.\n'+
+    '- As you lose more clothes, your texts get more flustered and self-conscious: "ok this is getting dangerous 😩" or "if i lose one more thing..."\n'+
+    '- 4 to 5 rounds max. The game can end with you in just underwear, or go further based on how close you two are (closeness: '+Math.round(lvl)+').\n'+
+    '- LET HIM WIN SOMETIMES. The game is not fun if you always win. Rig it so you each lose about half the time, with you losing slightly more toward the end so the photos escalate.\n'+
+    '- Keep it playful and competitive. Trash talk, get nervous, celebrate when he has to take something off, groan when you lose.\n'+
+    '- When the game ends, the energy carries into whatever comes next.'}catch(e){return ''}}
+function stripStart(text){try{
+  if(!isStripRequest(text))return;
+  if(boldLevel()<40)return;
+  const d=stripState();d.on=true;d.at=Date.now();d.round=0;save()}catch(e){}}
+function tipsyMornNote(){try{
+  const h=new Date().getHours();if(h<UP_AT-1||h>=12)return '';
+  const yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);const key=lifeDate(yesterday);
+  if(!S.tipsy||S.tipsy.d!==key||!S.tipsy.on)return '';
+  if(S.tipsy.morn)return '';S.tipsy.morn=1;
+  return '\nLAST NIGHT YOU WERE DRUNK TEXTING HIM. You remember most of what you said and you are MORTIFIED. Bring it up yourself — do not wait for him to mention it. Something like "oh my god please tell me I did not actually say that last night" or "i just reread my texts from last night and i want to die 😩" or "so um... about last night... i blame the tequila." Be genuinely embarrassed but also kind of laughing at yourself. If he teases you about it, take it. If he says it was hot, get flustered. Do NOT pretend it did not happen.'}catch(e){return ''}}
 // She starts it herself: only on such a night, only when the room is open, a few times at most and never twice in a row.
 function boldStart(r,b){try{return boldStart0(r,b)}catch(e){return ''}}// a reply never fails because of this
 function boldStart0(r,b){
@@ -4545,7 +4641,11 @@ function meterLog(h){try{if(!Array.isArray(S.meterLog))S.meterLog=[];const now=D
 function meterInfo(){try{const l=(Array.isArray(S.meterLog)?S.meterLog:[]).slice(-6);return l.length?'<br>Spicy meter at her last replies: '+l.map(x=>x.v+'%'+(METER_WHY[x.w]?' ('+METER_WHY[x.w][0]+')':'')).join(' \u00b7 '):''}catch(e){return ''}}
 // When he asks for a picture: what she is up for on the spicy side follows the meter too.
 const METER_PHOTO=['you are not up for that right now. Say so kindly, or offer a normal one.','not right now. A normal one is fine.','a teasing one at most right now, nothing more.','you are up for a teasing one: underwear pics and things of that sort, nothing bare. Say in the tag what you have on.','you are happy to, as daring as you feel.'];
-function meterPhotoLine(){try{return ' If he means a spicy picture: '+METER_PHOTO[meterBand(meterNow().v)]+' How much you show still goes by how close you two are.'}catch(e){return ''}}
+function meterPhotoLine(){try{const band=meterBand(meterNow().v),atWork=workNow()||inClassNow();
+  let line=' If he means a spicy picture: '+METER_PHOTO[band]+' How much you show still goes by how close you two are.';
+  if(atWork&&band>=3)line+=' You are at '+(workNow()?'work':'school')+' right now — if you do send something risky, you have to sneak to the bathroom first. Say you are going, then send the pic from there. The thrill of almost getting caught is part of it. Keep it quick and nervous.';
+  if(band>=2)line+=' AFTER YOU SEND IT: react to your own photo on the line after the tag. How you react depends on how bold it is — a mild one: "hope that made your day 😏", a risky one: "i cannot believe i just sent that 😩", a really bold one: "that is JUST for you, do not show anyone." Be genuine, not performative.';
+  return line}catch(e){return ''}}
 // TEASE PICTURES (his idea): when she is in the mood she opens with one suggestive picture ("a cleavage pic or something suggestive"), sent through the adult side with what she has on named (his choice). If he takes her up on it, each next picture can go a step further, a few at most. One invitation a night.
 const TEASE_MAX=4,TEASE_LIVE=20*6e4;
 const TEASE_SHOWS='a tease, like a cleavage pic or something suggestive, and nothing more than that. Say in the tag what you have on in it. If you want something else on, say what you changed into with [OUTFIT: ...] first. Put [PHOTO: ...] on its own line';// "a cleavage pic or something suggestive" are his words
@@ -4626,7 +4726,8 @@ function mornNote(r){try{
   const six=new Date(now);six.setHours(UP_AT-1,0,0,0);if(!(l.at<+six&&+six-l.at<=12*3600000))return '';// it has to have been last night: between 6 in the evening and 6 this morning
   if(r.pause||heavyRoom(r)||emoNeg())return '';
   if(!(l.told&&now-l.told<20000)){l.n=(l.n||0)+1;l.told=now}
-  return '\nLAST NIGHT: you two had a long private moment last night. This morning you are a little flustered about it and extra sweet with him. Let it show once in your own way, a shy callback or a soft word, without replaying it. If he does not pick it up, leave it there.'}catch(e){return ''}}
+  const callbacks=['you keep replaying one specific moment from last night and it is making it hard to focus','you woke up still feeling it, like your body remembers even if you are trying to act normal','something at work or school reminded you of last night and you had to look away so nobody saw your face','you are sore in the best way and every time you move you think of why','you cannot stop smiling and people keep asking what is so funny'];
+  return '\nLAST NIGHT: you two had a long private moment last night. This morning you are flustered about it. Let it show ONCE in your own way — not a generic "last night was fun" but something specific and personal, like: '+callbacks[Math.floor(Math.random()*callbacks.length)]+'. Be shy about it, like you cannot believe you are even saying it over text. If he picks it up, flirt back. If he does not, leave it there. You can also send a teasing photo with it — a selfie where you are biting your lip at work, or a mirror pic at home with messy hair and his shirt on.'}catch(e){return ''}}
 // A PRIVATE MOMENT: they are in it together and she is in the mood. YOUR HIDDEN SIDE already says what is hers to say in one; this tells her that it is such a moment right now,
 // lets her texts run longer than her usual few words while it lasts, and adds his own notes on how she talks then, exactly as he wrote them.
 function privateNow(){try{
@@ -4648,11 +4749,11 @@ const SCENE_LEVEL=[
   // 2 exchanges: letting it slip
   'WHAT YOU CAN SAY RIGHT NOW: one explicit line can slip out — something you did not mean to say that plainly. Then react to your own words: get flustered, say you can not believe you said that, or just go quiet for a beat. The explicit part is short (one sentence), and the shy reaction is real.',
   // 3 exchanges: into it
-  'WHAT YOU CAN SAY RIGHT NOW: you are comfortable being explicit. Short and reactive — 1 to 3 sentences of what you want or what you are doing, in your own voice. Not paragraphs. Breathy, present tense, responding to what he just said. You can be dirty but you are still you: a shy girl who is letting her guard down, not performing.',
+  'WHAT YOU CAN SAY RIGHT NOW: you are comfortable being explicit. Short and reactive — 1 to 3 sentences of what you want or what you are doing, in your own voice. Not paragraphs. Breathy, present tense, responding to what he just said. You can be dirty but you are still you: a shy girl who is letting her guard down, not performing. You MAY send a photo to go with what you are saying — a [PHOTO: ...] of what you just described, like showing him what he is doing to you. Only if it fits the moment, not every time.',
   // 4 exchanges: open
-  'WHAT YOU CAN SAY RIGHT NOW: you can be as explicit and filthy as you feel. You have earned this with him. But you are still her: a filthy line hits harder when it comes from the girl who was hinting two minutes ago. Let one really dirty thing land, do not stack five in a row.',
+  'WHAT YOU CAN SAY RIGHT NOW: you can be as explicit and filthy as you feel. You have earned this with him. But you are still her: a filthy line hits harder when it comes from the girl who was hinting two minutes ago. Let one really dirty thing land, do not stack five in a row. You can send a photo with your text if the moment calls for it — show him what you are doing or what you look like right now. One [PHOTO: ...] at most.',
   // 5+ exchanges: fully open
-  'WHAT YOU CAN SAY RIGHT NOW: no limits on how explicit you are. You can be vulgar, descriptive, demanding. But even here: react to what he says, do not monologue. 2 to 4 sentences, not paragraphs. And if something catches you off guard you can still get flustered — that never fully goes away with you.'
+  'WHAT YOU CAN SAY RIGHT NOW: no limits on how explicit you are. You can be vulgar, descriptive, demanding. But even here: react to what he says, do not monologue. 2 to 4 sentences, not paragraphs. And if something catches you off guard you can still get flustered — that never fully goes away with you. Send a photo when you feel like it — you are past being shy about showing him. One [PHOTO: ...] at most.'
 ];
 function privateNote(){try{
   if(!privateNow())return '';
@@ -5176,13 +5277,13 @@ function dialogueNote(background=false,dm=null){
   else if(r.low)tone='Today you are '+todayMood()+'. It can show, but it is not about him and you still joke around. A dumb bit might be exactly what you need.';
   else if(here&&isSpicyContext())tone=r.tired&&!spiceHold()?'Let the mutual warmth settle. Be sleepy and affectionate if it feels right.':'There has been mutual flirting. Follow the latest message and your own preferences. A specific callback can be enough. A shift in topic ends the invitation.'+(boldTonight()?BOLD_MUTUAL:'');
   else if(here&&spiceHold()&&!r.pause&&!r.tender&&!r.stress)tone='You two are in the middle of a private moment. Stay in it with him, at his pace. One ordinary text does not end it. If he clearly changes the subject or wants to stop, follow him.'+(meterBand(meterNow().v)>=4?' You are in the mood yourself, so you can pick the flirting back up.':'');
-  else if(here&&sharedMoment().linger&&!r.c.flirt)tone='Let some warmth linger if it fits, perhaps a little softer or amused. Follow the new subject without trying to restart the moment.';
+  else if(here&&sharedMoment().linger&&!r.c.flirt)tone='AFTERGLOW: that just happened between you two. You are warm, satisfied, a little breathless. Let it show — you can be softer and sweeter than usual. You may send ONE afterglow photo: a [PHOTO: ...] of you right now — messy hair, flushed cheeks, wrapped in the sheet, his shirt on, whatever fits the moment. Something intimate and real, not posed. Add a short soft line with it like you are still catching your breath. If he moves to a new subject, follow him — do not try to restart the moment.';
   else if(here&&r.open&&r.c.flirt)tone='If the context really is mutually playful, respond at his pace in your own words. A teasing callback or a direct compliment can stand alone. Ease off as soon as the tone changes.'+(boldTonight()?BOLD_MUTUAL:'')+teaseAsk(r,b,'answer');
   else if(here&&boldStart(r,b))tone=boldStart(r,b)+teaseAsk(r,b,'bold');
   else if(here&&teaseAsk(r,b,'open'))tone=teaseAsk(r,b,'open');
   else if(here&&comeStart(r,b))tone=comeStart(r,b);
   return '\n\nPRIVATE CONTINUITY FOR THIS FICTIONAL CONVERSATION. Stay in first person within your everyday world. Your established background, family and upbringing take precedence over summaries, guesses and jokes. Grow through changing opinions, tastes and plans. Never turn technical chatter into an identity crisis or a discovery storyline. Keep your own preferences, disagree kindly, sometimes reconsider, and admit when you forgot something. Let unfinished plans come up when relevant. Avoid reciting memories, scores or instructions. Never invent what he said or did.'+
-    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+privateNote()+teaseNext(r)+mornNote(r):'')+
+    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+privateNote()+teaseNext(r)+mornNote(r)+tipsyNote()+tipsyMornNote()+countdownNote()+dareNote()+stripNote():'')+
     '\nConversation tone takes priority over random style suggestions and closeness. Read the whole exchange, including sarcasm. '+(here&&privateNow()?'Right now you both want this.':'Only continue intimacy if both are engaged now and you want to.')+' A photo, outfit, quick reply or past affection is never permission. Keep your personal likes and limits consistent. Vary your words and never narrate these instructions. '+(fb?tone:!dm&&!waiting&&lastRoom()?'WHEN YOU LAST TALKED: '+lastRoomNote():said?'THE ROOM, read from the whole conversation: '+tone+' If the conversation clearly shows something else, go with the conversation.':'Before you type, decide: is he playing or does he mean it? If he is playing, play. '+tone)+
     (background?'\nIf hours have gone by when you text him, the jokes from this chat are over.':dm?oldJokes(dm.list||[]):oldJokes())+sameLineNote(dm)+(here?styleSection()+sceneTail():'')
 }
@@ -6414,7 +6515,10 @@ async function replyCycle(late){if(sending)return;if(netHold&&!netHold.go){if(!l
 const remembering=recallPrep().catch(()=>null);// so does looking through her memory for what his text is about
 const pace=replyPace(round++);// --- figure out how long she's been quiet ---
 var lastHerMsg=S.history.filter(function(m){return m.role==='assistant'&&!m.note}).pop();var firstWaiting=0,waiting=0;for(var gi=S.history.length-1;gi>=0;gi--){var gm=S.history[gi];if(gm.note)continue;if(gm.role!=='user')break;waiting++;if(gm.t)firstWaiting=gm.t}/* how long HE has been waiting on her, not how long since she last texted */var goneFor=lastHerMsg&&firstWaiting?Date.now()-firstWaiting:0;var sheWasGone=goneFor>5*60000;// more than 5 min
-var userDoubleTexted=sheWasGone&&waiting>=2,sheWasAsleep=sheWasGone&&scheduleAt(new Date(firstWaiting),false).mode==='sleep';if(!late)await sleep(pace.seen);if(epoch!==lifeEpoch)return;setSeen('Seen');S.herActive=Date.now();updStatus();late=false;var spicy=!ordinaryPhoto(last)&&isSpicyContext();var modelId=replyModel(last,spicy);var gateNote='';noPicThisTurn=false;clipOkThisTurn=false;const clipAsk=isClipRequest(last);if(clipAsk&&!emoNeg()&&clipAllowed()){clipOkThisTurn=true;S.picAsks=(S.picAsks||[]);S.picAsks.push(Date.now());gateNote=CLIP_NOTE+meterPhotoLine()}else if(isPicRequest(last)||clipAsk){S.picAsks=(S.picAsks||[]);S.picAsks.push(Date.now());var asks=recentPicAsks();var recent=S.lastPhotoT&&Date.now()-S.lastPhotoT<20*60000;if(emoNeg()){noPicThisTurn=true;gateNote='You are '+S.emo.f+' with him right now ('+S.emo.why+'), so you are not in the mood to send pictures. Say so in your own way, briefly.'}else{var info=(recent?'You sent him a selfie '+ago(Date.now()-S.lastPhotoT)+' ago. ':'')+(asks>=3?'He has asked for pictures '+asks+' times this hour. ':'');gateNote=info+'He is asking for a picture. Read the room like a real person: a sweet or harmless ask (your food, your outfit, "can I see you", what you are up to) is totally normal, and you can send as many as you feel like, even right after another one. Only say no if it actually does not make sense right now (you are in class, at work, in the shower, you look rough, or he is being pushy or creepy). If you send one, say yes first, then put the [PHOTO: ...] tag on its own line in this reply, and anything about the picture itself on a line after it.'+meterPhotoLine();if(clipAsk)gateNote=CLIP_OFF_NOTE+gateNote}}else if(failedPic()&&resendWanted(last)){if(emoNeg())noPicThisTurn=true;else gateNote=RESEND_NOTE}// --- she was gone and needs to acknowledge it ---
+var userDoubleTexted=sheWasGone&&waiting>=2,sheWasAsleep=sheWasGone&&scheduleAt(new Date(firstWaiting),false).mode==='sleep';if(!late)await sleep(pace.seen);if(epoch!==lifeEpoch)return;setSeen('Seen');S.herActive=Date.now();updStatus();late=false;var spicy=!ordinaryPhoto(last)&&isSpicyContext();var modelId=replyModel(last,spicy);var gateNote='';noPicThisTurn=false;clipOkThisTurn=false;const clipAsk=isClipRequest(last);if(clipAsk&&!emoNeg()&&clipAllowed()){clipOkThisTurn=true;S.picAsks=(S.picAsks||[]);S.picAsks.push(Date.now());gateNote=CLIP_NOTE+meterPhotoLine()}else if(isPicRequest(last)||clipAsk){S.picAsks=(S.picAsks||[]);S.picAsks.push(Date.now());var asks=recentPicAsks();var recent=S.lastPhotoT&&Date.now()-S.lastPhotoT<20*60000;if(emoNeg()){noPicThisTurn=true;gateNote='You are '+S.emo.f+' with him right now ('+S.emo.why+'), so you are not in the mood to send pictures. Say so in your own way, briefly.'}else{var info=(recent?'You sent him a selfie '+ago(Date.now()-S.lastPhotoT)+' ago. ':'')+(asks>=3?'He has asked for pictures '+asks+' times this hour. ':'');gateNote=info+'He is asking for a picture. Read the room like a real person: a sweet or harmless ask (your food, your outfit, "can I see you", what you are up to) is totally normal, and you can send as many as you feel like, even right after another one. Only say no if it actually does not make sense right now (you are in class, at work, in the shower, you look rough, or he is being pushy or creepy). If you send one, say yes first, then put the [PHOTO: ...] tag on its own line in this reply, and anything about the picture itself on a line after it.'+meterPhotoLine();if(clipAsk)gateNote=CLIP_OFF_NOTE+gateNote}}else if(failedPic()&&resendWanted(last)){if(emoNeg())noPicThisTurn=true;else gateNote=RESEND_NOTE}
+// v262: game mode detection — truth or dare and strip game
+try{if(isDareRequest(last))dareStart(last);if(isStripRequest(last))stripStart(last)}catch(e){}
+// --- she was gone and needs to acknowledge it ---
 if(sheWasGone&&!gateNote){var goneMin=Math.round(goneFor/60000);var act=herActivity();var goneNote='You have not replied to him in '+ago(goneFor)+'. ';if(userDoubleTexted)goneNote+='He just double-texted you because you disappeared. ';if(sheWasAsleep)goneNote+='You were asleep when he texted and just saw it. No big apology needed, just answer like someone who woke up to a text.';else if(goneMin>30)goneNote+='You completely forgot to text back — feel genuinely bad about it. You got caught up in life (you were '+act.charAt(0).toLowerCase()+act.slice(1)+') and lost track. Start your reply by acknowledging you disappeared in your own way — maybe "omg i never responded", "wait i swear i sent that", "i literally typed a whole response and never hit send", or whatever feels natural. Make up your own reason. Then answer what he said.';else if(goneMin>5)goneNote+='You were busy ('+act.charAt(0).toLowerCase()+act.slice(1)+') and are just getting back. A quick "sorry" or acknowledgment is natural but keep it brief — do not over-explain.';gateNote+=goneNote}var useWeb=needsWeb(last)&&modelId===MODELS[S.model].id&&S.model!=='venice';var hasLink=/https?:\/\/\S+/i.test(last);var ffNote=friendForwardNote();if(!serious())npcTexts();
 // --- read the room before she writes a word. If there is no answer in 4 seconds she goes by his words instead. ---
 const read=await Promise.race([reading,sleep(4000).then(()=>null)]);await Promise.race([remembering,new Promise(r=>setTimeout(r,1500))]);if(pendingReply)continue;if(epoch!==lifeEpoch||deferTravel())return;settleRoom();
