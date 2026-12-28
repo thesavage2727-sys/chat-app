@@ -7316,6 +7316,13 @@ $('galleryFullDel').onclick=async()=>{const idx=$('galleryFull')._idx;if(idx!=nu
   box.addEventListener('touchend',function(){if(tm2){clearTimeout(tm2);tm2=null}},{passive:true});
   box.addEventListener('touchcancel',function(){if(tm2){clearTimeout(tm2);tm2=null}});
 })();
+// Add a "Save to gallery" button under a test photo image element
+function addGallerySave(img){
+  if(!img)return;
+  let sb=img.parentElement.querySelector('.gallery-save-btn');
+  if(!sb){sb=document.createElement('button');sb.type='button';sb.className='ref-btn gallery-save-btn';sb.style.cssText='margin-top:8px;background:#2a1a2e;border-color:#a855f7;color:#a855f7';sb.textContent='Save to gallery';img.parentElement.appendChild(sb)}
+  sb.onclick=()=>{if(img.src&&img.src!=='')saveToGallery(img.src)};
+}
 function sm(t){var d=document.createElement('div');d.style.cssText='text-align:center;padding:8px;color:#ff6b6b;font-size:12px';d.textContent=t;$('messages').insertBefore(d,$('typing'));scr()}
 
 var renderedN=0,showN=150,herTyping=false,replyQuote=null;
@@ -8712,7 +8719,7 @@ async function standardPhoto(desc,index,job,ui){
       du=result;merge='Saved face applied';
     }else merge='Reference only';
     job.saving();photoRatings.tag(du,angle);
-    if(test){preview.src=du;preview.style.display='block';job.done();show('Ready');return}
+    if(test){preview.src=du;preview.style.display='block';job.done();show('Ready');addGallerySave(preview);return}
     if(!origin||!S.history.includes(origin)){show('Message changed. Result discarded.');return}
     const cached=await storeChatPhoto(job,du);
     job.done();
@@ -8817,7 +8824,7 @@ function runComparison(only){
       if(!src)throw Error('No image returned.');
       await formImage(src);job.check();
       if(plan.model!==portraitModel())throw Error('Face model changed. Try again.');
-      job.saving();preview.src=src;preview.style.display='block';job.done();
+      job.saving();preview.src=src;preview.style.display='block';job.done();addGallerySave(preview);
       st('Ready · Trained model');
     }catch(e){
       const reason=job.reason||(/^(HTTP |Provider declined|Face model changed|No image returned)/.test(e.message)?e.message:'Could not generate or load the preview.');
@@ -8843,7 +8850,7 @@ function runNsfwTest(){
         st('Generating with Seedream\u2026');
         const made=await dream(nudeTag(poseDesc)+poseDesc,false,job);
         if(!made)throw Error('No image returned by Seedream: '+(dream.why||job.error||'check your Venice key and reference photos'));
-        job.saving();preview.src=made;preview.style.display='block';job.done();
+        job.saving();preview.src=made;preview.style.display='block';job.done();addGallerySave(preview);
         st('Ready \u00b7 Seedream \u00b7 the same reference photos, lock and wording as her chat photos');
         return;
       }
@@ -8869,7 +8876,7 @@ function runNsfwTest(){
       if(!src)throw Error('No image returned');
       job.check();st('Fixing face...');
       const fixed=await adultFace(src,job),swapped=fixed!==src;src=fixed;
-      job.check();job.saving();preview.src=src;preview.style.display='block';job.done();
+      job.check();job.saving();preview.src=src;preview.style.display='block';job.done();addGallerySave(preview);
       st('Ready · NSFW test · '+poseDesc.slice(0,40)+(swapped?' · face fixed':' · face fix failed, original shown'));
     }catch(e){
       const reason=job.reason||(/^(HTTP |No image)/.test(e.message)?e.message:'NSFW test failed.');
@@ -9064,7 +9071,7 @@ function test(){
       const src=await new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(blob)});
       // Venice names the model it really used when the browser is allowed to read that line.
       const used=r.headers.get('x-venice-model-id'),blurred=r.headers.get('x-venice-is-blurred')==='true',refused=r.headers.get('x-venice-is-content-violation')==='true';
-      job.saving();preview.src=src;preview.style.display='block';job.done();
+      job.saving();preview.src=src;preview.style.display='block';job.done();addGallerySave(preview);
       say((used&&used!==MODEL?'Careful: Venice says it used '+used+', not '+MODEL+'.':'Ready · '+(used?'Venice confirms it used '+MODEL:'asked for '+MODEL+(found?', which Venice lists':'')))+
         ' · '+how+' · '+count(refs.length)+' · '+got.size+' · '+cost(refs.length,got.size)+(got.fell?'\nVenice did not take '+sizeNow()+' for this one, so it is 1K.':'')+(blurred?'\nVenice blurred this one.':'')+(refused?'\nVenice flagged this one as against its rules.':''));
     }catch(e){
@@ -9514,6 +9521,7 @@ adultTest.onclick=()=>photoJobs.run('seedream-adult','Adult test',async job=>{
     if(!made){const why=chatPhoto.why||job.error||'no image returned';if(!job.error)job.error=why;note('No image returned by Seedream: '+why);return}
     job.saving();adultImg.src=made;adultImg.style.display='block';job.done();
     note('Ready \u00b7 Seedream \u00b7 the same reference photos, lock and wording as her private chat photos');
+    addGallerySave(adultImg);
   }catch(e){const reason=job.reason||job.error||'The adult test failed.';job.error=reason;note(reason)}
   finally{adultTest.disabled=false}
 });
