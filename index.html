@@ -8890,9 +8890,9 @@ function showHis(){
 }
 async function keepHis(){try{if(!db)await openDB();await dbPut('images',HIS_KEY,hisRef);return true}catch(e){return false}}
 async function loadHis(){try{if(!db)await openDB();const kept=await dbGet('images',HIS_KEY);if(!hisRef.length&&Array.isArray(kept))hisRef=kept.filter(x=>typeof x==='string'&&x.indexOf('data:image')===0).slice(0,HIS_MAX)}catch(e){}}
-hisPick.onclick=async()=>{await loadHis();if(hisRef.length>=HIS_MAX){hisSay('You already have your reference photo. Remove it to choose a new one.');return}hisFile.click()};
+hisPick.onclick=async()=>{await load();await loadHis();if(hisRef.length>=HIS_MAX){hisSay('You already have your reference photo. Remove it to choose a new one.');return}hisFile.click()};
 hisFile.onchange=async()=>{
-  await loadHis();
+  await load();await loadHis();
   const chosen=[...hisFile.files];hisFile.value='';if(!chosen.length)return;
   const room=HIS_MAX-hisRef.length;let bad=0;
   hisSay('Reading photo...');
@@ -8900,7 +8900,7 @@ hisFile.onchange=async()=>{
   const saved=await keepHis();showHis();
   hisSay(hisRef.length?'Your reference photo set.'+(saved?' Saved on this device.':' It could not be saved, so choose it again after closing the app.')+(bad?'\nThe photo could not be read or was too small.':''):'');
 };
-hisClear.onclick=async()=>{await loadHis();hisRef=[];const saved=await keepHis();showHis();hisSay('Your reference photo removed. Private photos will show her only.'+(saved?'':'\nThe change could not be saved.'))};
+hisClear.onclick=async()=>{await load();await loadHis();hisRef=[];const saved=await keepHis();showHis();hisSay('Your reference photo removed. Private photos will show her only.'+(saved?'':'\nThe change could not be saved.'))};
 // Free check before anything is paid for. If Venice cannot be asked, the request still names the exact model and Venice refuses a name it does not have.
 async function listed(){
   try{
