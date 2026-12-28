@@ -43,6 +43,9 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 .msg.them{background:rgba(88,28,135,.75);border-radius:18px 18px 18px 4px;color:#fff}
 .msg.me{background:linear-gradient(135deg,#c026d3,#e11d48);border-radius:18px 18px 4px 18px;color:#fff}
 .msg img{cursor:zoom-in;max-width:100%;border-radius:12px;margin-top:6px;display:block}.msg video{cursor:zoom-in;max-width:100%;border-radius:12px;margin-top:6px;display:block}
+@keyframes liveBreath{0%{transform:scale(1,1) rotate(0deg)}25%{transform:scale(1.003,1.006) rotate(.15deg)}50%{transform:scale(1,1) rotate(0deg)}75%{transform:scale(1.002,1.005) rotate(-.1deg)}100%{transform:scale(1,1) rotate(0deg)}}
+.msg.them img:not([data-no-live]):not(.no-live){animation:liveBreath 4s ease-in-out infinite;transform-origin:50% 35%}
+.strip-wrap img{animation:liveBreath 4s ease-in-out infinite;transform-origin:50% 35%}
 .voice-note{display:flex;align-items:center;gap:8px;margin-top:6px;background:rgba(0,0,0,.3);border-radius:20px;padding:8px 12px}
 .voice-note button{background:none;border:none;color:#a855f7;font-size:20px;cursor:pointer;flex-shrink:0}
 .voice-note .vn-bar{flex:1;height:3px;background:#555;border-radius:2px}
@@ -1087,7 +1090,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='265';
+const APP_VERSION='266';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
