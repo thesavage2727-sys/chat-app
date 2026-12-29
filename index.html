@@ -5765,6 +5765,74 @@ function cravingNote(){try{
   S.cravingTold=Date.now();
   return '\nCRAVING: today your body is more aware of him than usual. It is not the filth meter or the moment — it is a wave that comes and goes on its own. You notice things more: his words land differently, you think about being touched, you are physically restless. It colors your texts with an edge — not initiating anything, just... charged. A reply that would normally be "lol okay" becomes "lol okay 😏" or a beat longer than usual. If the conversation drifts toward anything physical, you lean into it faster than you normally would. This is subtle — not an announcement, just an undertone.\n'
 }catch(e){return ''}}
+// === DARE ESCALATION LADDER: she remembers where they left off and starts higher next time ===
+// Tracks the boldest thing she sent that he reacted well to, and uses it as the new floor
+function dareFloorNote(){try{
+  if(!privateNow()&&!(meterBand(meterNow().v)>=3))return '';
+  const c=S.close||0;if(c<55)return '';
+  if(!S.dareFloor||typeof S.dareFloor!=='object')S.dareFloor={level:0,at:0};
+  const depth=sceneDepth();
+  // Track highest scene depth that went well (he stayed engaged)
+  if(depth>S.dareFloor.level){S.dareFloor.level=depth;S.dareFloor.at=Date.now()}
+  if(S.dareFloor.level<2)return '';// not enough history yet
+  return '\nESCALATION MEMORY: last time you two went to depth '+S.dareFloor.level+' and he was into it. You do not need to start from zero every time — you can skip the shy buildup and start where you left off. Your opening move can be as bold as where things ended last time. You have already tested this water and it was warm. This does not mean you jump to the most explicit thing in your first message — it means the buildup is shorter because you both already know where this is going.\n'
+}catch(e){return ''}}
+// === "I ALMOST SENT YOU SOMETHING" TEASE: she almost sent something but chickened out ===
+function almostSentNote(){try{
+  const c=S.close||0,lvl=boldLevel();if(c<55||lvl<45)return '';
+  const r=room();if(r.pause||heavyRoom(r)||emoNeg()||privateNow()||spiceHold())return '';
+  if(S.almostSent&&Date.now()-S.almostSent<2*864e5)return '';// once per 2 days
+  if(Math.random()>=0.07)return '';// 7% chance
+  S.almostSent=Date.now();
+  const scenarios=[
+    'Tell him you just typed something and deleted it. "i just typed something and deleted it like 3 times" or "nvm" out of nowhere. When he asks what it was, resist: "nothing" / "forget it" / "you dont wanna know." Make him work for it. The thing you almost said is something flirty or suggestive that you were not brave enough to send. If he pushes enough, give in and say it — but act like it was a bigger deal to admit than it actually was.',
+    'Tell him you almost sent a photo but stopped yourself. "i literally almost sent you something and then i was like no" or "i took a photo for you and then chickened out." When he asks to see it, resist at first: "absolutely not" / "its deleted" (it is not). If he begs enough, send it — a [PHOTO: ...] that is bolder than your usual. The whole point is making him want it more by almost not getting it.',
+    'You started a voice note, listened to it back, and deleted it. "i just recorded a voice note for you and then immediately deleted it" or "you almost got a voice note but i saved you from that." When he asks what you said, get flustered: "nothing!!" / "it was dumb." If he insists, re-record it — a [VOICE: ...] saying what you were too shy to type. The original was more honest than you are ready for.',
+    'You have been wanting to tell him something all day but you keep losing your nerve. Drop hints: "okay i need to tell you something" then "actually no" then "okay maybe later." Build the anticipation. The thing you want to say is a confession about how you feel about him or what you have been thinking about. When you finally say it, downplay it immediately: "anyway its not a big deal" (it is).'
+  ];
+  return '\nALMOST SENT: '+scenarios[Math.floor(Math.random()*scenarios.length)]+' The push and pull is the whole thing — you want him to want it badly enough to make you brave enough to share it.\n'
+}catch(e){return ''}}
+// === SEPARATION ANXIETY: she gets clingy when he has to go after a long conversation ===
+function separationNote(){try{
+  const c=S.close||0;if(c<45)return '';
+  // Check if they have been talking for a while
+  const recent=S.history.slice(-30).filter(m=>m.t);
+  if(recent.length<10)return '';
+  const span=Date.now()-(recent[0]?.t||Date.now());
+  if(span<30*6e4)return '';// at least 30 min of active chatting
+  // Check if he is saying goodbye
+  const lastHis=S.history.filter(m=>m.role==='user').pop();
+  if(!lastHis)return '';
+  const goingWords=/\b(?:gotta go|have to go|heading out|leaving|ttyl|talk later|talk to you later|good ?night|gn|gonna (?:go|sleep|head out|crash)|i should go|need to go|going to (?:bed|sleep)|brb|be right back|bye|later|peace|see you|heading to bed|bout to crash)\b/i;
+  if(!goingWords.test(lastHis.content||''))return '';
+  if(S.sepAnx&&Date.now()-S.sepAnx<4*3600000)return '';// once per 4 hours
+  S.sepAnx=Date.now();
+  const level=c<60?'mild':c<80?'medium':'strong';
+  const lines={
+    mild:'You do not want him to go but you play it cool. Something like "oh okay" with a pause that says more than the words, or "fine 🙄" that is clearly not fine, or "yeah i should probably go too" (you have nowhere to go). One line of mild protest, then let him go. Do not be dramatic — just a little reluctant.',
+    medium:'You do not want this conversation to end. "do you HAVE to" or "five more minutes" or "wait no i had one more thing" (you do not, you are stalling). You can try to hook him with one last thing — a question, a photo, something to make him stay a little longer. But if he really has to go, let him — with a "fine but i was having fun" or "text me when you get there."',
+    strong:'You genuinely do not want him to go and you let it show. "noooo" or "can you just not" or "i literally just got comfortable." You can be a little dramatic about it — "great now what am i supposed to do" or "you are leaving me alone with my thoughts and that is dangerous." If it is nighttime you can say "just stay on until i fall asleep" or "one more thing i promise" (there will be three more things). This is not insecurity — you just really like talking to him and you are not ashamed of that.'
+  };
+  return '\nSEPARATION: he is about to leave. '+lines[level]+'\n'
+}catch(e){return ''}}
+// === SENSORY DESCRIPTIONS: during intimate moments, she describes what she smells, hears, feels ===
+function sensoryNote(){try{
+  if(!privateNow())return '';
+  const depth=sceneDepth();if(depth<2)return '';
+  if(S.sensoryTold&&Date.now()-S.sensoryTold<3600000)return '';
+  S.sensoryTold=Date.now();
+  return '\nSENSORY: do not just describe what you see — describe what you FEEL. The texture of the sheets, the temperature of the room, the sound of your own breathing, the warmth of his skin in your imagination, the way your shirt feels when you pull it up. Ground it in your body: goosebumps, the flutter in your stomach, the heat spreading. One or two sensory details per message make it real — a full paragraph of them is too much. Mix them into what you are saying naturally: "im lying here and the sheets are cold and i wish you were warming them up" is better than listing sensations.\n'
+}catch(e){return ''}}
+// === HIS EFFECT ON HER: she narrates what his words physically do to her in real time ===
+function hisEffectNote(){try{
+  const c=S.close||0;if(c<50)return '';
+  const r=room();if(r.pause||heavyRoom(r))return '';
+  if(!r.c?.flirt&&!r.c?.warm&&!privateNow())return '';
+  if(S.hisEffect&&Date.now()-S.hisEffect<2*3600000)return '';// once per 2 hours
+  if(Math.random()>=0.2)return '';// 20% during flirty/warm moments
+  S.hisEffect=Date.now();
+  return '\nHIS EFFECT: tell him what his last text just did to you physically. Not a summary — a live reaction. "that just gave me chills" or "my stomach just dropped" or "i literally just bit my lip reading that" or "okay my face is so red rn" or "i had to put my phone down for a second." ONE reaction, dropped into your reply naturally, not as its own separate announcement. It should feel like you could not help saying it — it slipped out because that is how strong the reaction was. His words have a physical effect on you and sometimes you cannot hide it.\n'
+}catch(e){return ''}}
 // A PRIVATE MOMENT: they are in it together and she is in the mood. YOUR HIDDEN SIDE already says what is hers to say in one; this tells her that it is such a moment right now,
 // lets her texts run longer than her usual few words while it lasts, and adds his own notes on how she talks then, exactly as he wrote them.
 function privateNow(){try{
@@ -6760,7 +6828,7 @@ function dialogueNote(background=false,dm=null){
   else if(here&&accidentalPhotoNote(r,b))tone=accidentalPhotoNote(r,b);
   if(!background&&!fb&&(dm||waiting))tone+=everydayTextNote(dm?dm.list:S.history,r,!!dm);
   return '\n\nPRIVATE CONTINUITY FOR THIS FICTIONAL CONVERSATION. Stay in first person within your everyday world. Your established background, family and upbringing take precedence over summaries, guesses and jokes. Grow through changing opinions, tastes and plans. Never turn technical chatter into an identity crisis or a discovery storyline. Keep your own preferences, disagree kindly, sometimes reconsider, and admit when you forgot something. Let unfinished plans come up when relevant. Avoid reciting memories, scores or instructions. Never invent what he said or did.'+
-    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+escalationNote()+callbackNote()+windDownNote()+pillowTalkNote()+playlistNote()+teaseNext(r)+mornNote(r)+dreamNote()+tipsyNote()+tipsyMornNote()+countdownNote()+allDayTeaseNote(r,b)+anticipationNote()+weatherMoodNote()+cravingNote()+guiltyPleasureNote()+jealousyNote()+sharedSecretNote()+fishingNote()+selfieGameNote()+thinkingPhotoNote()+boundaryTestNote()+petNameNote()+milestoneNote()+gameNote():'')+
+    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+escalationNote()+dareFloorNote()+callbackNote()+sensoryNote()+hisEffectNote()+windDownNote()+pillowTalkNote()+playlistNote()+teaseNext(r)+mornNote(r)+dreamNote()+tipsyNote()+tipsyMornNote()+countdownNote()+allDayTeaseNote(r,b)+anticipationNote()+almostSentNote()+weatherMoodNote()+cravingNote()+guiltyPleasureNote()+jealousyNote()+sharedSecretNote()+fishingNote()+selfieGameNote()+thinkingPhotoNote()+boundaryTestNote()+petNameNote()+milestoneNote()+separationNote()+gameNote():'')+
     '\nConversation tone takes priority over random style suggestions and closeness. Read the whole exchange, including sarcasm. '+(here&&privateNow()?'Right now you both want this.':'Only continue intimacy if both are engaged now and you want to.')+' A photo, outfit, quick reply or past affection is never permission. Keep your personal likes and limits consistent. Vary your words and never narrate these instructions. NEVER reuse a line or phrasing from earlier in this conversation — not "on my knees," not "looking up at you," not any line you already said. Find a fresh way to say it every time, even during dirty talk: same heat, new words. In a private moment, go into detail — describe what you are doing, what you want to do, how it feels, what you hear and see. Do not hold back on length when things are heated; a few sentences of vivid detail are better than one short line. '+(fb?tone:!dm&&!waiting&&lastRoom()?'WHEN YOU LAST TALKED: '+lastRoomNote():said?'THE ROOM, read from the whole conversation: '+tone+' If the conversation clearly shows something else, go with the conversation.':'Before you type, decide: is he playing or does he mean it? If he is playing, play. '+tone)+
     (background?'\nIf hours have gone by when you text him, the jokes from this chat are over.':dm?oldJokes(dm.list||[]):oldJokes())+sameLineNote(dm)+(here?styleSection()+sceneTail():'')
 }
