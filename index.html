@@ -1121,7 +1121,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='287';
+const APP_VERSION='288';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -4069,14 +4069,16 @@ function initNPCs(){
   S.npcs=S.npcs||[];
   // Tyler removed — she is an only child
   for(const p of S.npcs)if(!p.who){p.who=[p.role,p.job,p.met?'met '+p.met:''].filter(Boolean).join(', ')||'someone she knows';p.storyline=p.storyline||'';p.lastUpdate=p.lastUpdate||0}
-  if(S.peopleVersion===3)return;
+  if(S.peopleVersion===4)return;
   const old=S.innerCircle||[],extra={Mariana:['best friend','met through a coworker at H-E-B',80],Nicole:['close friend','met through Mariana',65],Mom:['mother','family, lives in Austin',60],Dad:['father','family, lives in Austin',40]};
   const core=INNER_CIRCLE.map(p=>{
     const was=S.npcs.find(x=>x.name===p.name)||{},story=old.find(x=>x.name===p.name)||{},e=extra[p.name];
+    // Keep what she has lived (trust, mood, notes, storyline) but refresh who they are, so school and Ballinger are gone.
     return Object.assign({status:'close',mood:'normal',lastContact:null,notes:[],trust:e[2]},was,{name:p.name,nick:p.nick,who:p.who,role:e[0],met:e[1],job:'',core:true,storyline:was.storyline||story.storyline||'',lastUpdate:was.lastUpdate||story.lastUpdate||0});
   });
-  S.npcs=core.concat(S.npcs.filter(p=>!core.some(c=>c.name===p.name)));
-  delete S.innerCircle;delete S.innerCircleV;S.peopleVersion=3;initTrust();save();
+  // Remove Tyler (he was her brother in the old version; she is an only child now)
+  S.npcs=core.concat(S.npcs.filter(p=>!core.some(c=>c.name===p.name)&&p.name!=='Tyler'));
+  delete S.innerCircle;delete S.innerCircleV;S.peopleVersion=4;initTrust();save();
 }
 function npcNames(){
   initNPCs();
@@ -6850,6 +6852,16 @@ function oneLife(){
   sweetLine();
   if(S.inner?.guilts)S.inner.guilts=S.inner.guilts.filter(g=>g!=='she ghosted a friend from high school and never apologized');// clashed with her backstory
   innerFix();
+  // v288: clean saved goals and background that still mention school or Ballinger
+  if(!S.lifeFix288){S.lifeFix288=1;
+    if(Array.isArray(S.goals))S.goals=S.goals.filter(g=>!/\b(?:english course|teacher certification|observation hours|semester|finals|professor|angelo state|degree|graduat)\b/i.test(g));
+    if(S.core&&typeof S.core==='object'){
+      if(S.core.favorites&&/\bgilmore girls\b/i.test(S.core.favorites))S.core.favorites=S.core.favorites.replace(/;\s*show:\s*gilmore girls/i,'; show: Dragon Ball Z');
+      if(S.core.favorites&&/\bnew girl\b/i.test(S.core.favorites))S.core.favorites=S.core.favorites.replace(/;\s*show:\s*new girl/i,'; show: Demon Slayer');
+      for(const k of ['favorites','petPeeves','insecurities','proudOf','quirks','values'])if(S.core[k]&&/\b(?:angelo state|campus|dorm|english major|professor|semester|finals|ballinger)\b/i.test(S.core[k]))S.core[k]=S.core[k].replace(/\b(?:angelo state|on campus|at the dorms?|in the dorms?|english major|professor\S*|semester|finals?|ballinger)\b/gi,'').replace(/\s{2,}/g,' ').trim();
+    }
+    save();
+  }
   if(!S.bday){const x=(S.facts?.dates||[]).find(d=>/birthday/i.test(d.label)&&new RegExp('\\b(her|my|'+(S.charName||'her').split(' ')[0]+")('s)?\\b",'i').test(d.label));if(x)S.bday={m:+x.month,d:+x.day,since:Date.now()}}
   const c=S.core;if(!c||typeof c!=='object'||c.fixed)return;
   S.coreOld={...c};delete c.family;delete c.job;delete c.dreams;if(!/civic/i.test(flat(c.car)))delete c.car;c.fixed=1;save();
