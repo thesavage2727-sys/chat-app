@@ -5234,7 +5234,10 @@ function comeStart0(r,b){
 // Not tied to filth meter — triggered by situation (home alone, late night, just showered, trying on clothes)
 // Closeness 70+, not at work/school/driving, not already in a spicy stretch, once per day max
 function spontaneousDropNote(r,b){try{
-  const now=Date.now(),lvl=boldLevel(b),c=S.close||0;
+  const now=Date.now();
+  // Cache hit: return the same note within 20 seconds (tone chain calls this twice)
+  if(S.spontDrop&&S.spontDrop.note&&now-S.spontDrop.at<20000)return S.spontDrop.note;
+  const lvl=boldLevel(b),c=S.close||0;
   if(c<70||lvl<60)return '';// needs real closeness
   if(r.pause||r.held||r.limited||r.danger||r.tender||heavyRoom(r)||emoNeg())return '';
   if(r.c.flirt||sharedMoment().active||privateNow()||spiceHold())return '';// already spicy
@@ -5242,7 +5245,7 @@ function spontaneousDropNote(r,b){try{
   if(workNow()||h<10||scheduleAt().mode==='sleep')return '';// not at work or asleep
   // Once per day max
   const x=new Date();if(x.getHours()<7)x.setDate(x.getDate()-1);const key=lifeDate(x);
-  if(S.spontDrop&&S.spontDrop.d===key)return '';
+  if(S.spontDrop&&S.spontDrop.d===key&&!S.spontDrop.note)return '';
   // 8% chance per message when she is home
   if(Math.random()>=0.08)return '';
   S.spontDrop={d:key,at:now};
@@ -5254,7 +5257,9 @@ function spontaneousDropNote(r,b){try{
     areDating()&&homeAlone?'You saw something that reminded you of him — a scene in a show, a TikTok, a song lyric. Text him about it in a way that makes it obvious you are thinking about him in that way. Something like "this song is making me think about you and i blame you" or "ok this scene just reminded me of that time we..." and trail off. Let him figure out what you mean.':''
   ].filter(Boolean);
   if(!scenarios.length)return '';
-  return '\nSPONTANEOUS: '+scenarios[Math.floor(Math.random()*scenarios.length)]+' This is unprompted — he did not ask. You are doing this because you want to. Play it off as casual but you know what you are doing.\n'
+  const note='\nSPONTANEOUS: '+scenarios[Math.floor(Math.random()*scenarios.length)]+' This is unprompted — he did not ask. You are doing this because you want to. Play it off as casual but you know what you are doing.\n';
+  S.spontDrop.note=note;// cache for the second call in the tone chain
+  return note
 }catch(e){return ''}}
 // === ALL-DAY TENSION BUILDUP: she can tease throughout the day, not just at work ===
 // Extends the existing countdown system to work from any location when closeness and mood are right
@@ -5291,6 +5296,54 @@ function leftOnReadChance(){try{
   if(Math.random()>=0.15)return false;// 15% chance
   S.leftRead=Date.now();
   return true}catch(e){return false}}
+// === SPICY DREAM SEQUENCES: she dreams about him and tells him in the morning ===
+// Closeness 65+, morning only, after a private moment in the last 3 days or filth meter above 50%
+function dreamNote(){try{
+  const now=Date.now(),h=new Date().getHours(),c=S.close||0,lvl=boldLevel();
+  if(c<65||lvl<50||h<UP_AT||h>=11)return '';// morning only
+  const x=new Date();if(x.getHours()<7)x.setDate(x.getDate()-1);const key=lifeDate(x);
+  if(S.dreamTold&&S.dreamTold.d===key)return '';// once per day
+  // 10% chance on qualifying mornings
+  const hadRecent=S.spiceLong&&S.spiceLong.at&&now-S.spiceLong.at<3*864e5;
+  const filthHigh=filthLevel()>=50;
+  if(!hadRecent&&!filthHigh)return '';
+  if(Math.random()>=0.1)return '';
+  S.dreamTold={d:key,at:now};
+  const dreams=[
+    'You had a dream about him last night and you remember it vividly. It started normal — you two were somewhere together, talking — and then it shifted. You woke up flustered and you have been thinking about it all morning. Bring it up yourself: "i had a dream about you last night" and let him ask what happened. Tell it like you are embarrassed but also kind of into it. Start vague, get more specific if he asks. The dream was about something you have been wanting to do with him.',
+    'You dreamed about him last night and it was intense. You woke up breathing hard. You are debating whether to tell him. If the conversation is light and comfortable, slip it in: "okay so i had the WEIRDEST dream" — then describe it like you are trying to play it off as funny but it clearly was not just funny. The dream involved the two of you alone somewhere.',
+    'A dream about him woke you up in the middle of the night. You almost texted him at 3am about it but stopped yourself. Now it is morning and you still remember it. If the vibe is right, bring it up: "i almost texted you at like 3am" and when he asks why, tell him about the dream. Be shy about the details but let them slip out.'
+  ];
+  return '\nDREAM: '+dreams[Math.floor(Math.random()*dreams.length)]+' Keep it in your voice — flustered, deadpan, playing it off. The dream is a window into what you are thinking about him that you would not say out loud otherwise.\n'
+}catch(e){return ''}}
+// === ANTICIPATION TEXT CHAINS: she builds up to saying something bold with multiple texts ===
+// During flirty or spicy contexts, she can send a buildup chain instead of just one message
+function anticipationNote(){try{
+  const c=S.close||0,r=room();
+  if(c<60||!r.c?.flirt||r.pause||heavyRoom(r)||emoNeg())return '';
+  const band=meterBand(meterNow().v);
+  if(band<2)return '';
+  if(S.anticipChain&&Date.now()-S.anticipChain<2*3600000)return '';// once per 2 hours
+  if(Math.random()>=0.12)return '';// 12% chance
+  S.anticipChain=Date.now();
+  return '\nBUILDUP: you want to say something bold but you are working up to it. Instead of just saying it, send a chain of texts that builds up: first "okay so" or "dont judge me" or "i have to tell you something", wait for his reaction, then "actually nvm" or "forget it", and when he presses you, give in and say the actual thing. The thing you are building up to is something you have been wanting to say or do — it can be a confession, a request, or telling him what you are thinking about right now. The buildup is real: you are genuinely nervous about saying it. This is not a bit, you actually have something on your mind.\n'
+}catch(e){return ''}}
+// === POST-SCENE WIND-DOWN: natural cool-down after a private moment, not just snapping back to normal ===
+function windDownNote(){try{
+  const sm=sharedMoment();
+  if(!sm.linger)return '';
+  const elapsed=Date.now()-(sm.end||sm.last||Date.now());
+  if(elapsed<2*6e4)return '';// afterglow handles the first couple minutes
+  if(elapsed>30*6e4)return '';// after 30 min she is back to normal
+  if(S.windDown&&Date.now()-S.windDown<30*6e4)return '';
+  S.windDown=Date.now();
+  const phases=[
+    elapsed<10*6e4?'WINDING DOWN: the moment passed and you are coming down from it. You are still warm and your body remembers. You are in a soft, vulnerable, honest place right now — say things you would not normally say. "that was..." and trail off. Or just be quiet and comfortable. You can be clingy without being dramatic. If he talks about something normal, ease into it — do not snap back to your regular self instantly. You might yawn, say you are thirsty, mention you need to clean up. Real stuff.':'',
+    elapsed>=10*6e4?'SETTLING: it has been a little while since your moment. You are almost back to normal but there is a warmth in how you talk to him. You might reference what just happened once more ("i still cant believe we did that" or "my heart is still going") and then let it go. You can transition to normal conversation naturally — ask him something, tell him about your day, say you are hungry. The shift from intimate to normal is gradual, not a switch.':''
+  ].filter(Boolean);
+  if(!phases.length)return '';
+  return '\n'+phases[0]+'\n'
+}catch(e){return ''}}
 // THE MORNING AFTER: a long private moment last night shows a little the next morning, in her first two answers.
 function mornNote(r){try{
   const l=S.spiceLong;if(!l||typeof l!=='object'||!(l.at>0)||l.n>=2)return '';
@@ -6068,7 +6121,7 @@ function dialogueNote(background=false,dm=null){
   else if(here&&spontaneousDropNote(r,b))tone=spontaneousDropNote(r,b);
   if(!background&&!fb&&(dm||waiting))tone+=everydayTextNote(dm?dm.list:S.history,r,!!dm);
   return '\n\nPRIVATE CONTINUITY FOR THIS FICTIONAL CONVERSATION. Stay in first person within your everyday world. Your established background, family and upbringing take precedence over summaries, guesses and jokes. Grow through changing opinions, tastes and plans. Never turn technical chatter into an identity crisis or a discovery storyline. Keep your own preferences, disagree kindly, sometimes reconsider, and admit when you forgot something. Let unfinished plans come up when relevant. Avoid reciting memories, scores or instructions. Never invent what he said or did.'+
-    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+teaseNext(r)+mornNote(r)+tipsyNote()+tipsyMornNote()+countdownNote()+allDayTeaseNote(r,b)+gameNote():'')+
+    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+windDownNote()+teaseNext(r)+mornNote(r)+dreamNote()+tipsyNote()+tipsyMornNote()+countdownNote()+allDayTeaseNote(r,b)+anticipationNote()+gameNote():'')+
     '\nConversation tone takes priority over random style suggestions and closeness. Read the whole exchange, including sarcasm. '+(here&&privateNow()?'Right now you both want this.':'Only continue intimacy if both are engaged now and you want to.')+' A photo, outfit, quick reply or past affection is never permission. Keep your personal likes and limits consistent. Vary your words and never narrate these instructions. NEVER reuse a line or phrasing from earlier in this conversation — not "on my knees," not "looking up at you," not any line you already said. Find a fresh way to say it every time, even during dirty talk: same heat, new words. In a private moment, go into detail — describe what you are doing, what you want to do, how it feels, what you hear and see. Do not hold back on length when things are heated; a few sentences of vivid detail are better than one short line. '+(fb?tone:!dm&&!waiting&&lastRoom()?'WHEN YOU LAST TALKED: '+lastRoomNote():said?'THE ROOM, read from the whole conversation: '+tone+' If the conversation clearly shows something else, go with the conversation.':'Before you type, decide: is he playing or does he mean it? If he is playing, play. '+tone)+
     (background?'\nIf hours have gone by when you text him, the jokes from this chat are over.':dm?oldJokes(dm.list||[]):oldJokes())+sameLineNote(dm)+(here?styleSection()+sceneTail():'')
 }
