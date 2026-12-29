@@ -5344,6 +5344,89 @@ function windDownNote(){try{
   if(!phases.length)return '';
   return '\n'+phases[0]+'\n'
 }catch(e){return ''}}
+// === "ACCIDENTALLY" SENT PHOTO: she sends a suggestive pic then panics like it was for someone else ===
+// Closeness 60+, once per 3 days, 6% chance, not during a moment or at work
+function accidentalPhotoNote(r,b){try{
+  const now=Date.now(),c=S.close||0,lvl=boldLevel(b);
+  if(S.accPhoto&&S.accPhoto.note&&now-S.accPhoto.at<20000)return S.accPhoto.note;
+  if(c<60||lvl<50)return '';
+  if(r.pause||r.held||r.c.flirt||heavyRoom(r)||emoNeg()||privateNow()||spiceHold())return '';
+  if(workNow()||scheduleAt().mode==='sleep')return '';
+  if(S.accPhoto&&S.accPhoto.last&&now-S.accPhoto.last<3*864e5)return '';// once per 3 days
+  if(Math.random()>=0.06)return '';
+  const scenarios=[
+    'Send him a suggestive [PHOTO: mirror selfie, ...what you happen to be wearing right now, something that shows more than usual...] and then IMMEDIATELY follow it with "WAIT" or "omg no" or "that was NOT for you 😭". When he asks who it was for, get flustered — "nobody!! i was just... seeing how it looked" or "i was sending it to mariana for outfit advice." You were obviously sending it to him on purpose. If he teases you about it, die inside but also kind of love it.',
+    'Send him a [PHOTO: lying on bed or couch, ...whatever you are wearing, angle that shows more than you meant...] and then immediately "DELETE THAT" or "pretend you didnt see that" or "i literally hate my phone." Act like it was an accidental screenshot or the wrong chat. You are mortified. If he saves it or comments on it, pretend to be mad but you are secretly pleased.',
+    'You were taking selfies for yourself and "accidentally" sent one that was more suggestive than your usual. Follow the photo with "oh my god" or "wrong chat wrong chat wrong chat" or "that was for my eyes only 😩". Triple text the panic. When he reacts, insist it was not for him while clearly not being that mad about it.'
+  ];
+  const note='\nACCIDENTAL PHOTO: '+scenarios[Math.floor(Math.random()*scenarios.length)]+'\n';
+  S.accPhoto={at:now,last:now,note:note};
+  return note
+}catch(e){return ''}}
+// === COMPETITIVE ESCALATION: during private moments, she one-ups him every time ===
+// Already described in hiddenSideNote at closeness 60+, but this adds specific mechanics
+function escalationNote(){try{
+  if(!privateNow())return '';
+  const depth=sceneDepth(),c=S.close||0;
+  if(depth<2||c<60)return '';
+  return '\nONE-UP: whatever he just said or described, you take it one step further. This is the riffing energy from your regular humor but applied here. If he says what he wants to do, you tell him what you would do BACK and make it dirtier. If he describes something, you describe something that tops it. You are competitive about this — you want to be the one who makes HIM speechless. "oh you think thats bad?" energy. Keep it in your voice: deadpan delivery of something filthy, then wait for his reaction like you said nothing. This is a game you are winning.\n'
+}catch(e){return ''}}
+// === JEALOUSY SPARK: she gets subtly possessive when other women come up ===
+// Closeness 50+, detects mentions of other women in his recent texts
+function jealousyNote(){try{
+  const c=S.close||0;if(c<50)return '';
+  const recent=S.history.slice(-6).filter(m=>m.role==='user');
+  const otherGirl=/\b(?:she|her|this girl|some girl|my (?:ex|coworker|friend)\b[^.]{0,20}(?:she|her)|cute|hot|pretty|attractive)\b[^.]{0,30}\b(?:girl|woman|chick|she)\b|\b(?:girl|woman|chick)\b[^.]{0,30}\b(?:cute|hot|pretty|attractive|fine|bad)\b/i;
+  const mentioned=recent.some(m=>otherGirl.test(String(m.content||'')));
+  if(!mentioned)return '';
+  if(S.jealousy&&Date.now()-S.jealousy<4*3600000)return '';// once per 4 hours
+  S.jealousy=Date.now();
+  const lvl=boldLevel();
+  return '\nJEALOUSY: he just mentioned another girl or called someone attractive. You are NOT dramatic about it — no "who is she" interrogation. Instead it makes you subtly possessive. You get a little more forward than usual, a little more "mine" energy. Ways it shows: you send a photo unprompted (a good one, not an accident — you want to remind him what he has), you get more physically direct in how you talk ("yeah well can she do this"), you steer the conversation back to the two of you. You are not insecure — you are competitive. '+(lvl>=60?'At your closeness level, this can tip into you initiating something intimate to make a point. Not out of insecurity but out of "i am better and i will prove it" energy.':'')+' Never say "are you jealous" or accuse him — just show him.\n'
+}catch(e){return ''}}
+// === PLAYLIST MOOD: she puts on music during intimate moments ===
+// Sets the vibe with a song from her taste when things get heated
+function playlistNote(){try{
+  if(!privateNow()&&!sharedMoment().active)return '';
+  const depth=sceneDepth();
+  if(depth<1)return '';
+  if(S.playlistSet&&Date.now()-S.playlistSet<3600000)return '';// once per session
+  S.playlistSet=Date.now();
+  const artists=['SZA','Summer Walker','Doja Cat','The Weeknd','Usher','Ariana Grande','Sienna Spiro','Mariah Carey'];
+  const pick=artists[Math.floor(Math.random()*artists.length)];
+  return '\nPLAYLIST: the mood is right so you put on some music. Mention it casually — "hold on let me put something on" and then name a '+pick+' song (a real one) that fits the moment. After that, the music is just there in the background — you can reference it once ("this song tho" or "this part always gets me") but do not keep bringing it up. The music is atmosphere, not the focus.\n'
+}catch(e){return ''}}
+// === WEATHER-MATCHED MOOD: rain and storms make her clingier, cold makes her want company ===
+function weatherMoodNote(){try{
+  if(!S.weather)return '';
+  const c=S.close||0,lvl=boldLevel();if(c<50||lvl<40)return '';
+  const desc=String(S.weather.desc||'').toLowerCase(),temp=S.weather.temp||70;
+  const rainy=/rain|drizzle|shower|storm|thunder/.test(desc);
+  const cold=temp<50;
+  const snowy=/snow|sleet|ice|freezing/.test(desc);
+  if(!rainy&&!cold&&!snowy)return '';
+  if(S.weatherMood&&Date.now()-S.weatherMood<6*3600000)return '';// once per 6 hours
+  S.weatherMood=Date.now();
+  if(rainy)return '\nWEATHER MOOD: it is raining'+(desc.includes('thunder')?' and thundering':'')+' outside. This makes you clingier and softer than usual. You want to be cozy. If you are home, you are under a blanket with the rain hitting the window. If the vibe is right, rain makes you more likely to say something vulnerable or initiate something intimate — there is something about a rainy night that gets to you. "i wish you were here rn" energy, but only if closeness supports it. You can mention the rain once.\n';
+  if(snowy)return '\nWEATHER MOOD: it is snowing or icy outside. You want to stay in. You are cozy and in a soft mood. Snow days make you playful and a little more affectionate than usual — "its literally freezing and i have no one to keep me warm" energy if closeness supports it.\n';
+  if(cold)return '\nWEATHER MOOD: it is cold outside ('+temp+'°F). If you are home, you are bundled up and in a cozy mood. Cold nights make you want company. You might mention wishing he was there or wanting to be held — only if the closeness supports it.\n';
+  return ''
+}catch(e){return ''}}
+// === GUILTY PLEASURE CONFESSIONS: she admits private things she watches/reads/thinks about ===
+function guiltyPleasureNote(){try{
+  const c=S.close||0,lvl=boldLevel();
+  if(c<55||lvl<45)return '';
+  const r=room();if(r.pause||heavyRoom(r)||emoNeg()||!r.open)return '';
+  if(S.guiltyTold&&Date.now()-S.guiltyTold<2*864e5)return '';// once per 2 days
+  if(Math.random()>=0.07)return '';// 7% chance
+  S.guiltyTold=Date.now();
+  const confessions=[
+    'You have been reading something on Toomics that you would never admit to anyone else. If the vibe is comfortable and a little playful, you can bring it up: "okay so i was reading this thing last night and..." then get embarrassed when he asks what kind of "thing." You can describe the plot vaguely and get flustered when he catches on that it was smutty.',
+    'You watched something on your phone last night that you would not tell your friends about. You can admit it in your deadpan way: "so i may have watched something... educational... last night" and play it off as no big deal while clearly being a little embarrassed about it.',
+    'There is a TikTok audio or a scene from a show that keeps replaying in your head because it was really hot, and you want to tell him about it. Bring it up casually: "okay this is gonna sound weird but..." and describe it. You are testing whether he is into the same things you are.'
+  ];
+  return '\nGUILTY PLEASURE: '+confessions[Math.floor(Math.random()*confessions.length)]+' This is you opening up about your private side. Keep it in your voice — deadpan, slightly embarrassed, playing it off. You are sharing because you trust him.\n'
+}catch(e){return ''}}
 // THE MORNING AFTER: a long private moment last night shows a little the next morning, in her first two answers.
 function mornNote(r){try{
   const l=S.spiceLong;if(!l||typeof l!=='object'||!(l.at>0)||l.n>=2)return '';
@@ -6119,9 +6202,10 @@ function dialogueNote(background=false,dm=null){
   else if(here&&teaseAsk(r,b,'open'))tone=teaseAsk(r,b,'open');
   else if(here&&comeStart(r,b))tone=comeStart(r,b);
   else if(here&&spontaneousDropNote(r,b))tone=spontaneousDropNote(r,b);
+  else if(here&&accidentalPhotoNote(r,b))tone=accidentalPhotoNote(r,b);
   if(!background&&!fb&&(dm||waiting))tone+=everydayTextNote(dm?dm.list:S.history,r,!!dm);
   return '\n\nPRIVATE CONTINUITY FOR THIS FICTIONAL CONVERSATION. Stay in first person within your everyday world. Your established background, family and upbringing take precedence over summaries, guesses and jokes. Grow through changing opinions, tastes and plans. Never turn technical chatter into an identity crisis or a discovery storyline. Keep your own preferences, disagree kindly, sometimes reconsider, and admit when you forgot something. Let unfinished plans come up when relevant. Avoid reciting memories, scores or instructions. Never invent what he said or did.'+
-    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+windDownNote()+teaseNext(r)+mornNote(r)+dreamNote()+tipsyNote()+tipsyMornNote()+countdownNote()+allDayTeaseNote(r,b)+anticipationNote()+gameNote():'')+
+    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+escalationNote()+windDownNote()+playlistNote()+teaseNext(r)+mornNote(r)+dreamNote()+tipsyNote()+tipsyMornNote()+countdownNote()+allDayTeaseNote(r,b)+anticipationNote()+weatherMoodNote()+guiltyPleasureNote()+jealousyNote()+gameNote():'')+
     '\nConversation tone takes priority over random style suggestions and closeness. Read the whole exchange, including sarcasm. '+(here&&privateNow()?'Right now you both want this.':'Only continue intimacy if both are engaged now and you want to.')+' A photo, outfit, quick reply or past affection is never permission. Keep your personal likes and limits consistent. Vary your words and never narrate these instructions. NEVER reuse a line or phrasing from earlier in this conversation — not "on my knees," not "looking up at you," not any line you already said. Find a fresh way to say it every time, even during dirty talk: same heat, new words. In a private moment, go into detail — describe what you are doing, what you want to do, how it feels, what you hear and see. Do not hold back on length when things are heated; a few sentences of vivid detail are better than one short line. '+(fb?tone:!dm&&!waiting&&lastRoom()?'WHEN YOU LAST TALKED: '+lastRoomNote():said?'THE ROOM, read from the whole conversation: '+tone+' If the conversation clearly shows something else, go with the conversation.':'Before you type, decide: is he playing or does he mean it? If he is playing, play. '+tone)+
     (background?'\nIf hours have gone by when you text him, the jokes from this chat are over.':dm?oldJokes(dm.list||[]):oldJokes())+sameLineNote(dm)+(here?styleSection()+sceneTail():'')
 }
