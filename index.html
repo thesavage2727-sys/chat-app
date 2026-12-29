@@ -1121,7 +1121,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='288';
+const APP_VERSION='289';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -6853,13 +6853,14 @@ function oneLife(){
   if(S.inner?.guilts)S.inner.guilts=S.inner.guilts.filter(g=>g!=='she ghosted a friend from high school and never apologized');// clashed with her backstory
   innerFix();
   // v288: clean saved goals and background that still mention school or Ballinger
-  if(!S.lifeFix288){S.lifeFix288=1;
-    if(Array.isArray(S.goals))S.goals=S.goals.filter(g=>!/\b(?:english course|teacher certification|observation hours|semester|finals|professor|angelo state|degree|graduat)\b/i.test(g));
+  if(S.lifeFix288!==2){S.lifeFix288=2;
+    if(Array.isArray(S.goals))S.goals=S.goals.filter(g=>!/\b(?:english course|teacher certification|observation hours|semester|finals|professor|angelo state|asu\b|degree|graduat|classroom|student teach)/i.test(g));
     if(S.core&&typeof S.core==='object'){
-      if(S.core.favorites&&/\bgilmore girls\b/i.test(S.core.favorites))S.core.favorites=S.core.favorites.replace(/;\s*show:\s*gilmore girls/i,'; show: Dragon Ball Z');
-      if(S.core.favorites&&/\bnew girl\b/i.test(S.core.favorites))S.core.favorites=S.core.favorites.replace(/;\s*show:\s*new girl/i,'; show: Demon Slayer');
-      for(const k of ['favorites','petPeeves','insecurities','proudOf','quirks','values'])if(S.core[k]&&/\b(?:angelo state|campus|dorm|english major|professor|semester|finals|ballinger)\b/i.test(S.core[k]))S.core[k]=S.core[k].replace(/\b(?:angelo state|on campus|at the dorms?|in the dorms?|english major|professor\S*|semester|finals?|ballinger)\b/gi,'').replace(/\s{2,}/g,' ').trim();
+      if(S.core.favorites&&/\b(?:gilmore girls|new girl|friends|the office|grey'?s anatomy|how i met|brooklyn nine|schitt'?s creek)\b/i.test(S.core.favorites))S.core.favorites=S.core.favorites.replace(/;\s*show:\s*[^;]*/i,'; show: Dragon Ball Z');
+      for(const k of ['favorites','petPeeves','insecurities','proudOf','quirks','values'])if(S.core[k]&&/\b(?:angelo state|asu\b|campus|dorm|english major|professor|semester|finals|ballinger|school|class(?:es|room)|teacher cert)/i.test(S.core[k]))S.core[k]=S.core[k].replace(/\b(?:angelo state|asu|on campus|at the dorms?|in the dorms?|english major|professor\S*|semester|finals?|ballinger|school|class(?:es|room)|teacher cert\S*)\b/gi,'').replace(/\s{2,}/g,' ').trim();
     }
+    // Clear the current activity if it is from before the fix (New Girl, etc.) so a fresh one is picked
+    if(S.doing&&/\b(?:new girl|gilmore|grey'?s|friends|the office|how i met|brooklyn|schitt)/i.test(S.doing.what||''))delete S.doing;
     save();
   }
   if(!S.bday){const x=(S.facts?.dates||[]).find(d=>/birthday/i.test(d.label)&&new RegExp('\\b(her|my|'+(S.charName||'her').split(' ')[0]+")('s)?\\b",'i').test(d.label));if(x)S.bday={m:+x.month,d:+x.day,since:Date.now()}}
