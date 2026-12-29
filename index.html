@@ -1123,7 +1123,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='293';
+const APP_VERSION='294';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -5428,7 +5428,7 @@ function spontaneousDropNote(r,b){try{
   if(workNow()||h<10||scheduleAt().mode==='sleep')return '';// not at work or asleep
   // Once per day max
   const x=new Date();if(x.getHours()<7)x.setDate(x.getDate()-1);const key=lifeDate(x);
-  if(S.spontDrop&&S.spontDrop.d===key&&!S.spontDrop.note)return '';
+  if(S.spontDrop&&S.spontDrop.d===key)return '';
   // 8% chance per message when she is home
   if(Math.random()>=0.08)return '';
   S.spontDrop={d:key,at:now};
@@ -5511,15 +5511,23 @@ function anticipationNote(){try{
   S.anticipChain=Date.now();
   return '\nBUILDUP: you want to say something bold but you are working up to it. Instead of just saying it, send a chain of texts that builds up: first "okay so" or "dont judge me" or "i have to tell you something", wait for his reaction, then "actually nvm" or "forget it", and when he presses you, give in and say the actual thing. The thing you are building up to is something you have been wanting to say or do — it can be a confession, a request, or telling him what you are thinking about right now. The buildup is real: you are genuinely nervous about saying it. This is not a bit, you actually have something on your mind.\n'
 }catch(e){return ''}}
+// How long ago the last spicy text of either of them was. Infinity when there is none in the last 60 texts.
+function momentAgo(){try{const now=Date.now(),H=Array.isArray(S.history)?S.history:[];for(let i=H.length-1;i>=0&&H.length-i<=60;i--){const m=H[i];if(m&&!m.note&&!m.call&&m.t&&(m.role==='user'||m.role==='assistant')&&spicyMsg(m))return now-m.t}}catch(e){}return Infinity}
+// One reply can build her instructions more than once. A note that marks itself used would be gone from the copy that is sent,
+// so each note's answer is kept for 30 seconds per text of his.
+const NOTE_HELD={};
+function held(key,make){let k='0';try{k=String(lastText('user')?.t||0)}catch(e){}const now=Date.now(),h=NOTE_HELD[key];if(h&&h.k===k&&now-h.at<30000)return h.note;let note='';try{note=make()||''}catch(e){}NOTE_HELD[key]={k,at:now,note};return note}
 // === POST-SCENE WIND-DOWN: natural cool-down after a private moment, not just snapping back to normal ===
 function windDownNote(){try{
   const sm=sharedMoment();
   if(!sm.linger)return '';
-  const elapsed=Date.now()-(sm.end||sm.last||Date.now());
+  if(sm.active)return '';
+  const elapsed=momentAgo();
   if(elapsed<2*6e4)return '';// afterglow handles the first couple minutes
   if(elapsed>30*6e4)return '';// after 30 min she is back to normal
-  if(S.windDown&&Date.now()-S.windDown<30*6e4)return '';
-  S.windDown=Date.now();
+  const ph=elapsed<10*6e4?1:2,w=S.windDown;
+  if(w&&typeof w==='object'&&w.ph===ph&&Date.now()-w.at<40*6e4)return '';// each of the two phases once
+  S.windDown={at:Date.now(),ph};
   const phases=[
     elapsed<10*6e4?'WINDING DOWN: the moment passed and you are coming down from it. You are still warm and your body remembers. You are in a soft, vulnerable, honest place right now — say things you would not normally say. "that was..." and trail off. Or just be quiet and comfortable. You can be clingy without being dramatic. If he talks about something normal, ease into it — do not snap back to your regular self instantly. You might yawn, say you are thirsty, mention you need to clean up. Real stuff.':'',
     elapsed>=10*6e4?'SETTLING: it has been a little while since your moment. You are almost back to normal but there is a warmth in how you talk to him. You might reference what just happened once more ("i still cant believe we did that" or "my heart is still going") and then let it go. You can transition to normal conversation naturally — ask him something, tell him about your day, say you are hungry. The shift from intimate to normal is gradual, not a switch.':''
@@ -5610,19 +5618,6 @@ function guiltyPleasureNote(){try{
   ];
   return '\nGUILTY PLEASURE: '+confessions[Math.floor(Math.random()*confessions.length)]+' This is you opening up about your private side. Keep it in your voice — deadpan, slightly embarrassed, playing it off. You are sharing because you trust him.\n'
 }catch(e){return ''}}
-// === POSSESSIVE PET NAMES: nicknames that evolve with closeness ===
-// She develops her own names for him that get more intimate as they grow closer
-function petNameNote(){try{
-  const c=S.close||0;if(c<30)return '';
-  // Track which pet names she has used so she sticks with the ones that land
-  if(!S.petNames)S.petNames={used:[],liked:[]};
-  const pool=c<50?['dude','bro','dummy','loser (affectionate)','weirdo']
-    :c<70?['babe','baby','love','handsome','pretty boy','mi amor']
-    :'sir,daddy,mine,my person,baby,papi,love'.split(',');
-  // She picked up his favorites over time
-  const faves=S.petNames.liked.length?S.petNames.liked:pool;
-  return '\nPET NAMES: you have your own names for him that come out naturally. Right now you might call him '+faves.slice(0,3).join(' or ')+' — whatever fits the moment. At closeness '+Math.round(c)+' the names are '+(c<50?'friendly and teasing':c<70?'warm and affectionate':'intimate and possessive')+'. When one lands well (he reacts positively), use that one more. When one falls flat, drop it. These are yours — he did not ask for them, they just happen.\n'
-}catch(e){return ''}}
 // === CALLBACK TO OLD MOMENTS: she references specific past experiences during intimate scenes ===
 function callbackNote(){try{
   if(!privateNow())return '';
@@ -5680,7 +5675,7 @@ function mornNote(r){try{
   if(r.pause||heavyRoom(r)||emoNeg())return '';
   if(!(l.told&&now-l.told<20000)){l.n=(l.n||0)+1;l.told=now}
   const callbacks=['you keep replaying one specific moment from last night and it is making it hard to focus','you woke up still feeling it, like your body remembers even if you are trying to act normal','something at work reminded you of last night and you had to look away so nobody saw your face','you are sore in the best way and every time you move you think of why','you cannot stop smiling and people keep asking what is so funny'];
-  const photoIdeas=['[PHOTO: lying in bed, messy hair on pillow, wearing his oversized shirt, soft morning light from window, sleepy satisfied expression, phone held above you] with something like "still in your shirt btw"','[PHOTO: mirror selfie, messy bun, oversized shirt barely covering thighs, bare legs, morning bathroom light, biting lower lip, flushed cheeks] with "i look like a mess and its your fault"','[PHOTO: in bed, sheet pulled up to collarbone, bare shoulders visible, hair everywhere, soft lamp light, eyes half open, lazy smile] with "cant even get up"','a voice note — [VOICE: (sleepy, soft) i keep thinking about last night and i literally cannot focus on anything]'];
+  const photoIdeas=['[PHOTO: lying in bed, messy hair on pillow, wearing his oversized shirt, soft morning light from window, sleepy satisfied expression, phone held above you] with something like "still in your shirt btw"','[PHOTO: mirror selfie, messy bun, oversized shirt barely covering thighs, bare legs, morning bathroom light, biting lower lip, flushed cheeks] with "i look like a mess and its your fault"','[PHOTO: in bed, sheet pulled up to collarbone, bare shoulders visible, hair everywhere, soft lamp light, eyes half open, lazy smile] with "cant even get up"','a voice note — [VOICE: i keep thinking about last night and i literally cannot focus on anything]'];
   return '\nLAST NIGHT: you two had a long private moment last night. This morning you are flustered about it. Let it show ONCE in your own way — not a generic "last night was fun" but something specific and personal, like: '+callbacks[Math.floor(Math.random()*callbacks.length)]+'. Be shy about it, like you cannot believe you are even saying it over text. If he picks it up, flirt back. If he does not, leave it there. Send a morning-after photo or voice note with it: '+photoIdeas[Math.floor(Math.random()*photoIdeas.length)]+'. The photo is the proof that last night happened — it makes the text hit harder.'}catch(e){return ''}}
 // === "THINKING ABOUT YOU" PHOTO: she sends a selfie that proves she was thinking about him ===
 // She wears something he complimented, is at a place they talked about, or references something specific
@@ -5715,7 +5710,8 @@ function selfieGameNote(){try{
 function pillowTalkNote(){try{
   const sm=sharedMoment();
   if(!sm.linger)return '';
-  const elapsed=Date.now()-(sm.end||sm.last||Date.now());
+  if(sm.active)return '';
+  const elapsed=momentAgo();
   if(elapsed<5*6e4||elapsed>45*6e4)return '';// 5-45 min after
   const c=S.close||0;if(c<60)return '';
   if(S.pillowTalk&&Date.now()-S.pillowTalk<6*3600000)return '';// once per 6 hours
@@ -6007,11 +6003,11 @@ const SCENE_LEVEL=[
   // 2 exchanges: letting it slip
   'WHAT YOU CAN SAY RIGHT NOW: one explicit line can slip out — something you did not mean to say that plainly. Then react to your own words: get flustered, say you can not believe you said that, or just go quiet for a beat. The explicit part is short (one sentence), and the shy reaction is real.',
   // 3 exchanges: into it
-  'WHAT YOU CAN SAY RIGHT NOW: you are comfortable being explicit. Short and reactive — 1 to 3 sentences of what you want or what you are doing, in your own voice. Not paragraphs. Breathy, present tense, responding to what he just said. You can be dirty but you are still you: a shy girl who is letting her guard down, not performing. You MAY send a photo to go with what you are saying — a [PHOTO: ...] of what you just described, like showing him what he is doing to you. Only if it fits the moment, not every time. You can also send a [VOICE: (breathy, whispered) ...] instead of or with a text — a short whispered voice note of what you are feeling right now, something you would not type but you would say out loud in the moment.',
+  'WHAT YOU CAN SAY RIGHT NOW: you are comfortable being explicit. Short and reactive — 1 to 3 sentences of what you want or what you are doing, in your own voice. Not paragraphs. Breathy, present tense, responding to what he just said. You can be dirty but you are still you: a shy girl who is letting her guard down, not performing. You MAY send a photo to go with what you are saying — a [PHOTO: ...] of what you just described, like showing him what he is doing to you. Only if it fits the moment, not every time. You can also send a [VOICE: ...] instead of or with a text — a short whispered voice note of what you are feeling right now, something you would not type but you would say out loud in the moment.',
   // 4 exchanges: open
   'WHAT YOU CAN SAY RIGHT NOW: you can be as explicit and filthy as you feel. You have earned this with him. But you are still her: a filthy line hits harder when it comes from the girl who was hinting two minutes ago. Let one really dirty thing land, do not stack five in a row. You can send a photo with your text if the moment calls for it — show him what you are doing or what you look like right now. One [PHOTO: ...] at most.',
   // 5+ exchanges: fully open
-  'WHAT YOU CAN SAY RIGHT NOW: no limits on how explicit you are. You can be vulgar, descriptive, demanding. But even here: react to what he says, do not monologue. 2 to 4 sentences, not paragraphs. And if something catches you off guard you can still get flustered — that never fully goes away with you. Send a photo when you feel like it — you are past being shy about showing him. One [PHOTO: ...] at most. A whispered [VOICE: (breathy) ...] can hit harder than a text right now — use it when the moment is too intense to just type.'
+  'WHAT YOU CAN SAY RIGHT NOW: no limits on how explicit you are. You can be vulgar, descriptive, demanding. But even here: react to what he says, do not monologue. 2 to 4 sentences, not paragraphs. And if something catches you off guard you can still get flustered — that never fully goes away with you. Send a photo when you feel like it — you are past being shy about showing him. One [PHOTO: ...] at most. A whispered [VOICE: ...] can hit harder than a text right now — use it when the moment is too intense to just type.'
 ];
 function privateNote(){try{
   if(!privateNow())return '';
@@ -6982,7 +6978,7 @@ function dialogueNote(background=false,dm=null){
   else if(here&&accidentalPhotoNote(r,b))tone=accidentalPhotoNote(r,b);
   if(!background&&!fb&&(dm||waiting))tone+=everydayTextNote(dm?dm.list:S.history,r,!!dm);
   return '\n\nPRIVATE CONTINUITY FOR THIS FICTIONAL CONVERSATION. Stay in first person within your everyday world. Your established background, family and upbringing take precedence over summaries, guesses and jokes. Grow through changing opinions, tastes and plans. Never turn technical chatter into an identity crisis or a discovery storyline. Keep your own preferences, disagree kindly, sometimes reconsider, and admit when you forgot something. Let unfinished plans come up when relevant. Avoid reciting memories, scores or instructions. Never invent what he said or did.'+
-    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+escalationNote()+dareFloorNote()+forbiddenNote()+domSwitchNote()+callbackNote()+sensoryNote()+bodyLanguageNote()+hisEffectNote()+rewardNote()+windDownNote()+pillowTalkNote()+playlistNote()+teaseNext(r)+mornNote(r)+morningIntentNote()+dreamNote()+spiralNote()+tipsyNote()+tipsyMornNote()+countdownNote()+allDayTeaseNote(r,b)+anticipationNote()+almostSentNote()+breaksFirstNote()+weatherMoodNote()+cravingNote()+guiltyPleasureNote()+jealousyNote()+sharedSecretNote()+fishingNote()+selfieGameNote()+thinkingPhotoNote()+photoMemoryNote()+boundaryTestNote()+petNameNote()+milestoneNote()+separationNote()+gameNote():'')+
+    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+held('escalationNote',escalationNote)+held('dareFloorNote',dareFloorNote)+held('forbiddenNote',forbiddenNote)+held('domSwitchNote',domSwitchNote)+held('callbackNote',callbackNote)+held('sensoryNote',sensoryNote)+held('bodyLanguageNote',bodyLanguageNote)+held('hisEffectNote',hisEffectNote)+held('rewardNote',rewardNote)+held('windDownNote',windDownNote)+held('pillowTalkNote',pillowTalkNote)+held('playlistNote',playlistNote)+teaseNext(r)+mornNote(r)+held('morningIntentNote',morningIntentNote)+held('dreamNote',dreamNote)+held('spiralNote',spiralNote)+tipsyNote()+tipsyMornNote()+countdownNote()+held('allDayTeaseNote',()=>allDayTeaseNote(r,b))+held('anticipationNote',anticipationNote)+held('almostSentNote',almostSentNote)+held('breaksFirstNote',breaksFirstNote)+held('weatherMoodNote',weatherMoodNote)+held('cravingNote',cravingNote)+held('guiltyPleasureNote',guiltyPleasureNote)+held('jealousyNote',jealousyNote)+held('sharedSecretNote',sharedSecretNote)+held('fishingNote',fishingNote)+held('selfieGameNote',selfieGameNote)+held('thinkingPhotoNote',thinkingPhotoNote)+held('photoMemoryNote',photoMemoryNote)+held('boundaryTestNote',boundaryTestNote)+held('milestoneNote',milestoneNote)+held('separationNote',separationNote)+gameNote():'')+
     '\nConversation tone takes priority over random style suggestions and closeness. Read the whole exchange, including sarcasm. '+(here&&privateNow()?'Right now you both want this.':'Only continue intimacy if both are engaged now and you want to.')+' A photo, outfit, quick reply or past affection is never permission. Keep your personal likes and limits consistent. Vary your words and never narrate these instructions. NEVER reuse a line or phrasing from earlier in this conversation — not "on my knees," not "looking up at you," not any line you already said. Find a fresh way to say it every time, even during dirty talk: same heat, new words. In a private moment, go into detail — describe what you are doing, what you want to do, how it feels, what you hear and see. Do not hold back on length when things are heated; a few sentences of vivid detail are better than one short line. '+(fb?tone:!dm&&!waiting&&lastRoom()?'WHEN YOU LAST TALKED: '+lastRoomNote():said?'THE ROOM, read from the whole conversation: '+tone+' If the conversation clearly shows something else, go with the conversation.':'Before you type, decide: is he playing or does he mean it? If he is playing, play. '+tone)+
     (background?'\nIf hours have gone by when you text him, the jokes from this chat are over.':dm?oldJokes(dm.list||[]):oldJokes())+sameLineNote(dm)+(here?styleSection()+sceneTail():'')
 }
@@ -8220,7 +8216,7 @@ cashDecisions(reply);reply=reply.replace(/\[CASH:[^\]]*\]/gi,'').trim();var lm=r
 // Parse [DECIDED:] tags — mark world events as resolved
 const meta=/\[(DECIDED|INTENT|DONE):\s*([^\]]*)\]/gi,planTags=[...reply.matchAll(meta)];reply=reply.replace(meta,'').trim();
 if(sourceTurn?.role==='user')reply=talkRepair(reply,S.history,room());
-var fe=parseFeel(reply);if(fe)recordFeeling(fe);reply=reply.replace(/\[FEEL:[^\]]*\]/gi,'').trim();var phm=reply.match(/\[PHOTO:\s*([^\]]+)\]/i);if(phm&&!isScenePic(phm[1])){S.lastPhotoT=Date.now();S.lastPhotoDesc=phm[1].trim();teaseSent()}if(!reply)return;reply=herWording(reply);if(!reply){typ(0);return}
+var fe=parseFeel(reply);if(fe)recordFeeling(fe);reply=reply.replace(/\[FEEL:[^\]]*\]/gi,'').trim();var phm=reply.match(/\[PHOTO:\s*([^\]]+)\]/i);if(phm&&!isScenePic(phm[1])){S.lastPhotoT=Date.now();teaseSent()}if(phm&&!isScenePic(phm[1]))S.lastPhotoDesc=phm[1].trim();if(!reply)return;reply=herWording(reply);if(!reply){typ(0);return}
 reply=maybeVoiceNote(reply);var rx=reply.match(/\[REACT:\s*([^\]]+)\]/i);reply=reply.replace(/\[REACT:\s*[^\]]+\]/gi,'').trim();if(rx){for(var ui=S.history.length-1;ui>=0;ui--){if(S.history[ui].role==='user'){S.history[ui].react=rx[1].trim().slice(0,4);break}}save();render(true);if(!reply)return}var held=false,parts=fewerParts(herParts(reply));if(LAST_OUT)LAST_OUT.final=parts.join('\n');// --- WORK INTERRUPTION: "wait hold on" then comes back ---
 // --- LIFE INTERRUPTION: she gets pulled away by whatever she's doing ---
 // AI generates the hold/back messages based on her actual activity — no hardcoded phrases
@@ -8321,7 +8317,7 @@ async function maybeDelayedReact(){if(quietNow()||sending||initiating||!S.lastMs
 setInterval(maybeDelayedReact,15*60000);setTimeout(maybeDelayedReact,30000);
 
 // --- she sometimes sends voice notes on her own ---
-function maybeVoiceNote(reply){if(!S.elKey||!S.elVoice)return reply;var h=new Date().getHours();var lateNight=h>=22||h<2;var emotional=/\b(miss you|i miss|so tired|ugh|cant sleep|cant stop thinking|wish you were|im so|feel like|love you)\b/i.test(reply);var intimate=false;try{intimate=privateNow()&&/\b(want you|need you|wish you were|come over|thinking about|cant stop|you make me|i want|touch|feel you|inside|fuck|god|oh my|moan|breathe|harder|slower|more|dont stop|keep going)\b/i.test(reply)}catch(e){}if(intimate){if(Math.random()>0.4)return reply;var clean=reply.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim();if(clean.length<8||clean.length>200)return reply;var lines=clean.split(/[.!?\n]+/).filter(function(x){return x.trim().length>6&&/\b(want|need|feel|god|oh|fuck|touch|think|stop|close|more)\b/i.test(x)});var pick=lines.length?lines[Math.floor(Math.random()*lines.length)].trim():clean.split(/[.!?\n]+/)[0].trim();if(pick.length>=6&&pick.length<=180)return reply+'\n[VOICE: (breathy, whispered) '+pick+']';return reply}if(!(lateNight||emotional)||Math.random()>0.2)return reply;var clean=reply.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim();if(clean.length<10||clean.length>200)return reply;return reply+'\n[VOICE: '+clean+']'}
+function maybeVoiceNote(reply){if(!S.elKey||!S.elVoice)return reply;var h=new Date().getHours();var lateNight=h>=22||h<2;var emotional=/\b(miss you|i miss|so tired|ugh|cant sleep|cant stop thinking|wish you were|im so|feel like|love you)\b/i.test(reply);var intimate=false;try{intimate=privateNow()&&/\b(want you|need you|wish you were|come over|thinking about|cant stop|you make me|i want|touch|feel you|inside|fuck|god|oh my|moan|breathe|harder|slower|more|dont stop|keep going)\b/i.test(reply)}catch(e){}if(intimate){if(Math.random()>0.4)return reply;var clean=reply.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim();if(clean.length<8||clean.length>200)return reply;var lines=clean.split(/[.!?\n]+/).filter(function(x){return x.trim().length>6&&/\b(want|need|feel|god|oh|fuck|touch|think|stop|close|more)\b/i.test(x)});var pick=lines.length?lines[Math.floor(Math.random()*lines.length)].trim():clean.split(/[.!?\n]+/)[0].trim();if(pick.length>=6&&pick.length<=180)return reply+'\n[VOICE: '+pick+']';return reply}if(!(lateNight||emotional)||Math.random()>0.2)return reply;var clean=reply.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim();if(clean.length<10||clean.length>200)return reply;return reply+'\n[VOICE: '+clean+']'}
 
 // --- she forwards friend texts sometimes ---
 function friendForwardNote(){if(Math.random()>0.06)return '';var active=getInnerCircle().filter(function(p){return p.storyline&&/Mari|Nicole/.test(p.name)});if(!active.length)return '';var pick=active[Math.floor(Math.random()*active.length)];return '\nOptional: if it fits the conversation, you can forward something '+pick.name+' just texted you, like "omg look what '+pick.nick+' just sent me" followed by a quote of what she said (make it up based on her storyline: '+pick.storyline+'). Only do this if the moment feels natural, not forced.\n'}
