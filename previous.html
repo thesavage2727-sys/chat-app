@@ -27,7 +27,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 .setup .section-title{font-size:13px;font-weight:700;margin-top:24px;padding-top:16px;border-top:1px solid #222;color:#a855f7;text-transform:uppercase;letter-spacing:1px}
 .ref-preview{width:72px;height:72px;border-radius:50%;object-fit:cover;margin-top:8px;border:3px solid #a855f7}
 .ref-btn{background:#262626;border:1px dashed #444;color:#888;border-radius:12px;padding:12px;font-size:14px;cursor:pointer;width:100%;text-align:center}
-.chat-screen{display:none;flex-direction:column;height:100dvh}
+.chat-screen{display:none;flex-direction:column;height:100dvh;position:relative;overflow:hidden}
 .chat-header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:rgba(0,0,0,.85);backdrop-filter:blur(20px);min-height:56px;z-index:10;border-bottom:1px solid rgba(255,255,255,.08)}
 .chat-header .avatar{cursor:pointer;width:36px;height:36px;border-radius:50%;background:#333;flex-shrink:0;overflow:hidden;border:2px solid #a855f7}
 .chat-header .avatar img{width:100%;height:100%;object-fit:cover}
@@ -211,7 +211,9 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <button id="galleryBtn" class="settings-btn" aria-label="Saved photos" style="font-size:20px">🖼</button>
 <button id="callBtn" class="settings-btn" aria-label="Call"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 3Q1 5 4 11Q8 19 17 22Q20 22 22 18L17 14L14 16Q10 14 8 10L10 7L6 2Z"/></svg></button>
 </div>
-<div class="messages" id="messages">
+<video id="bgVideo" autoplay muted loop playsinline style="display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;z-index:0;pointer-events:none"></video>
+<div id="bgVideoOverlay" style="display:none;position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.55),rgba(0,0,0,.7));z-index:1;pointer-events:none"></div>
+<div class="messages" id="messages" style="position:relative;z-index:2">
 <div class="typing" id="typing">
 <div class="typing-inner">
 <div class="typing-ava" id="typingAva"></div>
@@ -384,6 +386,8 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <button class="ref-btn" id="mVidBtn" type="button">Upload looping video</button>
 <input type="file" id="mVidFile" accept="video/*" style="display:none">
 <button class="ref-btn" id="mVidDel" type="button" style="margin-top:8px">Remove video</button>
+<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" id="mVidBg"> Play video behind chat</label>
+<p class="small">Loops the avatar video as the chat background with a dark overlay</p>
 <label>Background</label>
 <button class="ref-btn" id="mBgBtn" type="button">Change background</button>
 <input type="file" id="mBgFile" accept="image/*" style="display:none">
@@ -1123,7 +1127,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='296';
+const APP_VERSION='297';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -1313,10 +1317,12 @@ var avVidUrl=null;
 function vidTag(){return '<video src="'+avVidUrl+'" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:cover;object-position:top"></video>'}
 function headerAv(){if(avVidUrl)return vidTag();if(livePhotos.length)return '<img class="kb" src="'+livePhotos[liveIdx]+'" alt="">';return av()}
 function refreshAv(){$('headerAvatar').innerHTML=headerAv();$('typingAva').innerHTML=headerAv()}
-async function loadAvVideo(){try{if(!db)return;var b=await dbGet('images','avatarVideo');if(avVidUrl){URL.revokeObjectURL(avVidUrl);avVidUrl=null}if(b){avVidUrl=URL.createObjectURL(b)}refreshAv()}catch(e){}}
+async function loadAvVideo(){try{if(!db)return;var b=await dbGet('images','avatarVideo');if(avVidUrl){URL.revokeObjectURL(avVidUrl);avVidUrl=null}if(b){avVidUrl=URL.createObjectURL(b)}refreshAv();refreshBgVideo()}catch(e){}}
+function refreshBgVideo(){var v=$('bgVideo'),o=$('bgVideoOverlay');if(avVidUrl&&S.vidBg){v.src=avVidUrl;v.style.display='block';o.style.display='block';$('messages').style.backgroundImage='none';var p=v.play();if(p&&p.catch)p.catch(function(){v.muted=true;try{v.play().catch(function(){})}catch(e){}})}else{v.style.display='none';o.style.display='none';v.removeAttribute('src');if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')'}}
 $('mVidBtn').onclick=function(){$('mVidFile').click()};
 $('mVidFile').onchange=async function(e){var f=e.target.files[0];if(!f)return;if(f.size>60*1048576){alert('That video is over 60 MB. Try a shorter clip.');return}try{if(!db)await openDB();await dbPut('images','avatarVideo',f);await loadAvVideo();loadLive();alert('Avatar video saved')}catch(err){alert('Could not save video: '+err)}};
 $('mVidDel').onclick=async function(){try{if(!db)await openDB();var tx=db.transaction('images','readwrite');tx.objectStore('images').delete('avatarVideo');tx.oncomplete=function(){loadAvVideo()}}catch(e){}};
+$('mVidBg').onchange=function(){S.vidBg=$('mVidBg').checked;save();refreshBgVideo()};
 $('headerAvatar').onclick=function(){var v=$('vidViewer'),fv=$('vidFull');var w=$('lpWrap');w.style.display='none';w.innerHTML='';v.style.backgroundImage='';if(avVidUrl){fv.src=avVidUrl;fv.style.display='block'}else if(livePhotos.length){fv.style.display='none';livePhotos.forEach(function(src,i){var im=document.createElement('img');im.src=src;im.className='lp'+(i===liveIdx?' on':'');w.appendChild(im)});w.style.display='block'}else if(S.charRef){fv.removeAttribute('src');fv.style.display='none';v.style.backgroundImage='url('+S.charRef+')';v.style.backgroundSize='contain';v.style.backgroundRepeat='no-repeat';v.style.backgroundPosition='center'}else return;v.style.display='flex'};
 $('vidViewer').onclick=function(){$('vidViewer').style.display='none';$('vidFull').pause()};
 
@@ -3301,7 +3307,7 @@ document.addEventListener('visibilitychange',function(){
   if(document.visibilityState==='visible'&&S.apiKey&&S.charName)setTimeout(catchUp,3000);
 });
 
-function show(){$('setup').style.display='none';$('chatScreen').style.display='flex';$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();render();scr();setTimeout(maybeInitiate,4000);setTimeout(checkLate,2500);delete S.mapLoading;delete S.goalsLoading;delete S.xLoading;if(S.core==='(loading)')S.core=null;setInterval(checkLate,60000);// stagger background generators so they don't all fire at once on app open
+function show(){$('setup').style.display='none';$('chatScreen').style.display='flex';$('headerName').textContent=S.charName;refreshAv();if(S.chatBg&&!S.vidBg)$('messages').style.backgroundImage='url('+S.chatBg+')';refreshBgVideo();uml();render();scr();setTimeout(maybeInitiate,4000);setTimeout(checkLate,2500);delete S.mapLoading;delete S.goalsLoading;delete S.xLoading;if(S.core==='(loading)')S.core=null;setInterval(checkLate,60000);// stagger background generators so they don't all fire at once on app open
 setTimeout(refreshWeather,1000);setTimeout(refreshLife,3000);setTimeout(worldTick,7000);setTimeout(workTick,9000);setInterval(workTick,15*60000);setTimeout(friendsTick,15000);setInterval(friendsTick,20*60000);setTimeout(refreshNP,8000);setTimeout(refreshPlaces,20000);setTimeout(igTick,12000);setTimeout(ensureCore,6000);setTimeout(catchUp,500);pullPending();loadAvVideo();document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)})}
 
 function uml(){updStatus()}
@@ -3314,7 +3320,7 @@ document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.oncli
   if(el.addEventListener){el.addEventListener('pointerdown',function(){held=false;stop();timer=setTimeout(function(){held=true;S.meterHide=!S.meterHide;save();meterShow();toast(S.meterHide?'Hidden. Press and hold the same spot to bring it back.':'Back.')},650)});
     ['pointerup','pointerleave','pointercancel'].forEach(function(ev){el.addEventListener(ev,function(){stop();if(held)setTimeout(function(){held=false},400)})});/* the tap that ends a long press is ignored; the next one works again */el.addEventListener('contextmenu',function(e){e.preventDefault()})}
 })();setInterval(meterShow,60000);
-$('settingsBtn').onclick=function(){closeLevel();$('closeInfo').textContent=(S.facts?'She remembers '+S.facts.him.length+' things about you \u2022 ':'')+'Closeness: '+Math.round(S.close)+'/100 \u2022 '+closeLevel()+(S.life&&S.life.items?' \u2022 Her life today: '+S.life.items.join(' / '):'');$('mServer').value=S.serverUrl||'';$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mRepKey').value=S.repKey||'';$('mGiphyKey').value=S.giphyKey||'';$('mLoraUrl').value=S.loraUrl;$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mBackstory').value=S.charStory||'';$('mBoldAfter').value=boldHour()==null?'':String(boldHour());$('mTease').value=teaseOn()?'1':'0';$('mDating').value=areDating()?'1':'';clipFill();troubleFill();versionFill();$('mTurnOn').value=S.turnOn||'';$('mTurnOff').value=S.turnOff||'';$('mPrivModel').value=S.privModel===''?'':'venice';$('mPrivTalk').value=S.privTalk||'';$('mStyleOn').value=S.styleOn===false?'0':'1';$('mStyleRules').value=styleText().slice(0,STYLE_MAX);$('mStyleRules').oninput=styleCount;styleCount();$('mStyleAfter').value=styleAfter();$('mStyleRemind').value=styleRemindLine();genFill();phInfo();$('mAppear').value=S.charAppear;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
+$('settingsBtn').onclick=function(){closeLevel();$('closeInfo').textContent=(S.facts?'She remembers '+S.facts.him.length+' things about you \u2022 ':'')+'Closeness: '+Math.round(S.close)+'/100 \u2022 '+closeLevel()+(S.life&&S.life.items?' \u2022 Her life today: '+S.life.items.join(' / '):'');$('mServer').value=S.serverUrl||'';$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mRepKey').value=S.repKey||'';$('mGiphyKey').value=S.giphyKey||'';$('mLoraUrl').value=S.loraUrl;$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mBackstory').value=S.charStory||'';$('mBoldAfter').value=boldHour()==null?'':String(boldHour());$('mTease').value=teaseOn()?'1':'0';$('mDating').value=areDating()?'1':'';clipFill();troubleFill();versionFill();$('mTurnOn').value=S.turnOn||'';$('mTurnOff').value=S.turnOff||'';$('mPrivModel').value=S.privModel===''?'':'venice';$('mPrivTalk').value=S.privTalk||'';$('mStyleOn').value=S.styleOn===false?'0':'1';$('mStyleRules').value=styleText().slice(0,STYLE_MAX);$('mStyleRules').oninput=styleCount;styleCount();$('mStyleAfter').value=styleAfter();$('mStyleRemind').value=styleRemindLine();genFill();phInfo();$('mAppear').value=S.charAppear;$('mVidBg').checked=!!S.vidBg;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
 $('mCancel').onclick=function(){$('settingsModal').classList.remove('show')};
 $('settingsModal').onclick=function(e){if(e.target===$('settingsModal'))$('settingsModal').classList.remove('show')};
 $('mSave').onclick=function(){S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');S.apiKey=$('mApiKey').value.trim();S.veniceKey=$('mVeniceKey').value.trim();S.falKey=$('mFalKey').value.trim();S.repKey=$('mRepKey').value.trim();S.giphyKey=$('mGiphyKey').value.trim();S.loraUrl=$('mLoraUrl').value.trim();S.imgModel=$('mImgModel').value;S.elKey=$('mElKey').value.trim();S.elVoice=$('mElVoice').value.trim();S.charName=$('mName').value.trim();S.charPrompt=$('mPrompt').value.trim();S.charStory=$('mBackstory').value.trim();S.boldAfter=$('mBoldAfter').value===''?'':+$('mBoldAfter').value;S.teasePics=$('mTease').value!=='0';if(($('mDating').value==='1')!==areDating())S.dating=$('mDating').value==='1';clipSave();S.turnOn=$('mTurnOn').value.trim().slice(0,400);S.turnOff=$('mTurnOff').value.trim().slice(0,400);S.privModel=$('mPrivModel').value;S.privTalk=$('mPrivTalk').value.trim().slice(0,600);S.styleOn=$('mStyleOn').value!=='0';S.styleRules=$('mStyleRules').value.slice(0,STYLE_MAX);S.styleAfter=Math.max(1,Math.min(200,parseInt($('mStyleAfter').value,10)||STYLE_AFTER));S.styleRemind=$('mStyleRemind').value.trim().slice(0,200);genSave();S.charAppear=$('mAppear').value.trim();$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();save();$('settingsModal').classList.remove('show')};
