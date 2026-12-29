@@ -145,6 +145,32 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
   ok('no errors on the page through all of it',errs.length===0,errs);
   ok('nothing was sent anywhere but the pretend AI',[...refused].every(h=>!/venice|replicate|bytepluses|ark\.|fal\.|openai|anthropic/i.test(h)),[...refused]);
   await shot('11-real-chat');
+  // ---- 305: the private side's privacy controls, in the real page with real storage
+  // A photo log entry written by the version before, with what was asked for still in it, is waiting when this version starts.
+  const before305=await p.evaluate(()=>{save();_saveNow&&_saveNow();localStorage.removeItem('photo.prompts');localStorage.setItem('photo.activity',JSON.stringify([{kind:'Chat photo',at:Date.now()-6e4,ms:4200,attempts:[{name:'Venice',usd:0.03}],result:'Completed',sent:'OLD-PROMPT-TEXT'}]));return {hist:S.history.length,mem:S.memory}});
+  await p.waitForTimeout(1200);errs.length=0;await p.reload();
+  await p.waitForFunction(()=>typeof S==='object'&&typeof sysStatic==='function'&&typeof _saveNow==='function'&&typeof privTrack==='function',null,{timeout:30000});await p.waitForTimeout(1500);
+  const log305=await p.evaluate(async()=>{
+    const stored=()=>JSON.parse(localStorage.getItem('photo.activity')||'[]'),box=document.getElementById('photoPrompts'),r={};
+    r.old=stored()[0];r.box=!!box&&box.checked;r.keeps=photoJobs.keepsPrompts();r.claim=document.getElementById('photoDialog').innerText;
+    const job=()=>photoJobs.run('t305-'+Math.random(),'Chat photo',async j=>{j.sent='PROMPT-305';j.done();return 1});
+    await job();r.off=stored()[0];
+    box.checked=true;box.onchange();await job();r.on=stored()[0];
+    document.getElementById('photoPromptsClear').onclick();r.cleared=stored().some(x=>'sent' in x);r.stillOn=photoJobs.keepsPrompts();
+    await job();box.checked=false;box.onchange();r.offAgain=stored().some(x=>'sent' in x);r.count=stored().length;
+    return r});
+  ok('the photo activity log starts without what was asked for: an entry left by the version before loses it and keeps its provider, time, cost and result, and the screen no longer says something it does not do',log305.old&&!('sent' in log305.old)&&log305.old.result==='Completed'&&log305.old.ms===4200&&log305.old.attempts[0].name==='Venice'&&log305.box===false&&log305.keeps===false&&!/No prompts, images or credentials/.test(log305.claim)&&/What was asked for is not kept unless you turn it on below/.test(log305.claim),log305);
+  ok('keeping what was asked for is his switch: off, a new photo job is logged without it; on, it is kept; "Clear saved prompts" removes it and leaves the switch alone; switching off removes it too; the entries themselves stay',log305.off&&!('sent' in log305.off)&&log305.off.result==='Completed'&&log305.on&&log305.on.sent==='PROMPT-305'&&log305.cleared===false&&log305.stillOn===true&&log305.offAgain===false&&log305.count>=4,log305);
+  const priv305=await p.evaluate(async()=>{
+    const r={sel:!!document.getElementById('mPreview'),mode:previewMode(),from:S.privTagFrom>0,hist:S.history.length,mem:S.memory};
+    const P=privateNow;privateNow=()=>true;const a=putText('come here');privateNow=()=>false;const b=putText('anyway. did you eat');privateNow=P;
+    r.tags=[a.priv,b.priv].join();r.drawn=document.getElementById('messages').innerText.includes('anyway. did you eat');
+    S.history.splice(S.history.indexOf(a),1);S.history.splice(S.history.indexOf(b),1);S.msgCount-=2;delete S.privNow;delete S.privLast;
+    setPreview('all');await prefsSync();const c=await caches.open('cfg'),got=await (await c.match('prefs')).json();r.pref=[S.notePreview,got.preview,got.patterns.length].join();
+    setPreview('private');await prefsSync();r.back=(await (await c.match('prefs')).json()).preview;render(true);save();return r});
+  ok('what was saved by the version before is all there after the update, and the new version starts marking private texts from now on',priv305.hist===before305.hist&&priv305.mem===before305.mem&&priv305.from===true,[priv305,before305]);
+  ok('in the real page her texts are marked as they are sent and drawn as always, the notification setting is in Settings, starts at hiding private texts, and his choice is handed to the background helper',priv305.sel&&priv305.mode==='private'&&priv305.tags==='1,'&&priv305.drawn&&priv305.pref==='all,all,2'&&priv305.back==='private',priv305);
+  ok('no errors on the page through the 305 checks',errs.length===0,errs);
   // ---- Stepping back to the previous version with everything the new one saved
   const at=await p.evaluate(()=>{save();_saveNow&&_saveNow();return {hist:S.history.length,mem:S.memory,close:S.close}});
   await p.waitForTimeout(1200);errs.length=0;serve=BEFORE;await p.reload();

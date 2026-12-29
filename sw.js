@@ -9,18 +9,32 @@ if(e.request.mode==='navigate'||e.request.url.endsWith('.html')||e.request.url.e
 e.respondWith(fetch(e.request).then(r=>{if(r.ok){var c=r.clone(),path=new URL(e.request.url).pathname;caches.open(CACHE_VER).then(async cache=>{await cache.put(e.request,c);for(const k of await cache.keys())if(k.url!==e.request.url&&new URL(k.url).pathname===path)await cache.delete(k)}).catch(()=>{})}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})));
 return}
 });
+// A private text is not put on the lock screen. The app keeps his choice in the "prefs" entry ("show", "private" or "all"),
+// along with when a private moment was last going and the app's own way of telling a private text by its words.
+// With no "prefs" entry yet (the app has not been opened since this was added) a text is shown as it always was.
+function hidePreview(prefs,p,body,now){
+  if(!prefs||prefs.preview==='show')return false;
+  if(prefs.preview==='all')return true;
+  try{
+    if(p&&(p.private===true||p.priv===true))return true;// her server may say so itself
+    if(now-(+prefs.privAt||0)<45*60000)return true;// it arrives while a private moment is still close
+    return (prefs.patterns||[]).some(x=>new RegExp(x.s,x.f||'i').test(body));
+  }catch{return true}// when it cannot be told, it is not shown
+}
 self.addEventListener('push',e=>e.waitUntil((async()=>{
  const at=Date.now();
- let title='New message',body='You have a new message',shown=false,visible=null;
+ let title='New message',body='You have a new message',shown=false,visible=null,got=null,prefs=null;
  const windows=self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{visible=cs.some(w=>w.visibilityState==='visible')}).catch(()=>{});
  try{
   const c=await caches.open('cfg'),r=await c.match('cfg');
   if(r){
    const cfg=await r.json();
    const response=await fetch(cfg.server+'/peek?token='+encodeURIComponent(cfg.token),{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)});
-   if(response.ok){const p=await response.json();if(p.name)title=p.name;if(p.last)body=p.last}
+   if(response.ok){const p=await response.json();got=p;if(p.name)title=p.name;if(p.last)body=p.last}
   }
  }catch{}
+ try{const c=await caches.open('cfg'),r=await c.match('prefs');if(r)prefs=await r.json()}catch{}
+ if(got&&got.last&&hidePreview(prefs,got,String(got.last),at))body='Sent you a message';
  try{
   await self.registration.showNotification(title,{body,icon:'icon-192.png',badge:'icon-192.png',tag:'msg',renotify:true});
   shown=true;
