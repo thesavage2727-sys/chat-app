@@ -163,6 +163,18 @@ guard('projects',()=>{
   ok('erasing her memory of him leaves her own projects alone',!/delete S\.projects/.test(html.slice(html.indexOf("$('clearMemory').onclick"),html.indexOf("$('clearMemory').onclick")+2500)));
 });
 
+// ---- 303. Shared life context and earned openness ----
+guard('unified daily life',()=>{
+  ok('money, weather, exhaustion, deadlines and social energy affect one bounded pressure appraisal',run(`(()=>{const calm=lifeAppraisal({money:{canSpend:100},mood:1,anchor:1,weather:{temp:72,desc:'clear'}}),heavy=lifeAppraisal({money:{short:true,canSpend:0},weather:{temp:35,desc:'storm'},energy:'exhausted',social:10,due:3,feeling:-2,mode:'work',mood:1,anchor:1});return calm.stress===0&&heavy.stress===100&&heavy.mood===0&&heavy.disruptive})()`));
+  ok('weather does not automatically make her unhappy when cozy at home',run(`(()=>{const a=lifeAppraisal({weather:{temp:44,desc:'rain'},mode:'free',money:{canSpend:40}});return a.rain&&!a.disruptive&&a.stress===0&&a.world===0})()`));
+  ok('circumstances since morning color effective mood without compounding or changing saved base mood',run(`(()=>{const i={money:{short:true,canSpend:0},mood:2,anchor:1};const a=lifeAppraisal(i),b=lifeAppraisal(i);return a.mood===1&&b.mood===1&&i.mood===2&&lifeAppraisal({...i,anchor:undefined}).mood===2&&lifeAppraisal({money:{canSpend:70,paidToday:true},mood:2,anchor:-2}).mood===3})()`));
+  ok('stale weather is excluded and the unified facts are shared with choice and chat',run(`(()=>{reset();S.weather={temp:35,desc:'storm',at:NOW_-4*36e5};const a=dailyLifeState(),n=dailyLifeNote(a),choice=freeTimeChoice(bodyState(),calendarInfo());delete S.weather;return !a.weather&&n.includes('No fresh weather reading')&&choice.note.includes('DAILY LIFE TOGETHER:')&&sysDynamic().includes('DAILY LIFE TOGETHER:')})()`));
+  ok('an inner-life update may revise one item, but not wholesale replace enduring traits',run(`(()=>{const a=['poetry','crochet','loyalty'];return oneInnerChange(a,['poetry','knitting','loyalty'],5,120).join('|')==='poetry|loyalty|knitting'&&oneInnerChange(a,['new','different','other'],5,120)===a&&oneInnerChange(a,['poetry','crochet','loyalty','art','plants'],5,120)===a})()`));
+  ok('attraction is specific, and she knows when she is funny without seeking approval',run(`reset();/your kind of weird in a different font/.test(characterFull())&&/You know you are funny/.test(characterFull())`));
+  ok('interest in him does not automatically unlock emotional vulnerability',run(`(()=>{reset();const r=relNow();r.attraction=75;r.trust=20;r.comfort=25;r.vulnerability=10;const a=relNote();r.trust=75;r.comfort=75;r.vulnerability=70;const b=relNote();return a.includes('still guarded')&&!a.includes('caring or excited plainly')&&b.includes('caring or excited plainly')})()`));
+  ok('a real project milestone can prompt sharing even if the random fallback declines',run(`(()=>{reset();delete S.share;S.dating=true;NOW_+=36e5*5;const p=projectAdd('crochet bunny','pink yarn',90);projectMove(p,'finished the ears',100,8);him('hey');her('hi');NOW_+=6e4;him('long day');her('yeah');NOW_+=6e4;him('finally home');const R=Math.random;Math.random=()=>.99;const a=shareNote(),b=shareNote();Math.random=R;delete S.share;return a.includes('real project development')&&a.includes('crochet bunny')&&a===b})()`));
+});
+
 // ---- 10. The character panel, the debugging view and the test chat ----
 (async()=>{
   try{
