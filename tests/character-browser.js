@@ -93,7 +93,7 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
   await p.click('#cpTalk > .s-cat-head');await p.waitForTimeout(100);
   await p.click('#charBody [data-cpreset="humor"]');await p.waitForTimeout(200);
   await p.selectOption('#cpEmoji','rare');await p.click('#cpSave');await p.waitForTimeout(1300);
-  ok('going back restores the built-in wording at once',await p.evaluate(()=>!S.charEdit.humor&&sysStatic().includes('Your humor is dry and dark')&&S.emojiUse==='rare'&&sysStatic().includes('Emojis are rare for you:')/* Dec 29 (302): her new wording */));
+  ok('going back restores the built-in wording at once',await p.evaluate(()=>!S.charEdit.humor&&sysStatic().includes('Your humor is dry and a little dark')/* Dec 29 (306): her new wording */&&S.emojiUse==='rare'&&sysStatic().includes('Emojis are rare for you:')/* Dec 29 (302): her new wording */));
 
   // ---- The test chat
   const before=await p.evaluate(()=>JSON.stringify([S.history.length,S.msgCount,S.close,S.rel,S.emo||null,S.bond,S.marks||null,S.lastMsgTime,S.memory,document.getElementById('messages').children.length]));
@@ -130,7 +130,10 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
   const had=await p.evaluate(()=>S.history.length);
   // Dec 29 (302): an occasional typo is planted again (his decision), at random. This check compares her text letter for letter, so typos are held off for it;
   // the typo code has its own check in tests/character.js.
-  await p.evaluate(()=>{window.__addTypos=addTypos;addTypos=t=>({text:t,correction:null})});
+  // Dec 29 (306): the same goes for her being pulled away mid-reply ("hold on", then back a minute or two later), which fires at random in about one reply in ten
+  // and made this check fail now and then since 301: with the pretend AI the hold text is "{}" and the rest arrives after the check has given up. It is held off here
+  // the way the app itself holds it off after any quirk (one quirk, then ten texts and eight minutes without another).
+  await p.evaluate(()=>{window.__addTypos=addTypos;addTypos=t=>({text:t,correction:null});S.quirk={at:Date.now(),n:S.msgCount||0}});
   await p.fill('#msgInput','what are you up to');await p.click('#sendBtn');
   let got=false;try{await p.waitForFunction(h=>S.history.slice(h).some(m=>m.role==='assistant'&&/my feet are done/.test(m.content)),had,{timeout:150000});got=true}catch(e){}
   await p.waitForTimeout(1500);
@@ -145,6 +148,17 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
   ok('no errors on the page through all of it',errs.length===0,errs);
   ok('nothing was sent anywhere but the pretend AI',[...refused].every(h=>!/venice|replicate|bytepluses|ark\.|fal\.|openai|anthropic/i.test(h)),[...refused]);
   await shot('11-real-chat');
+  // ---- 306: a natural reply goes through the whole path as she wrote it. Nothing is polished, cut or handed to a second model, and no typo is added.
+  {const before=asked.length,hadN=await p.evaluate(()=>S.history.length);
+   reply='bitch i might \u{1F62D}\nthis thing barely even works\nwow ok now its making a noise [FEEL: amused | 4 | his joke | him]';
+   await p.evaluate(()=>{delete S.typos;S.quirk={at:Date.now(),n:S.msgCount||0};S.history.push({role:'assistant',content:'my apartment is cold as hell',t:Date.now()-4000})});
+   await p.fill('#msgInput','threaten the heater maybe itll work better');await p.click('#sendBtn');
+   let ok306=false;try{await p.waitForFunction(h=>S.history.slice(h).some(m=>m.role==='assistant'&&/making a noise/.test(m.content)),hadN,{timeout:150000});ok306=true}catch(e){}
+   await p.waitForTimeout(1200);
+   const got306=await p.evaluate(h=>S.history.slice(h).filter(m=>m.role==='assistant'&&!m.note&&(m.t||0)>Date.now()-140000&&!/cold as hell/.test(m.content)).map(m=>m.content).join('|'),hadN);
+   const second306=asked.slice(before).filter(a=>/realism filter/.test(a.all)).length;
+   ok('a natural reply reaches him exactly as she wrote it: the blunt laugh, the plain line and the "wow ok" opener are all there, nothing was sent for a second look, and no typo was added',ok306&&got306==='bitch i might \u{1F62D}|this thing barely even works|wow ok now its making a noise'&&second306===0,[got306,second306]);
+  }
   // ---- 305: the private side's privacy controls, in the real page with real storage
   // A photo log entry written by the version before, with what was asked for still in it, is waiting when this version starts.
   const before305=await p.evaluate(()=>{save();_saveNow&&_saveNow();localStorage.removeItem('photo.prompts');localStorage.setItem('photo.activity',JSON.stringify([{kind:'Chat photo',at:Date.now()-6e4,ms:4200,attempts:[{name:'Venice',usd:0.03}],result:'Completed',sent:'OLD-PROMPT-TEXT'}]));return {hist:S.history.length,mem:S.memory}});
