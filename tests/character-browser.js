@@ -83,7 +83,7 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
   await p.click('#cpSave');await p.waitForTimeout(1300);
   const saved=await p.evaluate(()=>({edit:JSON.stringify(S.charEdit),emoji:S.emojiUse,dating:S.dating,trust:S.rel.trust,proj:(S.projects||[]).map(x=>x.name+':'+x.progress).join(),stat:sysStatic(),brief:characterBrief(),btn:document.getElementById('cpSave').textContent,notes:S.charPrompt,close:S.close}));
   ok('Save keeps his wording, the emoji setting, dating, the slider and her project',saved.edit==='{"humor":"She tells knock knock jokes. Badly. On purpose."}'&&saved.emoji==='none'&&saved.dating===true&&saved.trust===88&&saved.proj==='a crochet cardigan:40'&&saved.notes==='She loves rain. She is bubbly.'&&saved.close===62,{...saved,stat:'',brief:''});
-  ok('and her very next text is built from it, the short version too',saved.stat.includes('She tells knock knock jokes. Badly. On purpose.')&&!saved.stat.includes('Your humor is dry and understated')&&saved.stat.includes('You do not use emojis.')&&saved.stat.includes('You two are dating')&&saved.brief.includes('She tells knock knock jokes. Badly.'));
+  ok('and her very next text is built from it, the short version too',saved.stat.includes('She tells knock knock jokes. Badly. On purpose.')&&!saved.stat.includes('Your humor is dry and dark')&&saved.stat.includes('You do not use emojis.')&&saved.stat.includes('You two are dating')&&saved.brief.includes('She tells knock knock jokes. Badly.'));
   await p.evaluate(()=>_saveNow&&_saveNow());await p.waitForTimeout(600);await p.reload();
   await p.waitForFunction(()=>typeof S==='object'&&typeof charPanelOpen==='function'&&S.charName==='Miranda',null,{timeout:30000});await p.waitForTimeout(1200);
   ok('all of it is still there after closing and opening the app',await p.evaluate(()=>S.charEdit&&S.charEdit.humor==='She tells knock knock jokes. Badly. On purpose.'&&S.emojiUse==='none'&&S.dating===true&&S.rel.trust===88&&(S.projects||[]).length===1&&sysStatic().includes('knock knock')),await p.evaluate(()=>JSON.stringify([S.charEdit,S.emojiUse,S.dating,S.rel&&S.rel.trust,(S.projects||[]).length])));
@@ -93,7 +93,7 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
   await p.click('#cpTalk > .s-cat-head');await p.waitForTimeout(100);
   await p.click('#charBody [data-cpreset="humor"]');await p.waitForTimeout(200);
   await p.selectOption('#cpEmoji','rare');await p.click('#cpSave');await p.waitForTimeout(1300);
-  ok('going back restores the built-in wording at once',await p.evaluate(()=>!S.charEdit.humor&&sysStatic().includes('Your humor is dry and understated')&&S.emojiUse==='rare'&&sysStatic().includes('Emojis are rare for you.')));
+  ok('going back restores the built-in wording at once',await p.evaluate(()=>!S.charEdit.humor&&sysStatic().includes('Your humor is dry and dark')&&S.emojiUse==='rare'&&sysStatic().includes('Emojis are rare for you:')/* Dec 29 (302): her new wording */));
 
   // ---- The test chat
   const before=await p.evaluate(()=>JSON.stringify([S.history.length,S.msgCount,S.close,S.rel,S.emo||null,S.bond,S.marks||null,S.lastMsgTime,S.memory,document.getElementById('messages').children.length]));
@@ -128,13 +128,17 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
   // ---- A real text, start to finish, through the real page
   asked.length=0;errs.length=0;reply='nothing. just got off work\nmy feet are done [FEEL: tired | 4 | long shift | work]';
   const had=await p.evaluate(()=>S.history.length);
+  // Dec 29 (302): an occasional typo is planted again (his decision), at random. This check compares her text letter for letter, so typos are held off for it;
+  // the typo code has its own check in tests/character.js.
+  await p.evaluate(()=>{window.__addTypos=addTypos;addTypos=t=>({text:t,correction:null})});
   await p.fill('#msgInput','what are you up to');await p.click('#sendBtn');
   let got=false;try{await p.waitForFunction(h=>S.history.slice(h).some(m=>m.role==='assistant'&&/my feet are done/.test(m.content)),had,{timeout:150000});got=true}catch(e){}
   await p.waitForTimeout(1500);
   const out=await p.evaluate(h=>({mine:S.history.slice(h).filter(m=>m.role==='assistant').map(m=>m.content).join('\n'),emo:S.emo&&S.emo.f,ask:typeof LAST_ASK==='object'&&LAST_ASK?{origin:LAST_ASK.origin,stat:LAST_ASK.static.length,dyn:/WHERE YOU TWO STAND/.test(LAST_ASK.dynamic)}:null,outp:typeof LAST_OUT==='object'&&LAST_OUT?LAST_OUT.final:null,shown:document.getElementById('messages').innerText.slice(-300)}),had);
   ok('a real text gets her reply on the screen',got&&/just got off work/.test(out.mine)&&/my feet are done/.test(out.mine)&&/just got off work/.test(out.shown),out);
-  ok('it comes out as she wrote it: no planted typos, no capitals added, the feeling tag kept out of sight and on record',out.mine==='nothing. just got off work\nmy feet are done'||out.mine.replace(/\n+/g,'\n')==='nothing. just got off work\nmy feet are done',out.mine)||0;
+  ok('it comes out as she wrote it (typos held off for this check): no capitals added, the feeling tag kept out of sight and on record',out.mine==='nothing. just got off work\nmy feet are done'||out.mine.replace(/\n+/g,'\n')==='nothing. just got off work\nmy feet are done',out.mine)||0;
   ok('her feeling from that text is on record',out.emo==='tired',out.emo);
+  await p.evaluate(()=>{addTypos=window.__addTypos});
   const main=asked.filter(a=>a.kind==='text').at(-1);
   ok('that text was built from her one definition and how she stands with him',!!main&&/WHO YOU ARE \(live it, never announce it\)/.test(main.sys)&&/WHERE YOU TWO STAND/.test(main.all)&&!/more than half of your texts|HOW REAL TEXTING WITH YOU LOOKS/.test(main.all));
   ok('what it was built from is kept for the debugging view',!!out.ask&&out.ask.stat>5000&&out.ask.dyn===true&&/just got off work/.test(out.outp||''),out.ask);
