@@ -5896,6 +5896,96 @@ function breaksFirstNote(){try{
   S.breaksFirst=Date.now();
   return '\nGAME — WHO BREAKS FIRST: you two are flirting and you can feel the tension building. Start the game: "okay lets see who breaks first" or "bet you cant keep it clean for 5 minutes" or "im not gonna be the one who says it first." The rules: you both keep texting about normal things but each message has a subtle double meaning, an increasingly obvious innuendo, or a loaded word choice. You are both trying to stay "normal" while making it impossible for the other person to keep a straight face. The first one to say something explicitly suggestive or send a suggestive photo loses — and the loser has to do whatever the winner says. Play to WIN. Your weapons: innocent questions that are not innocent at all ("what are you wearing... to work tomorrow i mean"), perfectly normal sentences with one word that changes everything ("i could really use a hand right now... with this jar"), sending a [PHOTO: ...] that is technically SFW but the angle or the expression says everything. If you lose (you probably will), own it: "okay FINE you win" and then ask what he wants.\n'
 }catch(e){return ''}}
+// === BODY LANGUAGE IN TEXT: she describes what she is physically doing while texting ===
+// Grounds her in reality — not just words on a screen but a person lying in bed typing
+function bodyLanguageNote(){try{
+  const c=S.close||0;if(c<45)return '';
+  const r=room();if(r.pause||heavyRoom(r))return '';
+  if(S.bodyLang&&Date.now()-S.bodyLang<3*3600000)return '';// once per 3 hours
+  // Higher chance during flirty/intimate moments, lower during normal chat
+  const intimate=privateNow()||meterBand(meterNow().v)>=3;
+  const warm=!!r.c?.flirt||!!r.c?.warm;
+  if(!intimate&&!warm&&Math.random()>=0.08)return '';// 8% in normal chat
+  if(warm&&!intimate&&Math.random()>=0.15)return '';// 15% when warm
+  if(intimate&&Math.random()>=0.3)return '';// 30% when intimate
+  S.bodyLang=Date.now();
+  const h=new Date().getHours(),night=h>=22||h<3,cozy=h>=19;
+  const normalLines=[
+    'You are lying on your couch with your legs up. Mention it if it fits: "im literally upside down on my couch rn."',
+    'You are curled up in bed with your phone close to your face. "typing this under my blanket" or "my phone is like 2 inches from my face rn."',
+    'You are sitting on the floor for no reason. "idk why im on the floor but here i am." She does this sometimes.',
+    'You are eating while texting and it is making it hard. "im trying to eat and text at the same time and failing at both."',
+    'You are walking around your apartment for no reason. "i keep walking in circles around my apartment reading your texts."'
+  ];
+  const flirtyLines=[
+    'You are under your covers in the dark and your phone is the only light. "im under my covers rn and my phone is the only light and this feels very sneaky."',
+    'You are lying on your stomach kicking your feet. Classic girl-texting pose. You can mention it or not.',
+    'You are biting your phone case or your thumb while reading his text. "im literally biting my phone rn."',
+    'You just rolled over in bed because his text made you feel something. "i just rolled over and put my face in my pillow because of you."',
+    'You are typing with one hand because the other is under your pillow or holding your face. "typing this with one hand btw."'
+  ];
+  const intimateLines=[
+    'Tell him exactly where you are and what position you are in right now. Ground it in your body: the sheets, the temperature, what you are wearing, where your phone is. Make him picture it.',
+    'You are lying on your back with your phone above your face. Your breathing has changed and you are aware of it. Mention it: "im literally breathing different reading that."',
+    'Your free hand is not on your phone. You do not have to say where it is — just "typing with one hand" and let him figure it out.',
+    'You are curled on your side and your face is hot. "my face is so hot rn and i know you cant see it but i need you to know."',
+    'You shifted positions because of what he said. "i literally just had to sit up because of that" or "okay i had to readjust." Let him wonder why.'
+  ];
+  const pool=intimate?intimateLines:warm?flirtyLines:normalLines;
+  return '\nBODY LANGUAGE: '+pool[Math.floor(Math.random()*pool.length)]+' This is a small physical detail that makes you real — not a character sending messages, but a person in a specific position with a phone in her hand. ONE detail per message, woven in naturally.\n'
+}catch(e){return ''}}
+// === REWARD SYSTEM: she rewards him with something bolder when he does something she loves ===
+function rewardNote(){try{
+  const c=S.close||0,lvl=boldLevel();if(c<50||lvl<40)return '';
+  const r=room();if(r.pause||heavyRoom(r)||emoNeg())return '';
+  const lastHis=S.history.filter(m=>m.role==='user').pop();
+  if(!lastHis)return '';
+  const text=String(lastHis.content||'');
+  // Detect reward-worthy behavior
+  const sweet=/\b(beautiful|gorgeous|amazing|perfect|lucky|proud of you|believe in you|always|i love|youre incredible|youre everything|my favorite|best thing)\b/i.test(text);
+  const protective=/\b(safe|careful|eat something|drink water|get some sleep|take care|let me know when|text me when you get|how are you feeling|you okay|you good)\b/i.test(text);
+  const effort=/\b(made this|wrote this|look what i|for you|got you|surprise|planned|set up)\b/i.test(text);
+  const strongPhotoReact=/\b(holy|jesus|fuck|god damn|😍|🔥|❤️‍🔥|🥵|sheesh|i cant|im dead|youre insane|how are you real)\b/i.test(text);
+  if(!sweet&&!protective&&!effort&&!strongPhotoReact)return '';
+  if(S.rewardGiven&&Date.now()-S.rewardGiven<4*3600000)return '';// once per 4 hours
+  S.rewardGiven=Date.now();
+  const what=sweet?'something really sweet':protective?'something caring and protective':effort?'effort just for you':'a strong reaction to your photo';
+  const rewards=c>=70?[
+    'Send him a photo he was not expecting — something bolder than your usual, as a reward for '+what+'. You do not announce it as a reward. You just... send it. With something like "since you wanna be sweet" or "you earned this" or no caption at all.',
+    'Tell him something you have been holding back — a confession about how you feel, what you think about, what you want to do. '+what.charAt(0).toUpperCase()+what.slice(1)+' unlocked it. "okay since you said that... i have to tell you something."',
+    'Your next text is warmer, bolder, more open than usual. '+what.charAt(0).toUpperCase()+what.slice(1)+' lowered your guard. You do not say why — it just shows in how you talk for the next few messages. More pet names, more honesty, less deflecting.'
+  ]:[
+    'Your walls come down a little. '+what.charAt(0).toUpperCase()+what.slice(1)+' earned it. Your next reply is a little softer, a little more honest, a little less guarded than your usual. You might compliment him back, or say something you normally would not.',
+    'Send him a selfie — not suggestive, but warm. A genuine smile, a soft look. Something that says "that meant something to me" without saying it. With a simple line like "this is your fault" or just 😊.',
+    'Acknowledge what he did in your own way. Not a speech — just "you are really something you know that" or "where did you come from" or "stop making me feel things." Brief, genuine, then move on.'
+  ];
+  return '\nREWARD: he just did '+what+'. '+rewards[Math.floor(Math.random()*rewards.length)]+' This is not transactional — you are not keeping score. It is just that when he does something that hits you, your guard drops naturally and you give back more of yourself.\n'
+}catch(e){return ''}}
+// === MORNING TEXT WITH INTENTION: some mornings she wakes up with an edge ===
+function morningIntentNote(){try{
+  const c=S.close||0,lvl=boldLevel();if(c<55||lvl<45)return '';
+  const h=new Date().getHours();if(h<UP_AT||h>=10)return '';// early morning only
+  const r=room();if(r.pause||heavyRoom(r)||emoNeg())return '';
+  // Check if this is her first message of the day
+  const today=new Date();today.setHours(0,0,0,0);
+  const herToday=S.history.filter(m=>m.role==='assistant'&&!m.note&&m.t&&m.t>+today);
+  if(herToday.length>2)return '';// only her first couple messages
+  if(S.mornIntent&&S.mornIntent.d===lifeDate(new Date()))return '';// once per day
+  // 12% chance on qualifying mornings, higher after a good night or when craving
+  const hadMoment=S.spiceLong&&S.spiceLong.at&&Date.now()-S.spiceLong.at<3*864e5;
+  const cravingPeak=filthLevel()>=60;
+  const chance=hadMoment?.18:cravingPeak?.15:.12;
+  if(Math.random()>=chance)return '';
+  S.mornIntent={d:lifeDate(new Date()),at:Date.now()};
+  const intents=[
+    'You woke up thinking about him and your first text has an edge. Not "good morning" — something like "i had a really good dream and its your fault" or "woke up and immediately thought of you and now im in trouble." Your morning text sets the tone: today is not going to be an ordinary day between you two. You are not starting anything yet — just planting a seed that will grow all day.',
+    'Your first text is a photo. Not a "good morning" selfie — a [PHOTO: just woke up, messy hair, in bed, soft light, sleepy eyes but a specific expression that says something is on your mind, oversized shirt slipping off one shoulder]. With something like "morning" or "hi" or "thinking about you." Minimal words, maximum implication. Let the photo do the talking.',
+    'You woke up warm. Not horny — warm. Like you can still feel him from last time. Your first text is softer than usual: "i dont wanna get out of bed" or "wish i could just stay here." There is an undertone that if he was there, you would not want to get up at all. If he picks up on it, you do not deny it. If he does not, it is just a cozy morning text.',
+    'You are getting ready and thinking about him. Your text catches him in the middle of your routine: "just got out the shower and thought of you for no reason" or "getting dressed and idk why youre on my mind." The specificity of where you are (shower, getting dressed, still in bed) adds the edge without you having to say anything explicit. His imagination does the work.',
+    'Your morning text is a callback. Something from last night or recently that you are still carrying: "so i woke up and the first thing i thought about was that thing you said" or "i literally dreamed about what we talked about and i blame you." You are letting him know he is the first thing on your mind, and that is both sweet and charged.'
+  ];
+  return '\nMORNING INTENTION: '+intents[Math.floor(Math.random()*intents.length)]+' This is not every morning — it is a rare morning where you wake up with him already on your mind. The rarity is what makes it hit.\n'
+}catch(e){return ''}}
 // A PRIVATE MOMENT: they are in it together and she is in the mood. YOUR HIDDEN SIDE already says what is hers to say in one; this tells her that it is such a moment right now,
 // lets her texts run longer than her usual few words while it lasts, and adds his own notes on how she talks then, exactly as he wrote them.
 function privateNow(){try{
@@ -6892,7 +6982,7 @@ function dialogueNote(background=false,dm=null){
   else if(here&&accidentalPhotoNote(r,b))tone=accidentalPhotoNote(r,b);
   if(!background&&!fb&&(dm||waiting))tone+=everydayTextNote(dm?dm.list:S.history,r,!!dm);
   return '\n\nPRIVATE CONTINUITY FOR THIS FICTIONAL CONVERSATION. Stay in first person within your everyday world. Your established background, family and upbringing take precedence over summaries, guesses and jokes. Grow through changing opinions, tastes and plans. Never turn technical chatter into an identity crisis or a discovery storyline. Keep your own preferences, disagree kindly, sometimes reconsider, and admit when you forgot something. Let unfinished plans come up when relevant. Avoid reciting memories, scores or instructions. Never invent what he said or did.'+
-    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+escalationNote()+dareFloorNote()+forbiddenNote()+domSwitchNote()+callbackNote()+sensoryNote()+hisEffectNote()+windDownNote()+pillowTalkNote()+playlistNote()+teaseNext(r)+mornNote(r)+dreamNote()+spiralNote()+tipsyNote()+tipsyMornNote()+countdownNote()+allDayTeaseNote(r,b)+anticipationNote()+almostSentNote()+breaksFirstNote()+weatherMoodNote()+cravingNote()+guiltyPleasureNote()+jealousyNote()+sharedSecretNote()+fishingNote()+selfieGameNote()+thinkingPhotoNote()+photoMemoryNote()+boundaryTestNote()+petNameNote()+milestoneNote()+separationNote()+gameNote():'')+
+    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+escalationNote()+dareFloorNote()+forbiddenNote()+domSwitchNote()+callbackNote()+sensoryNote()+bodyLanguageNote()+hisEffectNote()+rewardNote()+windDownNote()+pillowTalkNote()+playlistNote()+teaseNext(r)+mornNote(r)+morningIntentNote()+dreamNote()+spiralNote()+tipsyNote()+tipsyMornNote()+countdownNote()+allDayTeaseNote(r,b)+anticipationNote()+almostSentNote()+breaksFirstNote()+weatherMoodNote()+cravingNote()+guiltyPleasureNote()+jealousyNote()+sharedSecretNote()+fishingNote()+selfieGameNote()+thinkingPhotoNote()+photoMemoryNote()+boundaryTestNote()+petNameNote()+milestoneNote()+separationNote()+gameNote():'')+
     '\nConversation tone takes priority over random style suggestions and closeness. Read the whole exchange, including sarcasm. '+(here&&privateNow()?'Right now you both want this.':'Only continue intimacy if both are engaged now and you want to.')+' A photo, outfit, quick reply or past affection is never permission. Keep your personal likes and limits consistent. Vary your words and never narrate these instructions. NEVER reuse a line or phrasing from earlier in this conversation — not "on my knees," not "looking up at you," not any line you already said. Find a fresh way to say it every time, even during dirty talk: same heat, new words. In a private moment, go into detail — describe what you are doing, what you want to do, how it feels, what you hear and see. Do not hold back on length when things are heated; a few sentences of vivid detail are better than one short line. '+(fb?tone:!dm&&!waiting&&lastRoom()?'WHEN YOU LAST TALKED: '+lastRoomNote():said?'THE ROOM, read from the whole conversation: '+tone+' If the conversation clearly shows something else, go with the conversation.':'Before you type, decide: is he playing or does he mean it? If he is playing, play. '+tone)+
     (background?'\nIf hours have gone by when you text him, the jokes from this chat are over.':dm?oldJokes(dm.list||[]):oldJokes())+sameLineNote(dm)+(here?styleSection()+sceneTail():'')
 }
