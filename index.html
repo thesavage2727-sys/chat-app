@@ -1121,7 +1121,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='290';
+const APP_VERSION='291';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -6852,22 +6852,24 @@ function oneLife(){
   sweetLine();
   if(S.inner?.guilts)S.inner.guilts=S.inner.guilts.filter(g=>g!=='she ghosted a friend from high school and never apologized');// clashed with her backstory
   innerFix();
-  // v288: clean saved goals and background that still mention school or Ballinger
-  if(S.lifeFix288!==3){S.lifeFix288=3;
-    // Goals: strip anything about school, teacher certification or ASU
-    if(Array.isArray(S.goals))S.goals=S.goals.filter(g=>!/\b(?:english course|teacher certification|observation hours|semester|finals|professor|angelo state|asu\b|degree|graduat|classroom|student teach)/i.test(g));
-    // Background: swap sitcoms for anime, strip school/Ballinger references
+  // v288–291: scrub every saved field that still mentions Tyler, Ballinger, school or sitcoms
+  if(S.lifeFix288!==4){S.lifeFix288=4;
+    const STALE=/\b(?:ballinger|higginbotham|angelo state|asu\b|campus|dorm|tyler(?:'s)?|first baptist|hutchings ave|ivie lake|o\.?h\.?\s*ivie|gilmore girls|new girl|her brother|younger brother|older brother|little brother)/i;
+    const STALE_SCHOOL=/\b(?:english course|teacher certification|observation hours|semester|finals|professor|angelo state|asu\b|degree|graduat|classroom|student teach)/i;
+    if(Array.isArray(S.goals))S.goals=S.goals.filter(g=>!STALE_SCHOOL.test(g));
     if(S.core&&typeof S.core==='object'){
-      if(S.core.favorites&&/\b(?:gilmore girls|new girl|friends|the office|grey'?s anatomy|how i met|brooklyn nine|schitt'?s creek)\b/i.test(S.core.favorites))S.core.favorites=S.core.favorites.replace(/;\s*show:\s*[^;]*/i,'; show: Dragon Ball Z');
-      for(const k of ['favorites','petPeeves','insecurities','proudOf','quirks','values'])if(S.core[k]&&/\b(?:angelo state|asu\b|campus|dorm|english major|professor|semester|finals|ballinger|school|class(?:es|room)|teacher cert)/i.test(S.core[k]))S.core[k]=S.core[k].replace(/\b(?:angelo state|asu|on campus|at the dorms?|in the dorms?|english major|professor\S*|semester|finals?|ballinger|school|class(?:es|room)|teacher cert\S*)\b/gi,'').replace(/\s{2,}/g,' ').trim();
+      if(typeof S.core.favorites==='string')S.core.favorites=S.core.favorites.replace(/;\s*show:\s*[^;]*/i,'; show: Dragon Ball Z');
+      for(const k of ['favorites','petPeeves','insecurities','proudOf','quirks','values'])if(S.core[k]&&STALE.test(S.core[k]))S.core[k]=S.core[k].replace(STALE,'').replace(/\s{2,}/g,' ').trim();
     }
-    // Current activity: clear if it is a sitcom so a fresh one is picked
-    if(S.doing&&/\b(?:new girl|gilmore|grey'?s|friends|the office|how i met|brooklyn|schitt)/i.test(S.doing.what||''))delete S.doing;
-    // Friend/family storylines: clear any that mention Ballinger, Higginbotham, Angelo State, Tyler, campus, dorms, school
-    const STALE_STORY=/\b(?:ballinger|higginbotham|angelo state|asu\b|campus|dorm|tyler|first baptist|hutchings ave|ivie lake|o\.?h\.?\s*ivie)/i;
-    if(Array.isArray(S.npcs))for(const p of S.npcs)if(p.storyline&&STALE_STORY.test(p.storyline)){p.storyline='';p.lastUpdate=0}
-    // Life notes: clear if they reference old locations so a fresh day is written
-    if(S.life&&S.life.items&&S.life.items.some(x=>STALE_STORY.test(x))){delete S.life;delete S.lifeAt}
+    if(S.doing&&STALE.test(S.doing.what||''))delete S.doing;
+    if(Array.isArray(S.npcs))for(const p of S.npcs){if(p.storyline&&STALE.test(p.storyline)){p.storyline='';p.lastUpdate=0}if(p.name==='Tyler')p.core=false}
+    delete S.life;delete S.lifeAt;// always rewrite — old notes feed back into the next ones
+    if(S.memory)S.memory=S.memory.split(/(?<=\.)\s+/).filter(s=>!STALE.test(s)).join(' ');
+    if(S.journal)for(const k of Object.keys(S.journal))if(STALE.test(S.journal[k]))delete S.journal[k];
+    if(Array.isArray(S.goalSteps))S.goalSteps=S.goalSteps.filter(x=>!STALE_SCHOOL.test(x.goal||''));
+    if(S.dayTimeline)for(const k of Object.keys(S.dayTimeline))if(S.dayTimeline[k].some(x=>STALE.test(x)))delete S.dayTimeline[k];
+    if(Array.isArray(S.followups))S.followups=S.followups.filter(f=>!STALE.test(f.what||'')&&!STALE.test(f.from||''));
+    if(S.nightNotes)for(const k of Object.keys(S.nightNotes))if(STALE.test(S.nightNotes[k]))delete S.nightNotes[k];
     save();
   }
   if(!S.bday){const x=(S.facts?.dates||[]).find(d=>/birthday/i.test(d.label)&&new RegExp('\\b(her|my|'+(S.charName||'her').split(' ')[0]+")('s)?\\b",'i').test(d.label));if(x)S.bday={m:+x.month,d:+x.day,since:Date.now()}}
