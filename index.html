@@ -1142,7 +1142,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='306';
+const APP_VERSION='307';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -7036,9 +7036,50 @@ function talkPreference(text){
 }
 // Keep the original cleanup pipeline. In a sincere exchange, handle a missed cue before
 // the generic synonym substitution can turn a thank-you into an order.
+// Ordinary text only. Speaker comes from the saved role, never punctuation inside a bubble.
+function attributionCue(t){
+  const s=trNorm(t);
+  if(/\b(?:i|you|he|she|they|we|u) (?:didn|doesn|wasn|weren|couldn|wouldn|shouldn|isn|aren|haven|hasn|don)$/.test(s))return 'unfinished';
+  if(/^(?:(?:wait|dude|bro|but|ok|okay) )*(?:who said i\b|(?:where|when|how) (?:exactly )?did i (?:ever )?(?:say|ask|tell|claim|mention)\b|i (?:never|didn t|didnt) (?:say|ask|tell|claim|mention) (?:that|i|you|anything)\b|you (?:said|asked) that not me\b|what (?:are |r )?(?:you|u) (?:even )?talking (?:about|abt)$)/.test(s))return 'dispute';
+  return '';
+}
+function attributionNote(t){
+  const cue=attributionCue(t);
+  if(cue==='unfinished')return '\nHis last clause appears cut off. Ask briefly for the missing part. All lines of his message are his, even a question followed by an answer. Do not supply the ending or infer a fact from it.';
+  if(cue==='dispute')return '\nPause the teasing. Check the actual speaker of each earlier message. His question is not a statement and your inference is not his claim. Cite only his exact words if supported. Otherwise own the mix-up briefly, drop the assumption and avoid blame. Never invent a quote, timestamp or motive.';
+  if(/\b(?:colou?r|yellow|pink|mustard|favou?rite|fav)\b/.test(trNorm(t)))return '\nDistinguish a personal favorite from liking a particular shade, decor or project color. Only call a color your favorite if established in your saved favorites. Answer simply without an extra punchline.';
+  return '';
+}
+function repairAttribution(reply,list){
+  const last=list.at(-1),cue=attributionCue(last?.content);
+  if(!cue)return reply;
+  const body=reply.replace(/\[FEEL:[^\]]*\]/gi,'').trim();
+  if(!body||/\[[^\]]*\]/.test(body))return reply;
+  const s=trNorm(body);
+  if(cue==='unfinished'){
+    if(/\b(?:cut off|rest of|finish (?:that|your)|didn t what|didnt what|missed the end)\b/.test(s))return reply;
+    if(/\?/.test(body)&&!/(?:^| )(?:so you|you (?:said|told|admitted)|i asked|gaslight\w*)\b/.test(s))return reply;
+    return 'wait what was the rest of that?';
+  }
+  const prior=list.slice(-40,-1).filter(m=>!m.note&&!m.call&&typeof m.content==='string');
+  const his=prior.filter(m=>m.role==='user').map(m=>trNorm(m.content));
+  const wrongQuote=Array.from(body.matchAll(/\byou (?:said|wrote|asked)\s*[:,]?\s*["“]([^"”]+)["”]/gi)).some(m=>{
+    const q=trNorm(m[1]);return q&&!his.some(x=>(' '+x+' ').includes(' '+q+' '));
+  });
+  // A denial or question about a claim cannot be used as evidence for it.
+  const claim=trNorm(last.content).match(/\b(?:who said i|did i (?:ever )?say i) (?:was|am|m) (.+)$/);
+  const supported=claim&&prior.some(m=>m.role==='user'&&!m.content.includes('?')&&trNorm(m.content).match(/^i (?:was|am|m|m actually|actually am|actually was|really am) (.+)$/)?.[1]===claim[1]);
+  const unsupported=claim&&!supported&&/^(?:you did|you said|you told me|literally you)\b/.test(s);
+  // Check reported questions only when that same question appears on his side.
+  const asked=s.match(/\bi asked (?:you )?if you (?:had|have|were|are) (.+)$/);
+  const askedBy=m=>asked&&trNorm(m.content).replace(/^(?:do you have|have you got|did you have|are you|were you) /,'').startsWith(asked[1])&&/^(?:do you have|have you got|did you have|are you|were you) /.test(trNorm(m.content));
+  const reversed=asked&&prior.some(m=>m.role==='user'&&askedBy(m))&&!prior.some(m=>m.role==='assistant'&&askedBy(m));
+  if(wrongQuote||reversed||unsupported||/\b(?:you re|you are|youre|ur|you keep|stop|you were) gaslighting me\b/.test(s))return reversed?'you asked me that, i got it backwards':unsupported?'you didn’t, i assumed that':'my bad, i read that wrong';
+  return reply;
+}
 function talkRepair(reply,list,r,dm=false){
   if(!reply||!everydayChannel(list,r,dm)||talkMedia(reply)||spicyText(reply))return reply;
-  return repairTalkCue(reply,list);
+  return repairTalkCue(repairAttribution(reply,list.filter(m=>!m.note)),list);
 }
 function repairTalkCue(reply,list){
   const cue=talkCue(list.filter(m=>!m.note).at(-1).content);
@@ -7215,6 +7256,8 @@ function talkGuidance(list,r,dm,rel,preview){
   }
   if(turns[0]?.role!=='user')return '';
   const last=turns[0].text.toLowerCase().replace(/’/g,"'").replace(/[.!?\s]+$/,'');
+  const attribution=attributionNote(last);
+  if(attributionCue(last))return attribution;
   if(turns.length>1&&/^(?:h+u+h+|what do (?:you|u) mean|wdym|um+[ ,]+(?:ok|okay)|uh+[ ,]+ok|i don'?t get it|why would you say that)$/.test(last))
     return '\nHe may have missed what you meant. Clarify plainly. If your teasing landed badly, own it briefly and drop the joke. No doubling down or orders.';
   if(talkCue(last)==='thanks'||/^(?:thanks+|thank (?:you+|u+)|ty+|tysm|thx)(?: (?:so much|a lot))?$/.test(last))
@@ -7239,7 +7282,7 @@ function talkGuidance(list,r,dm,rel,preview){
     note+=talkPreference(last);
     if(questions.length<2&&!r.stress)note+=talkThread(last,list);
   }
-  return note+talkFlavor(last,r,list,dm,rel,preview);
+  return note+talkFlavor(last,r,list,dm,rel,preview)+attribution;
 }
 
 function dialogueNote(background=false,dm=null){
