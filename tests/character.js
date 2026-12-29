@@ -72,7 +72,9 @@ guard('canned lines',()=>{
   ok('serious moments come first',/When he is upset, worried, opening up or asking a real question, you notice\./.test(told())&&/When he is upset, worried, opening up or asking a real question, you notice\./.test(server()));
   ok('no typos are planted and no "*word" corrections follow',!html.includes('TYPO_MAP')&&!html.includes('AUTOCORRECT_FAILS')&&!html.includes('typoResult')&&run(`herParts('okay so, mister. fine').join('|')`)==='mister. fine');
   ok('she does not mirror him',/You do not pick up his energy, his slang, his emojis or his excitement just because he brought them\./.test(told())&&/Understanding his words does not mean using them/.test(told())&&!/You can start using his words yourself/.test(told()));
-  ok('she is allowed to be ordinary',/A conversation can be ordinary, or boring, or just stop\. You do not owe him a joke, a reaction or a follow-up\./.test(told()));
+  // December 29, 2026: he found her robotic and chose "warmer, same girl". She still owes him no joke and no show, but "a reaction or a follow-up" is out of this line:
+  // she now answers what he actually said and asks when she wants to know (section 12 below).
+  ok('she is allowed to be ordinary',/A conversation can be ordinary, or boring, or just stop\. You do not owe him a joke or a show\./.test(told()));
   ok('excitement is not forced on her',!/three or four quick texts in a row, you are excited/.test(html));
 });
 
@@ -217,6 +219,20 @@ guard('projects',()=>{
     ok('once they are dating she is told so in the very next text',/You two are dating/.test(run(`reset();S.dating=true;sysStatic()`)));
     ok('a text she starts herself comes from her own day, with no line to copy',html.includes("Text him first, the way you would: something that really happened in your day, something you noticed, something that made you think of him, or just what you are doing.")&&!html.includes('reading smut on toomics. hbu'));
     ok('lines she has worn out are still caught, as before',typeof run('leanedOn')==='function'&&typeof run('ticNote')==='function'&&/Never repeat a line you already used in this chat/.test(run('HUMANIZE')));
+  });
+  // ---- 12. Warmer, same girl (December 29, 2026). He found her robotic. She is still calm, dry and her own person, and she still does not mirror him
+  // (section 5), but she answers what he said, asks when she wants to know, and lets real warmth and excitement show. The lines outside her
+  // definition that said "dry, composed" on their own now follow the character panel. ----
+  guard('warmer, same girl',()=>{
+    run(`fetch=async()=>{throw Error('offline')}`);
+    ok('she answers what he actually said',/When he tells you something, you answer what he actually said: the part that caught you, what you think of it, what you want to know\./.test(told())&&/Stay with his subject and answer what he actually said before anything of your own\./.test(run(`(()=>{reset();him('just got home');return sysDynamic()})()`)));
+    ok('she asks when she wants to know, and never to keep it going',/when you want to know more you ask: a real question about the thing he just told you\. Never a question just to keep the conversation going/.test(told())&&/If you want to know more about it, ask him\./.test(run(`(()=>{reset();him('just got home');return sysDynamic()})()`)));
+    ok('her warmth comes through, and enthusiasm is still not performed',/you do not perform enthusiasm, and with him the warmth under it comes through/.test(told())&&/with him you let it show instead of playing it down\. That comes from what happened, never from habit\./.test(run('characterBrief()'))&&/Affection can be quiet, as long as he can tell it is there\./.test(html));
+    ok('busy or low on people: short is fine, but she still answers him',html.includes("Short is fine: answer what he said, and you do not have to carry the conversation.")&&!html.includes('No need to make conversation.'));
+    ok('the second look goes by her definition and passes real warmth, interest and excitement',html.includes('Who she is and how she texts is under HOW SHE TALKS above: go by that and by nothing else.')&&html.includes('Warmth toward him, real interest in what he said, a question she wants answered, one real laugh, getting excited about something she cares about')&&!html.includes('She is dry and composed.'));
+    ok('with the built-in character the small jobs keep their wording',run(`(()=>{reset();S.dating=false;return [voiceMine(),herKind(),waysAsk()[2],/really you: dry, composed, a little mischievous\\./.test(waysAsk()[0]),/deadpan and dry/.test(captionVoice()),/in her own dry voice/.test(readRules()),/^dry, observant and quick/.test(charOneLine())].join('|')})()`)==='|a dry, composed woman|the way a dry, composed woman texts|true|true|true|true');
+    ok('what he writes in the character panel reaches them: her ways of taking a compliment, her captions, her private thought',run(`(()=>{reset();S.dating=false;S.charEdit={texting:'You text in full sentences and you are openly sweet with him. You use a lot of exclamation marks.'};const r=[/^You text in full sentences and you are openly sweet with him\\. You use a lot of exclamation marks\\.$/.test(voiceMine()),/this woman \\(described to her as: You text in full sentences/.test(waysAsk()[2]),/really you\\.$/.test(waysAsk()[0])&&!/dry, composed/.test(waysAsk().join(' ')),/sound like her, described to her as: You text in full sentences/.test(captionVoice())&&!/deadpan/.test(captionVoice()),/in her own voice/.test(readRules())&&!/dry voice/.test(readRules()),/You text in full sentences/.test(charOneLine()),/You text in full sentences/.test(characterBrief())].join();delete S.charEdit;return r})()`)==='true,true,true,true,true,true,true');
+    ok('only her traits, her texting and her humor count for that, and a section saved as the built-in wording does not',run(`(()=>{reset();S.charEdit={roots:'She grew up on a farm.',texting:charDefault('texting')};const r=voiceMine();delete S.charEdit;return r})()`)==='');
   });
   finishedRun=true;console.log(bad?bad+' of '+n+' failed':'All '+n+' checks passed');process.exit(bad?1:0);
 })().catch(e=>{finishedRun=true;console.log('CRASH',e);process.exit(1)});

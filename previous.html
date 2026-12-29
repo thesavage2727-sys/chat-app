@@ -1127,7 +1127,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='298';
+const APP_VERSION='299';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -8136,7 +8136,10 @@ cashDecisions(reply);reply=reply.replace(/\[CASH:[^\]]*\]/gi,'').trim();var lm=r
 const meta=/\[(DECIDED|INTENT|DONE):\s*([^\]]*)\]/gi,planTags=[...reply.matchAll(meta)];reply=reply.replace(meta,'').trim();
 if(sourceTurn?.role==='user')reply=talkRepair(reply,S.history,room());
 var fe=parseFeel(reply);if(fe)recordFeeling(fe);reply=reply.replace(/\[FEEL:[^\]]*\]/gi,'').trim();var phm=reply.match(/\[PHOTO:\s*([^\]]+)\]/i);if(phm&&!isScenePic(phm[1])){S.lastPhotoT=Date.now();teaseSent()}if(phm&&!isScenePic(phm[1]))S.lastPhotoDesc=phm[1].trim();if(!reply)return;reply=herWording(reply);if(!reply){typ(0);return}
-reply=maybeVoiceNote(reply);var rx=reply.match(/\[REACT:\s*([^\]]+)\]/i);reply=reply.replace(/\[REACT:\s*[^\]]+\]/gi,'').trim();if(rx){for(var ui=S.history.length-1;ui>=0;ui--){if(S.history[ui].role==='user'){S.history[ui].react=rx[1].trim().slice(0,4);break}}save();render(true);if(!reply)return}var held=false,parts=fewerParts(herParts(reply));if(LAST_OUT)LAST_OUT.final=parts.join('\n');// --- WORK INTERRUPTION: "wait hold on" then comes back ---
+// clean up malformed [VOICE: tags (no closing bracket) before adding a new one
+reply=reply.replace(/\[VOICE:[^\]]*$/gim,'').trim();
+// don't double up: skip maybeVoiceNote if the model already wrote a voice tag
+if(!/\[VOICE:/i.test(reply))reply=maybeVoiceNote(reply);var rx=reply.match(/\[REACT:\s*([^\]]+)\]/i);reply=reply.replace(/\[REACT:\s*[^\]]+\]/gi,'').trim();if(rx){for(var ui=S.history.length-1;ui>=0;ui--){if(S.history[ui].role==='user'){S.history[ui].react=rx[1].trim().slice(0,4);break}}save();render(true);if(!reply)return}var held=false,parts=fewerParts(herParts(reply));if(LAST_OUT)LAST_OUT.final=parts.join('\n');// --- WORK INTERRUPTION: "wait hold on" then comes back ---
 // --- LIFE INTERRUPTION: she gets pulled away by whatever she's doing ---
 // AI generates the hold/back messages based on her actual activity — no hardcoded phrases
 var lifeInterrupt=false,lifePause=40000,lifeActivity='';

@@ -16,7 +16,10 @@ const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0];
 (async()=>{
   await new Promise(r=>srv.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+srv.address().port+'/';
   const browser=await chromium.launch({executablePath:CHROME,headless:true,args:['--no-sandbox']});
-  const c=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+  // She sleeps at night, so a text sent to her after midnight gets no answer until morning, and the "real text" check below failed whenever this ran at night
+  // (found December 29, 2026 at 2:50 AM: the untouched live app failed it the same way). The page is given a time zone in which it is mid-afternoon right now.
+  const awakeZone=(()=>{const off=((14-new Date().getUTCHours())+24)%24;return off<=14?'Etc/GMT-'+off:'Etc/GMT+'+(24-off)})();
+  const c=await browser.newContext({timezoneId:awakeZone,serviceWorkers:'block',viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
   // The pretend AI. It answers by what it is asked for: a read of the room, some other JSON, or a text from her.
   const asked=[],refused=new Set();let reply='fine. you win this one\ndont get used to it [FEEL: amused | 4 | he said something dumb | him]';
   await c.route('**/*',async rt=>{const url=rt.request().url();

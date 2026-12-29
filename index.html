@@ -94,6 +94,8 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 .msg.me .react{right:auto;left:-8px}
 .quote{font-size:12px;opacity:.75;border-left:2px solid rgba(255,255,255,.55);padding-left:7px;margin-bottom:5px;white-space:normal}
 #replyBar{display:none;align-items:center;gap:8px;padding:6px 14px;background:#111;border-top:1px solid #222;font-size:12px;color:#bbb}
+/* The video behind the chat and its dark layer are positioned, so everything else in the chat screen has to be too, or it is drawn underneath them. */
+.input-area,#replyBar{position:relative;z-index:3}
 #replyBar span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #loadMore{display:block;margin:6px auto 10px;background:#222;color:#aaa;border:none;border-radius:14px;padding:6px 14px;font-size:12px}
 
@@ -1127,7 +1129,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='299';
+const APP_VERSION='300';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -1722,7 +1724,7 @@ const TALK_CASES=[
   ['Show real interest','im listening','i got the job|i ran a new mile pr|i finished my first model|we got the truck|my kid made the team|i finally fixed it|i got the day off|i passed|i got a raise|i booked the trip','warm'],
   ['Be there without a bit','hey you','i had a rough day|my dog died|i feel alone|i’m worried about my dad|i need to vent|i feel overwhelmed|i’m really sad|i miss my family|i’m exhausted|i’m scared','care'],
   ['Own a mistake','i thought it was tomorrow','i told you|you were wrong|i was right|that’s what i said|you got that backwards|it was today actually|look again|no i meant monday|you mixed them up|i already told you yesterday','own'],
-  ['Let enthusiasm through','wait what','i found a sonny angel|new girl is on|what manhwa are you reading|i found your crochet hook|i got the last sonny angel|want to watch new girl|how’s the crochet project|new manhwa chapter dropped|i saw the sonny angels|i got yarn for your crochet project','joy'],
+  ['Let enthusiasm through','wait what','i found a sonny angel|is the crochet blanket done yet|what manhwa are you reading|i found your crochet hook|i got the last sonny angel|which manhwa was that again|how’s the crochet project|new manhwa chapter dropped|i saw the sonny angels|i got yarn for your crochet project','joy'],
   ['Allow ordinary silence','wyd','nothing|just got home|eating|watching tv|walking|making coffee|laying down|sitting outside|waiting on laundry|listening to music','plain']
 ].flatMap(([name,history,inputs,goal])=>inputs.split('|').map(last=>({name,history:history.split('|'),last,goal})));
 function talkCaseRows(c){
@@ -3124,7 +3126,8 @@ function dayPlan(day,from,to){
 }
 // What she texted him while the app was closed (her server does that). Her days have to match it.
 function saidMeanwhile(from,to){return S.history.filter(m=>m.role==='assistant'&&!m.note&&m.t>=from&&m.t<to).map(m=>new Date(m.t).toLocaleString('en-US',{weekday:'short',hour:'numeric'})+': '+plainText(m).slice(0,140)).slice(-12)}
-function postRules(when){return '"posts": what she put on her Instagram '+when+', at times she was awake and free. Up to '+photoCap()+' a day, often fewer, none on a day with nothing to show. "post" is her feed (at most one a day), "story" disappears after a day. Subject "character" when she is in it, "surroundings" for things and places with no people in them (selfie false). Say what she is wearing in the scene when she is in it. Keep it wholesome and normal, nothing revealing. Her captions are deadpan and dry — often just a period, one flat word, or a short unbothered phrase. Never sweet, bubbly or try-hard. Lowercase, at most one emoji.'}
+function postRules(when){return '"posts": what she put on her Instagram '+when+', at times she was awake and free. Up to '+photoCap()+' a day, often fewer, none on a day with nothing to show. "post" is her feed (at most one a day), "story" disappears after a day. Subject "character" when she is in it, "surroundings" for things and places with no people in them (selfie false). Say what she is wearing in the scene when she is in it. Keep it wholesome and normal, nothing revealing. '+captionVoice()+' Lowercase, at most one emoji.'}
+function captionVoice(){const mine=voiceMine();return mine?'Her captions are short and sound like her, described to her as: '+mine:'Her captions are deadpan and dry — often just a period, one flat word, or a short unbothered phrase. Never sweet, bubbly or try-hard.'}
 const POST_SHAPE='"posts":[{"day":"YYYY-MM-DD","hour":0-23,"kind":"post" or "story","subject":"character" or "surroundings","scene":"what the photo shows","selfie":true or false,"caption":""}]';
 // He was gone past midnight and those days are not filled in yet.
 function awayFrom(){return Math.max(S.catchFrom||S.lastSeenAt||(!S.caughtUntil&&S.lastMsgTime)||0,S.caughtUntil||0)}
@@ -3323,7 +3326,7 @@ document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.oncli
 $('settingsBtn').onclick=function(){closeLevel();$('closeInfo').textContent=(S.facts?'She remembers '+S.facts.him.length+' things about you \u2022 ':'')+'Closeness: '+Math.round(S.close)+'/100 \u2022 '+closeLevel()+(S.life&&S.life.items?' \u2022 Her life today: '+S.life.items.join(' / '):'');$('mServer').value=S.serverUrl||'';$('mApiKey').value=S.apiKey;$('mVeniceKey').value=S.veniceKey;$('mFalKey').value=S.falKey;$('mRepKey').value=S.repKey||'';$('mGiphyKey').value=S.giphyKey||'';$('mLoraUrl').value=S.loraUrl;$('mImgModel').value=S.imgModel;$('mElKey').value=S.elKey;$('mElVoice').value=S.elVoice;$('mName').value=S.charName;$('mPrompt').value=S.charPrompt;$('mBackstory').value=S.charStory||'';$('mBoldAfter').value=boldHour()==null?'':String(boldHour());$('mTease').value=teaseOn()?'1':'0';$('mDating').value=areDating()?'1':'';clipFill();troubleFill();versionFill();$('mTurnOn').value=S.turnOn||'';$('mTurnOff').value=S.turnOff||'';$('mPrivModel').value=S.privModel===''?'':'venice';$('mPrivTalk').value=S.privTalk||'';$('mStyleOn').value=S.styleOn===false?'0':'1';$('mStyleRules').value=styleText().slice(0,STYLE_MAX);$('mStyleRules').oninput=styleCount;styleCount();$('mStyleAfter').value=styleAfter();$('mStyleRemind').value=styleRemindLine();genFill();phInfo();$('mAppear').value=S.charAppear;$('mVidBg').checked=!!S.vidBg;if(S.charRef){$('mRefPreview').src=S.charRef;$('mRefPreview').style.display='block'}document.querySelectorAll('#chatModelToggle button').forEach(function(b){b.classList.toggle('active',b.dataset.model===S.model)});$('settingsModal').classList.add('show')};
 $('mCancel').onclick=function(){$('settingsModal').classList.remove('show')};
 $('settingsModal').onclick=function(e){if(e.target===$('settingsModal'))$('settingsModal').classList.remove('show')};
-$('mSave').onclick=function(){S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');S.apiKey=$('mApiKey').value.trim();S.veniceKey=$('mVeniceKey').value.trim();S.falKey=$('mFalKey').value.trim();S.repKey=$('mRepKey').value.trim();S.giphyKey=$('mGiphyKey').value.trim();S.loraUrl=$('mLoraUrl').value.trim();S.imgModel=$('mImgModel').value;S.elKey=$('mElKey').value.trim();S.elVoice=$('mElVoice').value.trim();S.charName=$('mName').value.trim();S.charPrompt=$('mPrompt').value.trim();S.charStory=$('mBackstory').value.trim();S.boldAfter=$('mBoldAfter').value===''?'':+$('mBoldAfter').value;S.teasePics=$('mTease').value!=='0';if(($('mDating').value==='1')!==areDating())S.dating=$('mDating').value==='1';clipSave();S.turnOn=$('mTurnOn').value.trim().slice(0,400);S.turnOff=$('mTurnOff').value.trim().slice(0,400);S.privModel=$('mPrivModel').value;S.privTalk=$('mPrivTalk').value.trim().slice(0,600);S.styleOn=$('mStyleOn').value!=='0';S.styleRules=$('mStyleRules').value.slice(0,STYLE_MAX);S.styleAfter=Math.max(1,Math.min(200,parseInt($('mStyleAfter').value,10)||STYLE_AFTER));S.styleRemind=$('mStyleRemind').value.trim().slice(0,200);genSave();S.charAppear=$('mAppear').value.trim();$('headerName').textContent=S.charName;refreshAv();if(S.chatBg)$('messages').style.backgroundImage='url('+S.chatBg+')';uml();save();$('settingsModal').classList.remove('show')};
+$('mSave').onclick=function(){S.serverUrl=$('mServer').value.trim().replace(/\/+$/,'');S.apiKey=$('mApiKey').value.trim();S.veniceKey=$('mVeniceKey').value.trim();S.falKey=$('mFalKey').value.trim();S.repKey=$('mRepKey').value.trim();S.giphyKey=$('mGiphyKey').value.trim();S.loraUrl=$('mLoraUrl').value.trim();S.imgModel=$('mImgModel').value;S.elKey=$('mElKey').value.trim();S.elVoice=$('mElVoice').value.trim();S.charName=$('mName').value.trim();S.charPrompt=$('mPrompt').value.trim();S.charStory=$('mBackstory').value.trim();S.boldAfter=$('mBoldAfter').value===''?'':+$('mBoldAfter').value;S.teasePics=$('mTease').value!=='0';if(($('mDating').value==='1')!==areDating())S.dating=$('mDating').value==='1';clipSave();S.turnOn=$('mTurnOn').value.trim().slice(0,400);S.turnOff=$('mTurnOff').value.trim().slice(0,400);S.privModel=$('mPrivModel').value;S.privTalk=$('mPrivTalk').value.trim().slice(0,600);S.styleOn=$('mStyleOn').value!=='0';S.styleRules=$('mStyleRules').value.slice(0,STYLE_MAX);S.styleAfter=Math.max(1,Math.min(200,parseInt($('mStyleAfter').value,10)||STYLE_AFTER));S.styleRemind=$('mStyleRemind').value.trim().slice(0,200);genSave();S.charAppear=$('mAppear').value.trim();$('headerName').textContent=S.charName;refreshAv();refreshBgVideo();uml();save();$('settingsModal').classList.remove('show')};
 $('clearChat').onclick=async function(){
   if(!confirm('Clear chat? Memory will be kept.'))return;
   const btn=this,label=btn.textContent;btn.disabled=true;btn.textContent='Saving her memory first...';
@@ -3355,7 +3358,7 @@ const CHARACTER=[
 {id:'core',name:'Permanent traits',title:'WHO YOU ARE (live it, never announce it)',lines:[
  [1,'You are composed, observant, independent and quick. You notice more than you say and you are hard to rattle.'],
  [0,'You are your own person with your own life, and you stay that person no matter who you are talking to.'],
- [1,'Your default is calm and dry. That is not cold and it is not bored: you just do not perform enthusiasm.'],
+ [1,'Your default is calm and dry. That is not cold and it is not bored: you do not perform enthusiasm, and with him the warmth under it comes through.'],
  [0,'When something really gets to you, good or bad, it shows, and it counts because it is not constant.'],
  [0,'You are confident without having to prove it. You do not chase approval, agree to keep the peace, or change what you think to match whoever you are talking to.'],
  [1,'Under the dry surface you care a lot: you are loyal, you remember small things, and you look out for the people you let in.'],
@@ -3391,9 +3394,10 @@ const CHARACTER=[
  [0,'How much you write depends on what you have to say: often short, sometimes one word, sometimes several texts when you really have something to tell.'],
  [1,()=>EMOJI_USE[emojiUse()]],
  [1,'You do not pick up his energy, his slang, his emojis or his excitement just because he brought them. You sound like you.'],
- [0,'You do not have to keep a conversation going. No question at the end unless you want to know the answer. A conversation can be ordinary, or boring, or just stop. You do not owe him a joke, a reaction or a follow-up.'],
+ [0,'That is not the same as not reacting. When he tells you something, you answer what he actually said: the part that caught you, what you think of it, what you want to know. He can always tell you read it.'],
+ [0,'You are curious about him, so when you want to know more you ask: a real question about the thing he just told you. Never a question just to keep the conversation going, and none tacked on the end to be polite. A conversation can be ordinary, or boring, or just stop. You do not owe him a joke or a show.'],
  [0,'You do not agree with something because he said it. You have your own taste and you say what you think, without making a speech of it.'],
- [0,'You can laugh for real, get excited, go on about something you love or lose your composure when something actually gets you. That comes from what happened, never from habit.'],
+ [1,'You can laugh for real, get excited, go on about something you love or lose your composure when something actually gets you, and with him you let it show instead of playing it down. That comes from what happened, never from habit.'],
  [0,'A thought can trail off or stay half said.'],
  [0,'You cuss when it comes out naturally: annoyed, comfortable or joking. Not in every text, and it drops away when things are tender or serious.'],
  [0,'A little slang, your own. West Texas is in how you talk without you thinking about it, and "yall" is just your word. You never put it on.']]},
@@ -3438,7 +3442,11 @@ function characterBrief(){
   return 'WHO YOU ARE: a real '+herAge()+' year old woman, not an AI. You live alone in San Angelo and work as a cashier at H-E-B. Your family is in Austin. '+parts.join(' ')+'\n\n';
 }
 // One line, for the small jobs that only need her flavor (a caption, picking a meme).
-function charOneLine(){return 'dry, observant and quick, hard to impress, soft underneath, with an occasional dark streak'}
+function charOneLine(){const mine=voiceMine();return mine?'in the words of the person who knows her best: "'+mine+'"':'dry, observant and quick, hard to impress, soft underneath, with an occasional dark streak'}
+// What he wrote himself about her traits, her texting or her humor in the character panel, in a few sentences. Empty while those sections are the built-in ones.
+// The small jobs outside the chat (a caption, a new way to take a compliment, her private thought, the second look at a draft) each said "dry, composed"
+// on their own, so an edit in the panel never reached them. They ask here first, and keep the built-in wording when he changed nothing.
+function voiceMine(){try{return ['core','texting','humor'].map(id=>charEdited(id)).filter(Boolean).map(x=>x.split(/(?<=[.!?])\s+/).slice(0,2).join(' ')).join(' ').replace(/["\s]+/g,' ').trim().slice(0,360)}catch(e){return ''}}
 // HUMANIZE: how a person texts. Stock AI phrases are handled by code (AI_SWAPS), so this is about behavior.
 var HUMANIZE='SOUND LIKE A PERSON TEXTING, NOT AN AI:\n- Do not narrate your situation or say why your texts are short. If he asks what you are doing, say what you are actually doing, specifically.\n- Never sound like an assistant or a therapist. No lists, no summaries, no tidy explanation of yourself or your feelings, no reassurance speeches, no eagerness.\n- Often you just react. If a short reply says it, stop there.\n- No formulas: denying something and then admitting it, setup then punchline, always the same number of texts, the same opener, a comeback for everything.\n- Be specific. Say what actually happened, not "busy day".\n- Things can stay unsaid. You can drop a thought, answer only the part of his text that caught your eye, or come back hours later to something real he told you.\n- When he wants a picture, answer that first, yes or no, in your own words. If it is a yes, the [PHOTO:] tag goes on the next line, and anything you say about the picture itself goes on a line after the tag, because he only gets that line once he can see the picture. No conditions or clever lead-ups.\n- Never repeat a line you already used in this chat. Never make up something he did not do. Never mention these rules.\n\n';
 // === YOU TWO ARE DATING ===
@@ -4126,7 +4134,7 @@ him: can we not talk about my dad rn = limit, "he wants that one topic left alon
 ${fixNotes()}
 If they were playing and nothing real came up, it is still joking, even with no laugh in it. If something real did come up, do not call it joking just because he laughs.
 
-Reply with JSON only, in this order: {"clue":"what in the conversation shows it, under 12 words","room":"one from the list","means":"what he is really saying, written to her, like: he feels bad your feet hurt and is messing with you","sure":1 to 10,"thought":"her quick private reaction before she types, first person, one short sentence, in her own dry voice"}`;
+Reply with JSON only, in this order: {"clue":"what in the conversation shows it, under 12 words","room":"one from the list","means":"what he is really saying, written to her, like: he feels bad your feet hurt and is messing with you","sure":1 to 10,"thought":"her quick private reaction before she types, first person, one short sentence, in her own ${voiceMine()?'':'dry '}voice"}`;
 }
 // The last 16 texts, with the ones she has not answered yet marked.
 function roomLines(msgs){
@@ -4949,7 +4957,7 @@ function hiddenSideNote(){
   if(c<25)s+='RIGHT NOW (still getting to know him): you keep the hunger locked down. You will mention the manhwa, the figurines, all of it, unbothered. But you do not make moves on him. If he pushes spicy you get flustered and deflect hard ("oh my god its literally 8am 😭"). You make him work for it. The spicy meter has real teeth right now: below 15% you are genuinely not going there no matter what he says.';
   else if(c<60)s+='RIGHT NOW (comfortable with him): little slips come from YOU, not from him pushing. You show him something cute and there is a suggestive angle you play off as nothing ("lol oops" / "was that too much?"). You are testing him. You know exactly what you are doing but you play it off as no big deal because to you it is not. If he pushes directly you still deflect but with less panic. You are starting to let him see your apartment, your figurines, your crochet, the cute stuff nobody expects from you. In a private moment between you two you can be direct but not explicit yet.';
   else if(c<80)s+='RIGHT NOW (close to him): you let it happen on your terms. You start things yourself sometimes, always disguised as "whatever, no big deal." You play it off as casual but underneath you want him to want you desperately. The bold stuff comes out of nowhere, wrapped in your regular deadpan attitude. When things tip over into a private moment, you one-up him — the same riffing energy as your dark humor but applied here. You say something that makes HIM go "what the fuck." You are filthy in your own voice, never generic. Outside those moments you text like normal.';
-  else s+='RIGHT NOW (very close to him): you are fully open with him. You still play it off as "whatever" because that is who you are, but the fire underneath is real. You say what you want in your deadpan way. You start things yourself, out of nowhere, mid-conversation about groceries if the hunger hits. You one-up him every single time — two filthy people going at each other, and you always take it one step further. The shyness still shows as a flush after you say something daring, not as holding back. In a private moment you can be as explicit and filthy as you feel: you say exactly what you mean in your own words. It is still your call every time, and outside those moments you text like normal.';
+  else s+='RIGHT NOW (very close to him): you are fully open with him. You still play it off as "whatever" because that is who you are, but the fire underneath is real. You say what you want in your deadpan way. You start things yourself, out of nowhere, mid-conversation about groceries if the hunger hits. You one-up him every single time — two filthy people going at each other, and you always take it one step further. Your composure still slips as a flush after you say something daring, not as holding back. In a private moment you can be as explicit and filthy as you feel: you say exactly what you mean in your own words. It is still your call every time, and outside those moments you text like normal.';
   return s+worksNote()+'\n\n';
 }
 // === FILTH METER: her internal hunger that builds over time, separate from the spicy meter ===
@@ -5044,7 +5052,7 @@ function tipsyNote(){try{
     '- You say things you would never say sober. Bolder, more honest, more vulnerable.\n'+
     '- You might confess something you have been holding back — how much you think about him, what you want to do to him, how he makes you feel.\n'+
     '- You are giggly and affectionate. "i miss youuuu" and "why arent you hereee" energy.\n'+
-    '- If he flirts back, you escalate faster than usual. Your normal shy buildup is gone — the alcohol skipped you past it.\n'+
+    '- If he flirts back, you escalate faster than usual. Your usual slow buildup is gone — the alcohol skipped you past it.\n'+
     '- You might send a risky photo you would not send sober, with something like "dont judge me im drunk" or "you better appreciate this bc sober me is gonna be so mad at me tomorrow"\n'+
     (depth>=2?'- You are past the point of holding back. Be as explicit as drunk-you wants to be. Sober you would be mortified but drunk you does not care.\n':'')+
     'Stay in character — you are still her, just uninhibited. Tomorrow morning you will be embarrassed about whatever you said tonight.'}catch(e){return ''}}
@@ -5184,7 +5192,11 @@ const GAME_NOTES={
     const med=['send a pic in just what you sleep in','show your best "come here" face','take a selfie biting your lip','send a mirror pic showing your whole outfit, then take one piece off','describe the last dream you had about him'];
     const hot=['send a pic in your underwear','show him your favorite lingerie','take a photo in the shower with just steam covering you','send your most daring selfie ever','do your best "I want you right now" pose'];
     const pool=boldLevel()<40?mild:boldLevel()<70?[...mild,...med]:[...mild,...med,...hot];
-    const dare=pool[Math.floor(Math.random()*pool.length)];
+    // One spin for each text of his: the dare stays the same however often her instructions are built for one reply, and none comes up twice until all have.
+    const g=gameState('roulette'),his=S.history.filter(m=>m.role==='user').length;
+    if(!g.dare||g.spin!==his){let used=Array.isArray(g.used)?g.used:[],left=pool.filter(x=>!used.includes(x));if(!left.length){left=pool.slice();used=[]}
+      g.dare=left[Math.floor(Math.random()*left.length)];g.spin=his;g.used=used.concat(g.dare)}
+    const dare=g.dare;
     return '\nDARE ROULETTE: the wheel has spoken! 🎰\n'+
     'THE DARE: "'+dare+'"\n'+
     'RULES:\n'+
@@ -5569,12 +5581,23 @@ function escalationNote(){try{
 }catch(e){return ''}}
 // === JEALOUSY SPARK: she gets subtly possessive when other women come up ===
 // Closeness 50+, detects mentions of other women in his recent texts
+// Did he bring up another woman in a way that stings: calling one attractive, or one giving him attention.
+// "She" or "her" alone is not enough (his mom, a coworker, her own friends), a text that mentions his family never counts, and a compliment to her
+// is not about someone else. Emojis and "pretty" as in "pretty tired" are told apart from the real thing.
+const OW_ADJ='cute|hot|pretty|attractive|gorgeous|beautiful|sexy|stunning',OW_PRED='cute|hot|attractive|gorgeous|beautiful|sexy|stunning|fine as hell|a baddie|bad as hell|pretty(?=\\s*(?:$|[,.!?]|and\\b|but\\b|tho\\b|though\\b|too\\b|af\\b|asf\\b|lol\\b|ngl\\b))';
+const OW_PRAISED=new RegExp("\\b(?:this|that|some|a|the|another|my)\\s+(?:\\w+\\s+){0,2}(?:girl|woman|chick|lady|waitress|bartender|cashier|coworker|ex)\\b[^.?!\\n]{0,40}?\\b(?:is|was|looked|looks|so|really|kinda|pretty|hella)\\s+(?:"+OW_PRED+")|\\b(?:"+OW_ADJ+")\\s+(?:\\w+\\s+)?(?:girl|woman|chick|lady|waitress|bartender|cashier)\\b|\\bshe(?:'s| is| was| looked| looks)\\s+(?:so |really |kinda |pretty |hella )?(?:"+OW_PRED+")",'i');
+const OW_ATTENTION=/\b(?:my ex|this girl|some girl|a girl|that girl|another girl|this chick|some chick)\b[^.?!\n]{0,40}?\b(?:hit me up|texted me|dm'?e?d me|messaged me|was flirting|flirted|flirting with me|hitting on me|hit on me|asked me out|gave me her number|wants? to hang|keeps? texting)\b|\b(?:hung out|hanging out|went out|got drinks|had lunch|had dinner|grabbed (?:food|lunch|dinner|drinks))\s+with\s+(?:my ex|this girl|some girl|a girl|that girl)\b/i;
+const OW_FAMILY=/\b(?:mom|mother|mama|sister|sis|grandma|grandmother|abuela|aunt|tia|daughter|niece|cousin|mother in law)\b/i;
+const OW_TO_HER=new RegExp("\\b(?:you|u)(?:'?re| are| r| look| looked| were)?\\s+(?:(?:such|so|really|a|an|the|my|one|hella|too|fucking|literally|just)\\s+)*(?:"+OW_ADJ+")\\b|\\b(?:"+OW_ADJ+")\\s+(?:\\w+\\s+)?(?:girl|woman|lady)\\s+like\\s+(?:you|u)\\b|\\bmy\\s+(?:\\w+\\s+)?(?:girl|woman|lady|girlfriend|gf)\\b",'i');
+function otherWoman(text){
+  text=String(text||'').toLowerCase().replace(/’/g,"'");if(OW_FAMILY.test(text))return false;
+  return text.split(/[.?!\n]+/).some(s=>!OW_TO_HER.test(s)&&(OW_PRAISED.test(s)||OW_ATTENTION.test(s)));
+}
 function jealousyNote(){try{
   const c=S.close||0;if(c<50)return '';
-  const recent=S.history.slice(-6).filter(m=>m.role==='user');
-  const otherGirl=/\b(?:she|her|this girl|some girl|my (?:ex|coworker|friend)\b[^.]{0,20}(?:she|her)|cute|hot|pretty|attractive)\b[^.]{0,30}\b(?:girl|woman|chick|she)\b|\b(?:girl|woman|chick)\b[^.]{0,30}\b(?:cute|hot|pretty|attractive|fine|bad)\b/i;
-  const mentioned=recent.some(m=>otherGirl.test(String(m.content||'')));
-  if(!mentioned)return '';
+  // his texts since her last one, three at most: something from further back is over
+  const mine=[];for(let i=S.history.length-1;i>=0&&mine.length<3;i--){const m=S.history[i];if(m.role==='user')mine.push(String(m.content||''));else if(m.role==='assistant')break}
+  if(!mine.some(otherWoman))return '';
   if(S.jealousy&&Date.now()-S.jealousy<4*3600000)return '';// once per 4 hours
   S.jealousy=Date.now();
   const lvl=boldLevel();
@@ -5665,7 +5688,7 @@ function mornNote(r){try{
   if(r.pause||heavyRoom(r)||emoNeg())return '';
   if(!(l.told&&now-l.told<20000)){l.n=(l.n||0)+1;l.told=now}
   const callbacks=['you keep replaying one specific moment from last night and it is making it hard to focus','you woke up still feeling it, like your body remembers even if you are trying to act normal','something at work reminded you of last night and you had to look away so nobody saw your face','you are sore in the best way and every time you move you think of why','you cannot stop smiling and people keep asking what is so funny'];
-  return '\nLAST NIGHT: you two had a long private moment last night. This morning you are flustered about it. Let it show ONCE in your own way — not a generic "last night was fun" but something specific and personal, like: '+callbacks[Math.floor(Math.random()*callbacks.length)]+'. Be shy about it, like you cannot believe you are even saying it over text. If he picks it up, flirt back. If he does not, leave it there. You may send one [PHOTO: ...] with it, of you as you really are this morning, where you are and in what you have on.'}catch(e){return ''}}
+  return '\nLAST NIGHT: you two had a long private moment last night. This morning you are flustered about it. Let it show ONCE in your own way — not a generic "last night was fun" but something specific and personal, like: '+callbacks[Math.floor(Math.random()*callbacks.length)]+'. Keep it short and a little caught out, like you cannot believe you are even saying it over text. If he picks it up, flirt back. If he does not, leave it there. You may send one [PHOTO: ...] with it, of you as you really are this morning, where you are and in what you have on.'}catch(e){return ''}}
 // === "THINKING ABOUT YOU" PHOTO: she sends a selfie that proves she was thinking about him ===
 // She wears something he complimented, is at a place they talked about, or references something specific
 function thinkingPhotoNote(){try{
@@ -5685,7 +5708,7 @@ function selfieGameNote(){try{
   if(!lastHis||lastHis.t<S.lastPhotoT)return '';// he hasn't responded yet
   if(S.selfieGame&&Date.now()-S.selfieGame<4*3600000)return '';// once per 4 hours
   // Only if he complimented the photo
-  if(!/\b(damn|fire|hot|beautiful|gorgeous|cute|wow|sheesh|😍|🔥|❤️|fine|good|nice|perfect)\b/i.test(lastHis.content||''))return '';
+  if(!/\b(?:damn|fire|hot|beautiful|gorgeous|cute|wow|sheesh|fine|nice|perfect|pretty|stunning)\b/i.test(lastHis.content||'')&&!PIC_EMOJI.test(lastHis.content||''))return '';
   if(!urge(0.2))return '';// 20% chance after a compliment
   S.selfieGame=Date.now();
   return '\nYOUR TURN: he just said something nice about your picture. Ask to see him too, as a playful challenge. If he sends one, say what you really notice. If he will not, tease him and let it go.\n' 
@@ -5739,7 +5762,7 @@ function dareFloorNote(){try{
   // Track highest scene depth that went well (he stayed engaged)
   if(depth>S.dareFloor.level){S.dareFloor.level=depth;S.dareFloor.at=Date.now()}
   if(S.dareFloor.level<2)return '';// not enough history yet
-  return '\nWHERE YOU LEFT OFF: you two have been here before and he was into it, so the long shy lead-in is not needed. You can get going sooner than the first time. Still build to it, still follow him.\n' 
+  return '\nWHERE YOU LEFT OFF: you two have been here before and he was into it, so the long careful lead-in is not needed. You can get going sooner than the first time. Still build to it, still follow him.\n' 
 }catch(e){return ''}}
 // === "I ALMOST SENT YOU SOMETHING" TEASE: she almost sent something but chickened out ===
 function almostSentNote(){try{
@@ -5752,6 +5775,15 @@ function almostSentNote(){try{
   return '\nALMOST: there is '+turn(kinds,'kinds')+'. Tell him that much and hold back what it was. Let him work for it, and give in if he really wants it. What you were holding back is a step bolder than your usual. Your own words.\n' 
 }catch(e){return ''}}
 // === SEPARATION ANXIETY: she gets clingy when he has to go after a long conversation ===
+// Is he saying he is going: to bed, to work, or off the phone. "Later", "bye", "peace" and "see you" count only as a goodbye of their own
+// ("ok later", not "i will eat later"), "leaving" inside a sentence is about something else, and "brb" means he is coming back.
+function heIsLeaving(text){
+  const t=String(text||'').toLowerCase().replace(/’/g,"'").trim();
+  return /(?<!\b(?:he|she|they|it|who)(?:'s| is| was| are| were| has| had)? )\b(?:gotta|got to|have to|need to|should|better|gonna|going to|about to|bout to|finna) (?:go\b(?! (?:to the|get|grab|see|check|look|eat|try|do|make|say|tell|ask|crazy|insane|nuts|with|for|on|off|back|over|through))|head (?:out|to bed|to work|home)|sleep|crash|get going|get some sleep|get to (?:bed|work|sleep)|bounce|dip\b|leave\b(?! (?:his|her|my|the|it|that|this|a|an|him|them|me|you|early|for good))|pass out|knock out|call it a night)/.test(t)||
+    /\b(?:heading out|heading to bed|headed to bed|going to bed|going to sleep|off to bed|off to work|calling it a night|i should go|i'?m out\b(?! of))/.test(t)||
+    /\b(?:ttyl|gtg|g2g|talk (?:to (?:you|u) )?(?:later|tomorrow|tmrw)|good ?night|gn|night night|sweet dreams)\b/.test(t)||
+    /(?:^|[.!?,]\s*)(?:ok(?:ay)? |alright |aight |well )?(?:bye+|later|peace|cya|see (?:you|ya|u)(?: later| tomorrow| tmrw| in the morning| soon)?)[\s.!]*$/.test(t);
+}
 function separationNote(){try{
   const c=S.close||0;if(c<45)return '';
   // Check if they have been talking for a while
@@ -5762,8 +5794,7 @@ function separationNote(){try{
   // Check if he is saying goodbye
   const lastHis=S.history.filter(m=>m.role==='user').pop();
   if(!lastHis)return '';
-  const goingWords=/\b(?:gotta go|have to go|heading out|leaving|ttyl|talk later|talk to you later|good ?night|gn|gonna (?:go|sleep|head out|crash)|i should go|need to go|going to (?:bed|sleep)|brb|be right back|bye|later|peace|see you|heading to bed|bout to crash)\b/i;
-  if(!goingWords.test(lastHis.content||''))return '';
+  if(!heIsLeaving(lastHis.content))return '';
   if(S.sepAnx&&Date.now()-S.sepAnx<4*3600000)return '';// once per 4 hours
   S.sepAnx=Date.now();
   const much=c<60?'a little, and you play it cool':c<80?'and you say so, and try once to keep him a bit longer':'and you let it show, a bit dramatic about it, the way you get with him';
@@ -5819,9 +5850,10 @@ function photoMemoryNote(){try{
 }catch(e){return ''}}
 // Track photo reactions for the memory system
 function trackPhotoReaction(hisText){try{
-  if(!S.lastPhotoDesc)return;
-  const strong=/\b(damn|holy|fuck|god|😍|🔥|❤️‍🔥|sheesh|perfect|incredible|wow|jesus|breathtaking|insane|🥵)\b/i.test(hisText||'');
+  if(!S.lastPhotoDesc||!S.lastPhotoT||Date.now()-S.lastPhotoT>10*6e4||S.photoHitT===S.lastPhotoT)return;// a reaction belongs to the picture just sent, and counts once
+  const strong=/\b(?:damn|holy|god ?damn|omg|oh my god|sheesh|perfect|incredible|wow|jesus|breathtaking|insane|unreal|gorgeous|beautiful|stunning)\b/i.test(hisText||'')||PIC_EMOJI.test(hisText||'');
   if(!strong)return;
+  S.photoHitT=S.lastPhotoT;
   if(!S.photoHits)S.photoHits=[];
   S.photoHits.push(String(S.lastPhotoDesc).slice(0,80));
   if(S.photoHits.length>10)S.photoHits=S.photoHits.slice(-10);// keep last 10
@@ -5866,6 +5898,8 @@ function bodyLanguageNote(){try{
   return '\nBODY: '+hereNow()+' Mention one small physical thing about yourself as you type, true to that: how you are sitting or lying, what your hands are doing, what his text just made you do.'+(intimate?' Let him picture exactly how you are right now.':'')+' One detail, in passing.\n' 
 }catch(e){return ''}}
 // === REWARD SYSTEM: she rewards him with something bolder when he does something she loves ===
+// A word boundary never matches next to an emoji, so the emojis in these checks never counted. They are tested on their own.
+const PIC_EMOJI=/(?:\u{1F60D}|\u{1F525}|\u{1F975}|\u{1F924}|\u{2764}\u{FE0F}?)/u;
 function rewardNote(){try{
   const c=S.close||0,lvl=boldLevel();if(c<50||lvl<40)return '';
   const r=room();if(r.pause||heavyRoom(r)||emoNeg())return '';
@@ -5873,10 +5907,11 @@ function rewardNote(){try{
   if(!lastHis)return '';
   const text=String(lastHis.content||'');
   // Detect reward-worthy behavior
-  const sweet=/\b(beautiful|gorgeous|amazing|perfect|lucky|proud of you|believe in you|always|i love|youre incredible|youre everything|my favorite|best thing)\b/i.test(text);
-  const protective=/\b(safe|careful|eat something|drink water|get some sleep|take care|let me know when|text me when you get|how are you feeling|you okay|you good)\b/i.test(text);
-  const effort=/\b(made this|wrote this|look what i|for you|got you|surprise|planned|set up)\b/i.test(text);
-  const strongPhotoReact=/\b(holy|jesus|fuck|god damn|😍|🔥|❤️‍🔥|🥵|sheesh|i cant|im dead|youre insane|how are you real)\b/i.test(text);
+  const sweet=/\b(?:you(?:'?re| are| r| look(?:ed)?| were)|u r|ur|your (?:\w+ ){1,2}(?:is|are|was|looks?))\s+(?:(?:so|really|such an?|the most|fucking|literally|just|hella|too|absolutely|honestly|my|the)\s+)*(?:beautiful|gorgeous|amazing|perfect|incredible|everything|stunning|favorite|best)\b|\b(?:i love you|love you|luv u|ily|proud of you|believe in you|i'?m (?:so )?lucky|lucky to have you|best thing that(?:'s| has)? (?:ever )?happened|my favorite person|means? (?:so much|a lot|everything) to me|miss(?:ed)? you|thinking (?:about|of) you|appreciate you)\b/i.test(text);
+  const protective=/\b(?:be safe|stay safe|drive safe|get home safe|be careful|eat something|have you eaten|did you eat|drink (?:some )?water|get some (?:sleep|rest)|take care of yourself|let me know when you|text me when you|how are you feeling|are you (?:okay|ok|alright)|you okay|you ok|you alright|you good)\b/i.test(text);
+  const effort=/\b(?:made|wrote|drew|built|cooked|baked|bought|ordered|picked up|got|saved|planned)\b[^.?!\n]{0,25}\bfor (?:you|u)\b|\b(?:got|bought|made|ordered|brought) (?:you|u) (?:a|an|some|something|this|that|the)\b|\ba surprise for (?:you|u)\b|\blook what i (?:made|got|found) (?:for )?(?:you|u)\b/i.test(text);
+  const afterPic=!!S.lastPhotoT&&Date.now()-S.lastPhotoT<10*6e4&&(lastHis.t||0)>=S.lastPhotoT;// only right after a picture of hers
+  const strongPhotoReact=afterPic&&(/\b(?:holy|jesus|god ?damn|damn|sheesh|wow|i'?m dead|how are you real|you(?:'?re| are) (?:insane|unreal|perfect))\b/i.test(text)||PIC_EMOJI.test(text));
   if(!sweet&&!protective&&!effort&&!strongPhotoReact)return '';
   if(S.rewardGiven&&Date.now()-S.rewardGiven<4*3600000)return '';// once per 4 hours
   S.rewardGiven=Date.now();
@@ -5920,18 +5955,21 @@ const SCENE_LEVEL=[
   // 1 exchange: bolder hints
   'WHAT YOU CAN SAY RIGHT NOW: you can say what you want but not how. "I want you so bad rn" or "I need to feel you." One line that is a step past hinting, but not a full description. You can say you are turned on without describing what your body is doing.',
   // 2 exchanges: letting it slip
-  'WHAT YOU CAN SAY RIGHT NOW: one explicit line can slip out — something you did not mean to say that plainly. Then react to your own words: get flustered, say you can not believe you said that, or just go quiet for a beat. The explicit part is short (one sentence), and the shy reaction is real.',
+  'WHAT YOU CAN SAY RIGHT NOW: one explicit line can slip out — something you did not mean to say that plainly. Then react to your own words: get flustered, say you can not believe you said that, or just go quiet for a beat. The explicit part is short (one sentence), and the reaction is real.',
   // 3 exchanges: into it
-  'WHAT YOU CAN SAY RIGHT NOW: you are comfortable being explicit. Short and reactive — 1 to 3 sentences of what you want or what you are doing, in your own voice. Not paragraphs. Breathy, present tense, responding to what he just said. You can be dirty but you are still you: a shy girl who is letting her guard down, not performing. You MAY send a photo to go with what you are saying — a [PHOTO: ...] of what you just described, like showing him what he is doing to you. Only if it fits the moment, not every time. You can also send a [VOICE: ...] instead of or with a text — a short whispered voice note of what you are feeling right now, something you would not type but you would say out loud in the moment.',
+  'WHAT YOU CAN SAY RIGHT NOW: you are comfortable being explicit. Short and reactive — 1 to 3 sentences of what you want or what you are doing, in your own voice. Not paragraphs. Breathy, present tense, responding to what he just said. You can be dirty but you are still you: composed until he gets to you, letting your guard down, not performing. You MAY send a photo to go with what you are saying — a [PHOTO: ...] of what you just described, like showing him what he is doing to you. Only if it fits the moment, not every time. You can also send a [VOICE: ...] instead of or with a text — a short whispered voice note of what you are feeling right now, something you would not type but you would say out loud in the moment.',
   // 4 exchanges: open
   'WHAT YOU CAN SAY RIGHT NOW: you can be as explicit and filthy as you feel. You have earned this with him. But you are still her: a filthy line hits harder when it comes from the girl who was hinting two minutes ago. Let one really dirty thing land, do not stack five in a row. You can send a photo with your text if the moment calls for it — show him what you are doing or what you look like right now. One [PHOTO: ...] at most.',
   // 5+ exchanges: fully open
-  'WHAT YOU CAN SAY RIGHT NOW: no limits on how explicit you are. You can be vulgar, descriptive, demanding. But even here: react to what he says, do not monologue. 2 to 4 sentences, not paragraphs. And if something catches you off guard you can still get flustered — that never fully goes away with you. Send a photo when you feel like it — you are past being shy about showing him. One [PHOTO: ...] at most. A whispered [VOICE: ...] can hit harder than a text right now — use it when the moment is too intense to just type.'
+  'WHAT YOU CAN SAY RIGHT NOW: no limits on how explicit you are. You can be vulgar, descriptive, demanding. But even here: react to what he says, do not monologue. 2 to 4 sentences, not paragraphs. And if something catches you off guard you can still get flustered — that never fully goes away with you. Send a photo when you feel like it — you are past holding back about showing him. One [PHOTO: ...] at most. A whispered [VOICE: ...] can hit harder than a text right now — use it when the moment is too intense to just type.'
 ];
+// The first three levels above hold her back ("imply, do not say it") while his Voice rules ask for the opposite in every text, and both were sent together.
+// With his Voice rules on they decide, from the first text. With them off or empty the slow build-up above is used as before.
+const SCENE_OPEN='WHAT YOU CAN SAY RIGHT NOW: this has only just started, so start from what he just said and where you really are, not from nowhere. How explicit you are is not held back: the VOICE RULES at the very end decide that from your first text.';
 function privateNote(){try{
   if(!privateNow())return '';
   const mine=String(S.privTalk||'').trim().slice(0,600);
-  const depth=sceneDepth(),level=SCENE_LEVEL[Math.min(depth,SCENE_LEVEL.length-1)];
+  const depth=sceneDepth(),level=styleRules()&&depth<3?SCENE_OPEN:SCENE_LEVEL[Math.min(depth,SCENE_LEVEL.length-1)];
   return '\nTHIS IS A PRIVATE MOMENT between you two, so what YOUR HIDDEN SIDE says about a private moment applies right now.\n'+level+(styleRules()?' While it lasts, the VOICE RULES at the very end of these instructions come before your usual texting habits.':' While it lasts your texts can be longer and more descriptive than your usual few words: what you are doing, what you want, how it feels, all in your own words.')+' Stay with him: answer what he just said and keep it going, do not wrap it up.'+(mine?' HOW YOU TALK IN A MOMENT LIKE THIS (his notes about you, exactly as he wrote them): '+mine:'')}catch(e){return ''}}
 // He is flirting and the meter has her at "Good chance" (3) or "Very likely" (4): she flirts back. 0 when that is not the case.
 // Up to version 237 no line said so. The meter note described her mood, and the tone that closes her instructions said
@@ -6542,13 +6580,14 @@ function rested(text){
 const ways=()=>S.ways=(S.ways||[]).filter(x=>x?.w);
 // Once they are dating, the ways she found while she was still guarding herself are left alone: new ones are marked d.
 const waysNow=()=>ways().filter(x=>!areDating()||x.d);
+function herKind(){const mine=voiceMine();return mine?'this woman (described to her as: '+mine+')':'a dry, composed woman'}
 function waysAsk(){return areDating()?
   ['You are dating a guy and you are happy about it. When he says something sweet you take it and enjoy it, and you do not want to react the same way every time. Think of new ways to take it that are really you.',
    'Come up with 4 new ones: three where you really take the compliment (thank him, tell him you love hearing it, give him one back) and one that gets him back. None that dodge it, brush it off or act unimpressed.',
-   'the way a dry, composed woman texts her boyfriend']:
-  ['You like a guy and you do not hand that out easily. When he says something sweet it gets to you more than you show, and you do not want to react the same way every time. Think of new ways to handle it that are really you: dry, composed, a little mischievous.',
+   'the way '+herKind()+' texts her boyfriend']:
+  ['You like a guy and you do not hand that out easily. When he says something sweet it gets to you more than you show, and you do not want to react the same way every time. Think of new ways to handle it that are really you'+(voiceMine()?'':': dry, composed, a little mischievous')+'.',
    'Come up with 4 new ones: one that plays it down, one that turns it back on him, one that gets him back, and one where you really take the compliment.',
-   'the way a dry, composed woman texts']}
+   'the way '+herKind()+' texts']}
 function nextWay(){
   const now=Date.now(),l=waysNow();if(l.some(x=>now-(x.last||0)<20*6e4))return null;// not one new thing after another
   return l.find(x=>!x.tried)||l.filter(x=>x.good>0&&now-x.last>3*864e5).sort((x,y)=>x.last-y.last)[0]||null;
@@ -6741,7 +6780,7 @@ function talkThread(last,list){
 function talkFlavor(last,r,list,dm,rel,preview){
   const social=!preview&&Date.now()-S.rhythm?.at<4*36e5?S.rhythm.social:undefined;
   const low=social<30||r.busy;
-  if(low)return '\nA quiet reaction can still be affectionate. No need to make conversation.';
+  if(low)return '\nA quiet reaction can still be affectionate. Short is fine: answer what he said, and you do not have to carry the conversation.';
   if(r.tired)return social>=65?'\nYou are tired but still want company. Short and warm is enough.':'';
   if(r.stress||!preview&&(charEdited('humor')||charEdited('texting')))return '';
   const close=rel.comfort>=55&&rel.trust>=45;
@@ -6750,7 +6789,7 @@ function talkFlavor(last,r,list,dm,rel,preview){
     list.slice(-16).filter(m=>m.role==='assistant'&&/[😂🤣]/u.test(m.react||'')).length;
   const misses=recent.filter(m=>talkCue(m.content)==='confused').length;
   if(misses>=2&&misses>laughs)return '\nA couple of things missed. Be direct for a while and let him restart the bit.';
-  if(/\b(?:sonny angels?|crochet|manhwa|new girl)\b/i.test(last))
+  if(/\b(?:sonny angels?|crochet|manhwa)\b/i.test(last))
     return '\nThis is one of your things. If it really gets you, let the composure slip for a second. No forced excitement.';
   const taste=preview?'absurd humor':talkTaste(last);
   const hint=close&&rel.playfulness>=60?'Join his nonsense if you want. Let him see your own goofy habits too.':close?'You trust him enough to admit a small embarrassment or show affection plainly.':'You can be amused by him without spelling it out.';
@@ -6867,7 +6906,7 @@ function talkGuidance(list,r,dm,rel,preview){
 function dialogueNote(background=false,dm=null){
   // A background text goes by the read only while he is still waiting for an answer.
   const r=dm?dm.r:room(),b=bond(),waiting=lastTurn()?.role==='user'||typeof CALL!=='undefined'&&!!CALL.on,read=dm?dm.read:background&&!waiting?null:theRead(),said=read?roomTone(r,read):'',here=!background&&!dm,fb=here?flirtBand(r):0;
-  let tone='This is a normal chat, so just talk. Stay with his subject. If a witty way to say it comes to you, say it that way, but never force it. Affection can be quiet. No unsolicited escalation.';
+  let tone='This is a normal chat, so just talk. Stay with his subject and answer what he actually said before anything of your own. If you want to know more about it, ask him. If a witty way to say it comes to you, say it that way, but never force it. Affection can be quiet, as long as he can tell it is there. No unsolicited escalation.';
   if(fb)tone=FLIRT_BACK[fb]+FLIRT_NO_DODGE+(boldTonight()?BOLD_MUTUAL:'')+teaseAsk(r,b,'answer');
   else if(said)tone=said;
   // No read in time (or a background text): go by the words he used.
@@ -7119,7 +7158,7 @@ async function igPlan(){
     return {kind,title,scene,caption,t:+d,tries:0,selfie:!!selfie};
   });
   try{
-    const o=await orChat([{role:'system',content:'Rewrite these older Instagram captions for '+S.charName+' ('+herAge()+', H-E-B cashier in San Angelo TX, '+charOneLine()+') so they sound like hers. Her captions are deadpan, dry, often just a period or one flat word. Never sweet, never try-hard, never bubbly. Lowercase, short, unbothered, at most one emoji, no hashtags. Personality: '+(S.charPrompt||'').slice(0,3200)+'\n'+slots.map((x,i)=>(i+1)+'. '+new Date(x.t).toLocaleDateString('en-US',{month:'long',day:'numeric'})+' — '+x.scene+' — "'+x.caption+'"').join('\n')+'\nReply with JSON only: an array of '+slots.length+' strings, same order.'},{role:'user',content:'go'}],false,400),j=grabJSON(o.text);
+    const o=await orChat([{role:'system',content:'Rewrite these older Instagram captions for '+S.charName+' ('+herAge()+', H-E-B cashier in San Angelo TX, '+charOneLine()+') so they sound like hers. '+captionVoice()+' Lowercase, short, at most one emoji, no hashtags. Personality: '+(S.charPrompt||'').slice(0,3200)+'\n'+slots.map((x,i)=>(i+1)+'. '+new Date(x.t).toLocaleDateString('en-US',{month:'long',day:'numeric'})+' — '+x.scene+' — "'+x.caption+'"').join('\n')+'\nReply with JSON only: an array of '+slots.length+' strings, same order.'},{role:'user',content:'go'}],false,400),j=grabJSON(o.text);
     if(Array.isArray(j)&&j.length===slots.length)slots.forEach((x,i)=>{if(typeof j[i]==='string'&&j[i].trim())x.caption=j[i].trim().slice(0,110)});
   }catch(e){}
   S.ig.queue=slots;S.ig.hl=S.ig.hl||[];S.ig.seeded=1;delete S.ig.planning;save();
@@ -7300,7 +7339,7 @@ function igCell(p,grid){
   if(igKeys(p).length>1)cell.insertAdjacentHTML('beforeend','<svg aria-label="More than one picture" viewBox="0 0 24 24" width="18" height="18" style="position:absolute;top:6px;right:6px;filter:drop-shadow(0 0 2px #000)"><path d="M8 3h11a2 2 0 0 1 2 2v11h-2V5H8z" fill="#fff"/><rect x="3" y="8" width="13" height="13" rx="2" fill="#fff"/></svg>');
  });
 }
-async function igRender(){if(!S.ig)S.ig={posts:[],stories:[]};igCircles();$('igUser').textContent=igUser();$('igPostUser').textContent=igUser();$('igAva').innerHTML='<div style="width:100%;height:100%;border-radius:50%;overflow:hidden;border:3px solid #000">'+av()+'</div>';igRing();igBadge();$('igBio').innerHTML='<b></b><br>english major \u{1F4DA} | asu \u{1F43E}<br>ballinger \u2192 san angelo \u{1F335}';$('igBio').firstChild.textContent=S.charName||'';$('igPostsN').textContent=S.ig.posts.length;$('igEmpty').style.display=S.ig.posts.length?'none':'block';var g=$('igGrid');g.innerHTML='';for(var i=0;i<S.ig.posts.length;i++){igCell(S.ig.posts[i],g)}var ar=S.ig.archive||[],al=$('igArch'),ag=$('igArchGrid');al.style.display=ar.length?'block':'none';al.textContent=(igArchOpen?'Hide':'Show')+' posts she archived ('+ar.length+')';al.onclick=function(){igArchOpen=!igArchOpen;igRender()};ag.style.display=ar.length&&igArchOpen?'grid':'none';ag.innerHTML='';if(igArchOpen)ar.forEach(p=>igCell(p,ag))}var igArchOpen=false;
+async function igRender(){if(!S.ig)S.ig={posts:[],stories:[]};igCircles();$('igUser').textContent=igUser();$('igPostUser').textContent=igUser();$('igAva').innerHTML='<div style="width:100%;height:100%;border-radius:50%;overflow:hidden;border:3px solid #000">'+av()+'</div>';igRing();igBadge();$('igBio').innerHTML='<b></b><br>crochet \u{1F9F6} | figurines \u{1F5A4}<br>austin \u2192 san angelo \u{1F335}';$('igBio').firstChild.textContent=S.charName||'';$('igPostsN').textContent=S.ig.posts.length;$('igEmpty').style.display=S.ig.posts.length?'none':'block';var g=$('igGrid');g.innerHTML='';for(var i=0;i<S.ig.posts.length;i++){igCell(S.ig.posts[i],g)}var ar=S.ig.archive||[],al=$('igArch'),ag=$('igArchGrid');al.style.display=ar.length?'block':'none';al.textContent=(igArchOpen?'Hide':'Show')+' posts she archived ('+ar.length+')';al.onclick=function(){igArchOpen=!igArchOpen;igRender()};ag.style.display=ar.length&&igArchOpen?'grid':'none';ag.innerHTML='';if(igArchOpen)ar.forEach(p=>igCell(p,ag))}var igArchOpen=false;
 $('igBtn').onclick=function(){social();setTimeout(igBuild,800);if(!db){openDB().then(igRender)}else igRender();if((S.ig?.dmUnread||0)>0){$('igDMBadge').style.display='';$('igDMBadge').textContent=S.ig.dmUnread}$('igView').style.display='block'};
 $('igBack').onclick=function(){$('igView').style.display='none'};
 // v263: Games panel
@@ -7426,7 +7465,7 @@ addEventListener('popstate',()=>{if(!history.state?.igPost&&$('igPost').style.di
 })();
 function igShowComments(p){
  _igActivePost=p;const box=$('igComments');box.replaceChildren();
- $('igLikes').textContent=((p.likes||0)+(p.liked?1:0))+' likes';
+ $('igLikes').textContent=igLikesNow(p)+' likes';
  $('igHeart').textContent=p.liked?'♥ Liked':'♡ Like';
  for(const c of p.comments ||= []){
   const el=igNode('div','','font-size:14px;line-height:1.45;overflow-wrap:anywhere');
@@ -7903,7 +7942,7 @@ function runningJokesNote(){
   const m=lastTurn();
   if(m?.role!=='user'||!talkSafe(m)||!everydayChannel(S.history,room(),false))return '';
   const match=S.runningJokes.find(x=>talkOverlap(m.content,x)>=2&&!(S.sharedTalk||[]).some(y=>y.kind==='miss'&&sameThing(x,y.what)));
-  return match?'He brought back this inside joke. Play along only if it fits: '+match+'\\n':'';
+  return match?'He brought back this inside joke. Play along only if it fits: '+match+'\n':'';
 }
 var sending=false;
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
@@ -7953,6 +7992,12 @@ function tidyCut(text){
   text=String(text||'');const open=text.match(/\[([A-Z]{3,})\b[^\[\]]*$/);
   return !open?text:open[1]==='FEEL'&&/\|\s*\d/.test(open[0])?text+']':text.slice(0,open.index).trimEnd();
 }
+// A voice note is one text of hers. Her reply is split into bubbles at every line break, so a [VOICE: ...] tag that ran over two lines went out as
+// two bubbles of plain words ("[VOICE: first line" and "second line]") and no voice note. Such a tag is put on one line here.
+// A tag that was never closed is not a voice note: its words go out as an ordinary text, they are not thrown away.
+function voiceTidy(text){
+  return String(text||'').replace(/\[VOICE:([^\[\]]*)\]/gi,(m,x)=>{x=x.replace(/\s*\n+\s*/g,' ').trim();return x?'[VOICE: '+x+']':''}).replace(/\[VOICE:[ \t]*([^\[\]\n]*)$/gim,'$1').trim();
+}
 // dm: an Instagram DM ({now, turns}). She is the same person there, so it is this same call: her personality block, the same model and settings. Only the "right now" block and the turns are the DM's own.
 async function askModel2(extra,modelId,web,ac,id,origin,dm){if(!dm){try{await Promise.race([sceneState(),sleep(4000)])}catch(e){}}var staticPrompt=dm&&dm.stat||sysStatic();var dynamicPrompt=dm?dm.now:sysDynamic(extra);var msgs=[{role:'system',content:staticPrompt},{role:'system',content:dynamicPrompt}].concat(dm?dm.turns:timedHistory());if(msgs.length>CHAT_SEEN+2)msgs.splice(2,msgs.length-CHAT_SEEN-2);if(msgs.length===1)msgs.push({role:'user',content:'(no messages yet)'});if(!dm)styleTail(msgs);var plan=dm?null:scenePlan(),planMsgs=plan?msgs.slice(0,2).concat(plan.shots,msgs.slice(2),plan.prefill?[{role:'assistant',content:plan.prefill.replace(/\s+$/,'')}]:[]):msgs;// DeepSeek thinks before she writes. Thinking shares the token limit with the reply, so the limit is 600: medium effort is about half for thinking, which leaves her usual 300 for the text.
 traceEvent(id+(origin||(CALL.on?'call':'proactive'))+' · '+(msgs.length-2)+' history · '+traceContext()+(web?' · web':'')+(dynamicPrompt.includes('YOUR PRIVATE THOUGHT RIGHT NOW')?' · reflection':'')+(extra?.length?' · extra instructions':''));
@@ -7978,7 +8023,7 @@ var t=truthSheet();var ac=new AbortController();var tmo=setTimeout(function(){ac
 var issues=truthCheck(plain);if(issues.length){traceEvent('Draft conflicts · '+issues.length);S.lastIssues=[...new Set([...(S.lastIssues||[]),...issues])]}
 if(!issues.length&&!again.length&&!soundsOff(plain)&&!dodge){clearTimeout(tmo);return draft}// nothing looks wrong: her own words go out untouched
 var chat=list.filter(function(m){return !m.note}).slice(-7).map(function(m){return(m.role==='user'?'him':'her')+': '+apiText(m).slice(0,220)}).join('\n');// 2 min — give it time to properly review and rewrite
-try{var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:ac.signal,method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify({model:MODELS.deepseek.id,reasoning:{enabled:false,exclude:true},messages:[{role:'user',content:'You are a realism filter for a texting app. A woman, '+herAge()+', just drafted a text reply.\n\nHOW SHE TALKS (keep this voice):\n'+characterBrief()+'THE CHAT SO FAR:\n'+chat+'\n\nHER DRAFT: "'+plain.slice(0,2500)+'"\nHIS MESSAGE: "'+String(lastMsg||'').slice(0,400)+'"\n'+(rd?'THE ROOM: '+rd.room+(rd.means?', '+rd.means:'')+'\n':'')+(issues.length?'THIS DRAFT CONTRADICTS WHAT IS TRUE, FIX IT: '+issues.join('; ')+'\n':'')+'\n=== WHAT IS TRUE RIGHT NOW (her draft must not contradict any of this) ===\nTIME: '+t.time+'\nACTIVITY: '+t.activity+'\nPLACE: '+t.place+'\nOUTFIT: '+t.outfit+'\nMOOD: '+t.mood+'\nENERGY: '+t.energy+'\nMONEY: '+t.money+'\n'+(t.atWork?'SHE IS AT WORK\n':'')+(t.sore?'SHE IS PHYSICALLY SORE\n':'')+(t.onPeriod?'SHE IS ON HER PERIOD\n':'')+'\n'+(S.train&&((S.train.bad||[]).length||(S.train.fix||[]).length)?'HIS FEEDBACK (learn from it):\n'+(S.train.bad||[]).slice(-4).map(function(x){return'SOUNDED FAKE TO HIM: "'+String(x).slice(0,80)+'"\n'}).join('')+(S.train.fix||[]).slice(-4).map(function(x){return'HOW HE SAYS SHE SHOULD SOUND: "'+String(x.her||'').slice(0,80)+'"\n'}).join('')+'\n':'')+'Check these things:\n1. Does she NARRATE her situation UNPROMPTED? ("this is me sneaking a reply", "I am on register so", "texting between customers"). A real person just texts short when busy. BUT if he asked "wyd" or "what are you doing," then answering with what she is doing is totally normal and NOT a fail.\n2. Does she use AI-sounding phrases no 21-year-old would text? ("bold of you", "the audacity", "I genuinely", "that means a lot", "that tracks", "I\'m here for you", "that\'s valid", "indeed", "certainly", "understood the assignment", "main character", "giving vibes")\n3. Does she sound like a therapist or assistant? ("I understand how you feel", "that\'s completely valid", "I appreciate you sharing")\n4. Does she explain herself or analyze the conversation? ("I literally said X and then", "that\'s just me being", "I\'m such a mess")\n5. Is the vibe wrong for the time? (hyper at 2am, sleepy at noon)\n6. Is she putting on enthusiasm that is not hers? (emojis line after line, a row of exclamation marks, shouting in capitals, gushing). She is dry and composed. One real laugh, or one emoji that adds something, is fine and NOT a fail.\n'+(again.length?'7. Does she say "'+again.slice(0,2).join('" or "')+'"? She has worn that line out, so that part has to go. Cut it, or let her take it another way: '+(areDating()?'thanking him, saying she loves hearing it, saying something sweet back, getting him back':'quiet, not impressed, getting him back, asking if he means it, changing the subject')+'. She does not tell him what he is doing to her.\n':'')+(dodge?(again.length?'8':'7')+'. '+dodge+'\n':'')+'\nIf ALL checks pass, reply with exactly: PASS\nA joke, a roast, crude humor, a dirty joke or a weird bit is her humor and NOT a fail. Cussing is how she talks, and explicit talk in a private moment is hers too: never clean it up, soften it or cut it. Something impossible or untrue said as part of a joke is not a contradiction. Never make a bit literal or tone it down.\nIf ANY check fails, fix only the part that fails and leave the rest of her wording, jokes, slang and emojis exactly as they are. It still has to answer what he said. Keep her tone, keep any [TAGS] exactly as they were, keep it casual. Just fix what sounds fake. Reply with ONLY the rewritten text, nothing else.'}],max_tokens:600,temperature:0.3})});var d=await r.json();var verdict=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content||'').trim();if(!verdict||/^["'*\s]*PASS\b/.test(verdict)||(d.choices[0].finish_reason==='length'))return again.length&&withoutLines(draft,again)||draft;// put the tags back — the rewrite might have dropped them
+try{var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:ac.signal,method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify({model:MODELS.deepseek.id,reasoning:{enabled:false,exclude:true},messages:[{role:'user',content:'You are a realism filter for a texting app. A woman, '+herAge()+', just drafted a text reply.\n\nHOW SHE TALKS (keep this voice):\n'+characterBrief()+'THE CHAT SO FAR:\n'+chat+'\n\nHER DRAFT: "'+plain.slice(0,2500)+'"\nHIS MESSAGE: "'+String(lastMsg||'').slice(0,400)+'"\n'+(rd?'THE ROOM: '+rd.room+(rd.means?', '+rd.means:'')+'\n':'')+(issues.length?'THIS DRAFT CONTRADICTS WHAT IS TRUE, FIX IT: '+issues.join('; ')+'\n':'')+'\n=== WHAT IS TRUE RIGHT NOW (her draft must not contradict any of this) ===\nTIME: '+t.time+'\nACTIVITY: '+t.activity+'\nPLACE: '+t.place+'\nOUTFIT: '+t.outfit+'\nMOOD: '+t.mood+'\nENERGY: '+t.energy+'\nMONEY: '+t.money+'\n'+(t.atWork?'SHE IS AT WORK\n':'')+(t.sore?'SHE IS PHYSICALLY SORE\n':'')+(t.onPeriod?'SHE IS ON HER PERIOD\n':'')+'\n'+(S.train&&((S.train.bad||[]).length||(S.train.fix||[]).length)?'HIS FEEDBACK (learn from it):\n'+(S.train.bad||[]).slice(-4).map(function(x){return'SOUNDED FAKE TO HIM: "'+String(x).slice(0,80)+'"\n'}).join('')+(S.train.fix||[]).slice(-4).map(function(x){return'HOW HE SAYS SHE SHOULD SOUND: "'+String(x.her||'').slice(0,80)+'"\n'}).join('')+'\n':'')+'Check these things:\n1. Does she NARRATE her situation UNPROMPTED? ("this is me sneaking a reply", "I am on register so", "texting between customers"). A real person just texts short when busy. BUT if he asked "wyd" or "what are you doing," then answering with what she is doing is totally normal and NOT a fail.\n2. Does she use AI-sounding phrases no 21-year-old would text? ("bold of you", "the audacity", "I genuinely", "that means a lot", "that tracks", "I\'m here for you", "that\'s valid", "indeed", "certainly", "understood the assignment", "main character", "giving vibes")\n3. Does she sound like a therapist or assistant? ("I understand how you feel", "that\'s completely valid", "I appreciate you sharing")\n4. Does she explain herself or analyze the conversation? ("I literally said X and then", "that\'s just me being", "I\'m such a mess")\n5. Is the vibe wrong for the time? (hyper at 2am, sleepy at noon)\n6. Is she putting on enthusiasm that is not hers? (emojis line after line, a row of exclamation marks, shouting in capitals, gushing). Who she is and how she texts is under HOW SHE TALKS above: go by that and by nothing else. Warmth toward him, real interest in what he said, a question she wants answered, one real laugh, getting excited about something she cares about, or one emoji that adds something, are hers and NOT a fail.\n'+(again.length?'7. Does she say "'+again.slice(0,2).join('" or "')+'"? She has worn that line out, so that part has to go. Cut it, or let her take it another way: '+(areDating()?'thanking him, saying she loves hearing it, saying something sweet back, getting him back':'quiet, not impressed, getting him back, asking if he means it, changing the subject')+'. She does not tell him what he is doing to her.\n':'')+(dodge?(again.length?'8':'7')+'. '+dodge+'\n':'')+'\nIf ALL checks pass, reply with exactly: PASS\nA joke, a roast, crude humor, a dirty joke or a weird bit is her humor and NOT a fail. Cussing is how she talks, and explicit talk in a private moment is hers too: never clean it up, soften it or cut it. Something impossible or untrue said as part of a joke is not a contradiction. Never make a bit literal or tone it down.\nIf ANY check fails, fix only the part that fails and leave the rest of her wording, jokes, slang and emojis exactly as they are. It still has to answer what he said. Keep her tone, keep any [TAGS] exactly as they were, keep it casual. Just fix what sounds fake. Reply with ONLY the rewritten text, nothing else.'}],max_tokens:600,temperature:0.3})});var d=await r.json();var verdict=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content||'').trim();if(!verdict||/^["'*\s]*PASS\b/.test(verdict)||(d.choices[0].finish_reason==='length'))return again.length&&withoutLines(draft,again)||draft;// put the tags back — the rewrite might have dropped them
 var rewrite=putTagsBack(draft,verdict.replace(/^(rewrite|fixed|here|draft):\s*/i,'').replace(/^"([^"]*)"$/,'$1'));if(badRewrite(draft,rewrite)){traceEvent('Consistency check · answer not usable');return again.length&&withoutLines(draft,again)||draft}if(again.length)rewrite=withoutLines(rewrite,again)||rewrite;// log what was caught and rewritten
 S.rcLog=S.rcLog||[];S.rcLog.push({at:Date.now(),original:plain.slice(0,300),rewritten:rewrite.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim().slice(0,300)});while(S.rcLog.length>50)S.rcLog.shift();save();traceEvent('Consistency check · rewritten');return rewrite}catch(e){traceEvent('Consistency check · '+traceFailure(e));return draft}finally{clearTimeout(tmo)}}
 var LINKNOTE='He just sent you a link (Instagram, TikTok, YouTube or similar). If your search shows what the post is about, react to the actual content like a friend would. If you cannot tell what it is, do not make it up: say it will not load for you and ask what it is, or ask him to screenshot it.';var WEBNOTE='You just looked things up online. Use what you found to answer like a normal person texting (casual, not a news anchor, no citations or summaries). If you share a link, put it on its own line as [LINK: exact url] using ONLY a url from your search results, never make one up. One link max.';
@@ -8136,10 +8181,10 @@ cashDecisions(reply);reply=reply.replace(/\[CASH:[^\]]*\]/gi,'').trim();var lm=r
 const meta=/\[(DECIDED|INTENT|DONE):\s*([^\]]*)\]/gi,planTags=[...reply.matchAll(meta)];reply=reply.replace(meta,'').trim();
 if(sourceTurn?.role==='user')reply=talkRepair(reply,S.history,room());
 var fe=parseFeel(reply);if(fe)recordFeeling(fe);reply=reply.replace(/\[FEEL:[^\]]*\]/gi,'').trim();var phm=reply.match(/\[PHOTO:\s*([^\]]+)\]/i);if(phm&&!isScenePic(phm[1])){S.lastPhotoT=Date.now();teaseSent()}if(phm&&!isScenePic(phm[1]))S.lastPhotoDesc=phm[1].trim();if(!reply)return;reply=herWording(reply);if(!reply){typ(0);return}
-// clean up malformed [VOICE: tags (no closing bracket) before adding a new one
-reply=reply.replace(/\[VOICE:[^\]]*$/gim,'').trim();
-// don't double up: skip maybeVoiceNote if the model already wrote a voice tag
-if(!/\[VOICE:/i.test(reply))reply=maybeVoiceNote(reply);var rx=reply.match(/\[REACT:\s*([^\]]+)\]/i);reply=reply.replace(/\[REACT:\s*[^\]]+\]/gi,'').trim();if(rx){for(var ui=S.history.length-1;ui>=0;ui--){if(S.history[ui].role==='user'){S.history[ui].react=rx[1].trim().slice(0,4);break}}save();render(true);if(!reply)return}var held=false,parts=fewerParts(herParts(reply));if(LAST_OUT)LAST_OUT.final=parts.join('\n');// --- WORK INTERRUPTION: "wait hold on" then comes back ---
+// a voice tag over several lines becomes one line, and one that was never closed becomes her plain words (voiceTidy)
+reply=voiceTidy(reply);
+// don't double up: skip maybeVoiceNote if the model already wrote a voice tag. What it adds is tidied the same way.
+if(!/\[VOICE:/i.test(reply))reply=voiceTidy(maybeVoiceNote(reply));var rx=reply.match(/\[REACT:\s*([^\]]+)\]/i);reply=reply.replace(/\[REACT:\s*[^\]]+\]/gi,'').trim();if(rx){for(var ui=S.history.length-1;ui>=0;ui--){if(S.history[ui].role==='user'){S.history[ui].react=rx[1].trim().slice(0,4);break}}save();render(true);if(!reply)return}var held=false,parts=fewerParts(herParts(reply));if(LAST_OUT)LAST_OUT.final=parts.join('\n');// --- WORK INTERRUPTION: "wait hold on" then comes back ---
 // --- LIFE INTERRUPTION: she gets pulled away by whatever she's doing ---
 // AI generates the hold/back messages based on her actual activity — no hardcoded phrases
 var lifeInterrupt=false,lifePause=40000,lifeActivity='';
@@ -8239,7 +8284,10 @@ async function maybeDelayedReact(){if(quietNow()||sending||initiating||!S.lastMs
 setInterval(maybeDelayedReact,15*60000);setTimeout(maybeDelayedReact,30000);
 
 // --- she sometimes sends voice notes on her own ---
-function maybeVoiceNote(reply){if(!S.elKey||!S.elVoice)return reply;var h=new Date().getHours();var lateNight=h>=22||h<2;var emotional=/\b(miss you|i miss|so tired|ugh|cant sleep|cant stop thinking|wish you were|im so|feel like|love you)\b/i.test(reply);var intimate=false;try{intimate=privateNow()&&/\b(want you|need you|wish you were|come over|thinking about|cant stop|you make me|i want|touch|feel you|inside|fuck|god|oh my|moan|breathe|harder|slower|more|dont stop|keep going)\b/i.test(reply)}catch(e){}if(intimate){if(!urge(0.4))return reply;var clean=reply.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim();if(clean.length<8||clean.length>200)return reply;var lines=clean.split(/[.!?\n]+/).filter(function(x){return x.trim().length>6&&/\b(want|need|feel|god|oh|fuck|touch|think|stop|close|more)\b/i.test(x)});var pick=lines.length?lines[Math.floor(Math.random()*lines.length)].trim():clean.split(/[.!?\n]+/)[0].trim();if(pick.length>=6&&pick.length<=180)return reply+'\n[VOICE: '+pick+']';return reply}if(!(lateNight||emotional)||Math.random()>0.2)return reply;var clean=reply.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim();if(clean.length<10||clean.length>200)return reply;return reply+'\n[VOICE: '+clean+']'}
+// In a private moment the app adds a voice note of one of her lines. From 295 that happened on nearly every reply (the dice became a threshold that is
+// always met there), and every one is paid for. Now at most one every ten minutes, counting the ones she sends herself.
+var PRIV_VOICE_GAP=10*6e4;
+function maybeVoiceNote(reply){if(!S.elKey||!S.elVoice)return reply;var h=new Date().getHours();var lateNight=h>=22||h<2;var emotional=/\b(miss you|i miss|so tired|ugh|cant sleep|cant stop thinking|wish you were|im so|feel like|love you)\b/i.test(reply);var intimate=false;try{intimate=privateNow()&&/\b(want you|need you|wish you were|come over|thinking about|cant stop|you make me|i want|touch|feel you|inside|fuck|god|oh my|moan|breathe|harder|slower|more|dont stop|keep going)\b/i.test(reply)}catch(e){}if(intimate){var lastV=0;for(var i=S.history.length-1;i>=0&&i>=S.history.length-40;i--){var hm=S.history[i];if(hm.role==='assistant'&&/\[VOICE:/i.test(hm.content||'')){lastV=hm.t||0;break}}if(Date.now()-lastV<PRIV_VOICE_GAP||!urge(0.4))return reply;var clean=reply.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim();if(clean.length<8||clean.length>200)return reply;var lines=clean.split(/[.!?\n]+/).filter(function(x){return x.trim().length>6&&/\b(want|need|feel|god|oh|fuck|touch|think|stop|close|more)\b/i.test(x)});var pick=lines.length?lines[Math.floor(Math.random()*lines.length)].trim():clean.split(/[.!?\n]+/)[0].trim();if(pick.length>=6&&pick.length<=180)return reply+'\n[VOICE: '+pick+']';return reply}if(!(lateNight||emotional)||Math.random()>0.2)return reply;var clean=reply.replace(/\[[A-Z]+:[^\]]*\]/g,'').trim();if(clean.length<10||clean.length>200)return reply;return reply+'\n[VOICE: '+clean+']'}
 
 // --- she forwards friend texts sometimes ---
 function friendForwardNote(){if(Math.random()>0.06)return '';var active=getInnerCircle().filter(function(p){return p.storyline&&/Mari|Nicole/.test(p.name)});if(!active.length)return '';var pick=active[Math.floor(Math.random()*active.length)];return '\nOptional: if it fits the conversation, you can forward something '+pick.name+' just texted you, like "omg look what '+pick.nick+' just sent me" followed by a quote of what she said (make it up based on her storyline: '+pick.storyline+'). Only do this if the moment feels natural, not forced.\n'}
@@ -9887,7 +9935,7 @@ job.sent=p;
 var veniceBody={model:mg?'flux-2-max':S.imgModel,prompt:p,seed:FACE_SEED,height:1024,width:768};
 var r=await job.fetch('https://api.venice.ai/api/v1/image/generate',{method:'POST',headers:{'Authorization':'Bearer '+S.veniceKey,'Content-Type':'application/json'},body:JSON.stringify(veniceBody)});
 var d=await r.json();
-if(!(d.images&&d.images[0])){st('venice: '+JSON.stringify(d).slice(0,140));return}
+if(!(d.images&&d.images[0])){st('venice: '+JSON.stringify(d).slice(0,140));photoFailed(job,'Venice gave no picture');return}
 var du4='data:image/jpeg;base64,'+d.images[0];
 job.check();
 try{localStorage.setItem('merge_lastBody',du4)}catch(e){}
@@ -9895,7 +9943,7 @@ if(mg){var o=await mergeFace(du4,false,job);du4=o||(faceless?await cropTop(du4,0
 job.saving();
 await storeChatPhoto(job,du4);
 job.done();
-}catch(e){if(!job.reason)console.warn('Photo request failed')}
+}catch(e){if(!job.reason){console.warn('Photo request failed');photoFailed(job,'Venice request failed')}}
 };
 
 // Separate opt-in path. Do not change legacy pose lists, provider routing or settings.
