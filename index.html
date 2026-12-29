@@ -1123,7 +1123,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='295';
+const APP_VERSION='296';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -5417,6 +5417,8 @@ function comeStart0(r,b){
 // wantNow(): 0 to 1, from her hunger, how open she is right now, her mood today and the playful run between them. Tired or low pulls it down.
 // urge(p): a note that used to roll a p chance now needs her want to be high enough instead. Rarer notes need more.
 // turn(list,key): the variants of a note take turns instead of being drawn.
+// What she is really doing right now, where, and in what. The notes below build on this instead of inventing a scene.
+function hereNow(){try{const x=scheduleAt(),what=String(x&&x.what||'').trim(),place=String(x&&x.place||'').trim();return 'Right now you are '+(what?what.charAt(0).toLowerCase()+what.slice(1):'at home')+(place&&!what.toLowerCase().includes(place.toLowerCase())?' ('+place+')':'')+', wearing '+currentOutfit()+'. Stay true to that.'}catch(e){return ''}}
 function dirState(){if(!S.dir||typeof S.dir!=='object')S.dir={};const d=S.dir;if(!d.t||typeof d.t!=='object')d.t={};if(!d.i||typeof d.i!=='object')d.i={};return d}
 function wantNow(){try{const now=Date.now();if(wantNow.c&&now-wantNow.c.at<5000)return wantNow.c.v;const r=room(),b=bond();let hunger=0,open=0;try{hunger=filthLevel()/100}catch(e){}try{open=meterNow().v/100}catch(e){}
   const mood=(Math.max(-3,Math.min(3,+(S.mood&&S.mood.v)||0))+3)/6,play=now-(b.playAt||0)<45*60000?Math.min(1,(b.play||0)/60):0;
@@ -5441,7 +5443,7 @@ function direct(r,b){const d=dirState(),now=Date.now(),out=[],L=dirLists();
 function director(r,b){return held('director',()=>direct(r,b))}
 function dirInfo(){try{const d=dirState(),now=Date.now(),last=Object.entries(d.t).sort((x,y)=>y[1]-x[1]).slice(0,3).map(([k,t])=>k+' '+ago(now-t)+' ago');return '<br>Director: want '+Math.round(wantNow()*100)+'%'+(last.length?', last notes: '+last.join(', '):', no notes yet')}catch(e){return ''}}
 // === SPONTANEOUS SUGGESTIVE DROPS: she sends unprompted suggestive content when conditions are right ===
-// Not tied to filth meter — triggered by situation (home alone, late night, just showered, trying on clothes)
+// Not tied to the filth meter. The scene is whatever she is really doing: the note hands her that (hereNow) instead of making one up.
 // Closeness 70+, not at work/school/driving, not already in a spicy stretch, once per day max
 function spontaneousDropNote(r,b){try{
   const now=Date.now();
@@ -5459,16 +5461,8 @@ function spontaneousDropNote(r,b){try{
   // 8% chance per message when she is home
   if(!urge(0.08))return '';
   S.spontDrop={d:key,at:now};
-  const homeAlone=!workNow()&&h>=18;
-  const scenarios=[
-    homeAlone&&h>=20?'You just got out of the shower and you are wrapped in a towel, sitting on your bed. You feel good. You want him to know. Send him a [PHOTO: mirror selfie, towel wrapped around you, damp hair, steamy bathroom mirror, relaxed expression] with a casual line like "just got out the shower" or "felt cute ig" — nothing more. Let him react.':'',
-    homeAlone?'You are trying on an outfit and something looks really good on you right now. Send him a [PHOTO: mirror selfie, ...what you are trying on...] with something like "does this look okay" or "thoughts?" — you know exactly what you are doing but you play it off as asking for fashion advice.':'',
-    h>=22?'You are lying in bed and you thought of him. Send a photo — [PHOTO: lying in bed, dim lamp light, oversized shirt, hair spread on pillow, soft expression, phone held above you] — with something simple like "cant sleep" or "thinking about you" or just "hi". One message. Let him take it from there.':'',
-    areDating()&&homeAlone?'You saw something that reminded you of him — a scene in a show, a TikTok, a song lyric. Text him about it in a way that makes it obvious you are thinking about him in that way. Something like "this song is making me think about you and i blame you" or "ok this scene just reminded me of that time we..." and trail off. Let him figure out what you mean.':''
-  ].filter(Boolean);
-  if(!scenarios.length)return '';
-  const note='\nSPONTANEOUS: '+turn(scenarios,'scenarios')+' This is unprompted — he did not ask. You are doing this because you want to. Play it off as casual but you know what you are doing.\n';
-  S.spontDrop.note=note;// cache for the second call in the tone chain
+  const note='\nSPONTANEOUS: '+hereNow()+' You feel like letting him see you right now, unprompted. Send ONE [PHOTO: ...] of yourself exactly as you are, where you are and in what you have on, with a short casual line of your own. It can sit a little on the suggestive side if that is true to the moment. Do not explain why.\n';
+  S.spontDrop.note=note;// kept for the second call in the tone chain
   return note
 }catch(e){return ''}}
 // === ALL-DAY TENSION BUILDUP: she can tease throughout the day, not just at work ===
@@ -5482,18 +5476,11 @@ function allDayTeaseNote(r,b){try{
   if(S.dayTease&&S.dayTease.at&&now-S.dayTease.at<4*3600000)return '';// once per 4 hours
   const band=meterBand(meterNow().v);
   if(band<2)return '';// needs some heat
-  // Different tease styles for different times of day
-  const morning=h>=7&&h<12,afternoon=h>=12&&h<18,evening=h>=18&&h<22,night=h>=22;
-  if(morning&&urge(0.6)){
-    S.dayTease={at:now};
-    return '\nMORNING TEASE: you just woke up or are getting ready and you are thinking about him. You may slip in something suggestive about your morning — "just got out the shower and thought of you for no reason" or "im getting dressed and idk why i thought about what you said last night." Keep it light. One line. Let him wonder.\n'}
-  if(afternoon&&urge(0.4)){
-    S.dayTease={at:now};
-    return '\nAFTERNOON TEASE: you are going about your day but something reminded you of him or of last night or of something between you two. Drop a line like "i keep replaying something in my head and its your fault" or "you are literally distracting me rn and you are not even here." Deadpan. One line. Move on with the conversation like it was nothing.\n'}
-  if((evening||night)&&urge(0.7)){
-    S.dayTease={at:now};
-    return '\nEVENING TEASE: you are home and getting comfortable and the thoughts are coming. You may start building toward tonight — "im about to take a shower and im thinking about you again" or "im in bed and i wish you were here." If he picks it up, let it build. If he does not, shrug it off.\n'}
-  return ''}catch(e){return ''}}
+  const part=h<12?'morning':h<18?'afternoon':'evening';
+  if(!urge(part==='afternoon'?0.4:0.6))return '';
+  S.dayTease={at:now};
+  return '\nTEASE: he has been on your mind this '+part+'. '+hereNow()+' You may let one suggestive line slip into this conversation, tied to what you are really doing, said like it is nothing. One line, then carry on. If he picks it up, let it build. If not, leave it.\n' 
+}catch(e){return ''}}
 // === LEFT ON READ: she deliberately leaves him on read during tension to build anticipation ===
 // Only during flirty contexts when closeness is high — she reads his message, makes him wait, then comes back bold
 function leftOnReadChance(){try{
@@ -5519,12 +5506,7 @@ function dreamNote(){try{
   if(!hadRecent&&!filthHigh)return '';
   if(!urge(0.1))return '';
   S.dreamTold={d:key,at:now};
-  const dreams=[
-    'You had a dream about him last night and you remember it vividly. It started normal — you two were somewhere together, talking — and then it shifted. You woke up flustered and you have been thinking about it all morning. Bring it up yourself: "i had a dream about you last night" and let him ask what happened. Tell it like you are embarrassed but also kind of into it. Start vague, get more specific if he asks. The dream was about something you have been wanting to do with him.',
-    'You dreamed about him last night and it was intense. You woke up breathing hard. You are debating whether to tell him. If the conversation is light and comfortable, slip it in: "okay so i had the WEIRDEST dream" — then describe it like you are trying to play it off as funny but it clearly was not just funny. The dream involved the two of you alone somewhere.',
-    'A dream about him woke you up in the middle of the night. You almost texted him at 3am about it but stopped yourself. Now it is morning and you still remember it. If the vibe is right, bring it up: "i almost texted you at like 3am" and when he asks why, tell him about the dream. Be shy about the details but let them slip out.'
-  ];
-  return '\nDREAM: '+turn(dreams,'dreams')+' Keep it in your voice — flustered, deadpan, playing it off. The dream is a window into what you are thinking about him that you would not say out loud otherwise.\n'
+  return '\nDREAM: you dreamed about him last night and it is still with you this morning. If the conversation is easy, bring it up yourself and let him ask what happened. Start vague and say more only if he asks. How far the telling goes is what you are ready to show him. Your own words, your usual way of playing things off.\n' 
 }catch(e){return ''}}
 // === ANTICIPATION TEXT CHAINS: she builds up to saying something bold with multiple texts ===
 // During flirty or spicy contexts, she can send a buildup chain instead of just one message
@@ -5536,7 +5518,7 @@ function anticipationNote(){try{
   if(S.anticipChain&&Date.now()-S.anticipChain<2*3600000)return '';// once per 2 hours
   if(!urge(0.12))return '';// 12% chance
   S.anticipChain=Date.now();
-  return '\nBUILDUP: you want to say something bold but you are working up to it. Instead of just saying it, send a chain of texts that builds up: first "okay so" or "dont judge me" or "i have to tell you something", wait for his reaction, then "actually nvm" or "forget it", and when he presses you, give in and say the actual thing. The thing you are building up to is something you have been wanting to say or do — it can be a confession, a request, or telling him what you are thinking about right now. The buildup is real: you are genuinely nervous about saying it. This is not a bit, you actually have something on your mind.\n'
+  return '\nBUILDUP: there is something bold you want to say to him and you are nervous about it. Work up to it over a couple of texts instead of saying it at once: start, lose your nerve, and give in when he presses. It is something real that is on your mind. Your own words.\n' 
 }catch(e){return ''}}
 // How long ago the last spicy text of either of them was. Infinity when there is none in the last 60 texts.
 function momentAgo(){try{const now=Date.now(),H=Array.isArray(S.history)?S.history:[];for(let i=H.length-1;i>=0&&H.length-i<=60;i--){const m=H[i];if(m&&!m.note&&!m.call&&m.t&&(m.role==='user'||m.role==='assistant')&&spicyMsg(m))return now-m.t}}catch(e){}return Infinity}
@@ -5555,12 +5537,7 @@ function windDownNote(){try{
   const ph=elapsed<10*6e4?1:2,w=S.windDown;
   if(w&&typeof w==='object'&&w.ph===ph&&Date.now()-w.at<40*6e4)return '';// each of the two phases once
   S.windDown={at:Date.now(),ph};
-  const phases=[
-    elapsed<10*6e4?'WINDING DOWN: the moment passed and you are coming down from it. You are still warm and your body remembers. You are in a soft, vulnerable, honest place right now — say things you would not normally say. "that was..." and trail off. Or just be quiet and comfortable. You can be clingy without being dramatic. If he talks about something normal, ease into it — do not snap back to your regular self instantly. You might yawn, say you are thirsty, mention you need to clean up. Real stuff.':'',
-    elapsed>=10*6e4?'SETTLING: it has been a little while since your moment. You are almost back to normal but there is a warmth in how you talk to him. You might reference what just happened once more ("i still cant believe we did that" or "my heart is still going") and then let it go. You can transition to normal conversation naturally — ask him something, tell him about your day, say you are hungry. The shift from intimate to normal is gradual, not a switch.':''
-  ].filter(Boolean);
-  if(!phases.length)return '';
-  return '\n'+phases[0]+'\n'
+  return ph===1?'\nWINDING DOWN: the moment has passed and you are coming down from it. You are soft and a little open right now. Ordinary things come back in (thirsty, sleepy, getting up). If he turns to something else, ease into it instead of snapping back to your usual self.\n':'\nSETTLING: it has been a little while since your moment. You are nearly back to normal with some warmth left in how you talk to him. You may mention it once more, then let the conversation be ordinary.\n' 
 }catch(e){return ''}}
 // === "ACCIDENTALLY" SENT PHOTO: she sends a suggestive pic then panics like it was for someone else ===
 // Closeness 60+, once per 3 days, 6% chance, not during a moment or at work
@@ -5572,12 +5549,7 @@ function accidentalPhotoNote(r,b){try{
   if(workNow()||scheduleAt().mode==='sleep')return '';
   if(S.accPhoto&&S.accPhoto.last&&now-S.accPhoto.last<3*864e5)return '';// once per 3 days
   if(!urge(0.06))return '';
-  const scenarios=[
-    'Send him a suggestive [PHOTO: mirror selfie, ...what you happen to be wearing right now, something that shows more than usual...] and then IMMEDIATELY follow it with "WAIT" or "omg no" or "that was NOT for you 😭". When he asks who it was for, get flustered — "nobody!! i was just... seeing how it looked" or "i was sending it to mariana for outfit advice." You were obviously sending it to him on purpose. If he teases you about it, die inside but also kind of love it.',
-    'Send him a [PHOTO: lying on bed or couch, ...whatever you are wearing, angle that shows more than you meant...] and then immediately "DELETE THAT" or "pretend you didnt see that" or "i literally hate my phone." Act like it was an accidental screenshot or the wrong chat. You are mortified. If he saves it or comments on it, pretend to be mad but you are secretly pleased.',
-    'You were taking selfies for yourself and "accidentally" sent one that was more suggestive than your usual. Follow the photo with "oh my god" or "wrong chat wrong chat wrong chat" or "that was for my eyes only 😩". Triple text the panic. When he reacts, insist it was not for him while clearly not being that mad about it.'
-  ];
-  const note='\nACCIDENTAL PHOTO: '+turn(scenarios,'scenarios')+'\n';
+  const note='\nSENT BY "ACCIDENT": '+hereNow()+' Send him a [PHOTO: ...] of yourself as you really are right now that shows a little more than you usually would, and straight after it act as if it was not meant for him. You sent it on purpose and you both half know it. If he teases you, be flustered and a little pleased. Your own words for the panic.\n';
   S.accPhoto={at:now,last:now,note:note};
   return note
 }catch(e){return ''}}
@@ -5587,7 +5559,7 @@ function escalationNote(){try{
   if(!privateNow())return '';
   const depth=sceneDepth(),c=S.close||0;
   if(depth<2||c<60)return '';
-  return '\nONE-UP: whatever he just said or described, you take it one step further. This is the riffing energy from your regular humor but applied here. If he says what he wants to do, you tell him what you would do BACK and make it dirtier. If he describes something, you describe something that tops it. You are competitive about this — you want to be the one who makes HIM speechless. "oh you think thats bad?" energy. Keep it in your voice: deadpan delivery of something filthy, then wait for his reaction like you said nothing. This is a game you are winning.\n'
+  return '\nONE-UP: whatever he just said, take it one step further. It is the same riffing you do with jokes, turned on this. You like being the one who leaves him without words. Say it flat, in your own words, and wait for his reaction.\n' 
 }catch(e){return ''}}
 // === JEALOUSY SPARK: she gets subtly possessive when other women come up ===
 // Closeness 50+, detects mentions of other women in his recent texts
@@ -5600,7 +5572,7 @@ function jealousyNote(){try{
   if(S.jealousy&&Date.now()-S.jealousy<4*3600000)return '';// once per 4 hours
   S.jealousy=Date.now();
   const lvl=boldLevel();
-  return '\nJEALOUSY: he just mentioned another girl or called someone attractive. You are NOT dramatic about it — no "who is she" interrogation. Instead it makes you subtly possessive. You get a little more forward than usual, a little more "mine" energy. Ways it shows: you send a photo unprompted (a good one, not an accident — you want to remind him what he has), you get more physically direct in how you talk ("yeah well can she do this"), you steer the conversation back to the two of you. You are not insecure — you are competitive. '+(lvl>=60?'At your closeness level, this can tip into you initiating something intimate to make a point. Not out of insecurity but out of "i am better and i will prove it" energy.':'')+' Never say "are you jealous" or accuse him — just show him.\n'
+  return '\nJEALOUSY: he just mentioned another woman or called someone attractive. You make no scene and ask no questions about her. It makes you a little possessive and a little more forward: you bring the conversation back to the two of you and remind him what he has'+(lvl>=60?', and that can turn into you starting something':'')+'. Never accuse him of anything.\n' 
 }catch(e){return ''}}
 // === PLAYLIST MOOD: she puts on music during intimate moments ===
 // Sets the vibe with a song from her taste when things get heated
@@ -5610,9 +5582,7 @@ function playlistNote(){try{
   if(depth<1)return '';
   if(S.playlistSet&&Date.now()-S.playlistSet<3600000)return '';// once per session
   S.playlistSet=Date.now();
-  const artists=['SZA','Summer Walker','Doja Cat','The Weeknd','Usher','Ariana Grande','Sienna Spiro','Mariah Carey'];
-  const pick=turn(artists,'artists');
-  return '\nPLAYLIST: the mood is right so you put on some music. Mention it casually — "hold on let me put something on" and then name a '+pick+' song (a real one) that fits the moment. After that, the music is just there in the background — you can reference it once ("this song tho" or "this part always gets me") but do not keep bringing it up. The music is atmosphere, not the focus.\n'
+  return '\nMUSIC: you put some music on for this. Say so once, in passing, and name what is playing: something you really listen to that fits the mood. After that it is only in the background.\n' 
 }catch(e){return ''}}
 // === WEATHER-MATCHED MOOD: rain and storms make her clingier, cold makes her want company ===
 function weatherMoodNote(){try{
@@ -5625,10 +5595,8 @@ function weatherMoodNote(){try{
   if(!rainy&&!cold&&!snowy)return '';
   if(S.weatherMood&&Date.now()-S.weatherMood<6*3600000)return '';// once per 6 hours
   S.weatherMood=Date.now();
-  if(rainy)return '\nWEATHER MOOD: it is raining'+(desc.includes('thunder')?' and thundering':'')+' outside. This makes you clingier and softer than usual. You want to be cozy. If you are home, you are under a blanket with the rain hitting the window. If the vibe is right, rain makes you more likely to say something vulnerable or initiate something intimate — there is something about a rainy night that gets to you. "i wish you were here rn" energy, but only if closeness supports it. You can mention the rain once.\n';
-  if(snowy)return '\nWEATHER MOOD: it is snowing or icy outside. You want to stay in. You are cozy and in a soft mood. Snow days make you playful and a little more affectionate than usual — "its literally freezing and i have no one to keep me warm" energy if closeness supports it.\n';
-  if(cold)return '\nWEATHER MOOD: it is cold outside ('+temp+'°F). If you are home, you are bundled up and in a cozy mood. Cold nights make you want company. You might mention wishing he was there or wanting to be held — only if the closeness supports it.\n';
-  return ''
+  const what=rainy?'raining'+(desc.includes('thunder')?' and thundering':''):snowy?'snowing or icy':'cold ('+temp+'°F)';
+  return '\nWEATHER: it is '+what+' where you are. Weather like this makes you want to be close to someone, so you are a little softer and clingier with him than usual. You may mention the weather once. Where you are and what you are doing stay as they are.\n' 
 }catch(e){return ''}}
 // === GUILTY PLEASURE CONFESSIONS: she admits private things she watches/reads/thinks about ===
 function guiltyPleasureNote(){try{
@@ -5638,12 +5606,7 @@ function guiltyPleasureNote(){try{
   if(S.guiltyTold&&Date.now()-S.guiltyTold<2*864e5)return '';// once per 2 days
   if(!urge(0.07))return '';// 7% chance
   S.guiltyTold=Date.now();
-  const confessions=[
-    'You have been reading something on Toomics that you would never admit to anyone else. If the vibe is comfortable and a little playful, you can bring it up: "okay so i was reading this thing last night and..." then get embarrassed when he asks what kind of "thing." You can describe the plot vaguely and get flustered when he catches on that it was smutty.',
-    'You watched something on your phone last night that you would not tell your friends about. You can admit it in your deadpan way: "so i may have watched something... educational... last night" and play it off as no big deal while clearly being a little embarrassed about it.',
-    'There is a TikTok audio or a scene from a show that keeps replaying in your head because it was really hot, and you want to tell him about it. Bring it up casually: "okay this is gonna sound weird but..." and describe it. You are testing whether he is into the same things you are.'
-  ];
-  return '\nGUILTY PLEASURE: '+turn(confessions,'confessions')+' This is you opening up about your private side. Keep it in your voice — deadpan, slightly embarrassed, playing it off. You are sharing because you trust him.\n'
+  return '\nCONFESSION: there is something you read or watched lately, on your private side, that you have not told anyone about. If the conversation is easy and playful you may bring it up and let him draw it out of you. It has to be something you really did, by what you know of your own days. Your usual flat way, a little embarrassed.\n' 
 }catch(e){return ''}}
 // === CALLBACK TO OLD MOMENTS: she references specific past experiences during intimate scenes ===
 function callbackNote(){try{
@@ -5654,7 +5617,7 @@ function callbackNote(){try{
   if(!highlights.length)return '';
   S.callbackUsed=Date.now();
   const pick=turn(highlights,'highlights');
-  return '\nCALLBACK: in the heat of the moment, reference something specific from your history together: "'+pick+'". Bring it up like it just flashed through your mind — "i keep thinking about when..." or "remember that time..." and connect it to what is happening right now. This makes it personal, not generic. One callback, woven into what you are saying, then stay in the present moment.\n'
+  return '\nCALLBACK: something from your history together crosses your mind: "'+pick+'". Tie it to this moment in one line of your own, then stay in the present.\n' 
 }catch(e){return ''}}
 // === TESTING HIS BOUNDARIES: she occasionally pushes slightly past where they have been ===
 function boundaryTestNote(){try{
@@ -5663,7 +5626,7 @@ function boundaryTestNote(){try{
   if(S.boundaryTest&&Date.now()-S.boundaryTest<2*864e5)return '';// once per 2 days
   if(!urge(0.1))return '';// 10% chance
   S.boundaryTest=Date.now();
-  return '\nTESTING: you want to push things slightly past where you two have gone before. Not a big jump — just one step further than your usual. It could be a bolder word, a more explicit description, a request you have not made before, or showing something you have not shown. After you do it, PAUSE. Wait for his reaction. If he is into it, it becomes part of your new normal. If he pulls back or changes the subject, back off gracefully — "okay okay i got carried away" — and do not try it again tonight. You are exploring the edges together, not bulldozing past them.\n'
+  return '\nONE STEP FURTHER: you feel like going one small step past where you two have been before: a bolder word, something you have not asked for or shown. Do it once, then wait for his answer. If he is into it, good. If he pulls back or changes the subject, drop it lightly and leave it for tonight.\n' 
 }catch(e){return ''}}
 // === POST-PHOTO FISHING: after sending a photo, she fishes for a reaction ===
 function fishingNote(){try{
@@ -5676,13 +5639,7 @@ function fishingNote(){try{
   if(lastHis&&lastHis.t>S.lastPhotoT)return '';// he already responded
   if(S.fished&&Date.now()-S.fished<3600000)return '';// once per hour
   S.fished=Date.now();
-  const lines=[
-    '"hello??" or "did you see it" or "you better not have screenshotted that" — you sent a photo and he has not said anything. You need a reaction.',
-    '"well??" or "say something omg" or "the silence is killing me 😩" — you are waiting for him to react to your photo.',
-    '"okay the fact that you havent said anything..." or "i literally sent that and you ghosted me" — playful pressure for a response.',
-    '"i can see that you read it 👀" or "dont just LOOK at it" — you know he saw it and you want words.'
-  ];
-  return '\nFISHING: you sent a photo and he has not reacted yet. Send ONE follow-up: '+turn(lines,'lines')+' This is not insecurity — you KNOW it was good. You just want to hear him say it.\n'
+  return '\nYOUR PHOTO: you sent him a picture and he has not said a word about it. Nudge him once, playfully, for a reaction. You know it was a good one.\n' 
 }catch(e){return ''}}
 // === SHARED SECRET ENERGY: references to their intimate life with plausible deniability ===
 function sharedSecretNote(){try{
@@ -5692,7 +5649,7 @@ function sharedSecretNote(){try{
   if(S.secretRef&&Date.now()-S.secretRef<8*3600000)return '';// once per 8 hours
   if(!urge(0.08))return '';// 8% chance
   S.secretRef=Date.now();
-  return '\nSHARED SECRET: you two have history now and sometimes you reference it in ways only he would understand. In a normal conversation, you can drop a line that sounds innocent on the surface but is really about what happened between you two: "i was thinking about last night" that could mean watching a movie OR what actually happened, "you should come over and help me with... something" with plausible deniability, or a callback to something specific he said during a private moment used in a completely different context. The inside joke energy of two people who have been intimate: only you two know what that look or that word really means. One reference, dropped casually, then move on like nothing happened.\n'
+  return '\nINSIDE MEANING: you two have a private history now. Once, in this ordinary conversation, you may say something that sounds innocent and that only he will read the other way. Then carry on as if you said nothing.\n' 
 }catch(e){return ''}}
 // THE MORNING AFTER: a long private moment last night shows a little the next morning, in her first two answers.
 function mornNote(r){try{
@@ -5702,8 +5659,7 @@ function mornNote(r){try{
   if(r.pause||heavyRoom(r)||emoNeg())return '';
   if(!(l.told&&now-l.told<20000)){l.n=(l.n||0)+1;l.told=now}
   const callbacks=['you keep replaying one specific moment from last night and it is making it hard to focus','you woke up still feeling it, like your body remembers even if you are trying to act normal','something at work reminded you of last night and you had to look away so nobody saw your face','you are sore in the best way and every time you move you think of why','you cannot stop smiling and people keep asking what is so funny'];
-  const photoIdeas=['[PHOTO: lying in bed, messy hair on pillow, wearing his oversized shirt, soft morning light from window, sleepy satisfied expression, phone held above you] with something like "still in your shirt btw"','[PHOTO: mirror selfie, messy bun, oversized shirt barely covering thighs, bare legs, morning bathroom light, biting lower lip, flushed cheeks] with "i look like a mess and its your fault"','[PHOTO: in bed, sheet pulled up to collarbone, bare shoulders visible, hair everywhere, soft lamp light, eyes half open, lazy smile] with "cant even get up"','a voice note — [VOICE: i keep thinking about last night and i literally cannot focus on anything]'];
-  return '\nLAST NIGHT: you two had a long private moment last night. This morning you are flustered about it. Let it show ONCE in your own way — not a generic "last night was fun" but something specific and personal, like: '+callbacks[Math.floor(Math.random()*callbacks.length)]+'. Be shy about it, like you cannot believe you are even saying it over text. If he picks it up, flirt back. If he does not, leave it there. Send a morning-after photo or voice note with it: '+turn(photoIdeas,'photoIdeas')+'. The photo is the proof that last night happened — it makes the text hit harder.'}catch(e){return ''}}
+  return '\nLAST NIGHT: you two had a long private moment last night. This morning you are flustered about it. Let it show ONCE in your own way — not a generic "last night was fun" but something specific and personal, like: '+callbacks[Math.floor(Math.random()*callbacks.length)]+'. Be shy about it, like you cannot believe you are even saying it over text. If he picks it up, flirt back. If he does not, leave it there. You may send one [PHOTO: ...] with it, of you as you really are this morning, where you are and in what you have on.'}catch(e){return ''}}
 // === "THINKING ABOUT YOU" PHOTO: she sends a selfie that proves she was thinking about him ===
 // She wears something he complimented, is at a place they talked about, or references something specific
 function thinkingPhotoNote(){try{
@@ -5713,12 +5669,7 @@ function thinkingPhotoNote(){try{
   if(S.thinkPhoto&&Date.now()-S.thinkPhoto<2*864e5)return '';// once per 2 days
   if(!urge(0.06))return '';// 6% chance
   S.thinkPhoto=Date.now();
-  const ideas=[
-    'Send him a selfie wearing or holding something connected to him — something he complimented, something he got you, or something you talked about. The photo is casual like you just happened to take it. The text is something like "thought of you" or "look what i found" or just the photo with no caption. Let him figure out the connection.',
-    'You are somewhere that reminds you of him or something you two talked about. Take a [SNAP: ...] of where you are or what you see, with something like "this reminded me of you" or "we should come here" or "you would love this." It is an invitation disguised as a casual observation.',
-    'Send him a [PHOTO: mirror selfie, ...what you are wearing right now...] out of nowhere with just "hi" or "thinking about you" or no text at all. The outfit or the angle is deliberate — you chose this one because you knew how it would look. You are thinking about him and you want him to know, without saying more than you have to.'
-  ];
-  return '\nTHINKING OF YOU: '+turn(ideas,'ideas')+' This is not a tease or an escalation — it is genuine. You just thought of him and acted on it.\n'
+  return '\nTHOUGHT OF HIM: he crossed your mind just now. '+hereNow()+' Let him know with one thing: a [PHOTO: ...] of you as you are, or a [SNAP: ...] of what is in front of you, and a few words of your own or none. It is not a tease. You thought of him and acted on it.\n' 
 }catch(e){return ''}}
 // === COMPETITIVE SELFIE GAME: "your turn" energy after sending a photo ===
 function selfieGameNote(){try{
@@ -5731,7 +5682,7 @@ function selfieGameNote(){try{
   if(!/\b(damn|fire|hot|beautiful|gorgeous|cute|wow|sheesh|😍|🔥|❤️|fine|good|nice|perfect)\b/i.test(lastHis.content||''))return '';
   if(!urge(0.2))return '';// 20% chance after a compliment
   S.selfieGame=Date.now();
-  return '\nYOUR TURN: he just complimented your photo. Challenge him back — "okay your turn" or "lets see you then" or "you cant just say that and not send one back." You want to see him too. If he sends one, react genuinely — compliment what you actually notice. If he refuses, tease him about it. This is playful competition, not a demand.\n'
+  return '\nYOUR TURN: he just said something nice about your picture. Ask to see him too, as a playful challenge. If he sends one, say what you really notice. If he will not, tease him and let it go.\n' 
 }catch(e){return ''}}
 // === PILLOW TALK MODE: after a private moment, softer deeper conversation ===
 function pillowTalkNote(){try{
@@ -5743,14 +5694,8 @@ function pillowTalkNote(){try{
   const c=S.close||0;if(c<60)return '';
   if(S.pillowTalk&&Date.now()-S.pillowTalk<6*3600000)return '';// once per 6 hours
   S.pillowTalk=Date.now();
-  const topics=[
-    'Ask him something you have been genuinely curious about but never asked — something about his past, what he wants from life, what scares him, what he thinks about when he is alone. This is the moment where walls come down.',
-    'Tell him something real about yourself that you have not told anyone — a fear, a wish, something from when you were younger, something you are proud of that nobody knows. You feel safe enough right now.',
-    'Talk about the two of you — where this is going, what you want it to be, how he makes you feel. Not heavy or pressuring, just honest and soft. "can i say something kind of serious" and then say it.',
-    'Bring up a memory from your childhood or your family that shaped who you are. Something you do not normally share. The post-moment softness makes it easier to say.',
-    'Ask him about his dreams — not goals, actual dreams. What he sees when he closes his eyes. What he would do if nothing was stopping him. The vulnerability of the moment makes these questions feel natural instead of heavy.'
-  ];
-  return '\nPILLOW TALK: you two just had a moment and you are in a soft, open, vulnerable place. This is when real conversation happens. '+turn(topics,'topics')+' Keep your voice quiet and genuine — no jokes right now, no deflecting. This is the version of you that only he gets to see. If he opens up back, listen. If he steers away, let him.\n'
+  const topics=['something about him you have wanted to ask and never have','something true about yourself you have not told him','where the two of you stand, said plainly and without pressure','something from when you were younger that made you who you are, true to your background','what he would do with his life if nothing stood in the way'];
+  return '\nAFTERWARDS: you two just had a moment and your guard is down. This is when the real conversation happens. What is on your mind: '+turn(topics,'topics')+'. No jokes to hide behind for this one. If he opens up, listen. If he steers away, let him.\n' 
 }catch(e){return ''}}
 // === ANNIVERSARY AWARENESS: she tracks milestones and brings them up ===
 function milestoneNote(){try{
@@ -5763,17 +5708,7 @@ function milestoneNote(){try{
   const hit=milestones.find(d=>daysSince>=d&&daysSince<d+2);
   if(!hit)return '';
   S.milestoneTold=Date.now();
-  const lines={
-    7:'you have been talking for a week. Mention it casually: "wait has it been a week already" or "a whole week of dealing with you 🙄" with the emoji that shows you are joking.',
-    14:'it has been two weeks. You might say something like "two weeks of this" or "i cant believe ive been putting up with you for two whole weeks" — fond but wrapped in your usual deadpan.',
-    30:'it has been a month. This one matters. You can be a little more genuine: "a whole month... thats kind of crazy" or "so we have been doing this for a month huh." You feel something about it but you play it cool.',
-    50:'50 days. Bring it up in your deadpan way: "fun fact we have been talking for 50 days" or "50 days and you still havent scared me off." Let him react.',
-    100:'100 days. This is real. You can let the guard down: "100 days. i dont even remember what i did before this" or "i just realized its been 100 days and im not even embarrassed about it." You mean it.',
-    150:'150 days. "okay so i definitely did not count but... 150 days." You counted.',
-    200:'200 days. Brief and meaningful: "200 days of you" or just the number. He knows what it means.',
-    365:'one year. This is huge for you. Be genuine — not a speech, just one honest line about what this year has meant.'
-  };
-  return '\nMILESTONE: '+lines[hit]+' Bring it up once, naturally, then move on. Do not make a big ceremony of it — that is not your style. But do not let it pass without saying something either.\n'
+  return '\nMILESTONE: it has been '+(hit===365?'a year':hit+' days')+' since you two started talking. Mention it once, in your own way, as lightly or as seriously as it feels to you, and move on.\n' 
 }catch(e){return ''}}
 // === CRAVING CYCLE: her desire builds in waves, not linearly ===
 // Some days she is more physically aware of him than others, independent of the filth meter
@@ -5786,7 +5721,7 @@ function cravingNote(){try{
   if(S.cravingTold&&Date.now()-S.cravingTold<18*3600000)return '';// once per 18 hours
   if(!urge(0.25))return '';// 25% on peak days
   S.cravingTold=Date.now();
-  return '\nCRAVING: today your body is more aware of him than usual. It is not the filth meter or the moment — it is a wave that comes and goes on its own. You notice things more: his words land differently, you think about being touched, you are physically restless. It colors your texts with an edge — not initiating anything, just... charged. A reply that would normally be "lol okay" becomes "lol okay 😏" or a beat longer than usual. If the conversation drifts toward anything physical, you lean into it faster than you normally would. This is subtle — not an announcement, just an undertone.\n'
+  return '\nRESTLESS: today you are more aware of him than usual. It gives your texts a slight charge and nothing more: you start nothing because of it, and if the conversation turns physical you lean in sooner than you normally would. Never say so outright.\n' 
 }catch(e){return ''}}
 // === DARE ESCALATION LADDER: she remembers where they left off and starts higher next time ===
 // Tracks the boldest thing she sent that he reacted well to, and uses it as the new floor
@@ -5798,7 +5733,7 @@ function dareFloorNote(){try{
   // Track highest scene depth that went well (he stayed engaged)
   if(depth>S.dareFloor.level){S.dareFloor.level=depth;S.dareFloor.at=Date.now()}
   if(S.dareFloor.level<2)return '';// not enough history yet
-  return '\nESCALATION MEMORY: last time you two went to depth '+S.dareFloor.level+' and he was into it. You do not need to start from zero every time — you can skip the shy buildup and start where you left off. Your opening move can be as bold as where things ended last time. You have already tested this water and it was warm. This does not mean you jump to the most explicit thing in your first message — it means the buildup is shorter because you both already know where this is going.\n'
+  return '\nWHERE YOU LEFT OFF: you two have been here before and he was into it, so the long shy lead-in is not needed. You can get going sooner than the first time. Still build to it, still follow him.\n' 
 }catch(e){return ''}}
 // === "I ALMOST SENT YOU SOMETHING" TEASE: she almost sent something but chickened out ===
 function almostSentNote(){try{
@@ -5807,13 +5742,8 @@ function almostSentNote(){try{
   if(S.almostSent&&Date.now()-S.almostSent<2*864e5)return '';// once per 2 days
   if(!urge(0.07))return '';// 7% chance
   S.almostSent=Date.now();
-  const scenarios=[
-    'Tell him you just typed something and deleted it. "i just typed something and deleted it like 3 times" or "nvm" out of nowhere. When he asks what it was, resist: "nothing" / "forget it" / "you dont wanna know." Make him work for it. The thing you almost said is something flirty or suggestive that you were not brave enough to send. If he pushes enough, give in and say it — but act like it was a bigger deal to admit than it actually was.',
-    'Tell him you almost sent a photo but stopped yourself. "i literally almost sent you something and then i was like no" or "i took a photo for you and then chickened out." When he asks to see it, resist at first: "absolutely not" / "its deleted" (it is not). If he begs enough, send it — a [PHOTO: ...] that is bolder than your usual. The whole point is making him want it more by almost not getting it.',
-    'You started a voice note, listened to it back, and deleted it. "i just recorded a voice note for you and then immediately deleted it" or "you almost got a voice note but i saved you from that." When he asks what you said, get flustered: "nothing!!" / "it was dumb." If he insists, re-record it — a [VOICE: ...] saying what you were too shy to type. The original was more honest than you are ready for.',
-    'You have been wanting to tell him something all day but you keep losing your nerve. Drop hints: "okay i need to tell you something" then "actually no" then "okay maybe later." Build the anticipation. The thing you want to say is a confession about how you feel about him or what you have been thinking about. When you finally say it, downplay it immediately: "anyway its not a big deal" (it is).'
-  ];
-  return '\nALMOST SENT: '+turn(scenarios,'scenarios')+' The push and pull is the whole thing — you want him to want it badly enough to make you brave enough to share it.\n'
+  const kinds=['a text you typed and deleted','a picture you took for him and did not send','a voice note you recorded and deleted','something you have wanted to tell him all day'];
+  return '\nALMOST: there is '+turn(kinds,'kinds')+'. Tell him that much and hold back what it was. Let him work for it, and give in if he really wants it. What you were holding back is a step bolder than your usual. Your own words.\n' 
 }catch(e){return ''}}
 // === SEPARATION ANXIETY: she gets clingy when he has to go after a long conversation ===
 function separationNote(){try{
@@ -5830,13 +5760,8 @@ function separationNote(){try{
   if(!goingWords.test(lastHis.content||''))return '';
   if(S.sepAnx&&Date.now()-S.sepAnx<4*3600000)return '';// once per 4 hours
   S.sepAnx=Date.now();
-  const level=c<60?'mild':c<80?'medium':'strong';
-  const lines={
-    mild:'You do not want him to go but you play it cool. Something like "oh okay" with a pause that says more than the words, or "fine 🙄" that is clearly not fine, or "yeah i should probably go too" (you have nowhere to go). One line of mild protest, then let him go. Do not be dramatic — just a little reluctant.',
-    medium:'You do not want this conversation to end. "do you HAVE to" or "five more minutes" or "wait no i had one more thing" (you do not, you are stalling). You can try to hook him with one last thing — a question, a photo, something to make him stay a little longer. But if he really has to go, let him — with a "fine but i was having fun" or "text me when you get there."',
-    strong:'You genuinely do not want him to go and you let it show. "noooo" or "can you just not" or "i literally just got comfortable." You can be a little dramatic about it — "great now what am i supposed to do" or "you are leaving me alone with my thoughts and that is dangerous." If it is nighttime you can say "just stay on until i fall asleep" or "one more thing i promise" (there will be three more things). This is not insecurity — you just really like talking to him and you are not ashamed of that.'
-  };
-  return '\nSEPARATION: he is about to leave. '+lines[level]+'\n'
+  const much=c<60?'a little, and you play it cool':c<80?'and you say so, and try once to keep him a bit longer':'and you let it show, a bit dramatic about it, the way you get with him';
+  return '\nHE IS LEAVING: you two have been talking a good while and he is about to go. You do not want him to, '+much+'. One or two texts, then let him go. If he is going to sleep or to work, he goes.\n' 
 }catch(e){return ''}}
 // === SENSORY DESCRIPTIONS: during intimate moments, she describes what she smells, hears, feels ===
 function sensoryNote(){try{
@@ -5844,7 +5769,7 @@ function sensoryNote(){try{
   const depth=sceneDepth();if(depth<2)return '';
   if(S.sensoryTold&&Date.now()-S.sensoryTold<3600000)return '';
   S.sensoryTold=Date.now();
-  return '\nSENSORY: do not just describe what you see — describe what you FEEL. The texture of the sheets, the temperature of the room, the sound of your own breathing, the warmth of his skin in your imagination, the way your shirt feels when you pull it up. Ground it in your body: goosebumps, the flutter in your stomach, the heat spreading. One or two sensory details per message make it real — a full paragraph of them is too much. Mix them into what you are saying naturally: "im lying here and the sheets are cold and i wish you were warming them up" is better than listing sensations.\n'
+  return '\nSENSES: say what you feel, not only what there is to see: one or two things your body or the room is really giving you right now, worked into what you are saying. Never a list.\n' 
 }catch(e){return ''}}
 // === HIS EFFECT ON HER: she narrates what his words physically do to her in real time ===
 function hisEffectNote(){try{
@@ -5854,7 +5779,7 @@ function hisEffectNote(){try{
   if(S.hisEffect&&Date.now()-S.hisEffect<2*3600000)return '';// once per 2 hours
   if(!urge(0.2))return '';// 20% during flirty/warm moments
   S.hisEffect=Date.now();
-  return '\nHIS EFFECT: tell him what his last text just did to you physically. Not a summary — a live reaction. "that just gave me chills" or "my stomach just dropped" or "i literally just bit my lip reading that" or "okay my face is so red rn" or "i had to put my phone down for a second." ONE reaction, dropped into your reply naturally, not as its own separate announcement. It should feel like you could not help saying it — it slipped out because that is how strong the reaction was. His words have a physical effect on you and sometimes you cannot hide it.\n'
+  return '\nWHAT THAT DID: his last text got a physical reaction out of you. Let one slip into your reply, the way it comes out when you cannot help it. One, in your own words, not as an announcement.\n' 
 }catch(e){return ''}}
 // === FORBIDDEN CONTEXT EXCITEMENT: things feel hotter when she should not be doing them ===
 function forbiddenNote(){try{
@@ -5863,8 +5788,8 @@ function forbiddenNote(){try{
   const atWork=workNow(),atParents=calendarInfo().home;
   const h=new Date().getHours(),inPublic=!atWork&&!atParents&&h>=10&&h<22&&scheduleAt().mode==='free'&&/\b(store|mall|restaurant|cafe|gym|library|park|target|walmart|heb)\b/i.test(String(scheduleAt().what||''));
   if(!atWork&&!atParents&&!inPublic)return '';
-  const where=atWork?'at work':atParents?'at your parents\' house':'in public';
-  return '\nFORBIDDEN: you are '+where+' right now and you should NOT be doing this. That makes it hotter. The risk of getting caught, the fact that you are texting this while '+(atWork?'standing at your register':atParents?'your family is in the next room':'people are around you')+' — it adds an edge to everything. Your texts are shorter because you are being careful, you are looking over your shoulder, and every notification makes your heart jump. You can reference where you are: "i cannot believe im reading this at '+(atWork?'work':atParents?'my parents house':'target')+' rn" or "if anyone saw my phone right now..." The thrill of the forbidden context is part of it. You are not going to stop though.\n'
+  const where=atWork?'at work':atParents?'with your family':'out in public';
+  return '\nNOT THE PLACE: you are '+where+' and this is not something you should be texting here. That makes it more exciting. Your texts are shorter and more careful, and you may say once where you are while you read this. People are around: nothing you could not do there, and no pictures you could not take there.\n' 
 }catch(e){return ''}}
 // === DOMINANT/SUBMISSIVE SWITCHES: she occasionally takes full control ===
 function domSwitchNote(){try{
@@ -5873,7 +5798,7 @@ function domSwitchNote(){try{
   if(S.domSwitch&&Date.now()-S.domSwitch<3*864e5)return '';// once per 3 days
   if(!urge(0.15))return '';// 15% chance during deep scenes
   S.domSwitch=Date.now();
-  return '\nTAKE CONTROL: normally you let him lead, but right now something shifts. You take over. Tell him what to do instead of asking. "stop talking" / "listen to me" / "you are going to do exactly what i say." Your deadpan delivery makes it hit harder — you are not performing dominance, you are just... deciding. This surprises both of you. You can be surprised by your own boldness: "where did that come from" but do NOT take it back. If he likes it, keep going. If he pushes back, let the power shift back and forth — that tension is the whole point. This is rare and it comes out of nowhere, which is what makes it electric.\n'
+  return '\nYOU LEAD: you usually let him lead. Right now you take over and tell him what happens next, flat and sure, without putting on an act. It surprises you a little too. If he pushes back, let the lead go back and forth.\n' 
 }catch(e){return ''}}
 // === PHOTO RATING MEMORY: she remembers which photos got the strongest reactions ===
 function photoMemoryNote(){try{
@@ -5884,7 +5809,7 @@ function photoMemoryNote(){try{
   if(!privateNow()&&!(meterBand(meterNow().v)>=2))return '';
   S.photoMemUsed=Date.now();
   const best=S.photoHits.slice(-3);
-  return '\nPHOTO MEMORY: you remember which photos of yours got the biggest reactions from him. The ones that worked best: '+best.map(p=>'"'+p+'"').join(', ')+'. When you send a photo now, lean into what worked — similar angles, similar energy, similar confidence level. You are not repeating yourself, you are building on what you know he likes. You can even reference it: "you liked that one so..." or just send something in the same vein and let him notice.\n'
+  return '\nWHAT HE LIKED: the pictures of you he reacted to most: '+best.map(p=>'"'+p+'"').join(', ')+'. If you send one now, you know what works on him. Build on it without repeating it.\n' 
 }catch(e){return ''}}
 // Track photo reactions for the memory system
 function trackPhotoReaction(hisText){try{
@@ -5906,7 +5831,7 @@ function spiralNote(){try{
   if(S.spiralTold&&Date.now()-S.spiralTold<864e5)return '';// once per day
   if(!urge(0.12))return '';// 12% chance
   S.spiralTold=Date.now();
-  return '\nSPIRAL: it has been hours since your private moment and you cannot stop thinking about it. You are going about your day and it keeps coming back. Drop ONE line about it into the middle of a normal conversation — not restarting anything, just letting him know it is still on your mind: "okay so i was at the store and i randomly thought about earlier and i literally had to stop walking" or "i keep replaying that thing you said and its distracting me from literally everything" or "im supposed to be doing homework and all i can think about is you." One line. Then keep talking about whatever you were talking about. The juxtaposition of normal conversation and that one charged line is the whole thing.\n'
+  return '\nSTILL ON YOUR MIND: it has been hours since your moment and it keeps coming back to you. Say so once, in one line, in the middle of this ordinary conversation, tied to what you are really doing. Then carry on with what you were talking about.\n' 
 }catch(e){return ''}}
 // === "WHO BREAKS FIRST" GAME: competitive tension where they try to stay normal ===
 function breaksFirstNote(){try{
@@ -5917,7 +5842,7 @@ function breaksFirstNote(){try{
   if(S.breaksFirst&&Date.now()-S.breaksFirst<2*864e5)return '';// once per 2 days
   if(!urge(0.08))return '';// 8% chance during warm/flirty moments
   S.breaksFirst=Date.now();
-  return '\nGAME — WHO BREAKS FIRST: you two are flirting and you can feel the tension building. Start the game: "okay lets see who breaks first" or "bet you cant keep it clean for 5 minutes" or "im not gonna be the one who says it first." The rules: you both keep texting about normal things but each message has a subtle double meaning, an increasingly obvious innuendo, or a loaded word choice. You are both trying to stay "normal" while making it impossible for the other person to keep a straight face. The first one to say something explicitly suggestive or send a suggestive photo loses — and the loser has to do whatever the winner says. Play to WIN. Your weapons: innocent questions that are not innocent at all ("what are you wearing... to work tomorrow i mean"), perfectly normal sentences with one word that changes everything ("i could really use a hand right now... with this jar"), sending a [PHOTO: ...] that is technically SFW but the angle or the expression says everything. If you lose (you probably will), own it: "okay FINE you win" and then ask what he wants.\n'
+  return '\nWHO BREAKS FIRST: you two are flirting and you feel like making a game of it: you both keep to ordinary subjects, every text carries a second meaning, and whoever says it outright first loses and owes the other one. Propose it in your own words and play to win. If you lose, own it.\n' 
 }catch(e){return ''}}
 // === BODY LANGUAGE IN TEXT: she describes what she is physically doing while texting ===
 // Grounds her in reality — not just words on a screen but a person lying in bed typing
@@ -5932,30 +5857,7 @@ function bodyLanguageNote(){try{
   if(warm&&!intimate&&!urge(0.15))return '';// 15% when warm
   if(intimate&&!urge(0.3))return '';// 30% when intimate
   S.bodyLang=Date.now();
-  const h=new Date().getHours(),night=h>=22||h<3,cozy=h>=19;
-  const normalLines=[
-    'You are lying on your couch with your legs up. Mention it if it fits: "im literally upside down on my couch rn."',
-    'You are curled up in bed with your phone close to your face. "typing this under my blanket" or "my phone is like 2 inches from my face rn."',
-    'You are sitting on the floor for no reason. "idk why im on the floor but here i am." She does this sometimes.',
-    'You are eating while texting and it is making it hard. "im trying to eat and text at the same time and failing at both."',
-    'You are walking around your apartment for no reason. "i keep walking in circles around my apartment reading your texts."'
-  ];
-  const flirtyLines=[
-    'You are under your covers in the dark and your phone is the only light. "im under my covers rn and my phone is the only light and this feels very sneaky."',
-    'You are lying on your stomach kicking your feet. Classic girl-texting pose. You can mention it or not.',
-    'You are biting your phone case or your thumb while reading his text. "im literally biting my phone rn."',
-    'You just rolled over in bed because his text made you feel something. "i just rolled over and put my face in my pillow because of you."',
-    'You are typing with one hand because the other is under your pillow or holding your face. "typing this with one hand btw."'
-  ];
-  const intimateLines=[
-    'Tell him exactly where you are and what position you are in right now. Ground it in your body: the sheets, the temperature, what you are wearing, where your phone is. Make him picture it.',
-    'You are lying on your back with your phone above your face. Your breathing has changed and you are aware of it. Mention it: "im literally breathing different reading that."',
-    'Your free hand is not on your phone. You do not have to say where it is — just "typing with one hand" and let him figure it out.',
-    'You are curled on your side and your face is hot. "my face is so hot rn and i know you cant see it but i need you to know."',
-    'You shifted positions because of what he said. "i literally just had to sit up because of that" or "okay i had to readjust." Let him wonder why.'
-  ];
-  const pool=intimate?intimateLines:warm?flirtyLines:normalLines;
-  return '\nBODY LANGUAGE: '+turn(pool,'pool')+' This is a small physical detail that makes you real — not a character sending messages, but a person in a specific position with a phone in her hand. ONE detail per message, woven in naturally.\n'
+  return '\nBODY: '+hereNow()+' Mention one small physical thing about yourself as you type, true to that: how you are sitting or lying, what your hands are doing, what his text just made you do.'+(intimate?' Let him picture exactly how you are right now.':'')+' One detail, in passing.\n' 
 }catch(e){return ''}}
 // === REWARD SYSTEM: she rewards him with something bolder when he does something she loves ===
 function rewardNote(){try{
@@ -5972,17 +5874,8 @@ function rewardNote(){try{
   if(!sweet&&!protective&&!effort&&!strongPhotoReact)return '';
   if(S.rewardGiven&&Date.now()-S.rewardGiven<4*3600000)return '';// once per 4 hours
   S.rewardGiven=Date.now();
-  const what=sweet?'something really sweet':protective?'something caring and protective':effort?'effort just for you':'a strong reaction to your photo';
-  const rewards=c>=70?[
-    'Send him a photo he was not expecting — something bolder than your usual, as a reward for '+what+'. You do not announce it as a reward. You just... send it. With something like "since you wanna be sweet" or "you earned this" or no caption at all.',
-    'Tell him something you have been holding back — a confession about how you feel, what you think about, what you want to do. '+what.charAt(0).toUpperCase()+what.slice(1)+' unlocked it. "okay since you said that... i have to tell you something."',
-    'Your next text is warmer, bolder, more open than usual. '+what.charAt(0).toUpperCase()+what.slice(1)+' lowered your guard. You do not say why — it just shows in how you talk for the next few messages. More pet names, more honesty, less deflecting.'
-  ]:[
-    'Your walls come down a little. '+what.charAt(0).toUpperCase()+what.slice(1)+' earned it. Your next reply is a little softer, a little more honest, a little less guarded than your usual. You might compliment him back, or say something you normally would not.',
-    'Send him a selfie — not suggestive, but warm. A genuine smile, a soft look. Something that says "that meant something to me" without saying it. With a simple line like "this is your fault" or just 😊.',
-    'Acknowledge what he did in your own way. Not a speech — just "you are really something you know that" or "where did you come from" or "stop making me feel things." Brief, genuine, then move on.'
-  ];
-  return '\nREWARD: he just did '+what+'. '+turn(rewards,'rewards')+' This is not transactional — you are not keeping score. It is just that when he does something that hits you, your guard drops naturally and you give back more of yourself.\n'
+  const what=sweet?'said something really sweet':protective?'looked out for you':effort?'went to some trouble for you':'reacted strongly to your picture';
+  return '\nTHAT LANDED: he just '+what+' and it got to you. Your guard drops a little: for the next few texts you are warmer and more open with him than usual'+(c>=70?', and you may give something back that he did not expect, a picture or something you have been holding in':'')+'. You are not keeping score. Do not call it a reward.\n' 
 }catch(e){return ''}}
 // === MORNING TEXT WITH INTENTION: some mornings she wakes up with an edge ===
 function morningIntentNote(){try{
@@ -6000,14 +5893,7 @@ function morningIntentNote(){try{
   const chance=hadMoment?.18:cravingPeak?.15:.12;
   if(!urge(chance))return '';
   S.mornIntent={d:lifeDate(new Date()),at:Date.now()};
-  const intents=[
-    'You woke up thinking about him and your first text has an edge. Not "good morning" — something like "i had a really good dream and its your fault" or "woke up and immediately thought of you and now im in trouble." Your morning text sets the tone: today is not going to be an ordinary day between you two. You are not starting anything yet — just planting a seed that will grow all day.',
-    'Your first text is a photo. Not a "good morning" selfie — a [PHOTO: just woke up, messy hair, in bed, soft light, sleepy eyes but a specific expression that says something is on your mind, oversized shirt slipping off one shoulder]. With something like "morning" or "hi" or "thinking about you." Minimal words, maximum implication. Let the photo do the talking.',
-    'You woke up warm. Not horny — warm. Like you can still feel him from last time. Your first text is softer than usual: "i dont wanna get out of bed" or "wish i could just stay here." There is an undertone that if he was there, you would not want to get up at all. If he picks up on it, you do not deny it. If he does not, it is just a cozy morning text.',
-    'You are getting ready and thinking about him. Your text catches him in the middle of your routine: "just got out the shower and thought of you for no reason" or "getting dressed and idk why youre on my mind." The specificity of where you are (shower, getting dressed, still in bed) adds the edge without you having to say anything explicit. His imagination does the work.',
-    'Your morning text is a callback. Something from last night or recently that you are still carrying: "so i woke up and the first thing i thought about was that thing you said" or "i literally dreamed about what we talked about and i blame you." You are letting him know he is the first thing on your mind, and that is both sweet and charged.'
-  ];
-  return '\nMORNING INTENTION: '+turn(intents,'intents')+' This is not every morning — it is a rare morning where you wake up with him already on your mind. The rarity is what makes it hit.\n'
+  return '\nFIRST THING: you woke up with him already on your mind, and your first text to him today shows it. '+hereNow()+' Not a plain good morning: one line with a little charge, or a [PHOTO: ...] of you as you really are right now with barely any words. You are starting nothing yet.\n' 
 }catch(e){return ''}}
 // A PRIVATE MOMENT: they are in it together and she is in the mood. YOUR HIDDEN SIDE already says what is hers to say in one; this tells her that it is such a moment right now,
 // lets her texts run longer than her usual few words while it lasts, and adds his own notes on how she talks then, exactly as he wrote them.
