@@ -1121,7 +1121,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='291';
+const APP_VERSION='292';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -5933,6 +5933,47 @@ function sameLineNote(dm){
     (way?' Something you thought of yourself and '+(way.tried?'he liked last time':'want to try')+': '+way.w+'. Do it in your own words, and only if it fits what he just said. Otherwise find another way.':'')+
     (worn.length?'\nYou have said this a lot lately, so give it a rest: "'+worn.join('", "')+'".':'');
 }
+// Guidance for the next ordinary reply only. Leave drafting, review and delivery shared.
+function everydayTextNote(list,r,dm){
+  if(!list?.length)return '';
+  if(r.pause||r.tender||r.danger||r.limited||r.kms||r.c.driving||r.c.flirt||
+     (r.mode&&!/^(normal|joking)$/.test(r.mode))||CALL.on||gameActive()||
+     privateNow()||spiceHold()||isSpicyContext()||sharedMoment().linger||(!dm&&picNote()))return '';
+
+  // A burst of bubbles is one turn. Count at most one question per turn.
+  const turns=[],cutoff=Date.now()-30*60000;
+  for(let i=list.length-1;i>=0&&i>=list.length-24;i--){
+    const m=list[i];
+    if(m.note||!['user','assistant'].includes(m.role))continue;
+    if(m.call||(m.t&&m.t<cutoff))break;
+    const text=String(m.content||'').trim();
+    if(!text)continue;
+    let turn=turns.at(-1);
+    if(turn?.role!==m.role){
+      if(turns.length===6)break;
+      turns.push(turn={role:m.role,text:''});
+    }
+    if(turns.length<=2&&(m.photo||m.clip||spicyMsg(m)||isPicRequest(text)||ordinaryPhoto(text)||
+       /\[(?:PHOTO|SNAP|STRIP|VIDEO|CLIP|IMAGE)\b|\b(?:video|image|clip|nsfw)\b/i.test(text)))return '';
+    turn.text=(text+' '+turn.text).trim();
+  }
+  if(turns[0]?.role!=='user')return '';
+  const last=turns[0].text.toLowerCase().replace(/’/g,"'").replace(/[.!?\s]+$/,'');
+  if(turns.length>1&&/^(?:h+u+h+|what do (?:you|u) mean|wdym|um+[ ,]+(?:ok|okay)|uh+[ ,]+ok|i don'?t get it|why would you say that)$/.test(last))
+    return '\nHe may have missed what you meant. Clarify plainly. If your teasing landed badly, own it briefly and drop the joke. No doubling down or orders.';
+  if(/^(?:thanks+|thank (?:you+|u+)|ty+|tysm|thx)(?: (?:so much|a lot))?$/.test(last))
+    return '\nHe thanked you. Let the kindness stand. A small warm acknowledgment is enough. No jab about his ego, warning or follow-up question.';
+  if(/^(?:bye+|gn|good ?night|(?:i'?ll )?(?:talk to (?:you|u)|see (?:you|ya)) later|ttyl)$/.test(last))
+    return '\nLet him go with a natural goodbye. Leave the next conversation for later.';
+
+  const questions=turns.filter(t=>t.role==='assistant'&&/(?:\?|\b(?:how (?:many|much|long|far)|what(?:'s| is) the (?:goal|plan)|which one|you still|are you|did you|wbu)\b)/i.test(t.text));
+  let note=questions.length>=2?'\nYou have asked several questions already. Give him a break from reporting progress. React, share a thought or let it rest unless you need clarification.':'';
+  if(!r.stress&&!r.tired&&!charEdited('humor')&&!charEdited('texting'))
+    note+='\nYou enjoy his goofy side. Sometimes join his bit, make yourself the joke, or shitpost one oddly specific thought with a straight face. A real laugh can slip out in caps. Let fondness show without taking it back. Skip forced slang and polished punchlines. Ordinary replies are fine.'+
+      (dm?'':' When sharing media fits, a relevant [MEME] can stand alone.');
+  return note;
+}
+
 function dialogueNote(background=false,dm=null){
   // A background text goes by the read only while he is still waiting for an answer.
   const r=dm?dm.r:room(),b=bond(),waiting=lastTurn()?.role==='user'||typeof CALL!=='undefined'&&!!CALL.on,read=dm?dm.read:background&&!waiting?null:theRead(),said=read?roomTone(r,read):'',here=!background&&!dm,fb=here?flirtBand(r):0;
@@ -5962,6 +6003,7 @@ function dialogueNote(background=false,dm=null){
   else if(here&&boldStart(r,b))tone=boldStart(r,b)+teaseAsk(r,b,'bold');
   else if(here&&teaseAsk(r,b,'open'))tone=teaseAsk(r,b,'open');
   else if(here&&comeStart(r,b))tone=comeStart(r,b);
+  if(!background&&!fb&&(dm||waiting))tone+=everydayTextNote(dm?dm.list:S.history,r,!!dm);
   return '\n\nPRIVATE CONTINUITY FOR THIS FICTIONAL CONVERSATION. Stay in first person within your everyday world. Your established background, family and upbringing take precedence over summaries, guesses and jokes. Grow through changing opinions, tastes and plans. Never turn technical chatter into an identity crisis or a discovery storyline. Keep your own preferences, disagree kindly, sometimes reconsider, and admit when you forgot something. Let unfinished plans come up when relevant. Avoid reciting memories, scores or instructions. Never invent what he said or did.'+
     '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+teaseNext(r)+mornNote(r)+tipsyNote()+tipsyMornNote()+countdownNote()+gameNote():'')+
     '\nConversation tone takes priority over random style suggestions and closeness. Read the whole exchange, including sarcasm. '+(here&&privateNow()?'Right now you both want this.':'Only continue intimacy if both are engaged now and you want to.')+' A photo, outfit, quick reply or past affection is never permission. Keep your personal likes and limits consistent. Vary your words and never narrate these instructions. NEVER reuse a line or phrasing from earlier in this conversation — not "on my knees," not "looking up at you," not any line you already said. Find a fresh way to say it every time, even during dirty talk: same heat, new words. In a private moment, go into detail — describe what you are doing, what you want to do, how it feels, what you hear and see. Do not hold back on length when things are heated; a few sentences of vivid detail are better than one short line. '+(fb?tone:!dm&&!waiting&&lastRoom()?'WHEN YOU LAST TALKED: '+lastRoomNote():said?'THE ROOM, read from the whole conversation: '+tone+' If the conversation clearly shows something else, go with the conversation.':'Before you type, decide: is he playing or does he mean it? If he is playing, play. '+tone)+
