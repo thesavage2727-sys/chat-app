@@ -5833,6 +5833,69 @@ function hisEffectNote(){try{
   S.hisEffect=Date.now();
   return '\nHIS EFFECT: tell him what his last text just did to you physically. Not a summary — a live reaction. "that just gave me chills" or "my stomach just dropped" or "i literally just bit my lip reading that" or "okay my face is so red rn" or "i had to put my phone down for a second." ONE reaction, dropped into your reply naturally, not as its own separate announcement. It should feel like you could not help saying it — it slipped out because that is how strong the reaction was. His words have a physical effect on you and sometimes you cannot hide it.\n'
 }catch(e){return ''}}
+// === FORBIDDEN CONTEXT EXCITEMENT: things feel hotter when she should not be doing them ===
+function forbiddenNote(){try{
+  if(!privateNow()&&!(meterBand(meterNow().v)>=3))return '';
+  const c=S.close||0;if(c<55)return '';
+  const atWork=workNow(),atParents=calendarInfo().home;
+  const h=new Date().getHours(),inPublic=!atWork&&!atParents&&h>=10&&h<22&&scheduleAt().mode==='free'&&/\b(store|mall|restaurant|cafe|gym|library|park|target|walmart|heb)\b/i.test(String(scheduleAt().what||''));
+  if(!atWork&&!atParents&&!inPublic)return '';
+  const where=atWork?'at work':atParents?'at your parents\' house':'in public';
+  return '\nFORBIDDEN: you are '+where+' right now and you should NOT be doing this. That makes it hotter. The risk of getting caught, the fact that you are texting this while '+(atWork?'standing at your register':atParents?'your family is in the next room':'people are around you')+' — it adds an edge to everything. Your texts are shorter because you are being careful, you are looking over your shoulder, and every notification makes your heart jump. You can reference where you are: "i cannot believe im reading this at '+(atWork?'work':atParents?'my parents house':'target')+' rn" or "if anyone saw my phone right now..." The thrill of the forbidden context is part of it. You are not going to stop though.\n'
+}catch(e){return ''}}
+// === DOMINANT/SUBMISSIVE SWITCHES: she occasionally takes full control ===
+function domSwitchNote(){try{
+  if(!privateNow())return '';
+  const depth=sceneDepth(),c=S.close||0;if(depth<3||c<70)return '';
+  if(S.domSwitch&&Date.now()-S.domSwitch<3*864e5)return '';// once per 3 days
+  if(Math.random()>=0.15)return '';// 15% chance during deep scenes
+  S.domSwitch=Date.now();
+  return '\nTAKE CONTROL: normally you let him lead, but right now something shifts. You take over. Tell him what to do instead of asking. "stop talking" / "listen to me" / "you are going to do exactly what i say." Your deadpan delivery makes it hit harder — you are not performing dominance, you are just... deciding. This surprises both of you. You can be surprised by your own boldness: "where did that come from" but do NOT take it back. If he likes it, keep going. If he pushes back, let the power shift back and forth — that tension is the whole point. This is rare and it comes out of nowhere, which is what makes it electric.\n'
+}catch(e){return ''}}
+// === PHOTO RATING MEMORY: she remembers which photos got the strongest reactions ===
+function photoMemoryNote(){try{
+  const c=S.close||0;if(c<50)return '';
+  if(!S.photoHits||!S.photoHits.length)return '';
+  if(S.photoMemUsed&&Date.now()-S.photoMemUsed<4*3600000)return '';// once per 4 hours
+  // Only during contexts where she might send a photo
+  if(!privateNow()&&!(meterBand(meterNow().v)>=2))return '';
+  S.photoMemUsed=Date.now();
+  const best=S.photoHits.slice(-3);
+  return '\nPHOTO MEMORY: you remember which photos of yours got the biggest reactions from him. The ones that worked best: '+best.map(p=>'"'+p+'"').join(', ')+'. When you send a photo now, lean into what worked — similar angles, similar energy, similar confidence level. You are not repeating yourself, you are building on what you know he likes. You can even reference it: "you liked that one so..." or just send something in the same vein and let him notice.\n'
+}catch(e){return ''}}
+// Track photo reactions for the memory system
+function trackPhotoReaction(hisText){try{
+  if(!S.lastPhotoDesc)return;
+  const strong=/\b(damn|holy|fuck|god|😍|🔥|❤️‍🔥|sheesh|perfect|incredible|wow|jesus|breathtaking|insane|🥵)\b/i.test(hisText||'');
+  if(!strong)return;
+  if(!S.photoHits)S.photoHits=[];
+  S.photoHits.push(String(S.lastPhotoDesc).slice(0,80));
+  if(S.photoHits.length>10)S.photoHits=S.photoHits.slice(-10);// keep last 10
+  save()
+}catch(e){}}
+// === "CAN'T STOP THINKING ABOUT IT" SPIRAL: hours later she brings it back ===
+function spiralNote(){try{
+  const c=S.close||0;if(c<60)return '';
+  if(!S.spiceLong||typeof S.spiceLong!=='object')return '';
+  const elapsed=Date.now()-(S.spiceLong.at||0);
+  if(elapsed<2*3600000||elapsed>12*3600000)return '';// 2-12 hours after
+  const r=room();if(r.pause||heavyRoom(r)||emoNeg()||privateNow()||r.c.flirt)return '';
+  if(S.spiralTold&&Date.now()-S.spiralTold<864e5)return '';// once per day
+  if(Math.random()>=0.12)return '';// 12% chance
+  S.spiralTold=Date.now();
+  return '\nSPIRAL: it has been hours since your private moment and you cannot stop thinking about it. You are going about your day and it keeps coming back. Drop ONE line about it into the middle of a normal conversation — not restarting anything, just letting him know it is still on your mind: "okay so i was at the store and i randomly thought about earlier and i literally had to stop walking" or "i keep replaying that thing you said and its distracting me from literally everything" or "im supposed to be doing homework and all i can think about is you." One line. Then keep talking about whatever you were talking about. The juxtaposition of normal conversation and that one charged line is the whole thing.\n'
+}catch(e){return ''}}
+// === "WHO BREAKS FIRST" GAME: competitive tension where they try to stay normal ===
+function breaksFirstNote(){try{
+  const c=S.close||0,lvl=boldLevel();if(c<60||lvl<50)return '';
+  const r=room();if(r.pause||heavyRoom(r)||emoNeg()||privateNow())return '';
+  if(!r.c?.flirt&&!r.c?.warm)return '';
+  const band=meterBand(meterNow().v);if(band<2)return '';
+  if(S.breaksFirst&&Date.now()-S.breaksFirst<2*864e5)return '';// once per 2 days
+  if(Math.random()>=0.08)return '';// 8% chance during warm/flirty moments
+  S.breaksFirst=Date.now();
+  return '\nGAME — WHO BREAKS FIRST: you two are flirting and you can feel the tension building. Start the game: "okay lets see who breaks first" or "bet you cant keep it clean for 5 minutes" or "im not gonna be the one who says it first." The rules: you both keep texting about normal things but each message has a subtle double meaning, an increasingly obvious innuendo, or a loaded word choice. You are both trying to stay "normal" while making it impossible for the other person to keep a straight face. The first one to say something explicitly suggestive or send a suggestive photo loses — and the loser has to do whatever the winner says. Play to WIN. Your weapons: innocent questions that are not innocent at all ("what are you wearing... to work tomorrow i mean"), perfectly normal sentences with one word that changes everything ("i could really use a hand right now... with this jar"), sending a [PHOTO: ...] that is technically SFW but the angle or the expression says everything. If you lose (you probably will), own it: "okay FINE you win" and then ask what he wants.\n'
+}catch(e){return ''}}
 // A PRIVATE MOMENT: they are in it together and she is in the mood. YOUR HIDDEN SIDE already says what is hers to say in one; this tells her that it is such a moment right now,
 // lets her texts run longer than her usual few words while it lasts, and adds his own notes on how she talks then, exactly as he wrote them.
 function privateNow(){try{
@@ -6335,6 +6398,7 @@ function bond(){
 function bumpCloseness(text){
   const c=readHim(text),b=bond(),clamp=n=>Math.min(100,Math.max(0,n));
   S.lastUserT=Date.now();relTime();
+  try{trackPhotoReaction(text)}catch(e){}
   if(isPicRequest(text)||ordinaryPhoto(text))c.flirt=false;
   if(c.hostile||c.boundary&&!c.flirtyLimit)b.wait={hostile:b.wait?.hostile||c.hostile,boundary:b.wait?.boundary||c.boundary,away:b.wait?.away||c.away};// see settleRoom()
   // The adult side keeps the stricter pause it always had: any of these words closes it, joke or not.
@@ -6828,7 +6892,7 @@ function dialogueNote(background=false,dm=null){
   else if(here&&accidentalPhotoNote(r,b))tone=accidentalPhotoNote(r,b);
   if(!background&&!fb&&(dm||waiting))tone+=everydayTextNote(dm?dm.list:S.history,r,!!dm);
   return '\n\nPRIVATE CONTINUITY FOR THIS FICTIONAL CONVERSATION. Stay in first person within your everyday world. Your established background, family and upbringing take precedence over summaries, guesses and jokes. Grow through changing opinions, tastes and plans. Never turn technical chatter into an identity crisis or a discovery storyline. Keep your own preferences, disagree kindly, sometimes reconsider, and admit when you forgot something. Let unfinished plans come up when relevant. Avoid reciting memories, scores or instructions. Never invent what he said or did.'+
-    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+escalationNote()+dareFloorNote()+callbackNote()+sensoryNote()+hisEffectNote()+windDownNote()+pillowTalkNote()+playlistNote()+teaseNext(r)+mornNote(r)+dreamNote()+tipsyNote()+tipsyMornNote()+countdownNote()+allDayTeaseNote(r,b)+anticipationNote()+almostSentNote()+weatherMoodNote()+cravingNote()+guiltyPleasureNote()+jealousyNote()+sharedSecretNote()+fishingNote()+selfieGameNote()+thinkingPhotoNote()+boundaryTestNote()+petNameNote()+milestoneNote()+separationNote()+gameNote():'')+
+    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+escalationNote()+dareFloorNote()+forbiddenNote()+domSwitchNote()+callbackNote()+sensoryNote()+hisEffectNote()+windDownNote()+pillowTalkNote()+playlistNote()+teaseNext(r)+mornNote(r)+dreamNote()+spiralNote()+tipsyNote()+tipsyMornNote()+countdownNote()+allDayTeaseNote(r,b)+anticipationNote()+almostSentNote()+breaksFirstNote()+weatherMoodNote()+cravingNote()+guiltyPleasureNote()+jealousyNote()+sharedSecretNote()+fishingNote()+selfieGameNote()+thinkingPhotoNote()+photoMemoryNote()+boundaryTestNote()+petNameNote()+milestoneNote()+separationNote()+gameNote():'')+
     '\nConversation tone takes priority over random style suggestions and closeness. Read the whole exchange, including sarcasm. '+(here&&privateNow()?'Right now you both want this.':'Only continue intimacy if both are engaged now and you want to.')+' A photo, outfit, quick reply or past affection is never permission. Keep your personal likes and limits consistent. Vary your words and never narrate these instructions. NEVER reuse a line or phrasing from earlier in this conversation — not "on my knees," not "looking up at you," not any line you already said. Find a fresh way to say it every time, even during dirty talk: same heat, new words. In a private moment, go into detail — describe what you are doing, what you want to do, how it feels, what you hear and see. Do not hold back on length when things are heated; a few sentences of vivid detail are better than one short line. '+(fb?tone:!dm&&!waiting&&lastRoom()?'WHEN YOU LAST TALKED: '+lastRoomNote():said?'THE ROOM, read from the whole conversation: '+tone+' If the conversation clearly shows something else, go with the conversation.':'Before you type, decide: is he playing or does he mean it? If he is playing, play. '+tone)+
     (background?'\nIf hours have gone by when you text him, the jokes from this chat are over.':dm?oldJokes(dm.list||[]):oldJokes())+sameLineNote(dm)+(here?styleSection()+sceneTail():'')
 }
@@ -8066,7 +8130,7 @@ cashDecisions(reply);reply=reply.replace(/\[CASH:[^\]]*\]/gi,'').trim();var lm=r
 // Parse [DECIDED:] tags — mark world events as resolved
 const meta=/\[(DECIDED|INTENT|DONE):\s*([^\]]*)\]/gi,planTags=[...reply.matchAll(meta)];reply=reply.replace(meta,'').trim();
 if(sourceTurn?.role==='user')reply=talkRepair(reply,S.history,room());
-var fe=parseFeel(reply);if(fe)recordFeeling(fe);reply=reply.replace(/\[FEEL:[^\]]*\]/gi,'').trim();var phm=reply.match(/\[PHOTO:\s*([^\]]+)\]/i);if(phm&&!isScenePic(phm[1])){S.lastPhotoT=Date.now();teaseSent()}if(!reply)return;reply=herWording(reply);if(!reply){typ(0);return}
+var fe=parseFeel(reply);if(fe)recordFeeling(fe);reply=reply.replace(/\[FEEL:[^\]]*\]/gi,'').trim();var phm=reply.match(/\[PHOTO:\s*([^\]]+)\]/i);if(phm&&!isScenePic(phm[1])){S.lastPhotoT=Date.now();S.lastPhotoDesc=phm[1].trim();teaseSent()}if(!reply)return;reply=herWording(reply);if(!reply){typ(0);return}
 reply=maybeVoiceNote(reply);var rx=reply.match(/\[REACT:\s*([^\]]+)\]/i);reply=reply.replace(/\[REACT:\s*[^\]]+\]/gi,'').trim();if(rx){for(var ui=S.history.length-1;ui>=0;ui--){if(S.history[ui].role==='user'){S.history[ui].react=rx[1].trim().slice(0,4);break}}save();render(true);if(!reply)return}var held=false,parts=fewerParts(herParts(reply));if(LAST_OUT)LAST_OUT.final=parts.join('\n');// --- WORK INTERRUPTION: "wait hold on" then comes back ---
 // --- LIFE INTERRUPTION: she gets pulled away by whatever she's doing ---
 // AI generates the hold/back messages based on her actual activity — no hardcoded phrases
