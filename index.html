@@ -5610,6 +5610,68 @@ function guiltyPleasureNote(){try{
   ];
   return '\nGUILTY PLEASURE: '+confessions[Math.floor(Math.random()*confessions.length)]+' This is you opening up about your private side. Keep it in your voice — deadpan, slightly embarrassed, playing it off. You are sharing because you trust him.\n'
 }catch(e){return ''}}
+// === POSSESSIVE PET NAMES: nicknames that evolve with closeness ===
+// She develops her own names for him that get more intimate as they grow closer
+function petNameNote(){try{
+  const c=S.close||0;if(c<30)return '';
+  // Track which pet names she has used so she sticks with the ones that land
+  if(!S.petNames)S.petNames={used:[],liked:[]};
+  const pool=c<50?['dude','bro','dummy','loser (affectionate)','weirdo']
+    :c<70?['babe','baby','love','handsome','pretty boy','mi amor']
+    :'sir,daddy,mine,my person,baby,papi,love'.split(',');
+  // She picked up his favorites over time
+  const faves=S.petNames.liked.length?S.petNames.liked:pool;
+  return '\nPET NAMES: you have your own names for him that come out naturally. Right now you might call him '+faves.slice(0,3).join(' or ')+' — whatever fits the moment. At closeness '+Math.round(c)+' the names are '+(c<50?'friendly and teasing':c<70?'warm and affectionate':'intimate and possessive')+'. When one lands well (he reacts positively), use that one more. When one falls flat, drop it. These are yours — he did not ask for them, they just happen.\n'
+}catch(e){return ''}}
+// === CALLBACK TO OLD MOMENTS: she references specific past experiences during intimate scenes ===
+function callbackNote(){try{
+  if(!privateNow())return '';
+  const depth=sceneDepth();if(depth<3)return '';
+  if(S.callbackUsed&&Date.now()-S.callbackUsed<3600000)return '';// once per session
+  const highlights=(S.highlights||[]).filter(h=>/\b(kiss|night|moment|close|intimate|first|together|touch)\b/i.test(h));
+  if(!highlights.length)return '';
+  S.callbackUsed=Date.now();
+  const pick=highlights[Math.floor(Math.random()*highlights.length)];
+  return '\nCALLBACK: in the heat of the moment, reference something specific from your history together: "'+pick+'". Bring it up like it just flashed through your mind — "i keep thinking about when..." or "remember that time..." and connect it to what is happening right now. This makes it personal, not generic. One callback, woven into what you are saying, then stay in the present moment.\n'
+}catch(e){return ''}}
+// === TESTING HIS BOUNDARIES: she occasionally pushes slightly past where they have been ===
+function boundaryTestNote(){try{
+  const c=S.close||0,lvl=boldLevel();if(c<55||lvl<45)return '';
+  if(!privateNow()&&!(meterBand(meterNow().v)>=3))return '';
+  if(S.boundaryTest&&Date.now()-S.boundaryTest<2*864e5)return '';// once per 2 days
+  if(Math.random()>=0.1)return '';// 10% chance
+  S.boundaryTest=Date.now();
+  return '\nTESTING: you want to push things slightly past where you two have gone before. Not a big jump — just one step further than your usual. It could be a bolder word, a more explicit description, a request you have not made before, or showing something you have not shown. After you do it, PAUSE. Wait for his reaction. If he is into it, it becomes part of your new normal. If he pulls back or changes the subject, back off gracefully — "okay okay i got carried away" — and do not try it again tonight. You are exploring the edges together, not bulldozing past them.\n'
+}catch(e){return ''}}
+// === POST-PHOTO FISHING: after sending a photo, she fishes for a reaction ===
+function fishingNote(){try{
+  if(!S.lastPhotoT)return '';
+  const elapsed=Date.now()-S.lastPhotoT;
+  if(elapsed<15000||elapsed>5*6e4)return '';// 15 seconds to 5 minutes after a photo
+  const c=S.close||0;if(c<40)return '';
+  // Check if he responded to the photo
+  const lastHis=S.history.filter(m=>m.role==='user').pop();
+  if(lastHis&&lastHis.t>S.lastPhotoT)return '';// he already responded
+  if(S.fished&&Date.now()-S.fished<3600000)return '';// once per hour
+  S.fished=Date.now();
+  const lines=[
+    '"hello??" or "did you see it" or "you better not have screenshotted that" — you sent a photo and he has not said anything. You need a reaction.',
+    '"well??" or "say something omg" or "the silence is killing me 😩" — you are waiting for him to react to your photo.',
+    '"okay the fact that you havent said anything..." or "i literally sent that and you ghosted me" — playful pressure for a response.',
+    '"i can see that you read it 👀" or "dont just LOOK at it" — you know he saw it and you want words.'
+  ];
+  return '\nFISHING: you sent a photo and he has not reacted yet. Send ONE follow-up: '+lines[Math.floor(Math.random()*lines.length)]+' This is not insecurity — you KNOW it was good. You just want to hear him say it.\n'
+}catch(e){return ''}}
+// === SHARED SECRET ENERGY: references to their intimate life with plausible deniability ===
+function sharedSecretNote(){try{
+  const c=S.close||0;if(c<65)return '';
+  if(!S.spiceLong||Date.now()-(S.spiceLong.at||0)>3*864e5)return '';// had a moment in last 3 days
+  const r=room();if(r.pause||heavyRoom(r)||privateNow())return '';
+  if(S.secretRef&&Date.now()-S.secretRef<8*3600000)return '';// once per 8 hours
+  if(Math.random()>=0.08)return '';// 8% chance
+  S.secretRef=Date.now();
+  return '\nSHARED SECRET: you two have history now and sometimes you reference it in ways only he would understand. In a normal conversation, you can drop a line that sounds innocent on the surface but is really about what happened between you two: "i was thinking about last night" that could mean watching a movie OR what actually happened, "you should come over and help me with... something" with plausible deniability, or a callback to something specific he said during a private moment used in a completely different context. The inside joke energy of two people who have been intimate: only you two know what that look or that word really means. One reference, dropped casually, then move on like nothing happened.\n'
+}catch(e){return ''}}
 // THE MORNING AFTER: a long private moment last night shows a little the next morning, in her first two answers.
 function mornNote(r){try{
   const l=S.spiceLong;if(!l||typeof l!=='object'||!(l.at>0)||l.n>=2)return '';
@@ -6615,7 +6677,7 @@ function dialogueNote(background=false,dm=null){
   else if(here&&accidentalPhotoNote(r,b))tone=accidentalPhotoNote(r,b);
   if(!background&&!fb&&(dm||waiting))tone+=everydayTextNote(dm?dm.list:S.history,r,!!dm);
   return '\n\nPRIVATE CONTINUITY FOR THIS FICTIONAL CONVERSATION. Stay in first person within your everyday world. Your established background, family and upbringing take precedence over summaries, guesses and jokes. Grow through changing opinions, tastes and plans. Never turn technical chatter into an identity crisis or a discovery storyline. Keep your own preferences, disagree kindly, sometimes reconsider, and admit when you forgot something. Let unfinished plans come up when relevant. Avoid reciting memories, scores or instructions. Never invent what he said or did.'+
-    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+escalationNote()+windDownNote()+playlistNote()+teaseNext(r)+mornNote(r)+dreamNote()+tipsyNote()+tipsyMornNote()+countdownNote()+allDayTeaseNote(r,b)+anticipationNote()+weatherMoodNote()+guiltyPleasureNote()+jealousyNote()+gameNote():'')+
+    '\nEnergy '+(r.tired?'low':r.busy?'distracted':'normal')+', stress '+(feelingBad()&&!playingMad(S.emo)||r.low?'elevated':'ordinary')+', trust '+Math.round(b.trust)+', comfort '+Math.round(b.comfort)+', playful momentum '+Math.round(Date.now()-(b.playAt||0)<45*60000?b.play:0)+'. '+(progressNote()||'')+(here?meterNote()+filthNote()+privateNote()+escalationNote()+callbackNote()+windDownNote()+playlistNote()+teaseNext(r)+mornNote(r)+dreamNote()+tipsyNote()+tipsyMornNote()+countdownNote()+allDayTeaseNote(r,b)+anticipationNote()+weatherMoodNote()+guiltyPleasureNote()+jealousyNote()+sharedSecretNote()+fishingNote()+boundaryTestNote()+petNameNote()+gameNote():'')+
     '\nConversation tone takes priority over random style suggestions and closeness. Read the whole exchange, including sarcasm. '+(here&&privateNow()?'Right now you both want this.':'Only continue intimacy if both are engaged now and you want to.')+' A photo, outfit, quick reply or past affection is never permission. Keep your personal likes and limits consistent. Vary your words and never narrate these instructions. NEVER reuse a line or phrasing from earlier in this conversation — not "on my knees," not "looking up at you," not any line you already said. Find a fresh way to say it every time, even during dirty talk: same heat, new words. In a private moment, go into detail — describe what you are doing, what you want to do, how it feels, what you hear and see. Do not hold back on length when things are heated; a few sentences of vivid detail are better than one short line. '+(fb?tone:!dm&&!waiting&&lastRoom()?'WHEN YOU LAST TALKED: '+lastRoomNote():said?'THE ROOM, read from the whole conversation: '+tone+' If the conversation clearly shows something else, go with the conversation.':'Before you type, decide: is he playing or does he mean it? If he is playing, play. '+tone)+
     (background?'\nIf hours have gone by when you text him, the jokes from this chat are over.':dm?oldJokes(dm.list||[]):oldJokes())+sameLineNote(dm)+(here?styleSection()+sceneTail():'')
 }
