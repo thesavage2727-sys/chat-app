@@ -1,7 +1,9 @@
-const CACHE_VER='v6';
+const CACHE_VER='v7';
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
+// Drop only the old page copies (v5, v6). The 'cfg' cache is NOT a page cache: it holds the push server and token and the lock-screen
+// privacy choice. The v6 worker deleted every cache but its own when it took over, which wiped 'cfg' too. Never do that again.
 self.addEventListener('activate',e=>e.waitUntil(
-  caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE_VER).map(k=>caches.delete(k)))).then(()=>self.clients.claim())
+  caches.keys().then(ks=>Promise.all(ks.filter(k=>/^v\d+$/.test(k)&&k!==CACHE_VER).map(k=>caches.delete(k)))).catch(()=>{}).then(()=>self.clients.claim())
 ));
 self.addEventListener('fetch',e=>{
 if(e.request.method!=='GET')return;

@@ -8,17 +8,6 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta http-equiv="Pragma" content="no-cache">
-<script>
-// Force service worker update and cache clear — v101
-if('serviceWorker' in navigator){
-  navigator.serviceWorker.getRegistrations().then(rs=>{
-    rs.forEach(r=>r.update());
-  });
-  caches.keys().then(ks=>ks.forEach(k=>{if(k!=='v6'&&k!=='cfg')caches.delete(k)}));
-}
-</script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 img,video,canvas{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;user-drag:none}
@@ -266,7 +255,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 </div>
 <div id="animView" style="display:none;position:fixed;inset:0;background:#000;z-index:150;overflow:hidden">
 <div style="display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid #222;position:absolute;top:0;left:0;right:0;background:rgba(0,0,0,.85);z-index:2"><button id="animBack" type="button" style="background:none;border:0;color:#0a84ff;font-size:16px;padding:0 8px 0 0">&#8249; Back</button><span style="flex:1;text-align:center;font-weight:600;font-size:17px">Animation Lab</span><span style="width:50px"></span></div>
-<iframe id="animFrame" src="room.html" style="border:none;width:100%;height:100%;padding-top:44px" allow="autoplay"></iframe>
+<iframe id="animFrame" src="scarlet.html?v=104" style="border:none;width:100%;height:100%;padding-top:44px" allow="autoplay"></iframe>
 </div>
 <div id="gamesView" style="display:none;position:fixed;inset:0;background:#000;z-index:150;overflow-y:auto;-webkit-overflow-scrolling:touch">
 <div style="display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid #222;position:sticky;top:0;background:#000;z-index:2"><button id="gamesBack" type="button" style="background:none;border:0;color:#0a84ff;font-size:16px;padding:0 8px 0 0">‹ Back</button><span style="flex:1;text-align:center;font-weight:600;font-size:17px">Games</span><span style="width:50px"></span></div>
@@ -9909,7 +9898,11 @@ async function decideNextActivity(){
 setInterval(decideNextActivity,15*60000);
 setTimeout(decideNextActivity,10000);
 // 304: her activity is brought up to date every minute and when the app opens; what is over and not judged yet is judged then
-setInterval(function(){try{activityTick();rateDue();privTrack()}catch(e){}},60000);setTimeout(function(){try{privTrack();prefsSync()}catch(e){}},5000);setTimeout(function(){try{activityTick();rateDue()}catch(e){}},8000);
+setInterval(function(){try{activityTick();rateDue();privTrack()}catch(e){}},60000);setTimeout(function(){try{privTrack();Promise.resolve(prefsSync()).then(cfgRepair)}catch(e){}},5000);
+// The 'cfg' cache entry (push server and token) is only written when notifications are switched on. The v6 service worker of Dec 29 wiped it,
+// which leaves a notification saying only "New message". Put it back from the saved keys, and only after the lock-screen privacy choice is back in place.
+function cfgRepair(){try{if(typeof caches==='undefined'||!S.serverUrl||!S.pushToken)return;caches.open('cfg').then(async function(c){if(!(await c.match('cfg')))await c.put('cfg',new Response(JSON.stringify({server:S.serverUrl,token:S.pushToken}),{headers:{'Content-Type':'application/json'}}))}).catch(function(){})}catch(e){}}
+setTimeout(function(){try{activityTick();rateDue()}catch(e){}},8000);
 // Nightly reflection — check every 30 min, runs once between 9-11pm
 setInterval(nightlyReflect,30*60000);setTimeout(nightlyReflect,25000);setInterval(morningCheck,20*60000);setTimeout(morningCheck,45000);
 // --- EXPERIENCE RATING: she judges how activities went ---

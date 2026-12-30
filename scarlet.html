@@ -3,10 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta http-equiv="Pragma" content="no-cache">
-<meta http-equiv="Expires" content="0">
 <title>Test room</title>
+<script>
+// If the room cannot start, say why on the page instead of leaving a black screen with "Loading" on it.
+(function(){var el=function(){return document.getElementById('status')},say=function(t){var s=el();if(s)s.textContent=t};
+addEventListener('error',function(e){if(e.target&&e.target.tagName==='SCRIPT')say('Could not download the 3D engine. Check the connection, then reload.');else if(e.message)say('Error: '+e.message+(e.lineno?' (line '+e.lineno+')':''))},true);
+addEventListener('unhandledrejection',function(e){var s=el();if(s&&/^Loading/.test(s.textContent))say('Error: '+(e.reason&&e.reason.message||e.reason))});
+setTimeout(function(){var s=el();if(s&&/^Loading/.test(s.textContent))say('Still loading after 25 seconds. Check the connection, then reload.')},25000)})();
+</script>
 <meta name="claude:search" content="A test room: a small 3D apartment where a woman with a jointed 3D body moves smoothly on her own, drawn small and chunky so it looks like pixel art. She makes a hot pocket, waits on the microwave, gets in bed and crochets. Type what she should do and an AI writes it as a new move that she plays right away. Drag to look around, pinch to zoom. Like a life-sim dollhouse with a floating camera.">
 <style>
 :root{--bg:#17141f;--panel:rgba(23,20,31,.78);--text:#f4eef2;--muted:#c2b7c4;--accent:#e88aa6;--line:rgba(255,255,255,.16)}
@@ -30,8 +34,8 @@ claude-share{position:fixed;right:12px;top:12px}
 <div id="stage" aria-label="Her apartment. Drag to move the camera."></div>
 <div id="top">
   <b>Test room</b>
-  <div id="status" role="status">Loading v100...</div>
-  <span id="sample">Scarlet, built from your sheet</span>
+  <div id="status" role="status">Loading her apartment</div>
+  <span id="sample">Scarlet, built from your sheet · build 104</span>
 </div>
 <claude-share></claude-share>
 
@@ -2401,7 +2405,7 @@ function balance(c,dt){const d=clamp(c.crouch/100,0,1),on=S.mode==='stand'&&(S.s
   // sideways: over the foot that is down when the other one is up, and against a sideways lean
   const lift=S.lift||0,sl=.2*sinD(c.side),sideGoal=((Math.abs(lift)>.025?Math.sign(lift)*.068*clamp((Math.abs(lift)-.025)/.07,0,1):0)-(sl-clamp(sl,-.02,.02))*.8)*S.balW*(d>.3?0:1);S.balSide+=(sideGoal-S.balSide)*(1-Math.exp(-7*dt));S.lean=lean;
   return {K,th,lean,out:9*d,z:hipx+back,x:S.balSide,tilt:Math.asin(clamp(-back/.78,-.5,.5))/RAD*(1-d)}}
-function basePose(){const t=S.time,b=Math.sin(t*1.7),w2=Math.PI*2;for(const c in CTRL)T[c]=0;T.top=2;T.bottom=2;T.heat=0;
+function basePose(){const t=S.time,b=Math.sin(t*1.7),w2=Math.PI*2;for(const c in CTRL)T[c]=0;S.wear??={top:2,bottom:2};T.top=S.wear.top;T.bottom=S.wear.bottom;T.heat=0;   // what she has on stays on (or off) between moves; it used to be forced back to fully dressed every frame
   const HANG=[4.1,25,12,12,96,0,4];Object.assign(T,{armRo:HANG[0],armLo:HANG[0],armRf:HANG[1],armLf:HANG[1],elbowR:HANG[2]+b*2,elbowL:HANG[2]+b*2,wristR:HANG[3],wristL:HANG[3],bend:1+b*.8,nod:2,shoulderR:b*1.4,shoulderL:b*1.4,palmR:HANG[4],palmL:HANG[4],armRt:HANG[5],armLt:HANG[5],wristSideR:HANG[6],wristSideL:HANG[6]});if(S.mode==='stand'){const g=Math.max(0,cur.bend+(S.lean||0)-6)*.8;T.armRf=T.armLf=g}      // arms hang straight down when she bends over
   const sitting=S.mode==='sit'||S.mode==='stand'&&S.seatW>.001;
   if(sitting){const w=ease(clamp(S.seatW,0,1)),q=S.mode==='sit'?w:w;Object.assign(T,{legRf:86*q,legLf:86*q,kneeR:84*q+S.tuck*17,kneeL:84*q+S.tuck*13,legRo:3+2*q,legLo:3+2*q,armRf:22*q,armLf:22*q,elbowR:lerp(13,58,q),elbowL:lerp(13,58,q),bend:2+2*q+b,palmR:lerp(72,165,q),palmL:lerp(72,165,q)});if(S.fid)for(const c in S.fid)T[c]+=S.fid[c]*q}
@@ -2432,6 +2436,8 @@ function startMove(def,sec){endMove();const tracks={},hands={},shapes={},faces=[
   dur=Math.max(.2,dur);for(const c in tracks){const k=tracks[c];if(!def.loop&&k[0].t>.01)k.unshift({t:0,v:TRAVEL.includes(c)||c==='jump'?0:cur[c]});if(def.loop&&k.length>1&&Math.abs(k.at(-1).t-dur)<.001&&k[0].t<.001)k.pop();slopes(k,!!def.loop,dur)}
   S.move={def,tracks,hands,shapes,faces,t:0,dur,total:def.loop?(sec||6):dur};S.soft=.25;return def.loop?S.move.total:dur+.1}
 function endMove(){const m=S.move;if(!m)return;S.move=null;S.soft=.5;          // what moved her for real becomes where she is now
+  // clothes stay the way the move left them. Before this, the moment a move ended she was back in her shirt and jeans, so nothing ever seemed to come off.
+  for(const c of ['top','bottom']){const k=m.tracks[c];if(k)(S.wear??={top:2,bottom:2})[c]=clamp(Math.round(onCurve(k,m.def.loop?((m.t%m.dur)+m.dur)%m.dur:Math.min(m.t,m.dur),!!m.def.loop,m.dur)),0,2)}
   const last=c=>m.tracks[c]?(m.def.loop?0:m.tracks[c].at(-1).v):0,tn=last('turn'),st=last('step'),sw=last('sway');
   if(tn){S.yaw+=tn*RAD;S.yawT=S.yaw;cur.turn-=tn;Tp.turn-=tn}
   if(st||sw){const y=S.yaw;S.x=clamp(S.x+Math.sin(y)*st+Math.cos(y)*sw,-3.1,3.6);S.z=clamp(S.z+Math.cos(y)*st-Math.sin(y)*sw,-2.6,2.7);cur.step-=st;cur.sway-=sw}
@@ -2586,6 +2592,12 @@ function body(dt){S.time+=dt;S.dt=dt;S.soft=Math.max(0,S.soft-dt);
   spring(hairS,hairV,'l1',fr*.62+flick*.25-hu*26-inv*80,8.5,dt);spring(hairS,hairV,'l2',fr*.24-vel.nod*.05-inv*30,6.5,dt);spring(hairS,hairV,'y1',-c.look*.3,6,dt);spring(hairS,hairV,'y2',-c.look*.26,4.5,dt);spring(hairS,hairV,'z2',flick*.7,4.6,dt);
   {const h=hairS,u=1-inv,lb=clamp(lean-22,0,45)*u,bk=v=>Math.max(v,-1.5-lb*.06)*u,A=hsw.a*u,B=hsw.b*u,F=bk(hsw.f),G=bk(hsw.g),Y=hsw.y*u,Z=hsw.z*u,rb=(S.rb=(S.rb||0)+(Math.min(1.12,legs*1.9)*u-(S.rb||0))*(1-Math.exp(-9*dt))),X=h.x1+F*.5+4*rb,X2=h.x2+F*.5+G*.35+7*rb,X3=h.x3+G*.75+9*rb;r('hair1',X,h.y1+Y*.45,h.z1*.5+A*.35);r('hair2',X2,h.y2+Y*.3+Z*.3,h.z1*.3+A*.4+B*.35);r('hair3',X3,h.y2*.6+Z*.5,h.z1*.2+B*.75);
     for(const [s,k] of [['R',-1],['L',1]]){const side=(v,m)=>k*v<0?v*m:v;r('hs1'+s,X*.97,h.y1+Y*.45,h.z1*.5+A*.35+k*hu*10);r('hs2'+s,X2,h.y2+Y*.3+Z*.3,h.z1*.3+A*.4+B*.4);r('hs3'+s,h.x3*1.2+G*.85+9*rb,h.y2*.6+Z*.5,h.z1*.2+B*.85+k*Math.sin(S.time*1.7+k)*1.2);r('fs'+s,h.l1*.5,0,h.z3*.35);{const g=clamp(-h.l1/26,0,1.3);J['fs'+s].position.set(k*(.045-.007*g),.168-.006*g,.07-.026*g)}r('lk'+s,h.l1+hsw.f*.3*u,h.y1*.4,h.z3*.55+side(A,.4)*.35);r('ll'+s,h.l2+hsw.f*.3*u+hsw.g*.25*u,h.y2*.3,h.z3*.3+side(A,.4)*.3+side(B,.4)*.35);r('lm'+s,h.l2*.5+hsw.g*.5*u,0,side(B,.5)*.7)}}root.updateMatrixWorld(true);
+  // Every soft-tissue offset below is ADDED to a bone's position, and nothing else ever put these bones back, so the offsets piled up
+  // frame after frame: the pelvis slid off sideways, the chest bobbed by centimetres and the legs wandered away from the torso.
+  // Put each bone back on its rest position first, so an offset of a millimetre stays a millimetre.
+  {const R=S._rest??=Object.fromEntries(['chest','spine2','pel','hipR','hipL'].map(n=>[n,J[n].position.clone()]));
+    J.chest.position.x=R.chest.x;J.chest.position.y=R.chest.y;J.spine2.position.x=R.spine2.x;J.spine2.position.y=R.spine2.y;   // their z is set by the spine code above
+    for(const n of ['pel','hipR','hipL'])J[n].position.copy(R[n])}
   // ===== UPGRADED BREAST PHYSICS: independent L/R springs, multi-axis, gravity-aware =====
   {const B=TRAIL,cf=cur.top<.5?2.5:cur.top<1.5?1.6:1;
     // init independent L/R breast state
@@ -2659,14 +2671,14 @@ function body(dt){S.time+=dt;S.dt=dt;S.soft=Math.max(0,S.soft-dt);
       for(const [th,bone,phase] of [[S._thR,J.hipR,0],[S._thL,J.hipL,.5]]){
         const stepForce=S.v>.03?Math.sin((walkPhase+phase)*Math.PI*2)*.0003:0;
         const target=clamp((acY*.0003+stepForce)*botBare,-.003,.003);
-        th.v+=(target-th.o)*-200*dt;th.v*=Math.exp(-15*dt);th.o+=th.v*dt;
+        th.v+=(target-th.o)*200*dt;th.v*=Math.exp(-15*dt);th.o+=th.v*dt;   // pulls toward the target (the sign was flipped, which pushed it away until it hit the limit)
         th.o=.004*Math.tanh(th.o/.004);bone.position.y+=th.o}
       // independent glute bounce — driven by hip oscillation (twerk detection)
       const hipOsc=Math.abs(cur.hips||0)+Math.abs(cur.hipTwist||0);
       for(const [gl,bone,k] of [[S._glR,J.hipR,1],[S._glL,J.hipL,-1]]){
         const twerkForce=hipOsc>.5?Math.sin(S.time*16+k)*.0004*clamp(hipOsc/15,0,1):0;
         const target=clamp((acY*.0002+twerkForce)*botBare,-.003,.003);
-        gl.v+=(target-gl.o)*-160*dt;gl.v*=Math.exp(-12*dt);gl.o+=gl.v*dt;
+        gl.v+=(target-gl.o)*160*dt;gl.v*=Math.exp(-12*dt);gl.o+=gl.v*dt;
         gl.o=.003*Math.tanh(gl.o/.003);bone.position.z+=gl.o}
       // sitting compression
       const sitCompress=ease(clamp((cur.legRf-50)/40,0,1))*ease(clamp((cur.legLf-50)/40,0,1));
@@ -2677,12 +2689,12 @@ function body(dt){S.time+=dt;S.dt=dt;S.soft=Math.max(0,S.soft-dt);
     // belly softness — breathing + bend response
     {const heatN=clamp(cur.heat/100,0,1),bendAmt=clamp(cur.bend||0,0,90)/90;
       const bellyTarget=bendAmt*.002-.001*(1-heatN*.3);// heat relaxes muscle=softer belly
-      S._belly.v+=(bellyTarget-S._belly.o)*-120*dt;S._belly.v*=Math.exp(-10*dt);S._belly.o+=S._belly.v*dt;
+      S._belly.v+=(bellyTarget-S._belly.o)*120*dt;S._belly.v*=Math.exp(-10*dt);S._belly.o+=S._belly.v*dt;
       S._belly.o=.003*Math.tanh(S._belly.o/.003);
       if(topBare>0||botBare>0)J.spine2.position.z+=S._belly.o*(topBare+botBare)*.5}
     // hip sway inertia — continues after movement stops
     {const swayTarget=clamp(acX*.0005,-.004,.004);
-      S._hipSway.v+=(swayTarget-S._hipSway.o)*-40*dt;S._hipSway.v*=Math.exp(-6*dt);S._hipSway.o+=S._hipSway.v*dt;
+      S._hipSway.v+=(swayTarget-S._hipSway.o)*40*dt;S._hipSway.v*=Math.exp(-6*dt);S._hipSway.o+=S._hipSway.v*dt;
       S._hipSway.o=.004*Math.tanh(S._hipSway.o/.004);J.pel.position.x+=S._hipSway.o}
     // weight shifting — pelvis tilts toward loaded leg
     {const legDiff=(cur.legRf||0)-(cur.legLf||0);if(Math.abs(legDiff)>10){
@@ -2830,7 +2842,7 @@ this.near=Array.from({length:n},()=>[]);for(const [a,b] of this.edges){this.near
     const first=!this.plain;if(first){this.plain=new Float32Array(n);const t=new THREE.BufferGeometry();t.setAttribute('position',new THREE.BufferAttribute(this.rest,3));t.setIndex(this.geo.index);t.computeVertexNormals();this.dent(this.rest,t.attributes.normal.array,this.plain)}
     this.dents??=new Float32Array(n);this.dent(X,N,this.dents);for(let i=0;i<n;i++)this.fold[i]+=(clamp((this.dents[i]-this.plain[i])*300,-1,1.1)-this.fold[i])*(first?1:.4);
     const fo=this.fold,FF=this.FF;for(let v=0,q=0;v<fn;v++){let a=0;for(let k=0;k<16;k++,q++)a+=fo[FI[q]/3]*FW[q];FF[v]=a}fg.attributes.fold.needsUpdate=true;
-    if(this.tag){const i=this.tagAt??=(()=>{let r=0;while(this.ringY[r*COLS]<.325)r++;return r*COLS+3})();this.at(i,v1);v2.set(N[i*3],N[i*3+1],N[i*3+2]);this.tag.position.copy(v1).addScaledVector(v2,.012);this.tag.lookAt(v3.copy(v1).add(v2));this.tag.visible=this.state!=='heap'&&this.state!=='fly'}}
+    if(this.tag){const i=this.tagAt??=(()=>{let r=0;while(this.ringY[r*COLS]<.325)r++;return r*COLS+3})();this.at(i,v1);v2.set(N[i*3],N[i*3+1],N[i*3+2]);this.tag.position.copy(v1).addScaledVector(v2,.012);this.tag.lookAt(v3.copy(v1).add(v2));this.tag.visible=this.mesh.visible&&this.state!=='heap'&&this.state!=='fly'}}
   dent(X,N,out){for(let i=0;i<this.n;i++){const j=i*3,o=this.near[i],m=o.length;let a=0,b=0,c=0;for(const k of o){a+=X[k];b+=X[k+1];c+=X[k+2]}out[i]=(a/m-X[j])*N[j]+(b/m-X[j+1])*N[j+1]+(c/m-X[j+2])*N[j+2]}}   // how far each point sits below its neighbours: that is where a fold is
   hold(how){this.pins=[];const row=(r,k)=>r*COLS+((k%COLS)+COLS)%COLS,add=(i,s,ox=0,oy=0)=>this.pins.push([i,s,ox,oy]);if(how==='shoulders'){const r=this.rows-3,q=Math.round(COLS/4);for(let d=-1;d<=1;d++){add(row(r,q+d),'L',0,d*.012);add(row(r,-q+d),'R',0,d*.012)}}else for(let k=0;k<COLS;k+=2)add(row(this.rows-2,k),'R',Math.sin(k)*.012,Math.cos(k)*.012);this.to('held')}
   fly(v){for(let i=0;i<this.n;i++){this.P[i*3]=this.X[i*3]-v.x/60;this.P[i*3+1]=this.X[i*3+1]-v.y/60;this.P[i*3+2]=this.X[i*3+2]-v.z/60}this.to('fly')}
@@ -3138,7 +3150,9 @@ let sample=null,busy=false,ready=false;const go_=$('go'),input=$('text');
 const learned=(()=>{try{const a=JSON.parse(localStorage.getItem('room.learned')||'[]');return Array.isArray(a)?a.map(x=>({title:String(x.title).slice(0,28),plan:checkPlan(x.plan)})).filter(x=>x.plan):[]}catch{return []}})();
 // ================= LOCAL ANIMATION ENGINE =================
 // 1000+ phrase pose library with keyword combiner fallback. No API call needed.
-const PL={};function addP(ps,v){for(const p of ps)PL[p]=v}
+// A later phrase replaces an earlier one, except that the generated batch at the end may not replace a phrase that already plays a hand-tuned move or scene
+// (it was overwriting 223 of them, e.g. "dance and strip" lost its whole scene). It may still replace a phrase that was only a frozen pose.
+const PL={};let handDone=false;function addP(ps,v){for(const p of ps)if(!(handDone&&typeof PL[p]==='string'))PL[p]=v}
 // --- CLOTHING (moves) ---
 addP(['take off shirt','take shirt off','remove shirt','shirt off','lose the shirt','take off her shirt','ditch the shirt','no shirt'],'shirt_off');
 addP(['take off tank','tank off','take off her tank','tank top off','remove tank'],'tank_off');
@@ -3650,9 +3664,10 @@ addP(['dildo fast','toy fast','vibrator high','intense toy','hard with toy'],{to
 addP(['ride dildo','ride toy','bounce on dildo','dildo ride','toy ride'],{top:0,bottom:0,legRf:65,legLf:65,kneeR:100,kneeL:100,legRo:24,hips:10,nod:-10,jawOpen:.35,heat:65});
 addP(['dildo deep','deep toy','push it deep','all the way in'],{top:0,bottom:0,handR:'lap',elbowR:55,armRf:14,legRo:35,nod:-16,jawOpen:.5,heat:75});
 addP(['lube up','apply lube','put lube on','lubing up'],{handR:'lap',elbowR:70,armRf:20,palmR:140,nod:10,heat:35});
-addP(['twerk','twerking','shake her ass','booty shake','shake it','twerk on it'],{bend:30,hips:16,hipTwist:14,kneeR:20,kneeL:20,legRo:12,heat:45});
-addP(['twerk slow','slow twerk','sexy twerk'],{bend:28,hips:10,hipTwist:8,kneeR:16,heat:40});
-addP(['twerk fast','hard twerk','twerk hard','go crazy'],{bend:32,hips:20,hipTwist:18,kneeR:24,heat:55});
+// these pointed at a single frozen pose (one bend, no movement). They now play the looping moves that already exist for them.
+addP(['twerk','twerking','shake ass','shake her ass','booty shake','shake it','twerk on it'],'twerk_standing_fast');
+addP(['twerk slow','slow twerk','sexy twerk'],'twerk_standing_slow');
+addP(['twerk fast','hard twerk','twerk hard','go crazy'],'twerk_standing_fast');
 addP(['boob bounce','bounce them','jiggle','bounce her boobs'],{top:0,bend:-4,jump:.03,nod:-6,heat:40});
 addP(['boob squeeze','squeeze boobs','grab and squeeze','knead them'],{top:0,handR:'chest',handL:'chest',shapeR:'grip',shapeL:'grip',elbowR:85,elbowL:85,palmR:135,palmL:135,nod:-8,heat:48});
 addP(['put oil on','oil massage','sensual oil','rub down with oil'],{handR:'belly',handL:'chest',elbowR:70,elbowL:80,heat:42,top:0,bottom:0});
@@ -3711,6 +3726,7 @@ addP(['work out','exercise','lifting','use dumbbells','bicep curl'],{armRf:30,el
 addP(['jump rope','skipping rope','use jump rope'],{footR:30,footL:30,armRo:20,armLo:20,elbowR:90,elbowL:90});
 addP(['yoga','yoga pose','do yoga','on yoga mat'],{legRf:90,legLf:0,kneeR:0,bend:0,armRf:170,armLf:170,elbowR:14,elbowL:14,nod:-10});
 // === BATCH-GENERATED PHRASES (1000+) ===
+handDone=true;
 addP(["dildo lying slow","slow dildo lying back","dildo on back slow"],'dildo_lying_slow');
 addP(["dildo lying medium","dildo medium speed","medium dildo"],'dildo_lying_med');
 addP(["dildo lying fast","fast dildo lying","dildo hard lying"],'dildo_lying_fast');
@@ -4646,6 +4662,10 @@ function localEngine(text){const t=text.toLowerCase().replace(/[?.!,'"]/g,'').tr
   if(!has)return null;
   return {pose,dur}}
 
+// A one-shot move that leaves her bent over, lying, kneeling, sitting or with her legs apart keeps that position for a few seconds.
+// Without this she snapped back to standing a tenth of a second after getting there. Gestures (a wave, a shrug) still end by themselves.
+function held(def,sec=6){if(!def||def.loop)return def;const end={},dur=Math.max(...def.keys.map(k=>k.t)),big=(c,n)=>Math.abs(+end[c]||0)>n;for(const k of def.keys)for(const c in k)if(c!=='t'&&c!=='face')end[c]=k[c];
+  return big('pitch',20)||big('roll',20)||big('bend',20)||big('crouch',20)||big('legRf',40)||big('legLf',40)||big('legRo',20)||big('legLo',20)?{...def,keys:[...def.keys,{...end,t:dur+sec}]}:def}
 async function tell(text){text=text.trim();if(!text||busy)return;const k=Object.keys(SCENES).find(n=>n.toLowerCase()===text.toLowerCase());if(k){start(SCENES[k]);return}
   // combo chains: "X then Y then Z" chains animations together
   if(text.toLowerCase().includes(' then ')){const parts=text.split(/\bthen\b/i).map(s=>s.trim()).filter(s=>s);
@@ -4678,8 +4698,9 @@ async function tell(text){text=text.trim();if(!text||busy)return;const k=Object.
     // animation sequences: chain multiple moves
     if(local.pose&&local.pose._seq){const seq=local.pose._seq;note.textContent='Got it.';
       start(async()=>{for(const m of seq){if(MOVES[m])await move(m)}});busy=false;go_.disabled=false;return}
-    if(local.move&&(MOVES[local.move]||SCENES[local.move])){note.textContent='Got it.';S.lastMove=local.move;if(SCENES[local.move])start(SCENES[local.move]);else start(()=>move(local.move))}
-    else if(local.pose){const def={keys:[{t:0},{t:local.dur||1.2,...local.pose}]};if(local.pose.face){def.face=local.pose.face;delete local.pose.face}note.textContent='Got it.';start(()=>{startMove(def);return wait(def.keys[1].t+.3)})}
+    if(local.move&&(MOVES[local.move]||SCENES[local.move])){note.textContent='Got it.';S.lastMove=local.move;if(SCENES[local.move])start(SCENES[local.move]);else start(()=>move(held(MOVES[local.move])))}
+    // a pose is reached and then HELD. It used to be let go a tenth of a second after she got there, so "hands on hips" or "bend over" was a twitch and then she stood back up.
+    else if(local.pose){const d=local.dur||1.2,HOLD=8,def={keys:[{t:0},{t:d,...local.pose},{t:d+HOLD,...local.pose}]};if(local.pose.face){def.face=local.pose.face;delete local.pose.face}note.textContent='Got it.';start(()=>{startMove(def);return wait(d+HOLD+.3)})}
     busy=false;go_.disabled=false;return}
   const useVenice=!!veniceKey();
   if(!useVenice&&!sample){note.textContent=ready?'Enter a Venice API key (gear icon) or open in Claude to use AI moves. The buttons still work.':'Still connecting. Try again in a second.';return}
@@ -4693,13 +4714,11 @@ async function tell(text){text=text.trim();if(!text||busy)return;const k=Object.
 $('send').addEventListener('submit',e=>{e.preventDefault();const t=input.value;input.value='';input.blur();tell(t)});
 let chunky=true;
 function chips(){const c=$('chips');c.textContent='';const add=(t,f,n)=>{const b=document.createElement('button');b.type='button';b.textContent=t;if(n)b.className='new';b.onclick=f;c.appendChild(b)};
-  for(const x of learned)add(x.title,()=>start(()=>playPlan(x.plan)),true);for(const n in SCENES)add(n,()=>start(SCENES[n]));add('Text her',()=>{if(MG.hold&&S.label==='Reading manga')incoming.push('text');else $('note').textContent='She checks a text while she is reading manga. Start that first, then text her.'});add('Speed check',speedCheck);add(chunky?'Pixels: on':'Pixels: off',()=>{chunky=!chunky;size();chips()});
-  // --- ADULT PRESET CHIPS with toggle ---
-  if(!S._adultChips){
-    add('🔒 Adult',()=>{S._adultChips=true;chips()});
-  }else{
-    add('← Regular',()=>{S._adultChips=false;chips()});
-    const ac=(t)=>add(t,()=>tell(t));
+  // the Adult switch is the FIRST button. It used to be the last of about thirty, far off the right edge of the row, where it was never found.
+  add(S._adultChips?'← Regular':'🔒 Adult',()=>{S._adultChips=!S._adultChips;chips();c.scrollLeft=0},true);
+  for(const x of learned)add(x.title,()=>start(()=>playPlan(x.plan)),true);if(!S._adultChips){for(const n in SCENES)add(n,()=>start(SCENES[n]));add('Text her',()=>{if(MG.hold&&S.label==='Reading manga')incoming.push('text');else $('note').textContent='She checks a text while she is reading manga. Start that first, then text her.'});add('Speed check',speedCheck);add(chunky?'Pixels: on':'Pixels: off',()=>{chunky=!chunky;size();chips()})}
+  else{   // --- ADULT PRESET CHIPS: shown in place of the everyday buttons while the switch is on ---
+    const ac=(t)=>add(t,()=>tell(t));ac('get dressed');
     // clothing
     ac('take shirt off');ac('take pants off');ac('strip all');ac('put on lingerie');ac('put on thigh highs');
     // poses
@@ -4773,7 +4792,10 @@ function follow(dt){const z=S.x>-1.7&&S.x<.2&&S.z<-1.2?'closet':S.x<-2.2?(S.z<-.
 
 // ================= 10. EVERY FRAME =================
 function toss(){const hp=items.hotpocket;if(!tossing)return;const u=(S.time*2.6)%2,a=wpos(J[u<1?'haR':'haL'],0,-GRIP,.02),b=wpos(J[u<1?'haL':'haR'],0,-GRIP,.02),t=u%1;hp.g.position.lerpVectors(a,b,t);hp.g.position.y+=Math.sin(t*Math.PI)*.16+.03;hp.g.rotation.set(t*3,S.yaw+t*2,0)}
-const usedBones=[...new Set(Object.values(clothes).flatMap(g=>g.w.flat().map(x=>x[0])))];let clothT=0;function moveClothes(dt){clothT+=dt;const steps=Math.min(3,Math.round(clothT*60));clothT=clamp(clothT-steps/60,-.01,.01);for(const n of usedBones)boneM(n).multiplyMatrices(J[n].matrixWorld,skel.boneInverses[boneAt(n)]);for(let i=0;i<steps;i++)for(const n in clothes)clothes[n].step(1/60);const bare=clothes[wearing].state!=='worn';for(const m of skins.tank)m.visible=bare}
+const usedBones=[...new Set(Object.values(clothes).flatMap(g=>g.w.flat().map(x=>x[0])))];let clothT=0;function moveClothes(dt){clothT+=dt;const steps=Math.min(3,Math.round(clothT*60));clothT=clamp(clothT-steps/60,-.01,.01);for(const n of usedBones)boneM(n).multiplyMatrices(J[n].matrixWorld,skel.boneInverses[boneAt(n)]);for(let i=0;i<steps;i++)for(const n in clothes)clothes[n].step(1/60);const g=clothes[wearing],off=g.state!=='worn',topSt=Math.round(clamp(cur.top,0,2));
+  // The knit shirt is a real piece of cloth, separate from the body meshes, and nothing hid it when "top" went below 2, so she stayed in her shirt whatever a move said.
+  // It is drawn while it is off her body (in her hands, flying, hanging) or while top says shirt. With top 1 she is in the tank, with top 0 in nothing.
+  for(const n in clothes){const s=clothes[n];s.mesh.visible=s.line.visible=s!==g||off||topSt>=2}for(const m of skins.tank)m.visible=topSt>=1&&(off||topSt<2)}
 function update(dt){if(S.photoMode)return;dt*=S.slowMo;const n=Math.max(1,Math.ceil(Math.min(dt,.3)*50-.01));for(let i=0;i<n;i++)updateOnce(Math.min(dt,.3)/n)}
 function updateOnce(dt){tick(dt);microwave(dt);body(dt);{const e=J.pel.matrixWorld.elements;FROM.pos.value.set(e[12],e[14]);FROM.yaw.value=Math.atan2(e[8],e[10]);FROM.fork.value=.036/Math.max(.03,J.hipR.quaternion.angleTo(J.hipL.quaternion)-.05);{const f=s=>clamp((-2*Math.asin(clamp(J['hip'+s].quaternion.x,-1,1))-.25)/1.1,0,1);FROM.flex.value.set(f('R'),f('L'))}}moveClothes(dt);toss();if(items.hotpocket.on==='plate')items.hotpocket.g.position.copy(items.plate.g.position).add(V(0,.035,0)),items.hotpocket.g.rotation.y=items.plate.g.rotation.y+.4;onHerOwn();follow(dt)}
 const scr=V(0,0,0);function pin(node,p,dx=0){scr.copy(p).project(camera);const w=innerWidth;node.style.left=clamp((scr.x+1)/2*w+dx,84,w-84)+'px';node.style.top=Math.max(96,(1-scr.y)/2*innerHeight)+'px'}
