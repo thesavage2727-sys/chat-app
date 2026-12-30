@@ -266,7 +266,50 @@ const MOVES={
   lean_wall:{loop:true,face:'smile',keys:[
     {t:0,bend:4,legRf:50,kneeR:90,armRf:12,armLf:30,elbowL:90,handL:'hip',palmL:160,shoulderL:4,twist:8,look:-14,nod:-6},
     {t:2.5,bend:3,legRf:48,kneeR:88,twist:10,look:-18,nod:-4},
-    {t:5,bend:4,legRf:50,kneeR:90,twist:8,look:-14,nod:-6}]}
+    {t:5,bend:4,legRf:50,kneeR:90,twist:8,look:-14,nod:-6}]},
+  // ===== PROP ANIMATIONS =====
+  // pillow grind: straddles pillow, rhythmic hip movement, heat builds
+  pillow_grind:{loop:true,face:'smile',keys:[
+    {t:0,legRf:65,legLf:65,kneeR:100,kneeL:100,legRo:22,legLo:22,bend:-4,nod:-6,handR:'lap',handL:'lap',palmR:140,palmL:140,hips:8,hipTwist:4,heat:40},
+    {t:.7,hips:-4,hipTwist:-2,bend:-2,nod:-8,heat:50},
+    {t:1.4,hips:10,hipTwist:6,bend:-6,nod:-4,heat:55},
+    {t:2.1,hips:-4,hipTwist:-2,bend:-2,nod:-10,heat:60}]},
+  // pillow grind intense: faster, more heat
+  pillow_grind_hard:{loop:true,keys:[
+    {t:0,legRf:65,legLf:65,kneeR:100,kneeL:100,legRo:24,legLo:24,bend:-6,nod:-10,hips:12,hipTwist:8,heat:75},
+    {t:.4,hips:-6,hipTwist:-4,bend:-2,nod:-12,heat:80},
+    {t:.8,hips:14,hipTwist:10,bend:-8,nod:-6,heat:85},
+    {t:1.2,hips:-6,hipTwist:-4,bend:-2,nod:-14,heat:88}]},
+  // hug pillow: clutching it to chest
+  hug_pillow:{loop:true,face:'smile',keys:[
+    {t:0,armRf:50,armLf:50,elbowR:130,elbowL:130,palmR:150,palmL:150,shapeR:'grip',shapeL:'grip',shoulderR:8,shoulderL:8,nod:6,bend:4},
+    {t:2,armRf:52,armLf:52,elbowR:128,elbowL:128,nod:8,bend:5},
+    {t:4,armRf:50,armLf:50,elbowR:130,elbowL:130,nod:6,bend:4}]},
+  // towel drop: wrapped in towel, then drops it
+  towel_drop:{face:'shy',keys:[
+    {t:0,armRf:30,elbowR:90,handR:'chest',palmR:140,shapeR:'grip',nod:4,shoulderR:6,shoulderL:6},
+    {t:.6,armRf:20,elbowR:70,nod:10,look:18,shoulderR:10,shoulderL:10},
+    {t:1.0,armRf:8,elbowR:30,nod:14,look:-14,top:0,bottom:0},
+    {t:1.4,armRf:4,elbowR:14,nod:6,look:0,shoulderR:0,shoulderL:0}]},
+  // blanket peek: lying under covers, peeks out seductively
+  blanket_peek:{loop:true,face:'smirk',keys:[
+    {t:0,pitch:90,armRf:40,elbowR:90,handR:'chest',palmR:140,nod:-4,look:14,kneeR:20,kneeL:16,legRo:8},
+    {t:2,armRf:50,elbowR:80,nod:-2,look:-10},
+    {t:4,armRf:40,elbowR:90,nod:-4,look:14}]},
+  // blanket pull down: lying, pulls blanket down to reveal
+  blanket_reveal:{face:'smirk',keys:[
+    {t:0,pitch:90,armRf:40,armLf:40,elbowR:90,elbowL:90,handR:'chest',handL:'chest',nod:4},
+    {t:.5,armRf:30,armLf:30,elbowR:70,elbowL:70,handR:'belly',handL:'belly',nod:-4},
+    {t:1.0,armRf:20,armLf:20,elbowR:50,elbowL:50,handR:'hip',handL:'hip',top:0,nod:-8,look:14},
+    {t:1.5,armRf:14,armLf:14,elbowR:30,elbowL:30,bottom:0,nod:-4}]},
+  // fishnets on: pulls stockings up her legs
+  fishnets_on:{keys:[
+    {t:0,bend:30,legRf:40,kneeR:60,handR:'knee',handL:'knee',nod:14},
+    {t:.8,bend:35,legRf:50,kneeR:50,handR:'knee',nod:16},
+    {t:1.4,bend:20,legRf:20,kneeR:20,nod:8},
+    {t:1.8,bend:30,legLf:40,kneeL:60,handL:'knee',nod:14},
+    {t:2.4,bend:20,legLf:20,kneeL:20,nod:6},
+    {t:2.8,bend:0,nod:0}]}
 };
 
 for(const [n,f] of Object.entries({wave:'happy',no:'upset',shrug:'smirk',crossarms:'bored',thumbsup:'happy',peace:'wink',hairflip:'smirk',stretch:'sleepy',laugh:'laugh',think:'worried',facepalm:'upset',clap:'happy',jump:'happy',spin:'happy',dance:'happy',cartwheel:'happy',handstand:'surprised'}))if(MOVES[n])MOVES[n].face=f;
@@ -337,6 +380,94 @@ item('hook',g=>{const m=cyl(.007,.007,.17,0xf2c14e,g,0,6);m.rotation.x=1.1});
 item('yarnwork',g=>{for(let i=0;i<4;i++)box(.15,.02,.032,[0xf4b6c6,0xffffff,0xf4b6c6,0xb9a4dd][i],0,0,-.05+i*.033,g)},{faceHead:true});
 item('figure',g=>{box(.045,.05,.026,0x4f7fd0,0,-.01,0,g);box(.03,.032,.03,0xf0c8a0,0,.042,0,g);box(.034,.014,.034,0xd94f4f,0,.068,0,g);for(const k of [-1,1]){box(.015,.05,.018,0x4f7fd0,k*.032,-.012,0,g);box(.017,.05,.02,0xf2c14e,k*.013,-.06,0,g)}box(.05,.055,.006,0xd94f4f,0,-.02,-.018,g)});
 item('yarnball',g=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.065,10,8),mat(0xf4b6c6));m.castShadow=true;g.add(m)});
+// ===== PROPS: 100+ items for immersive interactions =====
+// bedroom
+item('pillow',g=>{box(.3,.1,.22,0xf5eef2,0,-.05,0,g)});
+item('bodypillow',g=>{box(.18,.14,.6,0xf0e4ec,0,-.07,0,g)});
+item('blanket',g=>{box(.6,.03,.5,0xe8d8e4,0,-.015,0,g)});
+item('throwpillow',g=>{box(.18,.16,.08,0xe88aa6,0,-.08,0,g)});
+item('sleepMask',g=>{box(.1,.04,.02,0x2a2235,0,0,0,g)});
+item('plushie',g=>{const b=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),mat(0xf4b6c6));b.castShadow=true;g.add(b);const h=new THREE.Mesh(new THREE.SphereGeometry(.04,8,6),mat(0xf4b6c6));h.position.y=.08;g.add(h);for(const k of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.018,6,4),mat(0xf4b6c6));e.position.set(k*.03,.105,0);g.add(e)}});
+item('teddybear',g=>{const b=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),mat(0xc49a6c));b.castShadow=true;g.add(b);const h=new THREE.Mesh(new THREE.SphereGeometry(.05,8,6),mat(0xc49a6c));h.position.y=.1;g.add(h);for(const k of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.02,6,4),mat(0xc49a6c));e.position.set(k*.035,.13,0);g.add(e)}});
+// bathroom
+item('towel',g=>{box(.35,.02,.2,0xffffff,0,-.01,0,g)});
+item('bathrobe',g=>{box(.22,.4,.06,0xfaf5f8,0,-.2,0,g)});
+item('loofah',g=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.05,8,6),mat(0xf2e6c8));m.castShadow=true;g.add(m)});
+item('handmirror',g=>{cyl(.06,.06,.005,0xdddddd,g);box(.02,.08,.005,0x9a8f9c,0,-.07,0,g)});
+item('hairbrush',g=>{box(.04,.02,.12,0xe0a87a,0,-.01,0,g);box(.035,.025,.06,0xc99462,0,.005,.03,g)});
+// drinks & food
+item('wineglass',g=>{cyl(.035,.035,.005,0xdddddd,g);box(.005,.1,.005,0xdddddd,0,.005,0,g);cyl(.03,.025,.06,0xaa3344,g,.1)});
+item('champagne',g=>{cyl(.025,.025,.005,0xdddddd,g);box(.005,.12,.005,0xdddddd,0,.005,0,g);cyl(.022,.018,.07,0xf5e6a0,g,.12)});
+item('waterbottle',g=>{cyl(.03,.03,.18,0x88bbee,g);cyl(.02,.02,.03,0xffffff,g,.18)});
+item('coffeecup',g=>{cyl(.04,.035,.08,0xffffff,g);box(.02,.04,.01,0xffffff,.05,-.02,0,g)});
+item('lollipop',g=>{box(.004,.12,.004,0xffffff,0,-.06,0,g);const m=new THREE.Mesh(new THREE.SphereGeometry(.025,8,6),mat(0xff4477));m.position.y=.06;g.add(m)});
+item('popsicle',g=>{box(.005,.08,.005,0xe0c89a,0,-.04,0,g);box(.035,.06,.015,0xff7788,0,.03,0,g)});
+item('strawberry',g=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.02,8,6),mat(0xcc2244));m.castShadow=true;m.scale.y=1.3;g.add(m)});
+item('cherry',g=>{for(const k of[-1,1]){const m=new THREE.Mesh(new THREE.SphereGeometry(.014,6,5),mat(0x881122));m.position.x=k*.015;m.castShadow=true;g.add(m)}box(.002,.04,.002,0x446622,0,.014,0,g)});
+item('chocolate',g=>{box(.06,.015,.04,0x5c3317,0,-.008,0,g)});
+item('whippedcream',g=>{cyl(.03,.035,.14,0xffffff,g);cyl(.012,.012,.025,0xee2222,g,.14)});
+item('icecream',g=>{cyl(.025,.005,.08,0xd9a05b,g);const m=new THREE.Mesh(new THREE.SphereGeometry(.03,8,6),mat(0xfff0e0));m.position.y=.1;g.add(m)});
+item('pizza',g=>{const m=new THREE.Mesh(new THREE.ConeGeometry(.08,.005,3),mat(0xf0c060));m.rotation.x=Math.PI/2;m.castShadow=true;g.add(m)});
+// self-care & beauty
+item('lipstick',g=>{cyl(.012,.012,.06,0x2a2235,g);cyl(.009,.009,.025,0xcc3355,g,.06)});
+item('nailpolish',g=>{cyl(.018,.018,.04,0xcc3355,g);cyl(.008,.008,.025,0x2a2235,g,.04)});
+item('perfume',g=>{box(.03,.06,.02,0xddccee,0,-.03,0,g);box(.01,.015,.01,0xccbbdd,0,.03,0,g)});
+item('lotion',g=>{cyl(.025,.025,.1,0xfff5f0,g);cyl(.012,.012,.025,0xfff5f0,g,.1)});
+item('facemask',g=>{box(.07,.08,.005,0xffffff,0,-.04,0,g)});
+item('hairdryer',g=>{cyl(.03,.035,.1,0x2a2235,g);box(.025,.08,.025,0x2a2235,0,-.07,.03,g)});
+item('makeupbrush',g=>{box(.005,.12,.005,0xddbbcc,0,-.06,0,g);const m=new THREE.Mesh(new THREE.SphereGeometry(.015,6,5),mat(0xf4b6c6));m.position.y=.06;g.add(m)});
+// tech
+item('laptop',g=>{box(.3,.01,.22,0x3a3340,0,-.005,0,g);box(.3,.22,.005,0x3a3340,0,.1,-.11,g);const s=new THREE.Mesh(new THREE.PlaneGeometry(.26,.18),new THREE.MeshBasicMaterial({color:0x445566}));s.position.set(0,.1,-.107);g.add(s)});
+item('headphones',g=>{for(const k of[-1,1]){cyl(.04,.04,.015,0x3a3340,g,0);const c=new THREE.Mesh(new THREE.TorusGeometry(.06,.008,8,16,Math.PI),mat(0x3a3340));c.position.y=.07;c.rotation.z=Math.PI/2*k;g.add(c)}});
+item('controller',g=>{box(.14,.04,.06,0x3a3340,0,-.02,0,g);for(const k of[-1,1]){const m=new THREE.Mesh(new THREE.SphereGeometry(.012,6,5),mat(k>0?0x4488ff:0xff4444));m.position.set(k*.04,.005,.025);g.add(m)}});
+item('remote',g=>{box(.04,.015,.13,0x2a2235,0,-.008,0,g);for(let i=0;i<4;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.006,5,4),mat(i<1?0xff2222:0x555555));m.position.set(0,.01,-.04+i*.025);g.add(m)}});
+item('camera',g=>{box(.08,.06,.05,0x2a2235,0,-.03,0,g);cyl(.02,.02,.03,0x444444,g,0,8);box(.03,.02,.005,0x333333,.025,.025,.028,g)});
+item('selfielight',g=>{const m=new THREE.Mesh(new THREE.TorusGeometry(.12,.012,8,24),new THREE.MeshBasicMaterial({color:0xfff8e0}));g.add(m);box(.006,.2,.006,0x444444,0,-.1,0,g)});
+// mood & ambiance
+item('candle',g=>{cyl(.018,.018,.08,0xfff5ee,g);const f=new THREE.Mesh(new THREE.SphereGeometry(.008,6,5),new THREE.MeshBasicMaterial({color:0xffaa33}));f.position.y=.09;g.add(f)});
+item('candleset',g=>{for(let i=0;i<3;i++){const h=[.08,.06,.1][i];cyl(.018,.018,h,0xfff5ee,g,0,8);const f=new THREE.Mesh(new THREE.SphereGeometry(.008,6,5),new THREE.MeshBasicMaterial({color:0xffaa33}));f.position.set((i-1)*.06,h+.01,0);g.add(f)}});
+item('incense',g=>{box(.004,.14,.004,0x8b7355,0,-.07,0,g);const m=new THREE.Mesh(new THREE.SphereGeometry(.025,5,4),mat(0xaaaaaa));m.position.y=.08;m.material.transparent=true;m.material.opacity=.3;g.add(m)});
+item('rosepetals',g=>{for(let i=0;i<8;i++){const p=new THREE.Mesh(new THREE.CircleGeometry(.012,5),mat(0xcc3355));p.position.set((Math.random()-.5)*.12,.005,(Math.random()-.5)*.12);p.rotation.x=-1.4+Math.random()*.3;p.rotation.z=Math.random()*6;g.add(p)}});
+item('flowers',g=>{box(.005,.2,.005,0x446622,0,-.1,0,g);for(let i=0;i<5;i++){const p=new THREE.Mesh(new THREE.SphereGeometry(.02,6,5),mat([0xff6688,0xffaacc,0xff4466,0xee5577,0xffbbdd][i]));p.position.set(Math.sin(i*1.3)*.03,.1+Math.cos(i*1.7)*.03,Math.cos(i*1.3)*.03);g.add(p)}});
+// adult props
+item('blindfold',g=>{box(.1,.035,.02,0x1a1218,0,0,0,g);box(.06,.005,.005,0x1a1218,.08,0,0,g);box(.06,.005,.005,0x1a1218,-.08,0,0,g)});
+item('handcuffs',g=>{for(const k of[-1,1]){const m=new THREE.Mesh(new THREE.TorusGeometry(.025,.005,6,12),mat(0xcccccc));m.position.x=k*.035;g.add(m)}box(.025,.005,.005,0xcccccc,0,0,0,g)});
+item('silkscarf',g=>{box(.3,.005,.06,0xcc3366,0,-.003,0,g)});
+item('feather',g=>{box(.003,.18,.025,0xffffff,0,-.09,0,g)});
+item('icecube',g=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.025,.025,.025),new THREE.MeshPhysicalMaterial({color:0xddeeff,transparent:true,opacity:.6,roughness:0}));m.castShadow=true;g.add(m)});
+item('massageoil',g=>{cyl(.022,.022,.09,0xd4a855,g);cyl(.01,.01,.02,0xd4a855,g,.09)});
+item('collar',g=>{const m=new THREE.Mesh(new THREE.TorusGeometry(.06,.012,8,16),mat(0x1a1218));g.add(m);const r=new THREE.Mesh(new THREE.TorusGeometry(.012,.004,6,8),mat(0xcccccc));r.position.z=.07;g.add(r)});
+item('leash',g=>{box(.006,.4,.006,0x1a1218,0,-.2,0,g);const m=new THREE.Mesh(new THREE.TorusGeometry(.018,.004,6,8),mat(0xcccccc));m.position.y=.2;g.add(m)});
+item('ridingcrop',g=>{box(.006,.4,.006,0x3a2820,0,-.2,0,g);box(.035,.005,.06,0x3a2820,0,-.2,0,g)});
+item('paddle',g=>{box(.004,.14,.004,0x8b6b4a,0,-.07,0,g);box(.08,.005,.12,0x8b6b4a,0,.07,0,g)});
+item('rope',g=>{for(let i=0;i<8;i++){const a=i/8*Math.PI*2;const m=new THREE.Mesh(new THREE.TorusGeometry(.04,.006,5,12),mat(0xd9b98f));m.position.y=i*.014;m.rotation.x=Math.PI/2;g.add(m)}});
+item('bodyjewelry',g=>{const m=new THREE.Mesh(new THREE.TorusGeometry(.03,.003,6,12),mat(0xddcc66));g.add(m);const p=new THREE.Mesh(new THREE.SphereGeometry(.008,6,5),mat(0xddcc66));p.position.y=-.035;g.add(p)});
+// accessories & clothing
+item('choker',g=>{const m=new THREE.Mesh(new THREE.TorusGeometry(.05,.008,8,16),mat(0x1a1218));g.add(m)});
+item('garterbelt',g=>{const m=new THREE.Mesh(new THREE.TorusGeometry(.08,.006,8,16),mat(0x1a1218));g.add(m);for(const k of[-1,1]){box(.005,.1,.005,0x1a1218,k*.07,-.05,0,g);box(.005,.1,.005,0x1a1218,k*.07,-.05,.04,g)}});
+item('thighhighs',g=>{for(const k of[-1,1])cyl(.04,.035,.2,0x1a1218,g,-.1,10)});
+item('heels',g=>{for(const k of[-1,1]){box(.035,.01,.1,0xcc3355,k*.05,0,0,g);box(.01,.06,.015,0xcc3355,k*.05,0,-.04,g)}});
+// sports & activity
+item('yogamat',g=>{box(.5,.01,.18,0x88aacc,0,-.005,0,g)});
+item('dumbbell',g=>{cyl(.012,.012,.14,0xaaaaaa,g,0,8);for(const k of[-1,1]){cyl(.03,.03,.025,0x555555,g,k*.08,8)}});
+item('jumprope',g=>{for(const k of[-1,1])box(.015,.1,.015,0xe88aa6,k*.04,-.05,0,g);const c=new THREE.Mesh(new THREE.TorusGeometry(.06,.004,6,16,Math.PI),mat(0xcccccc));c.position.y=.05;g.add(c)});
+item('resistband',g=>{const m=new THREE.Mesh(new THREE.TorusGeometry(.08,.006,8,20),mat(0xee5577));g.add(m)});
+// music & creative
+item('guitar',g=>{box(.12,.02,.3,0xd9a05b,0,-.01,0,g);box(.03,.015,.2,0xd9a05b,0,.005,-.25,g);box(.04,.05,.005,0x1a1218,0,.025,.12,g)});
+item('ukulele',g=>{box(.08,.015,.2,0xd9a05b,0,-.008,0,g);box(.02,.01,.14,0xd9a05b,0,.003,-.17,g)});
+item('sketchbook',g=>{box(.15,.015,.2,0x3a3340,0,-.008,0,g);box(.14,.005,.19,0xffffff,0,.008,0,g)},{faceHead:true});
+item('pencil',g=>{box(.005,.14,.005,0xf0d060,0,-.07,0,g);box(.004,.015,.004,0xeeddcc,0,-.075,0,g)});
+item('paintbrush',g=>{box(.005,.14,.005,0xd9a05b,0,-.07,0,g);box(.01,.025,.01,0x4466aa,0,.07,0,g)});
+// everyday items
+item('keys',g=>{const m=new THREE.Mesh(new THREE.TorusGeometry(.02,.004,6,12),mat(0xcccccc));g.add(m);box(.02,.04,.003,0xddbb33,0,-.03,0,g)});
+item('wallet',g=>{box(.09,.015,.06,0x5c3a1a,0,-.008,0,g)});
+item('purse',g=>{box(.12,.1,.05,0xcc8866,0,-.05,0,g);const s=new THREE.Mesh(new THREE.TorusGeometry(.06,.004,6,12,Math.PI),mat(0xcc8866));s.position.y=.05;g.add(s)});
+item('sunglasses',g=>{for(const k of[-1,1]){const m=new THREE.Mesh(new THREE.SphereGeometry(.025,8,6),new THREE.MeshPhysicalMaterial({color:0x222222,roughness:.1}));m.position.x=k*.03;m.scale.z=.3;g.add(m)}box(.065,.004,.004,0x3a3340,0,.01,0,g)});
+item('glasses',g=>{for(const k of[-1,1]){const m=new THREE.Mesh(new THREE.TorusGeometry(.02,.003,6,12),mat(0x3a3340));m.position.x=k*.025;g.add(m)}box(.055,.003,.003,0x3a3340,0,.01,0,g)});
+item('catears',g=>{for(const k of[-1,1]){const m=new THREE.Mesh(new THREE.ConeGeometry(.025,.05,4),mat(0x1a1218));m.position.set(k*.05,.025,0);g.add(m)}});
+item('bunnyears',g=>{for(const k of[-1,1]){box(.02,.14,.006,0xfff0f4,k*.04,-.07,0,g);box(.016,.12,.005,0xffbbcc,k*.04,-.06,0,g)}});
+item('apron',g=>{box(.14,.22,.005,0xffffff,0,-.11,0,g);box(.08,.005,.005,0xffffff,0,0,0,g)});
+// ===== END PROPS =====
 // one spread is one canvas: two pages of panels drawn from the page number, so page 14 always looks like page 14
 function drawPage(c,n){const g=c.getContext('2d'),W=c.width,H=c.height;let q=(n*7919+13)%2147483647;const r=()=>(q=(q*16807)%2147483647)/2147483647;for(let i=0;i<6;i++)r();g.fillStyle='#fbf8f1';g.fillRect(0,0,W,H);
   const rows=2+Math.floor(r()*2),pad=5;let y=pad;for(let i=0;i<rows;i++){const h=(H-pad*(rows+1)-6)/rows,cut=r()<.62?.35+r()*.3:1;let x=pad;for(const w of cut<1?[(W-pad*3)*cut,(W-pad*3)*(1-cut)]:[W-pad*2]){g.save();g.beginPath();g.rect(x,y,w,h);g.clip();const tone=r();g.fillStyle=tone<.3?'#d9d4cc':tone<.42?'#2c2832':'#fffdf8';g.fillRect(x,y,w,h);
@@ -1584,6 +1715,139 @@ addP(['sit and lean back','sitting leaned back','reclined'],{legRf:80,legLf:80,k
 addP(['standing touch herself','standing self touch'],{handR:'lap',elbowR:95,armRf:30,palmR:140,nod:12,bend:4,heat:50});
 addP(['kneeling touch herself','kneeling self touch'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,handR:'lap',elbowR:95,armRf:30,palmR:140,nod:12,heat:50});
 addP(['lying touch herself','lying self touch','touching herself in bed'],{pitch:90,handR:'lap',elbowR:70,armRf:20,palmR:140,legRo:20,legLo:20,kneeR:25,kneeL:25,nod:-4,heat:60});
+// --- OUTFITS & LINGERIE (100+ clothing commands) ---
+// basic underwear states
+addP(['bra and panties','underwear','just underwear','in her underwear','bra on','panties on'],{top:1,bottom:1});
+addP(['just bra','bra only','topless panties','panties only bottom'],{top:1,bottom:0});
+addP(['just panties','panties only','bottomless bra','bra only top'],{top:0,bottom:1});
+addP(['thong','put on thong','wear thong','thong panties','g string','g-string','wear a thong'],{top:1,bottom:1});
+addP(['boyshorts','boy shorts','wear boyshorts'],{top:1,bottom:1});
+addP(['sports bra','sports bra only','just sports bra','wear sports bra'],{top:1,bottom:1});
+addP(['strapless bra','strapless','wear strapless'],{top:1,bottom:1});
+// lingerie sets
+addP(['lingerie','wear lingerie','put on lingerie','lingerie set','lace lingerie','in lingerie'],{top:1,bottom:1});
+addP(['black lingerie','dark lingerie','wear black lingerie'],{top:1,bottom:1});
+addP(['red lingerie','wear red lingerie','red lace'],{top:1,bottom:1});
+addP(['white lingerie','bridal lingerie','white lace','wear white lingerie'],{top:1,bottom:1});
+addP(['pink lingerie','wear pink lingerie','pink lace'],{top:1,bottom:1});
+addP(['sheer lingerie','see through lingerie','transparent lingerie','mesh lingerie'],{top:1,bottom:1});
+addP(['lace set','full lace','lace bra and panties','lace lingerie set'],{top:1,bottom:1});
+addP(['satin set','satin lingerie','silk lingerie','satin bra and panties'],{top:1,bottom:1});
+addP(['rhinestone lingerie','crystal lingerie','sparkly lingerie','rhinestone set'],{top:1,bottom:1});
+// teddies & bodysuits
+addP(['teddy','lace teddy','wear a teddy','put on teddy'],{top:1,bottom:1});
+addP(['open back teddy','open-back lace teddy','backless teddy'],{top:1,bottom:1});
+addP(['plunging teddy','plunging mesh teddy','deep v teddy'],{top:1,bottom:1});
+addP(['bodysuit','lace bodysuit','wear bodysuit','put on bodysuit'],{top:1,bottom:1});
+addP(['high cut bodysuit','high-cut lace bodysuit','high cut lace'],{top:1,bottom:1});
+addP(['lace up bodysuit','lace-up bodysuit','corset bodysuit'],{top:1,bottom:1});
+addP(['strappy bodysuit','strappy cutout bodysuit','cutout bodysuit','cage bodysuit'],{top:1,bottom:1});
+addP(['sheer bodysuit','mesh bodysuit','see through bodysuit'],{top:1,bottom:1});
+addP(['catsuit','lace catsuit','sheer catsuit','sheer lace catsuit','wear catsuit'],{top:1,bottom:1});
+addP(['wet look catsuit','wet-look catsuit','latex catsuit','vinyl catsuit'],{top:1,bottom:1});
+// corsets
+addP(['corset','wear corset','put on corset','lace corset'],{top:1,bottom:1});
+addP(['underbust corset','satin underbust corset','underbust'],{top:1,bottom:1});
+addP(['overbust corset','full corset','overbust'],{top:1,bottom:1});
+addP(['leather corset','lace up leather corset','lace-up leather corset'],{top:1,bottom:1});
+addP(['burlesque corset','burlesque corset with feathers','burlesque'],{top:1,bottom:1});
+// garter & stockings
+addP(['garter belt','wear garter belt','put on garter belt','garters'],{top:1,bottom:1});
+addP(['balconette bra with garter','balconette with garter belt','balconette garter set'],{top:1,bottom:1});
+addP(['stockings','wear stockings','put on stockings','nylon stockings'],{top:1,bottom:1});
+addP(['thigh highs','thigh high stockings','wear thigh highs','put on thigh highs'],{top:1,bottom:1});
+addP(['fishnets','fishnet stockings','wear fishnets','put on fishnets','fishnet'],{top:1,bottom:1});
+addP(['gartered fishnets','fishnets with garters','micro mini with fishnets'],{top:1,bottom:1});
+addP(['knee highs','knee high socks','wear knee highs'],{top:1,bottom:1});
+// leather & latex & edgy
+addP(['latex dress','latex mini dress','wear latex','put on latex'],{top:1,bottom:1});
+addP(['leather harness','harness over lingerie','leather harness over lingerie','wear harness','body harness'],{top:1,bottom:1});
+addP(['cage lingerie','cage-style lingerie','cage set','cage-style lingerie set'],{top:1,bottom:1});
+addP(['chainmail top','chainmail halter','chainmail halter top','metal top'],{top:1,bottom:1});
+addP(['vinyl set','vinyl two piece','vinyl two-piece set','vinyl outfit'],{top:1,bottom:1});
+addP(['extreme cutout dress','extreme-cutout mini dress','cutout dress','cutout mini dress'],{top:1,bottom:1});
+// fishnet & mesh
+addP(['fishnet top','fishnet crop top','fishnet crop top with bottoms','fishnet set'],{top:1,bottom:1});
+addP(['mesh top','sheer mesh top','see through top','mesh crop'],{top:1,bottom:1});
+addP(['fishnet bodysuit','full fishnet','fishnet body','fishnet everything'],{top:1,bottom:1});
+// metallic & micro
+addP(['metallic bikini','metallic micro bikini','micro bikini','tiny bikini','string bikini'],{top:1,bottom:1});
+addP(['gold bikini','gold metallic bikini'],{top:1,bottom:1});
+addP(['silver bikini','silver metallic'],{top:1,bottom:1});
+// playful & themed
+addP(['maid lingerie','maid outfit','lace maid','maid-inspired lingerie','french maid','maid costume'],{top:1,bottom:1});
+addP(['bunny outfit','bunny bodysuit','bunny lingerie','satin bunny bodysuit','bunny costume','playboy bunny'],{top:1,bottom:1});
+addP(['nurse outfit','nurse lingerie','nurse costume','sexy nurse'],{top:1,bottom:1});
+addP(['schoolgirl outfit','schoolgirl','plaid skirt','schoolgirl costume'],{top:1,bottom:1});
+addP(['cheerleader outfit','cheerleader','cheerleader costume'],{top:1,bottom:1});
+addP(['secretary outfit','office lingerie','pencil skirt lingerie'],{top:1,bottom:1});
+addP(['cowgirl outfit','cowgirl costume','western lingerie'],{top:1,bottom:1});
+addP(['police outfit','cop outfit','police costume','cop costume'],{top:1,bottom:1});
+addP(['angel outfit','angel lingerie','angel costume','angel wings'],{top:1,bottom:1});
+addP(['devil outfit','devil lingerie','devil costume','devil horns'],{top:1,bottom:1});
+addP(['cat outfit','cat lingerie','cat costume','kitty outfit','neko'],{top:1,bottom:1});
+// robes & wraps
+addP(['robe','silk robe','satin robe','sheer robe','wear robe','put on robe'],{top:1,bottom:1});
+addP(['robe with feathers','feather trim robe','sheer robe with feather trim','feather robe'],{top:1,bottom:1});
+addP(['kimono','short kimono','silk kimono','wear kimono'],{top:1,bottom:1});
+addP(['robe open','open robe','robe untied','loose robe'],{top:1,bottom:1});
+// casual sexy
+addP(['oversized shirt','his shirt','boyfriend shirt','wearing just a shirt','big shirt','long shirt only'],{top:1,bottom:0});
+addP(['crop top','just crop top','crop top only','wear crop top'],{top:1,bottom:1});
+addP(['tank top and panties','tank and underwear','tank top only'],{top:1,bottom:1});
+addP(['hoodie only','just a hoodie','wearing a hoodie','hoodie no pants'],{top:1,bottom:0});
+addP(['sundress','wear sundress','summer dress','little dress'],{top:2,bottom:2});
+addP(['mini skirt','short skirt','wear mini skirt','micro mini skirt','micro mini'],{top:1,bottom:1});
+addP(['shorts','booty shorts','short shorts','daisy dukes','hotpants','hot pants'],{top:1,bottom:1});
+// swimwear
+addP(['bikini','wear bikini','put on bikini','bikini top and bottom','two piece'],{top:1,bottom:1});
+addP(['one piece','one piece swimsuit','swimsuit','bathing suit'],{top:1,bottom:1});
+addP(['sarong','wrap','beach wrap','cover up wrap'],{top:1,bottom:1});
+// accessories (these add to current outfit, don't change clothing state)
+addP(['put on choker','wear choker','choker on'],{});
+addP(['put on collar','wear collar','collar on'],{});
+addP(['put on heels','wear heels','heels on','high heels'],{});
+addP(['put on cat ears','wear cat ears','cat ears on'],{});
+addP(['put on bunny ears','wear bunny ears','bunny ears on'],{});
+addP(['put on glasses','wear glasses','glasses on'],{});
+addP(['put on sunglasses','wear sunglasses','sunglasses on'],{});
+addP(['put on apron','wear apron','apron on','just an apron','naked apron'],{top:0,bottom:0});
+addP(['put on blindfold','blindfold on','wear blindfold','blindfold her'],{blinkR:1,blinkL:1});
+// --- PROP INTERACTIONS (commands for items) ---
+addP(['grab pillow','pick up pillow','get pillow','hold pillow'],{armRf:50,elbowR:130,elbowL:130,armLf:50,shapeR:'grip',shapeL:'grip',shoulderR:8,shoulderL:8});
+addP(['pillow grind','grind on pillow','ride pillow','hump pillow','pillow ride','grind pillow','pillow between legs'],'pillow_grind');
+addP(['pillow grind hard','grind harder','faster on pillow','intense pillow grind','hard pillow grind'],'pillow_grind_hard');
+addP(['hug pillow','cuddle pillow','squeeze pillow','hold pillow tight'],'hug_pillow');
+addP(['drop towel','towel drop','lose the towel','let towel fall'],'towel_drop');
+addP(['blanket peek','peek from blanket','peek from covers','peek out','under the covers'],'blanket_peek');
+addP(['blanket reveal','pull blanket down','pull covers down','reveal under blanket','show under covers'],'blanket_reveal');
+addP(['put on fishnets','fishnets on','wear fishnets slowly'],'fishnets_on');
+addP(['light candles','candles on','set the mood','mood lighting'],{});
+addP(['grab feather','pick up feather','use feather','feather tease'],{armRf:60,elbowR:80,palmR:90});
+addP(['use ice','ice on skin','ice cube tease','ice play'],{heat:30});
+addP(['grab blindfold','pick up blindfold','use blindfold'],{armRf:60,elbowR:80});
+addP(['tie up','rope play','use rope','tie her up'],{armRf:170,armLf:170,elbowR:40,elbowL:40,handR:[0,.14,.06],handL:[0,.14,.06],shapeR:'fist',shapeL:'fist'});
+addP(['grab crop','use crop','pick up riding crop','riding crop'],{armRf:60,elbowR:40,palmR:170});
+addP(['massage','give massage','massage oil','use oil','oil massage'],{pitch:90,roll:180,armRf:14,heat:30});
+addP(['read manga','reading manga','pick up manga'],{handR:'lap',elbowR:80,armRf:20,palmR:150,nod:16,bend:4});
+addP(['play guitar','pick up guitar','strum guitar'],{armRf:30,elbowR:90,armLf:40,elbowL:110,palmR:90});
+addP(['take selfie','selfie','phone selfie','selfie pose'],{armRf:120,elbowR:14,palmR:0,nod:-4,look:0});
+addP(['gaming','play games','playing games','pick up controller'],{armRf:30,armLf:30,elbowR:90,elbowL:90,palmR:140,palmL:140,nod:8});
+addP(['drinking wine','sip wine','drink wine','wine glass'],{handR:'mouth',elbowR:80,armRf:50,palmR:120,nod:-6});
+addP(['sip coffee','drink coffee','coffee'],{handR:'mouth',elbowR:85,armRf:45,palmR:110});
+addP(['eat strawberry','bite strawberry','strawberry in mouth'],{handR:'mouth',palmR:90,nod:4,jawOpen:.2});
+addP(['lick lollipop','lollipop','suck lollipop'],{handR:'mouth',palmR:90,nod:-4,jawOpen:.2});
+addP(['eat popsicle','lick popsicle','popsicle'],{handR:'mouth',palmR:90,nod:-4,jawOpen:.3});
+addP(['spray whipped cream','whipped cream','use whipped cream'],{armRf:50,elbowR:70,palmR:120});
+addP(['put on lipstick','apply lipstick','lipstick on'],{handR:'mouth',palmR:90,elbowR:85,armRf:50,nod:4});
+addP(['brush hair','brushing hair','use hairbrush'],{handR:'behindhead',palmR:40,elbowR:90,armRf:120,nod:-4});
+addP(['blow dry hair','use hair dryer','drying hair'],{armRf:140,elbowR:60,palmR:40,nod:-8});
+addP(['apply lotion','put on lotion','rub lotion','moisturize'],{handR:'belly',elbowR:70,armRf:20,palmR:130,nod:10});
+addP(['draw','drawing','sketching','use sketchbook'],{armRf:30,elbowR:80,palmR:150,nod:16,bend:8});
+addP(['paint','painting','use paintbrush'],{armRf:60,elbowR:40,palmR:120,nod:4});
+addP(['work out','exercise','lifting','use dumbbells','bicep curl'],{armRf:30,elbowR:120,shapeR:'grip',shapeL:'grip'});
+addP(['jump rope','skipping rope','use jump rope'],{footR:30,footL:30,armRo:20,armLo:20,elbowR:90,elbowL:90});
+addP(['yoga','yoga pose','do yoga','on yoga mat'],{legRf:90,legLf:0,kneeR:0,bend:0,armRf:170,armLf:170,elbowR:14,elbowL:14,nod:-10});
 // --- MODIFIERS, ACTIONS, BODY PARTS, POSITIONS for keyword combiner fallback ---
 const PARTS={arm:{R:['armRf','armRo','elbowR'],L:['armLf','armLo','elbowL'],both:true},leg:{R:['legRf','legRo','kneeR'],L:['legLf','legLo','kneeL'],both:true},hand:{R:['handR','palmR','wristR','shapeR'],L:['handL','palmL','wristL','shapeL'],both:true},head:{M:['nod','look','tip']},hip:{M:['hips','hipTwist','side']},chest:{M:['bend','shoulderR','shoulderL']},back:{M:['bend']},knee:{R:['kneeR'],L:['kneeL'],both:true},foot:{R:['footR'],L:['footL'],both:true},shoulder:{R:['shoulderR'],L:['shoulderL'],both:true}};
 const ACTIONS={raise:{armRf:120,armLf:120,legRf:60,legLf:60,shoulderR:25,shoulderL:25},lower:{armRf:-10,armLf:-10,legRf:-20,legLf:-20,shoulderR:-5,shoulderL:-5},spread:{legRo:45,legLo:45,armRo:80,armLo:80},close:{legRo:0,legLo:0,armRo:0,armLo:0},bend:{bend:60,kneeR:80,kneeL:80,elbowR:120,elbowL:120,nod:30},straight:{bend:0,kneeR:0,kneeL:0,elbowR:0,elbowL:0,nod:0},open:{legRo:40,legLo:40,shapeR:'open',shapeL:'open'},cross:{armRf:40,armLf:50,elbowR:120,elbowL:130},turn:{turn:180,look:60},tilt:{tip:25,side:8},touch:{elbowR:95,armRf:50},grab:{shapeR:'grip',shapeL:'grip'},point:{shapeR:'point',armRf:84,elbowR:12},shake:{hips:12,hipTwist:10},wiggle:{hips:14,hipTwist:12,side:6},push:{armRf:70,elbowR:14,palmR:170},pull:{armRf:40,elbowR:110}};
