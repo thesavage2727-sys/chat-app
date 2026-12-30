@@ -15,7 +15,8 @@ fi
 # room-browser runs the test room (scarlet.html) in a real browser. It was added after Dec 29, when an evening of room changes went out unrun and broken.
 # voice holds the Dec 30 cases: app notes are not her texts, she carries what she starts, her own history is one place.
 # reconcile holds the version 310 cases: one story for her friends, her hometown, saved claims, the questions her history missed.
-for t in check character voice reconcile character-browser room-browser; do
+# master holds the second part of 310: the meme step and what the December 30 master prompt adds.
+for t in check character voice reconcile master character-browser room-browser; do
   out=$(node "tests/$t.js" 2>&1); code=$?
   last=$(echo "$out" | grep -E 'checks passed|failed|Skipped|STOPPED' | tail -1)
   echo "$t: $last"
