@@ -2227,10 +2227,90 @@ Object.assign(MANE,{y:[.2262,.219,.2118,.2046,.1974,.1902,.183,.1758,.1686,.1614
 for(const [k,a,,e] of LOCKS){const P=heaps.gold.pos,C=heaps.gold.col,row=21,s=j=>.66*k*P[j*3]+.7513*P[j*3+2],u=j=>.66*k*P[j*3]-.7513*P[j*3+2];for(let r=a;r<e;r+=row){let m=9,M=-9,h=9,H=-9;for(let j=r;j<r+row;j++){m=Math.min(m,s(j));M=Math.max(M,s(j));h=Math.min(h,u(j));H=Math.max(H,u(j))}
   for(let j=r;j<r+row;j++){const y=P[j*3+1]-.497,edge=(1-ease(clamp(((u(j)-h)/(H-h||1)-.34)/.2,0,1)))*ease(clamp((y-.036)/.012,0,1)),q=Math.max(1.32*edge,1-ease(clamp(((s(j)-m)/(M-m||1)-.7)/.18,0,1)));C[j*3]*=1-.66*q;C[j*3+1]*=1-.72*q;C[j*3+2]*=1-.7*q}}}
 // ================= ADULT BODY: bare skin layers, underwear =================
-// bare torso: same body shape as tank but with skin material, uncompressed by fabric
-skin([[-.004,.05,.05,{pel:1}],...RINGS.map(([y,w,f,b])=>{const t=y<.05?.018:y>.35?.009:.004;return [y,w-t,[f-t,b-t],BONES(y)]}),[.392,.088,[.05,.054],{chest:1}],[.398,.05,[.035,.04],{chest:1}]],SKIN,p=>{waist(p,-.004);front(p);if(p[2]>0){const y=p[1];p[1]-=.014*ease(clamp((y-.25)/.11,0,1))*(1-ease(clamp((y-.372)/.02,0,1)))*Math.exp(-((p[0]/.05)**2))}},24,(y,x,z,nz)=>.0072*(1-ease(clamp((y-.3)/.03,0,1))),'nude');
-// areola coloring on the nude mesh
-{const h=heaps.nude,ac=new THREE.Color(0xc06858);for(let i=0;i<h.pos.length/3;i++){const x=h.pos[i*3],y=h.pos[i*3+1],z=h.pos[i*3+2],nx=Math.abs(x)-.058,ny=y-.293,d=Math.sqrt(nx*nx+ny*ny);if(d<.022&&z>.12){const t=ease(1-d/.022)*.65;h.col[i*3]=h.col[i*3]*(1-t)+ac.r*t;h.col[i*3+1]=h.col[i*3+1]*(1-t)+ac.g*t;h.col[i*3+2]=h.col[i*3+2]*(1-t)+ac.b*t}}}
+// nude torso: measured from the nude sprite sheet, NOT derived from clothed RINGS.
+// ring format: [y, half_width, [front_depth, back_depth], bone_weights, center_x, center_z]
+// The bust shape uses a nude-specific breast function with more projection than the clothed front().
+const NUDE_CHEST={y:[-1,.195,.215,.232,.248,.265,.282,.298,.316,.338,.36,.384,.412,1],
+  z:[0,0,.018,.052,.092,.118,.132,.128,.112,.078,.038,.012,0,0],w:.125};
+const nudeChestZ=pchip(NUDE_CHEST.y,NUDE_CHEST.z);
+const nudeFront=(p)=>{if(p[2]<=0)return;const h=nudeChestZ(p[1]);if(h<=0)return;
+  const aw=Math.pow(clamp(h/.132,1e-4,1),.28)*NUDE_CHEST.w;
+  const t=Math.abs(p[0])/aw;if(t>=1)return;
+  // rounder falloff than the clothed version: breasts are unconstrained
+  const shape=Math.sqrt(1-Math.pow(t,3.2))*(1-.06*Math.exp(-((p[0]/.03)**2)));
+  const wrap=ease(clamp(p[2]/.045,0,1));
+  const m=h*shape*wrap;
+  p[2]+=m;
+  // natural sag: nude breasts hang lower than under a bra
+  p[1]-=.072*m;
+};
+skin([
+  // pelvis cap
+  [-.004,.05,.05,{pel:1}],
+  // lower belly to waist — measured from nude sheet, natural curve without waistband
+  [.012,.150,[.108,.127],{pel:.65,body:.35}],
+  [.035,.136,[.102,.110],{pel:.35,body:.35,spine:.3}],
+  [.06,.120,[.097,.090],{pel:.15,body:.25,spine:.45,spine2:.15}],
+  // ribcage — slightly narrower than clothed, no fabric
+  [.085,.105,[.095,.075],{body:.1,spine:.4,spine2:.4,chest:.1}],
+  [.11,.093,[.096,.064],{spine:.2,spine2:.5,chest:.3}],
+  [.133,.084,[.102,.058],{spine2:.3,chest:.7}],
+  // underbust — the crease where breast tissue meets ribcage
+  [.155,.077,[.110,.056],{chest:1}],
+  [.175,.077,[.120,.058],{chest:1}],
+  // bust zone — these rings define the base shape, nudeFront() adds the breast projection
+  [.195,.084,[.126,.064],{chest:1}],
+  [.215,.092,[.125,.070],{chest:1}],
+  [.235,.100,[.117,.077],{chest:1}],
+  [.26,.110,[.108,.084],{chest:1}],
+  [.29,.117,[.100,.089],{chest:1}],
+  // upper chest above breasts
+  [.32,.120,[.095,.091],{chest:1}],
+  [.345,.121,[.088,.090],{chest:.85,clR:.075,clL:.075}],
+  [.362,.118,[.082,.085],{chest:.85,clR:.075,clL:.075}],
+  [.378,.111,[.072,.074],{chest:.85,clR:.075,clL:.075}],
+  // collarbone to neck transition
+  [.392,.086,[.048,.052],{chest:1}],
+  [.398,.048,[.033,.038],{chest:1}]
+],SKIN,p=>{
+  // waist cinch: the natural indentation below the ribcage
+  waist(p,-.006);
+  // nude breast projection — stronger and rounder than clothed
+  nudeFront(p);
+  // slight forward lean of the upper torso
+  if(p[2]>0){const y=p[1];
+    p[1]-=.012*ease(clamp((y-.24)/.1,0,1))*(1-ease(clamp((y-.37)/.02,0,1)))*Math.exp(-((p[0]/.048)**2))}
+  // navel indent
+  if(p[2]>0&&Math.abs(p[0])<.018){const ny=p[1]-.038,nd=Math.exp(-(ny*ny/.0003)-(p[0]*p[0]/.00015));
+    p[2]-=.008*nd}
+},28,(y,x,z,nz)=>.0068*(1-ease(clamp((y-.3)/.03,0,1))),'nude');
+// areola and nipple detail on the nude mesh
+{const h=heaps.nude;
+  // areola: wider ring of darker, pinkish-brown skin
+  const ac=new THREE.Color(0xc06858),nc=new THREE.Color(0xb85a4e);
+  // nipple position: centered on the breast at y≈0.286, x≈±0.058, z>0.12
+  for(let i=0;i<h.pos.length/3;i++){
+    const x=h.pos[i*3],y=h.pos[i*3+1],z=h.pos[i*3+2];
+    const nx=Math.abs(x)-.058,ny=y-.286;
+    const d=Math.sqrt(nx*nx+ny*ny);
+    // areola ring: radius ~0.022
+    if(d<.024&&z>.11){
+      const t=ease(1-d/.024)*.7;
+      h.col[i*3]=h.col[i*3]*(1-t)+ac.r*t;
+      h.col[i*3+1]=h.col[i*3+1]*(1-t)+ac.g*t;
+      h.col[i*3+2]=h.col[i*3+2]*(1-t)+ac.b*t;
+      // nipple bump: small forward push at the center
+      if(d<.008&&z>.12){
+        h.pos[i*3+2]+=.004*(1-d/.008);
+        // darker nipple center
+        const nt=ease(1-d/.008)*.5;
+        h.col[i*3]=h.col[i*3]*(1-nt)+nc.r*nt;
+        h.col[i*3+1]=h.col[i*3+1]*(1-nt)+nc.g*nt;
+        h.col[i*3+2]=h.col[i*3+2]*(1-nt)+nc.b*nt;
+      }
+    }
+  }
+}
 // bust bone weighting for nude mesh (matches tank weighting)
 {const h=heaps.nude,ch=boneAt('chest'),bu=boneAt('bust');for(let i=0;i<h.pos.length/3;i++){const y=h.pos[i*3+1],z=h.pos[i*3+2],am=.92*ease(clamp((z-.1)/.1,0,1));if(am<.02||y<.2)continue;for(let q=0;q<4;q++)if(h.si[i*4+q]===ch&&h.sw[i*4+q]>.05){const w=h.sw[i*4+q];for(let f=0;f<4;f++)if(f!==q&&h.sw[i*4+f]<.004){h.si[i*4+f]=bu;h.sw[i*4+f]=w*am;h.sw[i*4+q]=w*(1-am);break}break}}}
 // muscle bone weighting for nude mesh (matches skin/tank weighting)
@@ -2238,8 +2318,34 @@ skin([[-.004,.05,.05,{pel:1}],...RINGS.map(([y,w,f,b])=>{const t=y<.05?.018:y>.3
   if(u>.15){const g=(a,b,c)=>Math.exp(-(((a-b)/c)**2)),f=clamp(p[2]/.028,-1,1),m={bi:.9*Math.max(0,f)*g(p[1],.246,.046),tr:.9*Math.max(0,-f)*g(p[1],.266,.05),de:.75*g(p[1],.335,.032)},t=m.bi+m.tr+m.de,z=Math.min(1,.95/Math.max(t,.001));for(const k in m)w[k+s]=u*m[k]*z;w['sh'+s]=u*(1-t*z)}
   else w=yoke(p,w,.5);
   const e=Object.entries(w).filter(q=>q[1]>.004).sort((a,b)=>b[1]-a[1]).slice(0,4),t=e.reduce((a,b)=>a+b[1],0);for(let q=0;q<4;q++){h.si[v*4+q]=e[q]?boneAt(e[q][0]):0;h.sw[v*4+q]=e[q]?e[q][1]/t:0}}}
-// bare hips: natural pelvis to upper thigh, slightly inside jeans dimensions
-skin([[.088,.094,[.076,.064],{pel:.3,spine:.45,body:.25}],[.07,.104,[.081,.072],{pel:.5,body:.4,spine:.1}],[.052,.118,[.088,.089],{pel:.7,body:.3}],[.036,.133,[.096,.112],{pel:.85,body:.15}],[.014,.148,[.103,.123],{pel:1}],[-.008,.157,[.11,.13],{pel:1}],[-.03,.163,[.115,.133],{pel:1}],[-.051,.167,[.1155,.124],{pel:1}],[-.074,.169,[.113,.116],{pel:1}],[-.096,.167,[.105,.105],{pel:1}],[-.116,.158,[.09,.097],{pel:1}],[-.132,.128,[.064,.073],{pel:1}],[-.143,.048,[.028,.038],{pel:1}],[-.144,.002,.002,{pel:1}]],SKIN,(p,a)=>{if(p[2]>0){const y=p[1],x=p[0]*p[0],q=Math.abs(Math.sin(a)),c=Math.cos(a);if(c>1e-3)p[2]*=lerp(1,Math.pow(1-Math.pow(q,3.6),1/3.6)/c,ease(clamp((.075-y)/.04,0,1))*ease(clamp((y+.11)/.05,0,1)));p[2]-=.016*ease(clamp((.03-y)/.07,0,1))*Math.exp(-x/.003)}if(p[2]<0)p[2]-=.018*(bump(p,.076,-.058,.056,.05)+bump(p,-.076,-.058,.056,.05))-.014*Math.exp(-((p[0]/.02)**2)-(((p[1]+.07)/.05)**2))},24,.0072,'barehips');
+// bare hips: measured from nude sheet — natural pelvis to upper thigh, rounder glutes
+skin([
+  [.088,.096,[.078,.066],{pel:.3,spine:.45,body:.25}],
+  [.07,.106,[.083,.074],{pel:.5,body:.4,spine:.1}],
+  [.052,.120,[.090,.091],{pel:.7,body:.3}],
+  [.036,.135,[.098,.114],{pel:.85,body:.15}],
+  [.014,.150,[.105,.125],{pel:1}],
+  [-.008,.159,[.112,.132],{pel:1}],
+  [-.03,.166,[.118,.136],{pel:1}],
+  [-.051,.170,[.119,.128],{pel:1}],
+  // widest point of hips — rounder than under jeans
+  [-.074,.172,[.116,.120],{pel:1}],
+  [-.096,.170,[.108,.108],{pel:1}],
+  [-.116,.160,[.092,.100],{pel:1}],
+  [-.132,.130,[.066,.076],{pel:1}],
+  [-.143,.050,[.030,.040],{pel:1}],
+  [-.144,.002,.002,{pel:1}]
+],SKIN,(p,a)=>{
+  // front belly: soft natural curve
+  if(p[2]>0){const y=p[1],x=p[0]*p[0],q=Math.abs(Math.sin(a)),c=Math.cos(a);
+    if(c>1e-3)p[2]*=lerp(1,Math.pow(1-Math.pow(q,3.6),1/3.6)/c,
+      ease(clamp((.075-y)/.04,0,1))*ease(clamp((y+.11)/.05,0,1)));
+    // lower belly softness
+    p[2]-=.014*ease(clamp((.03-y)/.07,0,1))*Math.exp(-x/.003)}
+  // glutes: rounder, more prominent than under jeans
+  if(p[2]<0)p[2]-=.020*(bump(p,.078,-.060,.058,.052)+bump(p,-.078,-.060,.058,.052))
+    -.015*Math.exp(-((p[0]/.02)**2)-(((p[1]+.07)/.05)**2))
+},24,.0072,'barehips');
 // bare legs: natural thigh to ankle, skin material (both sides)
 for(const [s,k] of [['R',-1],['L',1]]){const H='hip'+s,G='hh'+s,K='kn'+s,M='kh'+s,R=(y,cx,rx,f,b,w,z=0)=>[y,rx,[f,b],w,k*cx,z];
   skin([R(.0,.085,.028,.028,.028,{pel:1}),R(-.018,.086,.064,.073,.078,{pel:.65,[G]:.35}),R(-.034,.086,.078,.086,.092,{pel:.52,[G]:.48}),R(-.055,.086,.0825,.0965,.098,{pel:.4,[G]:.6}),R(-.075,.086,.083,.1025,.102,{pel:.3,[G]:.7}),R(-.112,.0865,.083,.1065,.094,{[G]:.6,[H]:.3,pel:.1}),R(-.15,.0835,.0785,.0995,.079,{[H]:.75,[G]:.25}),R(-.193,.078,.0725,.0825,.075,{[H]:1}),R(-.22,.0735,.0675,.0755,.0725,{[H]:1}),R(-.247,.072,.06,.069,.067,{[H]:1}),R(-.274,.0695,.0535,.062,.062,{[H]:1}),R(-.301,.0665,.0475,.053,.058,{[H]:1}),R(-.328,.0642,.0443,.039,.0595,{[H]:1},-.002),R(-.355,.0632,.0432,.0225,.067,{[H]:.93,[M]:.07},-.005),R(-.382,.0633,.0423,.009,.077,{[H]:.65,[M]:.35},-.007),R(-.409,.067,.0395,.034,.0605,{[H]:.35,[M]:.65},-.032),R(-.436,.0692,.0423,.03,.068,{[M]:1},-.0345),R(-.463,.0715,.0467,.032,.0705,{[M]:.55,[K]:.45},-.0355),R(-.49,.0732,.0495,.037,.0715,{[M]:.16,[K]:.84},-.0357),R(-.544,.0748,.0517,.041,.0735,{[K]:1},-.0325),R(-.598,.0754,.0557,.0515,.0735,{[K]:1},-.0325),R(-.652,.0775,.0596,.059,.076,{[K]:1},-.0295),R(-.706,.0787,.0647,.065,.084,{[K]:1},-.0235),R(-.76,.0808,.0706,.073,.0955,{[K]:1},-.0145),R(-.814,.0818,.0758,.075,.112,{[K]:.95,['an'+s]:.05}),R(-.858,.0842,.0782,.088,.113,{[K]:.87,['an'+s]:.13}),R(-.888,.0848,.0786,.093,.113,{[K]:.87,['an'+s]:.13}),R(-.8885,.084,.068,.082,.108,{[K]:.87,['an'+s]:.13})],SKIN,(p,a,cx,cz,e)=>{const fc=Math.max(0,Math.cos(a));p[0]+=k*.006*fc*ease(clamp((-.43-p[1])/.06,0,1))*(1-ease(clamp((-.72-p[1])/.08,0,1)));p[2]+=.009*Math.sqrt(fc)*Math.exp(-(((p[1]+.383)/.028)**2));return HIPW(p,e,H,G)},20,.0072,'barelegs',k<0)}
