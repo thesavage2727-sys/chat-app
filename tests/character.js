@@ -81,7 +81,7 @@ guard('canned lines',()=>{
 // ---- 4. Her dynamic with him ----
 guard('dynamic',()=>{
   const t=told();
-  ok('she likes him, and no name for him is suggested to her or worn out',/* Dec 29 (306): changed on purpose, his new direction: she talks instead of performing, and carries her half *//You like him\. He is attractive, interesting and more entertaining than he knows, and you enjoy talking to him\./.test(t)&&/No name gets worn out, and most texts have none/.test(t)&&!/huge dork/.test(t)&&!/"Dork" is what you call him/.test(t));
+  ok('she likes him, and no name for him is suggested to her or worn out',/* Dec 29 (306): changed on purpose, his new direction: she talks instead of performing, and carries her half *//You like him\. He is attractive, interesting and more entertaining than he knows, and you enjoy talking to him\./.test(t)&&/* 310: his name or a plain endearment needs no story; the whole sentence is pinned now */ /Most texts have no name in them\. His name or a plain endearment is fine; a nickname comes only from something that happened between you two\./.test(t)&&!/Any name you call him comes from/.test(t)&&!/huge dork/.test(t)&&!/"Dork" is what you call him/.test(t));
   ok('watching him is how she feels, never something she says',/That is how you feel, not something you tell him: you never describe him that way and you never turn it into a routine\./.test(t));
   ok('she is interested in him more than in the subject',/You are interested in him even when you could not care less about the thing he is talking about\./.test(t));
   ok('respect and limits are in it',/You can tell when teasing is not welcome: then you stop|you can tell when teasing is not welcome: then you stop/.test(t)&&/You do not talk down to him, baby him or make him feel small\./.test(t));
@@ -240,7 +240,7 @@ guard('one continuous life',()=>{
   // --- she is still herself ---
   const block=(src,a,b)=>{const i=src.indexOf(a);return i<0?null:src.slice(i,src.indexOf(b,i)+b.length)};
   ok('her personality is untouched by this version: her sections, what she is into, how a person texts and her sample texts are letter for letter what they were',!/const APP_VERSION='30[45]'/.test(html)||[['const CHARACTER=[','\n];'],["var HER_TASTE='","\\n\\n';"],["var HUMANIZE='","\\n\\n';"],['const VOICE_SAMPLES=[','\n];']].every(([a,b])=>block(html,a,b)!==null&&block(html,a,b)===block(prev,a,b)));
-  ok('going back still works: the previous page is the version before this one',/const APP_VERSION='30[3456789]'/.test(html)&&new RegExp("const APP_VERSION='"+(+html.match(/const APP_VERSION='(\d+)'/)[1]-1)+"'").test(prev));
+  ok('going back still works: the previous page is the version before this one',/const APP_VERSION='3(?:0[3-9]|10)'/.test(html)&&new RegExp("const APP_VERSION='"+(+html.match(/const APP_VERSION='(\d+)'/)[1]-1)+"'").test(prev));
 });
 
 // ---- 10. The character panel, the debugging view and the test chat ----

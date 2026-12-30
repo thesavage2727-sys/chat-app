@@ -43,7 +43,7 @@ const guide=()=>run(`(()=>{try{return everydayTextNote(S.history,room(),false)}c
 const rows=()=>JSON.parse(run(`JSON.stringify(timedHistory())`));
 const picks=()=>run(`canonPick().map(x=>x.id).join()`);
 const kind=()=>run(`(()=>{const l=lastText('user');return voiceKind(l.content,l.read)})()`);
-const MINE=/const APP_VERSION='30[89]'/.test(html);// see "safety of the change"
+const MINE=/const APP_VERSION='3(?:0[89]|10)'/.test(html);// see "safety of the change"
 
 // ---- A. Grounding: who said what, and what is not a text at all ----
 guard('app notes and speakers',()=>{
@@ -93,7 +93,7 @@ guard('carrying a conversation',()=>{
   // texting first
   run(`reset();him('bro do you remember zombie trailer park');her('WHAT');her('you played that too???');him('dude that game was my shit');her('i thought i was the only one');hours(6)`);
   const o=JSON.parse(run(`JSON.stringify(openerForHim())`));
-  ok('later, with a chance to text first, she comes back to what they found in common, with more of her own',o.kind==='kept'&&/zombie trailer park/.test(o.text)&&/The Last Stand/.test(o.text)&&/No replay of the first surprise/.test(o.text),o);
+  ok('later, with a chance to text first, she comes back to what they found in common, with more of her own',o.kind==='kept'&&/zombie trailer park/.test(o.text)&&/One thing from your side that has not come up: Raft Wars\./.test(o.text)&&/Nothing he already answered, and no replay of the first surprise/.test(o.text),o);/* 310: one thing neither of them has said yet, instead of the whole list */
   ok('her server is handed that reason as it is',run(`syncData().reason`)===o.text.trim());
   run(`hours(1);her('wait did you ever play the last stand');hours(4)`);
   ok('once she has come back to it, it is not offered again',run(`openerForHim().kind`)!=='kept');
@@ -101,7 +101,7 @@ guard('carrying a conversation',()=>{
   ok('a text of his that touches nothing of hers gives her nothing to "keep thinking about"',run(`openerForHim().kind`)!=='kept');
   run(`reset();him('hey');her('hey');hours(6)`);
   const kinds=JSON.parse(run(`JSON.stringify((()=>{const out=[];for(let i=0;i<12;i++){NOW_+=864e5;out.push(openerForHim())}return out})())`));
-  ok('with nothing new she can also open with something from her own life he has not heard, without presuming he knows it',kinds.some(k=>k.kind==='own'&&/You do not know yet whether he does/.test(k.text))&&kinds.some(k=>k.kind==='play'));
+  ok('with nothing new she can also open with something from her own life he has not heard, without presuming he knows it',kinds.some(k=>k.kind==='own'&&/If the chat already shows he does, build on that/.test(k.text))/* 310: she checks what she already knows instead of being told she knows nothing */&&kinds.some(k=>k.kind==='play'));
   ok('every reason handed to her server fits the 400 characters it keeps',kinds.every(k=>k.text.length<=400)&&o.text.length<=400&&run(`CANON.filter(e=>e.ask).every(e=>e.ask.length<=112)`)===true,kinds.map(k=>k.text.length));
   ok('something of hers she already talked about in this chat is not offered as new',run(`(()=>{reset();him('hey');her('i was playing raft wars all night');hours(6);const seen=new Set();for(let i=0;i<40;i++){NOW_+=864e5;const k=openerForHim();if(k.kind==='own')seen.add(k.text)}return [...seen].some(t=>/Raft Wars/.test(t))})()`)===false);
   ok('quiet hours, his limits and the once-a-day rule are the ones from before: the code that decides whether she may text first is unchanged',!MINE||['quietNow','initiativeOk','firstTextWait','serverHold','newsForHim'].every(n=>fnSrc(html,n)!==null&&fnSrc(html,n)===fnSrc(prev,n)));
