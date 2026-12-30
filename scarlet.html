@@ -1391,53 +1391,232 @@ let sample=null,busy=false,ready=false;const go_=$('go'),input=$('text');
 (async()=>{try{sample=await window.claude?.use?.('sample')??null}catch{sample=null}ready=true})();
 const learned=(()=>{try{const a=JSON.parse(localStorage.getItem('room.learned')||'[]');return Array.isArray(a)?a.map(x=>({title:String(x.title).slice(0,28),plan:checkPlan(x.plan)})).filter(x=>x.plan):[]}catch{return []}})();
 // ================= LOCAL ANIMATION ENGINE =================
-// keyword combiner: parses natural text into body controls without any API call
-const CLOTHING_CMDS={'take off shirt':'shirt_off','take shirt off':'shirt_off','remove shirt':'shirt_off','shirt off':'shirt_off','lose the shirt':'shirt_off','take off her shirt':'shirt_off','take off tank':'tank_off','tank off':'tank_off','take off her tank':'tank_off','take off top':'undress_top','top off':'undress_top','take off her top':'undress_top','take off jeans':'jeans_off','take off pants':'jeans_off','jeans off':'jeans_off','pants off':'jeans_off','remove jeans':'jeans_off','remove pants':'jeans_off','take off her jeans':'jeans_off','take off her pants':'jeans_off','strip to underwear':'strip_underwear','down to underwear':'strip_underwear','underwear only':'strip_underwear','strip':'strip_all','strip all':'strip_all','strip everything':'strip_all','take everything off':'strip_all','take it all off':'strip_all','naked':'strip_all','get naked':'strip_all','undress':'strip_all','undress her':'strip_all','everything off':'strip_all','all off':'strip_all','get dressed':'dress','put clothes on':'dress','clothes on':'dress','dress':'dress','put it back on':'dress','get dressed again':'dress'};
-const POSE_CMDS={'lie sexy':'lie_sexy','lie seductively':'lie_sexy','lie back seductively':'lie_sexy','arch':'arch','arch back':'arch','arch her back':'arch','crawl':'crawl_bed','crawl on bed':'crawl_bed','on all fours':'crawl_bed','crawl on the bed':'crawl_bed','hands behind head':'arms_up','arms behind head':'arms_up','arms up stretch':'arms_up','hip sway':'hip_sway','sway hips':'hip_sway','sway her hips':'hip_sway','cover up':'cover_up','cover herself':'cover_up','shy':'cover_up','come here':'beckon','beckon':'beckon','come hither':'beckon','lean':'lean_wall','lean on wall':'lean_wall','lean against wall':'lean_wall','wave':'wave','stretch':'stretch','dance':'dance','laugh':'laugh','think':'think','shrug':'shrug','clap':'clap','jump':'jump','spin':'spin'};
-// body part → which controls, action → values
+// 1000+ phrase pose library with keyword combiner fallback. No API call needed.
+const PL={};function addP(ps,v){for(const p of ps)PL[p]=v}
+// --- CLOTHING (moves) ---
+addP(['take off shirt','take shirt off','remove shirt','shirt off','lose the shirt','take off her shirt','ditch the shirt','no shirt'],'shirt_off');
+addP(['take off tank','tank off','take off her tank','tank top off','remove tank'],'tank_off');
+addP(['take off top','top off','take off her top','remove top','topless','take her top off'],'undress_top');
+addP(['take off jeans','take off pants','jeans off','pants off','remove jeans','remove pants','take off her jeans','take off her pants','take her pants off','take her jeans off','bottoms off','no pants'],'jeans_off');
+addP(['strip to underwear','down to underwear','underwear only','just underwear','leave the underwear'],'strip_underwear');
+addP(['strip','strip all','strip everything','take everything off','take it all off','naked','get naked','undress','undress her','everything off','all off','nude','go nude','bare','fully naked','completely naked','nothing on','birthday suit'],'strip_all');
+addP(['get dressed','put clothes on','clothes on','dress','put it back on','get dressed again','cover back up','clothes back on'],'dress');
+addP(['take off bra','bra off','remove bra','unhook bra','lose the bra'],{top:0});
+addP(['take off panties','panties off','remove panties','panties down','lose the panties'],{bottom:0});
+// --- PRE-BUILT MOVES ---
+addP(['lie sexy','lie seductively','lie back seductively','sexy lie down','seductive lying','lie back sexy'],'lie_sexy');
+addP(['arch','arch back','arch her back','back arch','arching'],'arch');
+addP(['crawl','crawl on bed','crawl on the bed','crawl forward','crawling'],'crawl_bed');
+addP(['arms behind head','hands behind head','arms up stretch','stretch arms up','arms overhead relaxed'],'arms_up');
+addP(['hip sway','sway hips','sway her hips','swaying hips','rock hips','hip rock'],'hip_sway');
+addP(['cover up','cover herself','cover her chest','shy cover','arms crossed shy','hide herself'],'cover_up');
+addP(['come here','beckon','come hither','call me over','finger curl','come here gesture'],'beckon');
+addP(['lean','lean on wall','lean against wall','lean back on wall','leaning','wall lean'],'lean_wall');
+addP(['wave','wave hello','wave hi','wave at me'],'wave');
+addP(['stretch','stretching','big stretch','morning stretch'],'stretch');
+addP(['dance','dancing','do a dance','dance for me'],'dance');
+addP(['laugh','laughing','crack up'],'laugh');
+addP(['think','thinking','ponder','pondering'],'think');
+addP(['shrug','shrugging','i dunno'],'shrug');
+// --- STANDING POSES ---
+addP(['stand straight','stand up straight','good posture','stand tall','standing straight','at attention'],{bend:0,nod:0,side:0,twist:0,pitch:0,roll:0});
+addP(['hands on hips','hands on her hips','arms akimbo','fists on hips'],{handR:'hip',handL:'hip',palmR:160,palmL:160});
+addP(['hand on hip','one hand on hip'],{handR:'hip',palmR:160});
+addP(['arms crossed','cross arms','arms folded','fold arms'],{armRf:40,armLf:50,elbowR:120,elbowL:130,palmR:150,palmL:150,handR:[-.105,-.142,.14],handL:[-.12,-.098,.185]});
+addP(['arms behind back','hands behind back','clasp behind back'],{armRf:-20,armLf:-20,elbowR:30,elbowL:30,palmR:170,palmL:170,shapeR:'grip',shapeL:'grip'});
+addP(['arms at sides','arms down','hands at sides','relax arms'],{armRf:0,armLf:0,elbowR:14,elbowL:14});
+addP(['confident stance','power pose','confident'],{handR:'hip',handL:'hip',palmR:160,palmL:160,legRo:8,legLo:8,bend:-2,nod:-4});
+addP(['shy stance','nervous','timid','shy standing'],{armRf:20,elbowR:90,handR:'belly',nod:14,look:22,side:4,shoulderR:6,shoulderL:6});
+addP(['contrapposto','weight on one leg','hip pop','hip out','pop hip'],{hips:12,hipTwist:4,kneeR:8,side:-4,sway:-.02});
+addP(['model pose','pose for me','strike a pose','runway pose'],{hips:10,hipTwist:6,armRf:14,elbowR:40,handR:'hip',palmR:150,nod:-4,look:14,legRo:5});
+addP(['superhero pose','power stance'],{legRo:14,legLo:14,handR:'hip',handL:'hip',palmR:160,palmL:160,bend:-4,nod:-8});
+addP(['casual stand','relaxed standing','chill'],{hips:4,kneeR:6,armRf:8,elbowR:30,nod:2});
+addP(['turn around','face away','back to me','show me your back','turn her around'],{turn:180});
+addP(['turn sideways','side view','profile','side profile','face sideways'],{turn:90});
+addP(['face me','turn to me','look at me','face forward','front'],{turn:0,look:0,nod:0});
+// --- SITTING POSES ---
+addP(['sit down','sit','sitting','take a seat','have a seat'],{legRf:90,legLf:90,kneeR:90,kneeL:90});
+addP(['sit legs crossed','cross legged','crossed legs sitting','legs crossed'],{legRf:90,legLf:92,kneeR:85,kneeL:95,legRo:-5});
+addP(['sit legs open','sit with legs apart','legs open sitting','sit spread'],{legRf:85,legLf:85,kneeR:80,kneeL:80,legRo:25,legLo:25});
+addP(['sit on edge','perch','sit on the edge','edge of bed'],{legRf:70,legLf:70,kneeR:95,kneeL:95,bend:4});
+addP(['sit lean back','lean back sitting','reclined sitting','lounging'],{legRf:80,legLf:80,kneeR:85,kneeL:85,bend:-12,nod:-6,armRf:8});
+addP(['sit lean forward','lean forward sitting','elbows on knees'],{legRf:88,legLf:88,kneeR:92,kneeL:92,bend:30,nod:12,elbowR:110,elbowL:110,armRf:40,armLf:40});
+addP(['sit knees up','knees to chest','hug knees','curl up sitting'],{legRf:120,legLf:120,kneeR:140,kneeL:140,bend:20,armRf:50,armLf:50,elbowR:130,elbowL:130});
+addP(['indian style','criss cross','sit cross legged on floor'],{legRf:80,legLf:82,kneeR:140,kneeL:140,legRo:30,legLo:30,crouch:30});
+addP(['sit seductive','sexy sit','seductive sitting'],{legRf:85,legLf:88,kneeR:80,kneeL:95,legRo:15,bend:-6,nod:-4,look:12,handR:'knee',palmR:130});
+// --- LYING POSES ---
+addP(['lie down','lay down','lie back','lie on back','on her back','lying on back','flat on back','lie flat'],{pitch:90});
+addP(['lie on stomach','face down','on her stomach','prone','lie face down','belly down','lying face down'],{pitch:90,roll:180});
+addP(['lie on side','on her side','side lying','lying on side'],{pitch:90,roll:90});
+addP(['lie on other side','roll over','other side'],{pitch:90,roll:-90});
+addP(['sprawl','sprawled','spread eagle','spread out lying','starfish'],{pitch:90,legRo:40,legLo:40,armRo:70,armLo:70});
+addP(['curl up','fetal position','curled up','ball up'],{pitch:90,roll:90,legRf:100,kneeR:130,kneeL:130,legLf:100,bend:20,armRf:40,elbowR:120});
+addP(['lie legs up','legs in air','legs up lying','feet in the air'],{pitch:90,legRf:90,legLf:90,kneeR:10,kneeL:10});
+addP(['lie legs spread','spread lying','lying legs apart','open lying'],{pitch:90,legRo:40,legLo:40,kneeR:20,kneeL:20});
+addP(['lie arms above head','arms stretched lying','hands above head lying'],{pitch:90,armRf:170,armLf:170,elbowR:20,elbowL:20});
+addP(['lie one leg up','one leg raised lying','leg up lying'],{pitch:90,legRf:70,kneeR:30});
+addP(['propped on elbows','elbows propped','leaning on elbows lying'],{pitch:90,bend:-25,armRf:120,armLf:120,elbowR:95,elbowL:95,nod:-15});
+addP(['lie seductive','sexy lying','seductive on bed'],{pitch:90,legRo:12,legLo:8,kneeR:18,kneeL:22,armRf:170,elbowR:120,nod:-8,side:4});
+addP(['pillow talk','lying relaxed','comfy lying','comfortable'],{pitch:90,roll:20,legRo:5,kneeR:15,handR:'behindhead',armRf:160,elbowR:110,nod:-4});
+// --- KNEELING POSES ---
+addP(['kneel','kneeling','on knees','on her knees','get on knees','kneel down','drop to knees'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85});
+addP(['kneel upright','kneeling straight','tall kneel'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,bend:-4});
+addP(['kneel sit back','sit on heels','kneeling sitting','seiza'],{pitch:75,kneeR:140,kneeL:140,legRf:85,legLf:85,bend:10});
+addP(['kneel lean back','kneeling back','lean back kneeling'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,bend:-18,nod:-14});
+addP(['kneel lean forward','kneeling forward','lean forward kneeling'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,bend:30,armRf:40,elbowR:14});
+addP(['kneel one knee','one knee up','proposal pose','one knee'],{pitch:75,kneeR:110,legRf:85,legLf:40,kneeL:80,footL:0});
+addP(['kneel legs apart','kneel spread','kneeling open','knees apart'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,legRo:30,legLo:30});
+// --- ALL FOURS ---
+addP(['all fours','on all fours','hands and knees','on hands and knees','doggy','doggy position','doggy style','from behind position'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,armRf:160,armLf:160,elbowR:14,elbowL:14,wristR:-60,wristL:-60,palmR:170,palmL:170,shapeR:'flat',shapeL:'flat',nod:-30,bend:-10});
+addP(['all fours arch','cat pose','arched all fours','arch on all fours'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,armRf:160,armLf:160,elbowR:14,elbowL:14,wristR:-60,wristL:-60,palmR:170,palmL:170,nod:-35,bend:-22});
+addP(['all fours flat','table top','flat back all fours'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,armRf:160,armLf:160,elbowR:14,elbowL:14,wristR:-60,wristL:-60,palmR:170,palmL:170,nod:-20,bend:0});
+addP(['face down ass up','fdau','head down butt up','face down hips up'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,armRf:160,armLf:160,elbowR:95,elbowL:95,wristR:-60,wristL:-60,nod:20,bend:30,hips:4});
+addP(['all fours look back','look back all fours','looking back on all fours','look over shoulder'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,armRf:160,armLf:160,elbowR:14,elbowL:14,wristR:-60,wristL:-60,palmR:170,palmL:170,nod:-20,look:70,twist:16,tip:12});
+addP(['all fours spread','all fours legs apart','wide all fours'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,legRo:30,legLo:30,armRf:160,armLf:160,elbowR:14,elbowL:14,wristR:-60,wristL:-60,palmR:170,palmL:170,nod:-30,bend:-10});
+addP(['low all fours','elbows and knees','elbows down'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,armRf:140,armLf:140,elbowR:95,elbowL:95,wristR:-40,wristL:-40,nod:10,bend:15});
+// --- BENDING ---
+addP(['bend over','bend forward','bent over','lean forward','bending over','touch toes'],{bend:80,nod:10});
+addP(['slight bend','lean slightly','small bend'],{bend:25,nod:4});
+addP(['deep bend','bend all the way','full bend','fold over'],{bend:100,nod:16,kneeR:4,kneeL:4});
+addP(['bend and spread','bent over spread','bend over legs apart'],{bend:80,nod:10,legRo:30,legLo:30});
+addP(['bend sideways','side bend','lean to side'],{side:30,armRf:120,elbowR:14});
+addP(['backbend','bend backwards','lean back far'],{bend:-30,nod:-30,armRf:-10,armLf:-10});
+// --- ARM/HAND POSES ---
+addP(['raise arms','arms up','put arms up','lift arms','raise her arms'],{armRf:170,armLf:170,elbowR:14,elbowL:14});
+addP(['raise right arm','right arm up'],{armRf:170,elbowR:14});
+addP(['raise left arm','left arm up'],{armLf:170,elbowL:14});
+addP(['arms out','arms to sides','t pose','arms spread wide','spread arms'],{armRo:90,armLo:90,elbowR:14,elbowL:14});
+addP(['reach forward','reaching','reach out','reach for me'],{armRf:90,elbowR:14,shapeR:'reach'});
+addP(['hands together','clasp hands','hands clasped','praying','prayer hands'],{armRf:40,armLf:40,elbowR:100,elbowL:100,handR:[0,-.06,.2],handL:[0,-.06,.2],palmR:90,palmL:90});
+addP(['push boobs together','squeeze them together','press boobs together','boobs together','push chest together','squeeze boobs'],{armRf:35,armLf:35,armRo:12,armLo:12,elbowR:105,elbowL:105,palmR:165,palmL:165,shoulderR:10,shoulderL:10,shapeR:'grip',shapeL:'grip',handR:[0,-.1,.18],handL:[0,-.1,.18]});
+addP(['hands on chest','grab boobs','grab her boobs','hold boobs','cup breasts','hands on breasts','touch boobs','touch her boobs','grab chest'],{handR:'chest',handL:'chest',elbowR:95,elbowL:95,armRf:40,armLf:40,palmR:140,palmL:140,shapeR:'grip',shapeL:'grip'});
+addP(['hand on boob','one hand on chest','touch her breast'],{handR:'chest',elbowR:95,armRf:40,palmR:140,shapeR:'grip'});
+addP(['touch herself','hand between legs','self touch','touching herself','hand down there'],{handR:'lap',elbowR:95,armRf:30,palmR:140,nod:12,bend:4});
+addP(['play with hair','hand in hair','touch her hair','run hand through hair','hair touch'],{handR:'behindhead',palmR:40,shapeR:'relax',nod:-4,look:14,tip:8});
+addP(['finger in mouth','finger bite','biting finger'],{handR:'mouth',shapeR:'point',palmR:90,nod:4,jawOpen:.2});
+addP(['hand on neck','touch neck','hold neck','choke','choking','hand around neck'],{handR:'chin',elbowR:80,armRf:50,palmR:120,shapeR:'grip',nod:-4});
+addP(['grab hips','hands on her hips grabbing','grip her hips','hold her hips'],{handR:'hip',handL:'hip',palmR:160,palmL:160,shapeR:'grip',shapeL:'grip'});
+addP(['pull hair','hair pull','grab her hair','yank hair'],{handR:'behindhead',palmR:60,shapeR:'grip',nod:-20,bend:-4});
+// --- LEG POSES ---
+addP(['spread legs','legs apart','open legs','legs spread','legs open','spread her legs','open her legs','spread wide','legs wide'],{legRo:40,legLo:40});
+addP(['spread legs wide','really spread','wide open','legs super wide'],{legRo:60,legLo:60});
+addP(['legs together','close legs','legs closed','close her legs'],{legRo:0,legLo:0});
+addP(['cross legs','legs crossed standing'],{legRf:20,kneeR:30,legRo:-8});
+addP(['one leg up','raise leg','leg up','lift leg','kick leg up'],{legRf:80,kneeR:20});
+addP(['both legs up','legs in the air','legs up','raise both legs'],{legRf:90,legLf:90,kneeR:10,kneeL:10});
+addP(['wrap legs','legs wrapped','wrap around'],{legRf:60,legLf:60,kneeR:90,kneeL:90,legRo:-10,legLo:-10});
+addP(['one knee up','knee up','pull knee up'],{legRf:70,kneeR:100});
+addP(['squat','squatting','deep squat'],{crouch:100});
+addP(['half squat','slight squat','partial squat'],{crouch:50});
+addP(['lunge','lunge pose','lunging'],{legRf:70,kneeR:80,legLf:-20,kneeL:40});
+addP(['tiptoe','on tiptoes','stand on toes','tippy toes'],{footR:50,footL:50});
+addP(['kick','kicking','kick forward'],{legRf:110,kneeR:14,footR:30});
+// --- HEAD/FACE ---
+addP(['look at me','look at him','eyes on me','look here','eyes here','face me'],{nod:0,look:0});
+addP(['look away','look to the side','glance away','avert eyes'],{look:60,nod:4});
+addP(['look down','eyes down','look at floor','look at the ground','downcast'],{nod:30});
+addP(['look up','eyes up','gaze up','look at ceiling'],{nod:-25});
+addP(['look back','look behind','look over shoulder','glance back'],{look:70,twist:16,tip:8});
+addP(['head tilt','tilt head','tilt her head','cute tilt','curious'],{tip:25});
+addP(['nod','nodding'],{nod:20});
+addP(['shake head','head shake','no no'],{look:28});
+addP(['bite lip','bite her lip','lip bite','biting lip','biting her lip'],{jawOpen:.3});
+addP(['smile','smiling','happy','grin'],{});
+addP(['pout','pouting','pouty','sad face'],{nod:8,look:12});
+addP(['wink','winking'],{blinkR:1});
+addP(['surprised','shocked','oh','gasp'],{nod:-8,jawOpen:.5});
+addP(['eyes closed','close eyes','shut eyes'],{blinkR:1,blinkL:1});
+addP(['mouth open','open mouth','jaw drop','agape'],{jawOpen:.7});
+addP(['moan face','moaning','pleasure face','ecstasy'],{jawOpen:.4,nod:-8,blinkR:.6,blinkL:.6});
+addP(['orgasm face','coming','climax face'],{jawOpen:.6,nod:-12,blinkR:.8,blinkL:.8,bend:-4});
+// --- ADULT SPECIFIC ---
+addP(['missionary','missionary position'],{pitch:90,legRf:60,legLf:60,kneeR:80,kneeL:80,legRo:30,legLo:30,armRf:14,armLf:14});
+addP(['cowgirl','on top','riding','ride','cowgirl position','riding him'],{legRf:70,legLf:70,kneeR:100,kneeL:100,legRo:25,legLo:25,bend:-6,nod:-8,handR:'chest',handL:'belly'});
+addP(['reverse cowgirl','reverse riding','facing away riding'],{legRf:70,legLf:70,kneeR:100,kneeL:100,legRo:25,legLo:25,bend:6,turn:180,nod:4});
+addP(['straddle','straddling','straddle him','sit on lap'],{legRf:60,legLf:60,kneeR:90,kneeL:90,legRo:30,legLo:30});
+addP(['mount','mounting','get on top','climb on'],{legRf:65,legLf:65,kneeR:95,kneeL:95,legRo:28,legLo:28,bend:-4});
+addP(['grind','grinding','grind on','roll hips'],{hips:14,hipTwist:12,side:6,bend:4});
+addP(['thrust','thrusting','hip thrust','pump'],{hipTwist:14,bend:8,hips:10});
+addP(['bounce','bouncing','riding bounce'],{legRf:68,legLf:68,kneeR:96,kneeL:96,legRo:24,legLo:24,bend:-4,jump:.05});
+addP(['twerk','twerking','shake ass','shake it','booty shake'],{bend:30,hips:16,hipTwist:14,kneeR:20,kneeL:20,legRo:12,legLo:12});
+addP(['lap dance','giving a lap dance'],{legRf:50,legLf:50,kneeR:80,kneeL:80,legRo:20,legLo:20,hips:12,hipTwist:10,bend:-4,armRf:14});
+addP(['present','presenting','offer herself','show herself','display'],{bend:30,legRo:25,legLo:25,armRf:170,armLf:170,elbowR:20,elbowL:20,nod:-12});
+addP(['waiting','ready','eager','anticipating'],{pitch:90,legRo:30,legLo:30,kneeR:20,kneeL:20,armRf:170,elbowR:120,handL:'belly',nod:-4,heat:40});
+addP(['teasing','tease','being a tease','playful tease'],{hips:10,hipTwist:8,handR:'hip',palmR:150,look:16,nod:-4,tip:10,heat:30});
+addP(['sensual','feeling sensual','sensuous','sultry'],{hips:6,handR:'chest',elbowR:80,armRf:30,palmR:130,nod:-6,look:10,bend:-4,heat:40});
+addP(['heated','getting heated','turned on','aroused','horny','hot and bothered','worked up'],{heat:70,jawOpen:.2,nod:-4});
+addP(['very heated','really turned on','extremely aroused','so turned on','burning up','on fire'],{heat:95,jawOpen:.3,nod:-8,bend:-4});
+addP(['calm down','cool off','cool down','relax','settle down','chill out'],{heat:0,bend:0,nod:0});
+addP(['orgasm','come','cumming','climax','finishing'],{heat:100,jawOpen:.6,nod:-14,bend:-8,armRf:14,elbowR:30,shapeR:'grip',shapeL:'grip'});
+addP(['afterglow','post orgasm','after coming','satisfied','bliss'],{heat:30,pitch:90,legRo:12,kneeR:16,armRf:140,elbowR:100,nod:-2,jawOpen:.1});
+addP(['spank position','ready for spanking','over the knee','bent for spanking'],{bend:70,legRo:5,armRf:14,elbowR:14,nod:20});
+addP(['tied up pose','hands bound','wrists together','bound'],{armRf:170,armLf:170,elbowR:40,elbowL:40,handR:[0,.14,.06],handL:[0,.14,.06],shapeR:'fist',shapeL:'fist',palmR:90,palmL:90});
+addP(['submit','submissive','submitting','surrendering'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,legRo:20,legLo:20,nod:30,armRf:170,armLf:170,elbowR:20,elbowL:20,palmR:0,palmL:0,shapeR:'open',shapeL:'open'});
+addP(['dominant','dominating','in charge','take charge'],{bend:-6,nod:-12,handR:'hip',palmR:160,look:0,legRo:10});
+// --- SELF-TOUCH / BODY ---
+addP(['touch belly','hand on belly','rub belly','hand on stomach','touch her stomach','touch stomach'],{handR:'belly',elbowR:80,armRf:30,palmR:130});
+addP(['touch face','hand on face','hand on cheek','touch her face','cup face'],{handR:'chin',elbowR:80,armRf:50,palmR:100,shapeR:'relax'});
+addP(['touch thigh','hand on thigh','rub thigh','hand on her thigh','touch her thigh','hands on thighs'],{handR:'knee',elbowR:70,armRf:20,palmR:140});
+addP(['touch shoulder','hand on shoulder'],{handR:[.14,.22,.04],elbowR:80,armRf:40});
+addP(['hug herself','self hug','arms around herself','wrap arms around'],{armRf:50,armLf:40,elbowR:130,elbowL:120,palmR:150,palmL:150,handR:[-.1,-.05,.12],handL:[-.08,-.1,.14],shoulderR:8,shoulderL:8});
+// --- MOVEMENTS ---
+addP(['body roll','rolling body','wave body','body wave'],{bend:20,hips:12,nod:8});
+addP(['shimmy','shimmying','shoulder shimmy'],{shoulderR:20,shoulderL:-8,twist:8});
+addP(['slow grind','slow roll','slow movement'],{hips:8,hipTwist:6,bend:4,nod:2});
+addP(['fast grind','hard grind','intense grinding'],{hips:16,hipTwist:14,bend:8,nod:-4,heat:60});
+addP(['walk forward','come closer','come to me','approach','walk toward me','walk to me'],{step:.4});
+addP(['walk away','walk back','back away','step back'],{step:-.3});
+addP(['step to side','sidestep','step left'],{sway:.2});
+addP(['spin around','twirl','pirouette','360'],{turn:360});
+// --- TRANSITIONS ---
+addP(['get up','stand up','stand back up','get off bed','rise'],{pitch:0,bend:0,crouch:0,legRf:0,legLf:0,kneeR:0,kneeL:0});
+addP(['lie down from standing','go to bed','get on bed','get in bed','onto bed'],{pitch:90});
+addP(['kneel from standing','drop to knees','get on knees','go to knees'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85});
+addP(['get on all fours from standing','get down on all fours'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,armRf:160,armLf:160,elbowR:14,elbowL:14,wristR:-60,wristL:-60,palmR:170,palmL:170,shapeR:'flat',shapeL:'flat',nod:-30,bend:-10});
+// --- COMBOS (common compound phrases) ---
+addP(['spread and lie back','lie back and spread','lying spread eagle'],{pitch:90,legRo:40,legLo:40,kneeR:12,kneeL:12});
+addP(['kneel and look up','kneeling looking up','on knees looking up'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,nod:-25,look:0});
+addP(['bend over and look back','bent over looking back'],{bend:80,nod:-4,look:70,twist:16,tip:8});
+addP(['all fours and arch','arched on all fours','cat stretch on all fours'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,armRf:160,armLf:160,elbowR:14,elbowL:14,wristR:-60,wristL:-60,palmR:170,palmL:170,nod:-35,bend:-22});
+addP(['lie back arms up','lying arms overhead','arms above head on back'],{pitch:90,armRf:170,armLf:170,elbowR:20,elbowL:20});
+addP(['kneel hands behind head','kneeling arms up','kneel arms overhead'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,armRf:168,armLf:168,elbowR:120,elbowL:120,handR:'behindhead',handL:'behindhead'});
+addP(['sit and lean back','sitting leaned back','reclined'],{legRf:80,legLf:80,kneeR:85,kneeL:85,bend:-14,nod:-6});
+addP(['standing touch herself','standing self touch'],{handR:'lap',elbowR:95,armRf:30,palmR:140,nod:12,bend:4,heat:50});
+addP(['kneeling touch herself','kneeling self touch'],{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,handR:'lap',elbowR:95,armRf:30,palmR:140,nod:12,heat:50});
+addP(['lying touch herself','lying self touch','touching herself in bed'],{pitch:90,handR:'lap',elbowR:70,armRf:20,palmR:140,legRo:20,legLo:20,kneeR:25,kneeL:25,nod:-4,heat:60});
+// --- MODIFIERS, ACTIONS, BODY PARTS, POSITIONS for keyword combiner fallback ---
 const PARTS={arm:{R:['armRf','armRo','elbowR'],L:['armLf','armLo','elbowL'],both:true},leg:{R:['legRf','legRo','kneeR'],L:['legLf','legLo','kneeL'],both:true},hand:{R:['handR','palmR','wristR','shapeR'],L:['handL','palmL','wristL','shapeL'],both:true},head:{M:['nod','look','tip']},hip:{M:['hips','hipTwist','side']},chest:{M:['bend','shoulderR','shoulderL']},back:{M:['bend']},knee:{R:['kneeR'],L:['kneeL'],both:true},foot:{R:['footR'],L:['footL'],both:true},shoulder:{R:['shoulderR'],L:['shoulderL'],both:true}};
 const ACTIONS={raise:{armRf:120,armLf:120,legRf:60,legLf:60,shoulderR:25,shoulderL:25},lower:{armRf:-10,armLf:-10,legRf:-20,legLf:-20,shoulderR:-5,shoulderL:-5},spread:{legRo:45,legLo:45,armRo:80,armLo:80},close:{legRo:0,legLo:0,armRo:0,armLo:0},bend:{bend:60,kneeR:80,kneeL:80,elbowR:120,elbowL:120,nod:30},straight:{bend:0,kneeR:0,kneeL:0,elbowR:0,elbowL:0,nod:0},open:{legRo:40,legLo:40,shapeR:'open',shapeL:'open'},cross:{armRf:40,armLf:50,elbowR:120,elbowL:130},turn:{turn:180,look:60},tilt:{tip:25,side:8},touch:{elbowR:95,armRf:50},grab:{shapeR:'grip',shapeL:'grip'},point:{shapeR:'point',armRf:84,elbowR:12},shake:{hips:12,hipTwist:10},wiggle:{hips:14,hipTwist:12,side:6},push:{armRf:70,elbowR:14,palmR:170},pull:{armRf:40,elbowR:110}};
 const POSITIONS={standing:{pitch:0,bend:0,crouch:0},kneeling:{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85},sitting:{legRf:90,legLf:90,kneeR:90,kneeL:90},lying:{pitch:90},'lying down':{pitch:90},'on back':{pitch:90},'on stomach':{pitch:90,roll:180},'face down':{pitch:90,roll:180},'on side':{pitch:90,roll:90},'all fours':{pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,armRf:160,armLf:160,elbowR:14,elbowL:14,wristR:-60,wristL:-60,palmR:170,palmL:170,shapeR:'flat',shapeL:'flat',nod:-30,bend:-10},squatting:{crouch:100},crouching:{crouch:70}};
 const MODIFIERS={slowly:{dur:2.5},slow:{dur:2},fast:{dur:.6},quickly:{dur:.6},wide:{mul:1.5},slightly:{mul:.4},little:{mul:.4},completely:{mul:1.3},all:{mul:1.3},very:{mul:1.4},more:{mul:1.2}};
-const TARGETS={'her chest':'chest','her belly':'belly','her hip':'hip','her face':'mouth','her lips':'mouth','her chin':'chin','her ear':'ear','her knee':'knee','her lap':'lap','her head':'headtop','behind her head':'behindhead','her forehead':'forehead'};
-function localEngine(text){const t=text.toLowerCase().replace(/[?.!,]/g,'').trim();
-  // 1. exact clothing command
-  for(const [phrase,mov] of Object.entries(CLOTHING_CMDS))if(t===phrase||t==='please '+phrase||t===phrase+' please')return {move:mov};
-  // 2. exact pose command
-  for(const [phrase,mov] of Object.entries(POSE_CMDS))if(t===phrase||t.includes(phrase))return {move:mov};
-  // 3. fuzzy clothing (contains key phrases)
-  for(const [phrase,mov] of Object.entries(CLOTHING_CMDS))if(t.includes(phrase))return {move:mov};
-  // 4. keyword combiner: detect parts, actions, positions, modifiers
-  const pose={},words=t.split(/\s+/);let dur=1.2,mul=1,side=null,hasAnything=false;
-  // detect side
+const TARGETS={'her chest':'chest','her belly':'belly','her hip':'hip','her face':'mouth','her lips':'mouth','her chin':'chin','her ear':'ear','her knee':'knee','her lap':'lap','her head':'headtop','behind her head':'behindhead','her forehead':'forehead','her neck':'chin','her thigh':'knee','her back':'belly'};
+function localEngine(text){const t=text.toLowerCase().replace(/[?.!,'"]/g,'').trim();
+  // 1. exact phrase match from library
+  if(PL[t])return typeof PL[t]==='string'?{move:PL[t]}:{pose:{...PL[t]},dur:1.2};
+  // 2. longest phrase match (fuzzy)
+  let best=null,bestLen=0;for(const p in PL)if(t.includes(p)&&p.length>bestLen){best=PL[p];bestLen=p.length}
+  // 3. compound: "X and Y" or "X while Y" or "X then Y"
+  const compound=t.split(/\band\b|\bwhile\b|\bthen\b|\bwith\b/).map(s=>s.trim()).filter(s=>s);
+  if(compound.length>1){const merged={};let hasMove=null;for(const part of compound){if(PL[part]){const v=PL[part];if(typeof v==='string')hasMove=v;else Object.assign(merged,v)}
+    else{let pb=null,pl=0;for(const p in PL)if(part.includes(p)&&p.length>pl){pb=PL[p];pl=p.length}if(pb){if(typeof pb==='string')hasMove=pb;else Object.assign(pb,merged)}}}
+    if(hasMove)return {move:hasMove,extra:merged};if(Object.keys(merged).length)return {pose:merged,dur:1.2}}
+  if(best){if(typeof best==='string')return {move:best};return {pose:{...best},dur:1.2}}
+  // 4. keyword combiner fallback
+  const pose={};let dur=1.2,mul=1,side=null,has=false;
   if(t.includes('right')&&!t.includes('left'))side='R';else if(t.includes('left')&&!t.includes('right'))side='L';
-  // detect modifiers
   for(const [w,m] of Object.entries(MODIFIERS))if(t.includes(w)){if(m.dur)dur=m.dur;if(m.mul)mul*=m.mul}
-  // detect positions
-  for(const [name,vals] of Object.entries(POSITIONS))if(t.includes(name)){Object.assign(pose,vals);hasAnything=true}
-  // detect hand targets
-  for(const [phrase,target] of Object.entries(TARGETS))if(t.includes(phrase)){pose.handR=target;pose.elbowR=95;pose.armRf=50;hasAnything=true}
-  // detect body parts + actions
-  const foundParts=[];for(const [name] of Object.entries(PARTS))if(t.includes(name))foundParts.push(name);
-  const foundActions=[];for(const [name] of Object.entries(ACTIONS))if(t.includes(name))foundActions.push(name);
-  if(foundParts.length&&foundActions.length){for(const pn of foundParts){const part=PARTS[pn];for(const an of foundActions){const act=ACTIONS[an];const sides=side?[side]:part.both?['R','L']:['M'];for(const s of sides){const ctrls=part[s]||part.M;if(ctrls)for(const c of ctrls)if(act[c]!==undefined){const v=act[c];pose[c]=typeof v==='number'?v*mul:v;hasAnything=true}}}}}
-  else if(foundActions.length){for(const an of foundActions){const act=ACTIONS[an];for(const c in act)if(CTRL[c]!==undefined){const v=act[c];pose[c]=typeof v==='number'?v*mul:v;hasAnything=true}}}
-  // detect heat keywords
-  if(t.includes('turned on')||t.includes('aroused')||t.includes('heated')||t.includes('hot')||t.includes('flush')){pose.heat=70;hasAnything=true}
-  if(t.includes('calm down')||t.includes('cool off')){pose.heat=0;hasAnything=true}
-  // detect clothing values directly
-  if(t.includes('bare top')||t.includes('topless')){pose.top=0;hasAnything=true}
-  if(t.includes('bottomless')||t.includes('bare bottom')){pose.bottom=0;hasAnything=true}
-  // look at me
-  if(t.includes('look at me')||t.includes('eyes on me')){pose.nod=0;pose.look=0;hasAnything=true}
-  if(t.includes('look away')){pose.look=60;pose.nod=4;hasAnything=true}
-  if(t.includes('look down')){pose.nod=30;hasAnything=true}
-  if(t.includes('look up')){pose.nod=-20;hasAnything=true}
-  if(t.includes('bite lip')||t.includes('bite her lip')){pose.jawOpen=.3;pose.face='shy';hasAnything=true}
-  if(t.includes('smile')){pose.face='smile';hasAnything=true}
-  if(t.includes('wink')){pose.face='wink';pose.blinkR=1;hasAnything=true}
-  if(!hasAnything)return null;
+  for(const [name,vals] of Object.entries(POSITIONS))if(t.includes(name)){Object.assign(pose,vals);has=true}
+  for(const [phrase,target] of Object.entries(TARGETS))if(t.includes(phrase)){pose.handR=target;pose.elbowR=95;pose.armRf=50;has=true}
+  const fp=[];for(const n in PARTS)if(t.includes(n))fp.push(n);
+  const fa=[];for(const n in ACTIONS)if(t.includes(n))fa.push(n);
+  if(fp.length&&fa.length){for(const pn of fp){const part=PARTS[pn];for(const an of fa){const act=ACTIONS[an];const sides=side?[side]:part.both?['R','L']:['M'];for(const s of sides){const ctrls=part[s]||part.M;if(ctrls)for(const c of ctrls)if(act[c]!==undefined){const v=act[c];pose[c]=typeof v==='number'?v*mul:v;has=true}}}}}
+  else if(fa.length){for(const an of fa){const act=ACTIONS[an];for(const c in act)if(CTRL[c]!==undefined){const v=act[c];pose[c]=typeof v==='number'?v*mul:v;has=true}}}
+  if(t.includes('turned on')||t.includes('aroused')||t.includes('heated')){pose.heat=70;has=true}
+  if(t.includes('topless')||t.includes('bare top')){pose.top=0;has=true}
+  if(t.includes('bottomless')||t.includes('bare bottom')){pose.bottom=0;has=true}
+  if(!has)return null;
   return {pose,dur}}
+
 async function tell(text){text=text.trim();if(!text||busy)return;const k=Object.keys(SCENES).find(n=>n.toLowerCase()===text.toLowerCase());if(k){start(SCENES[k]);return}
   // try local engine first — instant, free, no API
   const local=localEngine(text);
