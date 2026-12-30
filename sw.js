@@ -1,6 +1,8 @@
-const CACHE_VER='v5';
+const CACHE_VER='v6';
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('activate',e=>e.waitUntil(
+  caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE_VER).map(k=>caches.delete(k)))).then(()=>self.clients.claim())
+));
 self.addEventListener('fetch',e=>{
 if(e.request.method!=='GET')return;
 // Always fetch HTML from network, fall back to cache only if offline
