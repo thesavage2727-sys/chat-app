@@ -4690,7 +4690,31 @@ async function tell(text){text=text.trim();if(!text||busy)return;const k=Object.
 $('send').addEventListener('submit',e=>{e.preventDefault();const t=input.value;input.value='';input.blur();tell(t)});
 let chunky=true;
 function chips(){const c=$('chips');c.textContent='';const add=(t,f,n)=>{const b=document.createElement('button');b.type='button';b.textContent=t;if(n)b.className='new';b.onclick=f;c.appendChild(b)};
-  for(const x of learned)add(x.title,()=>start(()=>playPlan(x.plan)),true);for(const n in SCENES)add(n,()=>start(SCENES[n]));add('Text her',()=>{if(MG.hold&&S.label==='Reading manga')incoming.push('text');else $('note').textContent='She checks a text while she is reading manga. Start that first, then text her.'});add('Speed check',speedCheck);add(chunky?'Pixels: on':'Pixels: off',()=>{chunky=!chunky;size();chips()})}
+  for(const x of learned)add(x.title,()=>start(()=>playPlan(x.plan)),true);for(const n in SCENES)add(n,()=>start(SCENES[n]));add('Text her',()=>{if(MG.hold&&S.label==='Reading manga')incoming.push('text');else $('note').textContent='She checks a text while she is reading manga. Start that first, then text her.'});add('Speed check',speedCheck);add(chunky?'Pixels: on':'Pixels: off',()=>{chunky=!chunky;size();chips()});
+  // --- ADULT PRESET CHIPS with toggle ---
+  if(!S._adultChips){
+    add('🔒 Adult',()=>{S._adultChips=true;chips()});
+  }else{
+    add('← Regular',()=>{S._adultChips=false;chips()});
+    const ac=(t)=>add(t,()=>tell(t));
+    // clothing
+    ac('take shirt off');ac('take pants off');ac('strip all');ac('put on lingerie');ac('put on thigh highs');
+    // poses
+    ac('lie sexy');ac('arch back');ac('crawl on bed');ac('bend over');ac('spread legs');
+    // dance
+    ac('twerk');ac('twerk fast');ac('body roll');ac('lap dance');ac('strip tease');
+    // body
+    ac('boob drop');ac('boob bounce');ac('oil on breasts');ac('oil her body');
+    // solo
+    ac('use dildo');ac('ride dildo');ac('vibrator');ac('finger her');ac('shower solo');ac('pillow hump');
+    // positions
+    ac('cowgirl bounce');ac('reverse cowgirl');ac('missionary hard');ac('doggy hard');ac('prone bone');
+    ac('against wall');ac('standing behind');ac('riding face');ac('69');
+    // reactions
+    ac('moan');ac('squirm');ac('arch and moan');ac('eyes rolling back');ac('hard orgasm');ac('squirt');
+    // after
+    ac('cuddle');ac('round two');
+  }}
 
 // ================= 9. THE CAMERA: it floats after her =================
 const cam={yaw:.5,pitch:.42,dist:6.4,x:0,y:3,z:8,bob:0,touched:-99};const VIEWS={kitchen:[.12,.3,3.8],closet:[.5,.26,4],bed:[.62,.42,3.7],couch:[-.5,.36,4],desk:[-.75,.38,3.9],room:[.45,.27,4.2]};
