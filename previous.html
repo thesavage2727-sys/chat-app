@@ -253,6 +253,10 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <div id="igDMList" style="padding:10px 14px;display:flex;flex-direction:column;gap:8px;min-height:60vh"></div>
 <div style="display:flex;gap:8px;padding:10px 14px;border-top:1px solid #222;position:sticky;bottom:0;background:#000"><input id="igDMIn" type="text" placeholder="Message..." style="flex:1;background:#222;border:1px solid #444;border-radius:20px;padding:8px 14px;color:#fff;font-size:14px"><button id="igDMSend" type="button" style="background:none;border:0;color:#0a84ff;font-weight:600;font-size:14px">Send</button></div>
 </div>
+<div id="animView" style="display:none;position:fixed;inset:0;background:#000;z-index:150;overflow:hidden">
+<div style="display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid #222;position:absolute;top:0;left:0;right:0;background:rgba(0,0,0,.85);z-index:2"><button id="animBack" type="button" style="background:none;border:0;color:#0a84ff;font-size:16px;padding:0 8px 0 0">&#8249; Back</button><span style="flex:1;text-align:center;font-weight:600;font-size:17px">Animation Lab</span><span style="width:50px"></span></div>
+<iframe id="animFrame" src="scarlet.html?v=104" style="border:none;width:100%;height:100%;padding-top:44px" allow="autoplay"></iframe>
+</div>
 <div id="gamesView" style="display:none;position:fixed;inset:0;background:#000;z-index:150;overflow-y:auto;-webkit-overflow-scrolling:touch">
 <div style="display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid #222;position:sticky;top:0;background:#000;z-index:2"><button id="gamesBack" type="button" style="background:none;border:0;color:#0a84ff;font-size:16px;padding:0 8px 0 0">‹ Back</button><span style="flex:1;text-align:center;font-weight:600;font-size:17px">Games</span><span style="width:50px"></span></div>
 <div style="padding:20px 16px">
@@ -313,7 +317,7 @@ html,body{overscroll-behavior-x:none}/* a sideways swipe never leaves the app */
 <div id="callLine" style="color:#ccc;font-size:15px;min-height:44px;max-width:320px;font-style:italic"></div>
 <div style="display:flex;gap:46px"><button id="callMute" type="button" style="width:70px;height:70px;border-radius:50%;border:0;background:#3a3a3c;color:#fff;font-size:26px">🎙️</button><button id="callEnd" type="button" style="width:70px;height:70px;border-radius:50%;border:0;background:#ff3b30;color:#fff;font-size:28px">✕</button></div></div>
 <div id="contactView"><div class="ct-top"><button class="ct-done" id="ctDone" type="button">Done</button></div><div class="ct-av" id="ctAv"></div><div class="ct-name" id="ctName"></div>
-<div class="ct-acts"><button class="ct-act" id="lifeBtn"><b>♡</b>Her life</button><button class="ct-act" id="igBtn"><b>◎</b>Instagram</button><button class="ct-act" id="gamesBtn"><b>🎲</b>Games</button><button class="ct-act" id="settingsBtn"><b>⚙</b>Settings</button></div>
+<div class="ct-acts"><button class="ct-act" id="lifeBtn"><b>♡</b>Her life</button><button class="ct-act" id="igBtn"><b>◎</b>Instagram</button><button class="ct-act" id="animBtn"><b>▶</b>Animate</button><button class="ct-act" id="gamesBtn"><b>🎲</b>Games</button><button class="ct-act" id="settingsBtn"><b>⚙</b>Settings</button></div>
 <div class="ct-acts"><button class="ct-act" id="ctMsg" type="button"><b>💬</b>message</button><button class="ct-act" id="ctCall" type="button"><b>📞</b>call</button><button class="ct-act" id="ctMap" type="button"><b>📍</b>location</button><button class="ct-act" id="charBtn" type="button"><b>✦</b>character</button></div>
 <div class="ct-card"><div class="ct-lbl">mobile</div><div class="ct-num" id="ctNum"></div></div>
 <div class="ct-card" id="ctLocCard"><div class="ct-lbl">Location</div><div id="ctLocTxt" style="font-size:15px"></div><div class="ct-map" id="ctMapFrame" style="position:relative;overflow:hidden"></div></div>
@@ -1142,7 +1146,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='306';
+const APP_VERSION='307';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -2008,7 +2012,8 @@ v.style.display='block';v.scrollTop=0}
 function drawMap(el,lat,lon){var z=15,n=Math.pow(2,z),xf=(lon+180)/360*n,lr=lat*Math.PI/180,yf=(1-Math.log(Math.tan(lr)+1/Math.cos(lr))/Math.PI)/2*n,tx=Math.floor(xf),ty=Math.floor(yf),W=el.clientWidth||320,H=el.clientHeight||210,cx=W/2,cy=H/2,ox=cx-(xf-tx)*256,oy=cy-(yf-ty)*256,s='';for(var dx=-2;dx<=2;dx++)for(var dy=-1;dy<=1;dy++){s+='<img src="https://tile.openstreetmap.org/'+z+'/'+(tx+dx)+'/'+(ty+dy)+'.png" style="position:absolute;width:256px;height:256px;left:'+(ox+dx*256)+'px;top:'+(oy+dy*256)+'px;filter:brightness(.85)" alt="">'}s+='<div style="position:absolute;left:'+(cx-17)+'px;top:'+(cy-17)+'px;width:34px;height:34px;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.6);background:#555">'+headerAv().replace('style="','style="width:100%;height:100%;object-fit:cover;')+'</div><div style="position:absolute;right:6px;bottom:4px;font-size:9px;color:#333;background:rgba(255,255,255,.7);padding:1px 4px;border-radius:3px">© OpenStreetMap</div>';el.innerHTML=s}
 $('ctDone').onclick=function(){$('contactView').style.display='none'};$('ctMsg').onclick=$('ctDone').onclick;$('ctCall').onclick=function(){$('ctDone').onclick();startCall()};$('ctMap').onclick=function(){$('ctLocCard').scrollIntoView({behavior:'smooth'})};
 document.querySelector('.chat-header .info').onclick=openContact;$('headerAvatar').onclick=openContact;
-for(const id of ['settingsBtn','lifeBtn','igBtn','gamesBtn','charBtn'])$(id).addEventListener('click',()=>$('ctDone').click(),true);
+for(const id of ['settingsBtn','lifeBtn','igBtn','gamesBtn','charBtn','animBtn'])$(id).addEventListener('click',()=>$('ctDone').click(),true);
+$('animBtn').onclick=function(){$('animView').style.display='block'};$('animBack').onclick=function(){$('animView').style.display='none'};
 $('findBtn').onclick=()=>{$('findText').value='';messageSearch();$('findChat').showModal();$('findText').focus()};
 $('findText').oninput=messageSearch;
 
@@ -7036,9 +7041,50 @@ function talkPreference(text){
 }
 // Keep the original cleanup pipeline. In a sincere exchange, handle a missed cue before
 // the generic synonym substitution can turn a thank-you into an order.
+// Ordinary text only. Speaker comes from the saved role, never punctuation inside a bubble.
+function attributionCue(t){
+  const s=trNorm(t);
+  if(/\b(?:i|you|he|she|they|we|u) (?:didn|doesn|wasn|weren|couldn|wouldn|shouldn|isn|aren|haven|hasn|don)$/.test(s))return 'unfinished';
+  if(/^(?:(?:wait|dude|bro|but|ok|okay) )*(?:who said i\b|(?:where|when|how) (?:exactly )?did i (?:ever )?(?:say|ask|tell|claim|mention)\b|i (?:never|didn t|didnt) (?:say|ask|tell|claim|mention) (?:that|i|you|anything)\b|you (?:said|asked) that not me\b|what (?:are |r )?(?:you|u) (?:even )?talking (?:about|abt)$)/.test(s))return 'dispute';
+  return '';
+}
+function attributionNote(t){
+  const cue=attributionCue(t);
+  if(cue==='unfinished')return '\nHis last clause appears cut off. Ask briefly for the missing part. All lines of his message are his, even a question followed by an answer. Do not supply the ending or infer a fact from it.';
+  if(cue==='dispute')return '\nPause the teasing. Check the actual speaker of each earlier message. His question is not a statement and your inference is not his claim. Cite only his exact words if supported. Otherwise own the mix-up briefly, drop the assumption and avoid blame. Never invent a quote, timestamp or motive.';
+  if(/\b(?:colou?r|yellow|pink|mustard|favou?rite|fav)\b/.test(trNorm(t)))return '\nDistinguish a personal favorite from liking a particular shade, decor or project color. Only call a color your favorite if established in your saved favorites. Answer simply without an extra punchline.';
+  return '';
+}
+function repairAttribution(reply,list){
+  const last=list.at(-1),cue=attributionCue(last?.content);
+  if(!cue)return reply;
+  const body=reply.replace(/\[FEEL:[^\]]*\]/gi,'').trim();
+  if(!body||/\[[^\]]*\]/.test(body))return reply;
+  const s=trNorm(body);
+  if(cue==='unfinished'){
+    if(/\b(?:cut off|rest of|finish (?:that|your)|didn t what|didnt what|missed the end)\b/.test(s))return reply;
+    if(/\?/.test(body)&&!/(?:^| )(?:so you|you (?:said|told|admitted)|i asked|gaslight\w*)\b/.test(s))return reply;
+    return 'wait what was the rest of that?';
+  }
+  const prior=list.slice(-40,-1).filter(m=>!m.note&&!m.call&&typeof m.content==='string');
+  const his=prior.filter(m=>m.role==='user').map(m=>trNorm(m.content));
+  const wrongQuote=Array.from(body.matchAll(/\byou (?:said|wrote|asked)\s*[:,]?\s*["“]([^"”]+)["”]/gi)).some(m=>{
+    const q=trNorm(m[1]);return q&&!his.some(x=>(' '+x+' ').includes(' '+q+' '));
+  });
+  // A denial or question about a claim cannot be used as evidence for it.
+  const claim=trNorm(last.content).match(/\b(?:who said i|did i (?:ever )?say i) (?:was|am|m) (.+)$/);
+  const supported=claim&&prior.some(m=>m.role==='user'&&!m.content.includes('?')&&trNorm(m.content).match(/^i (?:was|am|m|m actually|actually am|actually was|really am) (.+)$/)?.[1]===claim[1]);
+  const unsupported=claim&&!supported&&/^(?:you did|you said|you told me|literally you)\b/.test(s);
+  // Check reported questions only when that same question appears on his side.
+  const asked=s.match(/\bi asked (?:you )?if you (?:had|have|were|are) (.+)$/);
+  const askedBy=m=>asked&&trNorm(m.content).replace(/^(?:do you have|have you got|did you have|are you|were you) /,'').startsWith(asked[1])&&/^(?:do you have|have you got|did you have|are you|were you) /.test(trNorm(m.content));
+  const reversed=asked&&prior.some(m=>m.role==='user'&&askedBy(m))&&!prior.some(m=>m.role==='assistant'&&askedBy(m));
+  if(wrongQuote||reversed||unsupported||/\b(?:you re|you are|youre|ur|you keep|stop|you were) gaslighting me\b/.test(s))return reversed?'you asked me that, i got it backwards':unsupported?'you didn’t, i assumed that':'my bad, i read that wrong';
+  return reply;
+}
 function talkRepair(reply,list,r,dm=false){
   if(!reply||!everydayChannel(list,r,dm)||talkMedia(reply)||spicyText(reply))return reply;
-  return repairTalkCue(reply,list);
+  return repairTalkCue(repairAttribution(reply,list.filter(m=>!m.note)),list);
 }
 function repairTalkCue(reply,list){
   const cue=talkCue(list.filter(m=>!m.note).at(-1).content);
@@ -7215,6 +7261,8 @@ function talkGuidance(list,r,dm,rel,preview){
   }
   if(turns[0]?.role!=='user')return '';
   const last=turns[0].text.toLowerCase().replace(/’/g,"'").replace(/[.!?\s]+$/,'');
+  const attribution=attributionNote(last);
+  if(attributionCue(last))return attribution;
   if(turns.length>1&&/^(?:h+u+h+|what do (?:you|u) mean|wdym|um+[ ,]+(?:ok|okay)|uh+[ ,]+ok|i don'?t get it|why would you say that)$/.test(last))
     return '\nHe may have missed what you meant. Clarify plainly. If your teasing landed badly, own it briefly and drop the joke. No doubling down or orders.';
   if(talkCue(last)==='thanks'||/^(?:thanks+|thank (?:you+|u+)|ty+|tysm|thx)(?: (?:so much|a lot))?$/.test(last))
@@ -7239,7 +7287,7 @@ function talkGuidance(list,r,dm,rel,preview){
     note+=talkPreference(last);
     if(questions.length<2&&!r.stress)note+=talkThread(last,list);
   }
-  return note+talkFlavor(last,r,list,dm,rel,preview);
+  return note+talkFlavor(last,r,list,dm,rel,preview)+attribution;
 }
 
 function dialogueNote(background=false,dm=null){
@@ -9850,7 +9898,11 @@ async function decideNextActivity(){
 setInterval(decideNextActivity,15*60000);
 setTimeout(decideNextActivity,10000);
 // 304: her activity is brought up to date every minute and when the app opens; what is over and not judged yet is judged then
-setInterval(function(){try{activityTick();rateDue();privTrack()}catch(e){}},60000);setTimeout(function(){try{privTrack();prefsSync()}catch(e){}},5000);setTimeout(function(){try{activityTick();rateDue()}catch(e){}},8000);
+setInterval(function(){try{activityTick();rateDue();privTrack()}catch(e){}},60000);setTimeout(function(){try{privTrack();Promise.resolve(prefsSync()).then(cfgRepair)}catch(e){}},5000);
+// The 'cfg' cache entry (push server and token) is only written when notifications are switched on. The v6 service worker of Dec 29 wiped it,
+// which leaves a notification saying only "New message". Put it back from the saved keys, and only after the lock-screen privacy choice is back in place.
+function cfgRepair(){try{if(typeof caches==='undefined'||!S.serverUrl||!S.pushToken)return;caches.open('cfg').then(async function(c){if(!(await c.match('cfg')))await c.put('cfg',new Response(JSON.stringify({server:S.serverUrl,token:S.pushToken}),{headers:{'Content-Type':'application/json'}}))}).catch(function(){})}catch(e){}}
+setTimeout(function(){try{activityTick();rateDue()}catch(e){}},8000);
 // Nightly reflection — check every 30 min, runs once between 9-11pm
 setInterval(nightlyReflect,30*60000);setTimeout(nightlyReflect,25000);setInterval(morningCheck,20*60000);setTimeout(morningCheck,45000);
 // --- EXPERIENCE RATING: she judges how activities went ---
