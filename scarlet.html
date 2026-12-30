@@ -2583,10 +2583,56 @@ function body(dt){S.time+=dt;S.dt=dt;S.soft=Math.max(0,S.soft-dt);
   spring(hairS,hairV,'l1',fr*.62+flick*.25-hu*26-inv*80,8.5,dt);spring(hairS,hairV,'l2',fr*.24-vel.nod*.05-inv*30,6.5,dt);spring(hairS,hairV,'y1',-c.look*.3,6,dt);spring(hairS,hairV,'y2',-c.look*.26,4.5,dt);spring(hairS,hairV,'z2',flick*.7,4.6,dt);
   {const h=hairS,u=1-inv,lb=clamp(lean-22,0,45)*u,bk=v=>Math.max(v,-1.5-lb*.06)*u,A=hsw.a*u,B=hsw.b*u,F=bk(hsw.f),G=bk(hsw.g),Y=hsw.y*u,Z=hsw.z*u,rb=(S.rb=(S.rb||0)+(Math.min(1.12,legs*1.9)*u-(S.rb||0))*(1-Math.exp(-9*dt))),X=h.x1+F*.5+4*rb,X2=h.x2+F*.5+G*.35+7*rb,X3=h.x3+G*.75+9*rb;r('hair1',X,h.y1+Y*.45,h.z1*.5+A*.35);r('hair2',X2,h.y2+Y*.3+Z*.3,h.z1*.3+A*.4+B*.35);r('hair3',X3,h.y2*.6+Z*.5,h.z1*.2+B*.75);
     for(const [s,k] of [['R',-1],['L',1]]){const side=(v,m)=>k*v<0?v*m:v;r('hs1'+s,X*.97,h.y1+Y*.45,h.z1*.5+A*.35+k*hu*10);r('hs2'+s,X2,h.y2+Y*.3+Z*.3,h.z1*.3+A*.4+B*.4);r('hs3'+s,h.x3*1.2+G*.85+9*rb,h.y2*.6+Z*.5,h.z1*.2+B*.85+k*Math.sin(S.time*1.7+k)*1.2);r('fs'+s,h.l1*.5,0,h.z3*.35);{const g=clamp(-h.l1/26,0,1.3);J['fs'+s].position.set(k*(.045-.007*g),.168-.006*g,.07-.026*g)}r('lk'+s,h.l1+hsw.f*.3*u,h.y1*.4,h.z3*.55+side(A,.4)*.35);r('ll'+s,h.l2+hsw.f*.3*u+hsw.g*.25*u,h.y2*.3,h.z3*.3+side(A,.4)*.3+side(B,.4)*.35);r('lm'+s,h.l2*.5+hsw.g*.5*u,0,side(B,.5)*.7)}}root.updateMatrixWorld(true);
-  // weight: the front of her chest lags behind her body and settles. Scales with clothing state — bare skin moves more freely.
-  {const B=TRAIL,clothFactor=cur.top<.5?2.5:cur.top<1.5?1.6:1,a=wpos(J.chest,0,.083,.08),nv=B.p?a.clone().sub(B.p).multiplyScalar(1/Math.max(dt,.001)):V(0,0,0);if(!B.p||nv.length()>5){B.o.set(0,0,0);B.v.set(0,0,0);nv.set(0,0,0);B.q.set(0,0,0)}const ac=nv.clone().sub(B.q).multiplyScalar(1/Math.max(dt,.001)).clampLength(0,26*clothFactor);B.q.copy(nv);B.p=a;B.ac.lerp(ac,1-Math.exp(-38*dt));
-    const springK=-260/clothFactor,damp=18/Math.sqrt(clothFactor),Q=J.chest.getWorldQuaternion(new THREE.Quaternion()),dn=V(0,-1,0).sub(V(0,-1,0).applyQuaternion(Q)).multiplyScalar(.005*clothFactor);for(let i=0;i<2;i++){const h=dt/2;B.v.addScaledVector(B.o.clone().sub(dn),springK*h).addScaledVector(B.ac,-.3*clothFactor*h).multiplyScalar(Math.exp(-damp*h));B.o.addScaledVector(B.v,h)}
-    const limX=.005*clothFactor,limY=.008*clothFactor,limZ=.005*clothFactor,l=B.o.clone().applyQuaternion(Q.invert());l.x=limX*Math.tanh(l.x/limX);l.y=limY*Math.tanh(l.y/limY);l.z=limZ*Math.tanh(l.z/limZ);B.l.copy(l);J.bust.position.set(l.x,.083+l.y,.08+l.z);J.bust.rotation.set(-l.y*5*clothFactor,l.x*3*clothFactor,0);J.bust.updateMatrixWorld(true)}
+  // ===== UPGRADED BREAST PHYSICS: independent L/R springs, multi-axis, gravity-aware =====
+  {const B=TRAIL,cf=cur.top<.5?2.5:cur.top<1.5?1.6:1;
+    // init independent L/R breast state
+    if(!S._bL){S._bL={x:0,y:0,z:0,vx:0,vy:0,vz:0};S._bR={x:0,y:0,z:0,vx:0,vy:0,vz:0};S._bImpact={t:0,amp:0}}
+    const bL=S._bL,bR=S._bR,impact=S._bImpact;
+    // track chest acceleration
+    const a=wpos(J.chest,0,.083,.08),nv=B.p?a.clone().sub(B.p).multiplyScalar(1/Math.max(dt,.001)):V(0,0,0);
+    if(!B.p||nv.length()>5){B.o.set(0,0,0);B.v.set(0,0,0);nv.set(0,0,0);B.q.set(0,0,0)}
+    const ac=nv.clone().sub(B.q).multiplyScalar(1/Math.max(dt,.001)).clampLength(0,26*cf);B.q.copy(nv);B.p=a;
+    B.ac.lerp(ac,1-Math.exp(-38*dt));
+    // gravity direction in chest-local space
+    const Q=J.chest.getWorldQuaternion(new THREE.Quaternion()),grav=V(0,-1,0).applyQuaternion(Q.clone().invert());
+    const fwd=clamp(grav.z,-.8,.8),up=clamp(-grav.y,-.5,1),side=clamp(grav.x,-.6,.6);
+    // velocity scale: gentle movement=subtle sway, fast=dramatic bounce
+    const velMag=clamp(B.ac.length()/15,0,2),velScale=.15+velMag*.85;
+    // spring constants per axis (Y=bounciest, X=heavier sway, Z=medium)
+    const kY=-220/cf,kX=-180/cf,kZ=-200/cf,damp=16/Math.sqrt(cf);
+    // natural asymmetry: left slightly heavier (2.5%)
+    const massL=1.025,massR=.975;
+    // gravity targets per orientation
+    const gravY=-.003*cf,gravX=side*.004*cf,gravZ=fwd*.005*cf;
+    // lying on back: spread to sides
+    const lyingBack=clamp((.3-up)/.5,0,1)*cf*(cur.top<.5?1:.3);
+    const spreadX=lyingBack*.003;
+    // bent forward: hang down more
+    const hangZ=clamp(fwd,0,.8)*.006*cf*(cur.top<.5?1:.3);
+    // impact detection: sudden accel triggers settling bounce
+    if(B.ac.length()>8&&S.time-impact.t>.5){impact.t=S.time;impact.amp=clamp(B.ac.length()/20,.2,1)}
+    const impactDecay=Math.exp(-(S.time-impact.t)*3)*impact.amp;
+    const impactOsc=impactDecay*Math.sin((S.time-impact.t)*24)*.002*cf;
+    // integrate L/R springs independently
+    for(const [b,mass,sx] of [[bL,massL,-1],[bR,massR,1]]){
+      const tx=gravX+sx*spreadX,ty=gravY+impactOsc,tz=gravZ+hangZ;
+      // spring force + acceleration response
+      b.vx+=(kX*(b.x-tx)/mass-B.ac.x*.15*cf*velScale)*dt;b.vy+=(kY*(b.y-ty)/mass-B.ac.y*.2*cf*velScale)*dt;b.vz+=(kZ*(b.z-tz)/mass-B.ac.z*.15*cf*velScale)*dt;
+      // damping
+      const d=Math.exp(-damp*dt/mass);b.vx*=d;b.vy*=d;b.vz*=d;
+      // integrate
+      b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
+      // soft clamp to prevent distortion
+      const lx=.005*cf,ly=.008*cf,lz=.005*cf;
+      b.x=lx*Math.tanh(b.x/lx);b.y=ly*Math.tanh(b.y/ly);b.z=lz*Math.tanh(b.z/lz)}
+    // collision: push apart when too close
+    const dist=bL.x-bR.x;if(dist<.002*cf){const push=(.002*cf-dist)*.5;bL.x+=push;bR.x-=push}
+    // apply as averaged position (single bust bone)
+    const avgX=(bL.x+bR.x)*.5,avgY=(bL.y+bR.y)*.5,avgZ=(bL.z+bR.z)*.5;
+    // nipple direction from gravity + motion
+    const rotX=-avgY*5*cf+fwd*.3*cf,rotY=avgX*3*cf,rotZ=(bL.y-bR.y)*2*cf+lyingBack*.4;
+    J.bust.position.set(avgX,.083+avgY,.08+avgZ);J.bust.rotation.set(rotX,rotY,rotZ);
+    B.l={x:avgX,y:avgY,z:avgZ};J.bust.updateMatrixWorld(true)}
   // ===== BREATHING =====
   // natural chest rise/fall: 14 breaths/min at rest, faster when moving, excited, or heated. More visible when bare.
   {const heatN=clamp(cur.heat/100,0,1),breathRate=14/60+clamp(S.v,0,.8)*6/60+heatN*10/60,phase=S.time*breathRate*Math.PI*2,bareVis=cur.top<.5?.5:cur.top<1.5?.25:0;
@@ -2599,43 +2645,60 @@ function body(dt){S.time+=dt;S.dt=dt;S.soft=Math.max(0,S.soft-dt);
     if(SKINMAT.userData.baseColor===undefined)SKINMAT.userData.baseColor=SKINMAT.color.getHex();
     const flushAmt=heatN*.35,bc=SKINMAT.userData.baseColor,br=(bc>>16&0xff)/255,bg=(bc>>8&0xff)/255,bb=(bc&0xff)/255;
     SKINMAT.color.setRGB(br+(1-br)*flushAmt*.6,bg-(bg*.15*flushAmt),bb-(bb*.2*flushAmt))}
-  // ===== SOFT TISSUE: thigh and glute springs =====
-  // momentum-based jiggle on the lower body, driven by vertical acceleration, visible when bare
-  {const TH=S.thighTrail||(S.thighTrail={o:0,v:0}),botBare=cur.bottom<.5?1:cur.bottom<1.5?.4:0;
-    if(botBare>0){const acY=TRAIL.ac?TRAIL.ac.y:0,target=clamp(acY*.0004*botBare,-.003,.003);
-      TH.v+=(target-TH.o)*-180*dt;TH.v*=Math.exp(-14*dt);TH.o+=TH.v*dt;
-      TH.o=.004*Math.tanh(TH.o/.004);
-      // apply to hip bones: subtle vertical displacement for jiggle
-      J.hipR.position.y+=TH.o;J.hipL.position.y+=TH.o;
-      // sitting compression: when both legs are bent past 60 degrees, compress glutes
+  // ===== UPGRADED BODY SOFT TISSUE =====
+  {const botBare=cur.bottom<.5?1:cur.bottom<1.5?.4:0,topBare=cur.top<.5?1:cur.top<1.5?.3:0;
+    const acY=TRAIL.ac?TRAIL.ac.y:0,acX=TRAIL.ac?TRAIL.ac.x:0;
+    // init independent L/R thigh + glute springs
+    if(!S._thR){S._thR={o:0,v:0};S._thL={o:0,v:0};S._glR={o:0,v:0};S._glL={o:0,v:0};S._belly={o:0,v:0};S._hipSway={o:0,v:0}}
+    if(botBare>0){
+      // independent thigh jiggle driven by walking phase + vertical accel
+      const walkPhase=S.ph||0;
+      for(const [th,bone,phase] of [[S._thR,J.hipR,0],[S._thL,J.hipL,.5]]){
+        const stepForce=S.v>.03?Math.sin((walkPhase+phase)*Math.PI*2)*.0003:0;
+        const target=clamp((acY*.0003+stepForce)*botBare,-.003,.003);
+        th.v+=(target-th.o)*-200*dt;th.v*=Math.exp(-15*dt);th.o+=th.v*dt;
+        th.o=.004*Math.tanh(th.o/.004);bone.position.y+=th.o}
+      // independent glute bounce — driven by hip oscillation (twerk detection)
+      const hipOsc=Math.abs(cur.hips||0)+Math.abs(cur.hipTwist||0);
+      for(const [gl,bone,k] of [[S._glR,J.hipR,1],[S._glL,J.hipL,-1]]){
+        const twerkForce=hipOsc>.5?Math.sin(S.time*16+k)*.0004*clamp(hipOsc/15,0,1):0;
+        const target=clamp((acY*.0002+twerkForce)*botBare,-.003,.003);
+        gl.v+=(target-gl.o)*-160*dt;gl.v*=Math.exp(-12*dt);gl.o+=gl.v*dt;
+        gl.o=.003*Math.tanh(gl.o/.003);bone.position.z+=gl.o}
+      // sitting compression
       const sitCompress=ease(clamp((cur.legRf-50)/40,0,1))*ease(clamp((cur.legLf-50)/40,0,1));
-      if(sitCompress>.01){J.pel.position.z+=.004*sitCompress*botBare;J.pel.position.y-=.003*sitCompress*botBare}}
-    else{TH.o*=.9;TH.v*=.9}}
-  // ===== GRAVITY-AWARE SHAPE =====
-  // breasts and soft tissue respond to gravity direction based on body orientation
-  {const Q=J.chest.getWorldQuaternion(new THREE.Quaternion()),grav=V(0,-1,0).applyQuaternion(Q.clone().invert());
-    // how much she's leaning forward (grav.z > 0 = bent forward) or on her back (grav.z < 0 = lying back)
-    const fwd=clamp(grav.z,-.8,.8),up=clamp(-grav.y,-.5,1),side=clamp(grav.x,-.6,.6);
-    const bareScale=cur.top<.5?1:cur.top<1.5?.3:0;
-    if(bareScale>0){
-      // bent forward: bust hangs forward, stretches downward
-      J.bust.position.z+=fwd*.012*bareScale;J.bust.position.y-=Math.abs(fwd)*.006*bareScale;
-      // lying on back: bust falls to sides
-      if(up<.3){const spread=(.3-up)*.015*bareScale;J.bust.position.x+=side*.01*bareScale;J.bust.rotation.z+=spread}
-      // lying on side: everything shifts
-      J.bust.position.x+=side*.008*bareScale}}
-  // ===== SECONDARY MOTION TIMING =====
-  // different body parts settle at different rates after movement stops — skeleton first, then torso mass, then soft tissue
-  {const settling=clamp(1-S.v/.3,0,1);if(settling>.5){const lag=Math.sin(S.time*4.2+1.3)*(settling-.5)*.0004*(cur.top<.5?2:1);
-    J.bust.position.y+=lag;J.bust.position.z+=lag*.5}}
+      if(sitCompress>.01){J.pel.position.z+=.004*sitCompress*botBare;J.pel.position.y-=.003*sitCompress*botBare;
+        // thigh spread when sitting
+        J.hipR.position.x+=.002*sitCompress*botBare;J.hipL.position.x-=.002*sitCompress*botBare}}
+    else{S._thR.o*=.9;S._thR.v*=.9;S._thL.o*=.9;S._thL.v*=.9;S._glR.o*=.9;S._glR.v*=.9;S._glL.o*=.9;S._glL.v*=.9}
+    // belly softness — breathing + bend response
+    {const heatN=clamp(cur.heat/100,0,1),bendAmt=clamp(cur.bend||0,0,90)/90;
+      const bellyTarget=bendAmt*.002-.001*(1-heatN*.3);// heat relaxes muscle=softer belly
+      S._belly.v+=(bellyTarget-S._belly.o)*-120*dt;S._belly.v*=Math.exp(-10*dt);S._belly.o+=S._belly.v*dt;
+      S._belly.o=.003*Math.tanh(S._belly.o/.003);
+      if(topBare>0||botBare>0)J.spine2.position.z+=S._belly.o*(topBare+botBare)*.5}
+    // hip sway inertia — continues after movement stops
+    {const swayTarget=clamp(acX*.0005,-.004,.004);
+      S._hipSway.v+=(swayTarget-S._hipSway.o)*-40*dt;S._hipSway.v*=Math.exp(-6*dt);S._hipSway.o+=S._hipSway.v*dt;
+      S._hipSway.o=.004*Math.tanh(S._hipSway.o/.004);J.pel.position.x+=S._hipSway.o}
+    // weight shifting — pelvis tilts toward loaded leg
+    {const legDiff=(cur.legRf||0)-(cur.legLf||0);if(Math.abs(legDiff)>10){
+      const tilt=clamp(legDiff/60,-.5,.5)*.002;J.pel.position.y+=tilt}}
+    // lying compression — flatten against surfaces
+    {const lying=clamp(cur.pitch-70,0,20)/20;// 1 when lying
+      if(lying>.1&&botBare>0){J.pel.position.y-=.002*lying*botBare}// flatten butt
+      if(lying>.1&&cur.roll>150&&topBare>0){// face down: compress bust
+        J.bust.position.z-=.003*lying*topBare;J.bust.position.y-=.001*lying*topBare}}}
   // ===== BODILY FLUIDS & PARTICLES =====
   {const hN=clamp(cur.heat/100,0,1),breathFast=14/60+clamp(S.v,0,.8)*6/60+hN*10/60;
-  // --- SWEAT PARTICLES: glistening droplets that slide down her body ---
+  // --- SWEAT PARTICLES: 100 glistening droplets that slide down her body ---
   if(!S.sweatParts){S.sweatParts=[];const sweatMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.4});
-    const sg=new THREE.SphereGeometry(.003,4,3);for(let i=0;i<40;i++){const m=new THREE.Mesh(sg,sweatMat.clone());m.visible=false;root.add(m);S.sweatParts.push({m,life:0,vy:0,bone:null,off:V(0,0,0)})}}
-  if(hN>.4){const spawnRate=hN>.8?.15:.08;S.sweatTimer=(S.sweatTimer||0)+dt;
-    if(S.sweatTimer>1/spawnRate/40){S.sweatTimer=0;const idle=S.sweatParts.find(p=>p.life<=0);
-      if(idle){const bones=['chest','spine','pel','head','shR','shL'],bn=bones[Math.floor(Math.random()*bones.length)],b=J[bn];
+    const sg=new THREE.SphereGeometry(.003,4,3);for(let i=0;i<100;i++){const m=new THREE.Mesh(sg,sweatMat.clone());m.visible=false;root.add(m);S.sweatParts.push({m,life:0,vy:0,bone:null,off:V(0,0,0)})}}
+  if(hN>.4){const spawnRate=hN>.8?.2:.1;S.sweatTimer=(S.sweatTimer||0)+dt;
+    if(S.sweatTimer>1/spawnRate/100){S.sweatTimer=0;const idle=S.sweatParts.find(p=>p.life<=0);
+      if(idle){// spawn at anatomically realistic locations
+        const zones=['chest','chest','spine','spine2','pel','head','shR','shL','hipR','hipL'];
+        const bn=zones[Math.floor(Math.random()*zones.length)],b=J[bn];
         if(b){idle.bone=b;idle.off.set((Math.random()-.5)*.12,Math.random()*.1,(Math.random()-.3)*.1);idle.life=2+Math.random()*3;idle.vy=0;idle.m.visible=true;idle.m.material.opacity=.3+hN*.3}}}}
   for(const p of S.sweatParts){if(p.life<=0)continue;p.life-=dt;p.vy-=.0008*dt;
     if(p.bone){const wp=wpos(p.bone,p.off.x,p.off.y,p.off.z);p.m.position.copy(wp);p.off.y+=p.vy}
