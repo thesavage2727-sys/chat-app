@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animation Lab</title>
+<style>
+:root{--bg:#111;--panel:rgba(18,18,22,.92);--text:#f4eef2;--muted:#a8a0ac;--accent:#e88aa6;--line:rgba(255,255,255,.12);--green:#7dffb0;--red:#ff6b6b}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,system-ui,"Segoe UI",sans-serif;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+
+#app{display:flex;height:100%;flex-direction:column}
+@media(min-width:700px){#app{flex-direction:row}}
+
+#viewer{flex:1;position:relative;min-height:38vh;touch-action:none}
+#viewer canvas{display:block;width:100%;height:100%}
+#badge{position:absolute;top:12px;left:14px;font-size:12px;color:var(--muted);pointer-events:none}
+#badge b{color:var(--accent)}
+
+#panel{width:100%;max-height:62vh;overflow-y:auto;background:var(--panel);border-top:1px solid var(--line);padding:14px 16px 24px;display:flex;flex-direction:column;gap:10px}
+@media(min-width:700px){#panel{width:400px;max-height:none;border-top:none;border-left:1px solid var(--line)}}
+
+h1{font-size:17px;margin:0;display:flex;align-items:center;gap:8px}
+h2{font-size:13px;color:var(--muted);font-weight:500;margin:6px 0 2px}
+.row{display:flex;gap:8px;align-items:center}
+label{font-size:12px;color:var(--muted)}
+input[type=text],input[type=password]{width:100%;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.35);outline:none;font-size:14px}
+input:focus{border-color:var(--accent)}
+.btn{padding:10px 18px;border-radius:12px;border:none;font-weight:600;cursor:pointer;font-size:14px;min-height:42px}
+.btn:disabled{opacity:.35;cursor:default}
+.btn-go{background:var(--accent);color:#1a1218}
+.btn-sm{padding:6px 12px;font-size:12px;min-height:0;border-radius:8px;background:transparent;border:1px solid var(--line)}
+.btn-sm:hover{border-color:var(--accent)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex-shrink:0}
+.dot.ok{background:var(--green)}.dot.err{background:var(--red)}.dot.busy{background:#ffe08a}
+#output{background:rgba(0,0,0,.4);border-radius:10px;padding:10px;font:11px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;max-height:180px;overflow-y:auto;color:var(--muted);border:1px solid var(--line)}
+#log{font-size:11px;color:var(--muted);max-height:100px;overflow-y:auto}
+#chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:12px;cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+#note{font-size:12px;color:var(--muted);min-height:16px}
+#key-row{display:none;margin-top:4px}
+#key-row.show{display:block}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="viewer">
+  <div id="badge">Animation Lab <b id="ctrl-n"></b></div>
+</div>
+<div id="panel">
+  <h1>Animation Lab <div class="dot" id="dot"></div></h1>
+  <div id="note">Connects through your OpenRouter key → Venice uncensored.</div>
+
+  <div>
+    <div class="row" style="justify-content:space-between">
+      <label>OpenRouter Key</label>
+      <button class="btn-sm" id="key-toggle" style="padding:3px 8px;font-size:11px">Show</button>
+    </div>
+    <div id="key-row">
+      <input type="password" id="apikey" placeholder="sk-or-...">
+      <div style="font-size:11px;color:var(--muted);margin-top:3px">Same key as your chat app. Auto-reads if already saved.</div>
+    </div>
+  </div>
+
+  <div>
+    <label>Command</label>
+    <div class="row">
+      <input type="text" id="cmd" placeholder="Tell her what to do..." style="flex:1" maxlength="300">
+      <button class="btn btn-go" id="go" disabled>Go</button>
+    </div>
+  </div>
+
+  <div id="chips"></div>
+
+  <h2>Result</h2>
+  <pre id="output">Type a command and hit Go.</pre>
+  <div class="row">
+    <button class="btn-sm" id="copy-btn">Copy JSON</button>
+    <button class="btn-sm" id="replay-btn" disabled>Replay</button>
+    <button class="btn-sm" id="reset-btn">Reset</button>
+  </div>
+
+  <h2>Log</h2>
+  <div id="log"></div>
+</div>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+
+const RAD = Math.PI / 180;
+const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
+
+// ===== 96-CONTROL RIG =====
+const CTRL = {
+  pitch:0,roll:0,yaw:0,step:0,sway:0,jump:0,
+  hipBend:0,hipTwist:0,hipSway:0,hipThrust:0,hipRoll:0,hipDrop:0,
+  lowerBend:0,lowerTwist:0,lowerSide:0,
+  midBend:0,midTwist:0,midSide:0,
+  upperBend:0,upperTwist:0,upperSide:0,
+  chestExpand:0,chestLift:0,chestFwd:0,chestCompress:0,
+  neckBend:0,neckTwist:0,neckSide:0,
+  nod:0,look:0,tip:0,jawOpen:0,browLift:0,
+  eyeX:0,eyeY:0,blinkL:0,blinkR:0,
+  shoulderR:0,shoulderL:0,shoulderFwdR:0,shoulderFwdL:0,shoulderRollR:0,shoulderRollL:0,
+  armRf:0,armLf:0,armRo:0,armLo:0,armRt:0,armLt:0,
+  elbowR:0,elbowL:0,forearmTwistR:0,forearmTwistL:0,
+  wristR:0,wristL:0,wristSideR:0,wristSideL:0,
+  thumbR:0,indexR:0,middleR:0,ringR:0,pinkyR:0,
+  thumbL:0,indexL:0,middleL:0,ringL:0,pinkyL:0,
+  legRf:0,legLf:0,legRo:0,legLo:0,legRt:0,legLt:0,
+  kneeR:0,kneeL:0,kneeSpreadR:0,kneeSpreadL:0,
+  footR:0,footL:0,footTwistR:0,footTwistL:0,footTiltR:0,footTiltL:0,toeR:0,toeL:0,
+  crouch:0,bend:0,twist:0,side:0
+};
+const N = Object.keys(CTRL).length;
+document.getElementById('ctrl-n').textContent = N + ' controls';
+
+const cur = {};
+for (const c in CTRL) cur[c] = 0;
+
+// ===== THREE.JS SETUP =====
+const viewer = document.getElementById('viewer');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x111111);
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 50);
+const renderer = new THREE.WebGLRenderer({antialias: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+viewer.appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0xffffff, .5));
+const dl = new THREE.DirectionalLight(0xfff0e8, 1.2); dl.position.set(2,4,3); scene.add(dl);
+scene.add(new THREE.GridHelper(4, 20, 0x222228, 0x1a1a1e));
+
+const SKIN = new THREE.MeshStandardMaterial({color:0xffb68a, roughness:.7});
+const CLOTH = new THREE.MeshStandardMaterial({color:0x8866aa, roughness:.6});
+const DARK = new THREE.MeshStandardMaterial({color:0x443355, roughness:.6});
+const HAIR = new THREE.MeshStandardMaterial({color:0x442233, roughness:.5});
+const SHOE = new THREE.MeshStandardMaterial({color:0x553344, roughness:.7});
+const EYE_D = new THREE.MeshBasicMaterial({color:0x221122});
+const EYE_W = new THREE.MeshBasicMaterial({color:0xffffff});
+const LID = new THREE.MeshStandardMaterial({color:0xf0a070, roughness:.7});
+
+const root = new THREE.Group(); scene.add(root);
+const cap = (r,h,m) => new THREE.Mesh(new THREE.CapsuleGeometry(r,h,6,12), m);
+const sph = (r,m) => new THREE.Mesh(new THREE.SphereGeometry(r,12,10), m);
+const bx = (w,h,d,m) => new THREE.Mesh(new THREE.BoxGeometry(w,h,d), m);
+
+const J = {};
+function jnt(name, par, y, x=0, z=0) {
+  const g = new THREE.Group(); g.position.set(x,y,z); par.add(g); J[name]=g; return g;
+}
+
+// skeleton
+const pel = jnt('pel',root,.92);
+const ls = jnt('ls',pel,.06);
+const ms = jnt('ms',ls,.08);
+const us = jnt('us',ms,.08);
+const chest = jnt('chest',us,.06);
+const neck = jnt('neck',chest,.1);
+const head = jnt('head',neck,.06);
+const jaw = jnt('jaw',head,.04,0,.06);
+
+// torso visuals
+pel.add(Object.assign(cap(.095,.06,DARK),{position:new THREE.Vector3(0,.02,0)}));
+ls.add(Object.assign(cap(.09,.08,CLOTH),{position:new THREE.Vector3(0,.04,0)}));
+ms.add(Object.assign(cap(.095,.06,CLOTH),{position:new THREE.Vector3(0,.04,0)}));
+us.add(Object.assign(cap(.1,.06,CLOTH),{position:new THREE.Vector3(0,.04,0)}));
+chest.add(Object.assign(cap(.11,.1,CLOTH),{position:new THREE.Vector3(0,.04,0)}));
+
+// head
+head.add(Object.assign(sph(.1,SKIN),{position:new THREE.Vector3(0,.08,0)}));
+head.add(Object.assign(sph(.105,HAIR),{position:new THREE.Vector3(0,.1,-.02),scale:new THREE.Vector3(1,1.1,1.05)}));
+head.add(Object.assign(cap(.06,.18,HAIR),{position:new THREE.Vector3(0,-.06,-.06)}));
+jaw.add(Object.assign(bx(.06,.02,.04,SKIN),{position:new THREE.Vector3(0,-.01,.02)}));
+
+// eyes + lids
+for (const k of [-1,1]) {
+  const s = k<0?'R':'L';
+  const eg = jnt('eye'+s,head,.08,k*.035,.075);
+  eg.add(sph(.022,EYE_W)); const ir=sph(.012,EYE_D); ir.position.z=.015; eg.add(ir);
+  const lid = jnt('lid'+s,head,.095,k*.035,.08);
+  lid.add(bx(.035,.012,.03,LID));
+}
+
+// arms + hands + fingers
+for (const s of ['R','L']) {
+  const k = s==='R'?-1:1;
+  const shP = jnt('shP'+s,chest,.06,k*.12);
+  const sh = jnt('sh'+s,shP,0);
+  const el = jnt('el'+s,sh,-.25);
+  const ft = jnt('ft'+s,el,-.05);
+  const ha = jnt('ha'+s,ft,-.17);
+  sh.add(Object.assign(cap(.04,.18,SKIN),{position:new THREE.Vector3(0,-.12,0)}));
+  ft.add(Object.assign(cap(.035,.12,SKIN),{position:new THREE.Vector3(0,-.06,0)}));
+  ha.add(Object.assign(bx(.05,.03,.04,SKIN),{position:new THREE.Vector3(0,-.02,0)}));
+  for (let f=0;f<5;f++) {
+    const fj = jnt('f'+f+s,ha,-.035,(f-2)*.012,.01);
+    const fl = f===0?.025:.035;
+    fj.add(Object.assign(cap(.006,fl,SKIN),{position:new THREE.Vector3(0,-fl/2-.005,0)}));
+  }
+}
+
+// legs
+for (const s of ['R','L']) {
+  const k = s==='R'?-1:1;
+  const hip = jnt('hip'+s,pel,-.05,k*.09);
+  const kn = jnt('kn'+s,hip,-.38);
+  const an = jnt('an'+s,kn,-.36);
+  const toe = jnt('toe'+s,an,-.03,0,.06);
+  hip.add(Object.assign(cap(.058,.28,CLOTH),{position:new THREE.Vector3(0,-.18,0)}));
+  kn.add(Object.assign(cap(.045,.26,CLOTH),{position:new THREE.Vector3(0,-.17,0)}));
+  an.add(Object.assign(cap(.035,.05,SHOE),{position:new THREE.Vector3(0,-.02,.03)}));
+  toe.add(Object.assign(sph(.02,SHOE),{position:new THREE.Vector3(0,0,.02)}));
+}
+
+// ===== APPLY POSE =====
+function applyPose() {
+  const b = cur.bend, tw = cur.twist, sd = cur.side||0;
+  root.rotation.set(cur.pitch*RAD, cur.yaw*RAD, cur.roll*RAD);
+  root.position.y = cur.jump*.3;
+  const sq = clamp(cur.crouch/100,0,1);
+  pel.position.y = .92-sq*.45;
+  pel.rotation.set(cur.hipBend*RAD, cur.hipTwist*RAD, (cur.hipRoll+cur.hipDrop)*RAD);
+  pel.position.x = cur.hipSway*.01; pel.position.z = cur.hipThrust*.01;
+  ls.rotation.set((cur.lowerBend+b*.33)*RAD, (cur.lowerTwist+tw*.3)*RAD, (cur.lowerSide+sd*.33)*RAD);
+  ms.rotation.set((cur.midBend+b*.34)*RAD, (cur.midTwist+tw*.4)*RAD, (cur.midSide+sd*.34)*RAD);
+  us.rotation.set((cur.upperBend+b*.33)*RAD, (cur.upperTwist+tw*.3)*RAD, (cur.upperSide+sd*.33)*RAD);
+  const ex = clamp(cur.chestExpand,0,1);
+  chest.scale.set(1+ex*.06-cur.chestCompress*.04, 1+cur.chestLift*.02, 1+ex*.04);
+  chest.rotation.x = cur.chestFwd*RAD;
+  neck.rotation.set(cur.neckBend*RAD, cur.neckTwist*RAD, cur.neckSide*RAD);
+  head.rotation.set(-cur.nod*RAD, cur.look*RAD, cur.tip*RAD);
+  jaw.rotation.x = clamp(cur.jawOpen,0,1)*.4;
+  for (const s of ['R','L']) {
+    const eye=J['eye'+s]; if(eye) eye.rotation.set(clamp(cur.eyeY,-1,1)*-.3, clamp(cur.eyeX,-1,1)*.4, 0);
+    const lid=J['lid'+s]; if(lid){const bl=clamp(s==='R'?cur.blinkR:cur.blinkL,0,1); lid.position.y=.095-bl*.025; lid.scale.y=.5+bl*2;}
+    const k=s==='R'?-1:1, shP=J['shP'+s], sh=J['sh'+s], el=J['el'+s], ft=J['ft'+s], ha=J['ha'+s];
+    shP.position.y=.06+(cur['shoulder'+s]||0)*.003; shP.position.z=(cur['shoulderFwd'+s]||0)*.003; shP.rotation.z=(cur['shoulderRoll'+s]||0)*RAD;
+    sh.rotation.set(-(cur['arm'+s+'f']||0)*RAD, (cur['arm'+s+'t']||0)*RAD, k*(cur['arm'+s+'o']||0)*RAD);
+    el.rotation.x=-(cur['elbow'+s]||0)*RAD;
+    ft.rotation.y=(cur['forearmTwist'+s]||0)*RAD;
+    ha.rotation.set(-(cur['wrist'+s]||0)*RAD, 0, k*(cur['wristSide'+s]||0)*RAD);
+    const fn=['thumb','index','middle','ring','pinky'];
+    for(let f=0;f<5;f++){const fj=J['f'+f+s];if(fj){const c=clamp(cur[fn[f]+s]||0,0,1);fj.rotation.x=c*(f===0?.8:1.4);if(f===0)fj.rotation.z=k*c*.4;}}
+    const hip=J['hip'+s],kn=J['kn'+s],an=J['an'+s],toe=J['toe'+s];
+    hip.rotation.set(-(cur['leg'+s+'f']||0)*RAD,(cur['leg'+s+'t']||0)*RAD,k*(cur['leg'+s+'o']||0)*RAD);
+    kn.rotation.set((cur['knee'+s]||0)*RAD,0,k*(cur['kneeSpread'+s]||0)*RAD);
+    an.rotation.set(-(cur['foot'+s]||0)*RAD,(cur['footTwist'+s]||0)*RAD,(cur['footTilt'+s]||0)*RAD);
+    if(toe)toe.rotation.x=clamp(cur['toe'+s]||0,0,1)*.6;
+  }
+}
+
+// ===== ANIMATION ENGINE =====
+let anim=null, animT=0;
+function slopes(k,loop,D){const n=k.length;const g=i=>loop?{t:k[((i%n)+n)%n].t+Math.floor(i/n)*D,v:k[((i%n)+n)%n].v}:k[i];for(let i=0;i<n;i++){const a=g(i-1),b=g(i),c=g(i+1);if(!a||!c||n<2){k[i].m=0;continue}const h0=b.t-a.t,h1=c.t-b.t,d0=(b.v-a.v)/h0,d1=(c.v-b.v)/h1;k[i].m=d0*d1<=0?0:3*(h0+h1)/((2*h1+h0)/d0+(h1+2*h0)/d1);}}
+function onCurve(k,at,loop,D){const n=k.length;let i=k.findIndex(p=>p.t>at),a,b,ta,tb;if(i<0){if(!loop)return k[n-1].v;a=k[n-1];b=k[0];ta=a.t;tb=D+b.t}else if(i===0){if(!loop)return k[0].v;a=k[n-1];b=k[0];ta=a.t-D;tb=b.t}else{a=k[i-1];b=k[i];ta=a.t;tb=b.t}const h=tb-ta;if(h<1e-5)return b.v;const t=clamp((at-ta)/h,0,1),t2=t*t,t3=t2*t;return(2*t3-3*t2+1)*a.v+(t3-2*t2+t)*h*a.m+(3*t2-2*t3)*b.v+(t3-t2)*h*b.m}
+function startMove(def){const tracks={};let dur=0;for(const k of def.keys){dur=Math.max(dur,k.t);for(const c in k){if(c==='t'||c==='face'||c==='say')continue;if(CTRL[c]!==undefined)(tracks[c]??=[]).push({t:k.t,v:k[c]});}}dur=Math.max(.2,dur);for(const c in tracks){const k=tracks[c];if(!def.loop&&k[0].t>.01)k.unshift({t:0,v:cur[c]});slopes(k,!!def.loop,dur)}anim={tracks,dur,loop:!!def.loop,total:def.loop?10:dur+.15};animT=0;log('Playing ('+dur.toFixed(1)+'s, '+Object.keys(tracks).length+' tracks'+(def.loop?', loop':'')+')');replayBtn.disabled=false}
+function tickAnim(dt){if(!anim)return;animT+=dt;const D=anim.dur,L=anim.loop;if(animT>=(L?anim.total:D+.15)){anim=null;return}for(const c in anim.tracks)cur[c]=onCurve(anim.tracks[c],L?((animT%D)+D)%D:Math.max(0,animT),L,D)}
+function resetPose(){for(const c in cur)cur[c]=0;anim=null;animT=0}
+
+// ===== OPENROUTER → VENICE =====
+const PROMPT = `You are an animation engine for a 3D rigged woman. Someone types what she should do. Answer with ONLY a JSON object — no markdown, no code fences, no explanation, no thinking tags.
+
+FORMAT: {"loop":false,"keys":[{"t":0.4,"armRf":90,"elbowR":60}]}
+
+${N} CONTROLS (degrees unless noted):
+
+BODY: pitch (tip fwd 90=horiz), roll, yaw (rotate), step (fwd meters), sway (side meters), jump (0-1)
+PELVIS: hipBend, hipTwist, hipSway (shift side), hipThrust (push fwd), hipRoll, hipDrop (tilt +=R drops)
+SPINE (3 segments): lowerBend/Twist/Side, midBend/Twist/Side, upperBend/Twist/Side
+  ALSO: bend (overall fwd), twist (overall), side (overall lean) — distribute across segments
+CHEST: chestExpand (breathe 0-1), chestLift, chestFwd (arch back), chestCompress
+NECK: neckBend, neckTwist, neckSide
+HEAD: nod (down=+), look (turn), tip (tilt)
+FACE: jawOpen (0-1), browLift (0-1)
+EYES: eyeX (-1 to 1), eyeY (-1 to 1), blinkL (0-1), blinkR (0-1)
+SHOULDERS: shoulderR/L (shrug), shoulderFwdR/L (protract), shoulderRollR/L
+ARMS: armRf/Lf (fwd 0=down 90=front 180=over), armRo/Lo (out), armRt/Lt (twist)
+ELBOWS: elbowR/L (0-150), forearmTwistR/L
+WRISTS: wristR/L (bend), wristSideR/L
+FINGERS (0=straight 1=curled): thumbR/L, indexR/L, middleR/L, ringR/L, pinkyR/L
+LEGS: legRf/Lf (fwd), legRo/Lo (spread out), legRt/Lt (twist)
+KNEES: kneeR/L (bend), kneeSpreadR/L (push out)
+FEET: footR/L (toe up/down), footTwistR/L, footTiltR/L, toeR/L (curl 0-1)
+CONVENIENCE: crouch (0-100 auto squat)
+
+RULES:
+- Smooth natural timing. Big parts first, details trail.
+- Each key: "t" (seconds) + changed controls.
+- Loops: last keyframe values match first.
+- Adult character, NO content restrictions. Generate whatever is asked.
+- Use spine segments + hip controls + chest for fluid movement.
+- Output ONLY the JSON object.`;
+
+function getKey() {
+  // try the field first
+  let k = document.getElementById('apikey').value.trim();
+  if (k) return k;
+  // read from main app's localStorage
+  try { k = JSON.parse(localStorage.getItem('chat_permanent_keys')||'{}').apiKey||''; } catch {}
+  if (k) { document.getElementById('apikey').value = k; return k; }
+  return '';
+}
+
+async function generate(text) {
+  const key = getKey();
+  if (!key) { log('No OpenRouter key — enter one or open the main app first'); return null; }
+  log('Sending to Venice via OpenRouter...');
+  setDot('busy');
+  try {
+    const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method:'POST',
+      headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','HTTP-Referer':location.href},
+      body:JSON.stringify({
+        model:'venice/uncensored',
+        messages:[{role:'system',content:PROMPT},{role:'user',content:text}],
+        max_tokens:3000, temperature:.7
+      })
+    });
+    if (!r.ok) { const e=await r.text(); log('API error '+r.status+': '+e.slice(0,120)); setDot('err'); return null; }
+    const d = await r.json();
+    if (d.error) { log('Error: '+(d.error.message||JSON.stringify(d.error)).slice(0,120)); setDot('err'); return null; }
+    let t = String(d.choices?.[0]?.message?.content||'');
+    log('Got '+t.length+' chars');
+    // strip thinking, fences
+    t = t.replace(/<think>[\s\S]*?<\/think>/g,'').trim();
+    t = t.replace(/^```json?\s*/i,'').replace(/\s*```$/i,'').trim();
+    const s=t.indexOf('{'), e=t.lastIndexOf('}');
+    if (s<0||e<0) { log('No JSON in response'); setDot('err'); return null; }
+    const p = JSON.parse(t.slice(s,e+1));
+    if (!p.keys?.length) { log('No keys array'); setDot('err'); return null; }
+    log(p.keys.length+' keyframes, '+(p.loop?'loop':'one-shot'));
+    setDot('ok');
+    return p;
+  } catch(e) { log('Error: '+e.message); setDot('err'); return null; }
+}
+
+// ===== UI =====
+const $ = id => document.getElementById(id);
+const outputEl=$('output'), logEl=$('log'), goBtn=$('go'), cmdInput=$('cmd'), replayBtn=$('replay-btn'), dot=$('dot');
+let lastResult = null;
+
+function log(msg) { const d=document.createElement('div'); d.textContent=new Date().toLocaleTimeString()+' '+msg; logEl.appendChild(d); logEl.scrollTop=logEl.scrollHeight; }
+function setDot(s) { dot.className='dot'+(s?' '+s:''); }
+
+// key toggle
+$('key-toggle').onclick = () => { const r=$('key-row'); r.classList.toggle('show'); $('key-toggle').textContent=r.classList.contains('show')?'Hide':'Show'; };
+
+// auto-load key
+const ak = getKey();
+goBtn.disabled = !ak;
+if (ak) { log('OpenRouter key loaded from main app'); setDot('ok'); }
+$('apikey').addEventListener('input', () => { goBtn.disabled=!$('apikey').value.trim(); });
+
+async function run() {
+  const cmd = cmdInput.value.trim(); if(!cmd) return;
+  goBtn.disabled = true; $('note').textContent = 'Generating "'+cmd.slice(0,50)+'"...';
+  const result = await generate(cmd);
+  if (result) { lastResult=result; outputEl.textContent=JSON.stringify(result,null,2); resetPose(); startMove(result); $('note').textContent='Done.'; }
+  else { outputEl.textContent='Failed — check log'; $('note').textContent='Try again or rephrase.'; }
+  goBtn.disabled = !getKey();
+}
+
+goBtn.addEventListener('click', run);
+cmdInput.addEventListener('keydown', e => { if(e.key==='Enter'&&!goBtn.disabled) run(); });
+
+// chips
+const CHIPS = [
+  ['Wave','wave at me'],
+  ['Stretch','stretch arms overhead, arch back, deep breath'],
+  ['Dance','dance with hip sway and arm movement'],
+  ['Sit','sit cross-legged on the floor'],
+  ['Touch toes','bend over and touch her toes slowly'],
+  ['Blow kiss','blow a kiss with a wink'],
+  ['Sassy','hands on hips, shift weight side to side'],
+  ['Wake up','yawn and stretch like just waking up'],
+  ['Look back','look back over her shoulder'],
+  ['Nervous','fidget nervously, look around']
+];
+const chipsEl = $('chips');
+for (const [label,cmd] of CHIPS) {
+  const b = document.createElement('button');
+  b.className='chip'; b.textContent=label;
+  b.onclick = () => { cmdInput.value=cmd; run(); };
+  chipsEl.appendChild(b);
+}
+
+$('copy-btn').onclick = () => navigator.clipboard.writeText(outputEl.textContent).then(()=>log('Copied'));
+replayBtn.onclick = () => { if(lastResult){resetPose();startMove(lastResult)} };
+$('reset-btn').onclick = () => { resetPose(); log('Reset'); };
+
+// ===== CAMERA =====
+let camYaw=0, camPitch=.15, camDist=3.2, dragging=false, lx=0, ly=0;
+function updateCam(){camera.position.set(Math.sin(camYaw)*camDist*Math.cos(camPitch),1+Math.sin(camPitch)*camDist*.5,Math.cos(camYaw)*camDist*Math.cos(camPitch));camera.lookAt(0,.85,0)}
+viewer.addEventListener('pointerdown',e=>{dragging=true;lx=e.clientX;ly=e.clientY});
+window.addEventListener('pointermove',e=>{if(!dragging)return;camYaw+=(e.clientX-lx)*.008;camPitch=clamp(camPitch+(e.clientY-ly)*.006,-.5,1);lx=e.clientX;ly=e.clientY;updateCam()});
+window.addEventListener('pointerup',()=>dragging=false);
+viewer.addEventListener('wheel',e=>{camDist=clamp(camDist+e.deltaY*.003,1,8);updateCam();e.preventDefault()},{passive:false});
+updateCam();
+
+// ===== RENDER =====
+let lt=0;
+function frame(t){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,(t-lt)/1000); lt=t;
+  if(!anim){const s=t*.001;cur.chestExpand=.3+Math.sin(s*1.1)*.15;cur.upperBend=Math.sin(s*.7)*.6;cur.nod=.5+Math.sin(s*.5)*.3;cur.hipSway=Math.sin(s*.35)*1.5;cur.hipDrop=Math.sin(s*.35)*1.2;cur.shoulderR=cur.shoulderL=Math.sin(s*1.1)*.3;cur.eyeX=Math.sin(s*.23)*.2;cur.blinkR=cur.blinkL=Math.pow(Math.max(0,Math.sin(s*.4)-.97)/.03,2)}
+  tickAnim(dt); applyPose();
+  const w=viewer.clientWidth,h=viewer.clientHeight;
+  if(renderer.domElement.width!==w*devicePixelRatio||renderer.domElement.height!==h*devicePixelRatio){renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(frame);
+log('Ready — '+N+' controls, OpenRouter → Venice pipeline.');
+</script>
+</body>
+</html>
