@@ -1472,6 +1472,44 @@ function body(dt){S.time+=dt;S.dt=dt;S.soft=Math.max(0,S.soft-dt);
   // different body parts settle at different rates after movement stops — skeleton first, then torso mass, then soft tissue
   {const settling=clamp(1-S.v/.3,0,1);if(settling>.5){const lag=Math.sin(S.time*4.2+1.3)*(settling-.5)*.0004*(cur.top<.5?2:1);
     J.bust.position.y+=lag;J.bust.position.z+=lag*.5}}
+  // ===== BODILY FLUIDS & PARTICLES =====
+  {const hN=clamp(cur.heat/100,0,1),breathFast=14/60+clamp(S.v,0,.8)*6/60+hN*10/60;
+  // --- SWEAT PARTICLES: glistening droplets that slide down her body ---
+  if(!S.sweatParts){S.sweatParts=[];const sweatMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.4});
+    const sg=new THREE.SphereGeometry(.003,4,3);for(let i=0;i<40;i++){const m=new THREE.Mesh(sg,sweatMat.clone());m.visible=false;root.add(m);S.sweatParts.push({m,life:0,vy:0,bone:null,off:V(0,0,0)})}}
+  if(hN>.4){const spawnRate=hN>.8?.15:.08;S.sweatTimer=(S.sweatTimer||0)+dt;
+    if(S.sweatTimer>1/spawnRate/40){S.sweatTimer=0;const idle=S.sweatParts.find(p=>p.life<=0);
+      if(idle){const bones=['chest','spine','pel','head','shR','shL'],bn=bones[Math.floor(Math.random()*bones.length)],b=J[bn];
+        if(b){idle.bone=b;idle.off.set((Math.random()-.5)*.12,Math.random()*.1,(Math.random()-.3)*.1);idle.life=2+Math.random()*3;idle.vy=0;idle.m.visible=true;idle.m.material.opacity=.3+hN*.3}}}}
+  for(const p of S.sweatParts){if(p.life<=0)continue;p.life-=dt;p.vy-=.0008*dt;
+    if(p.bone){const wp=wpos(p.bone,p.off.x,p.off.y,p.off.z);p.m.position.copy(wp);p.off.y+=p.vy}
+    p.m.material.opacity=clamp(p.life/1,.05,.5)*hN;if(p.life<=0)p.m.visible=false}
+  // --- DROOL: stretchy strand from lip when jaw open + high heat ---
+  if(!S.droolLine){const dg=new THREE.BufferGeometry(),dp=new Float32Array(12);dg.setAttribute('position',new THREE.BufferAttribute(dp,3));
+    const dm=new THREE.LineBasicMaterial({color:0xeeddee,transparent:true,opacity:0,linewidth:2});S.droolLine=new THREE.Line(dg,dm);root.add(S.droolLine);S.droolAmt=0}
+  {const jawAmt=typeof cur.jawOpen==='number'?cur.jawOpen:0,droolTarget=hN>.75&&jawAmt>.2?(hN-.75)*4*jawAmt:0;
+    S.droolAmt+=(droolTarget-S.droolAmt)*(1-Math.exp(-3*dt));
+    if(S.droolAmt>.02){const lip=wpos(J.head,0,-.02,.12),chin=wpos(J.head,0,-.06,.08),mid=lip.clone().lerp(chin,.5);
+      mid.y-=S.droolAmt*.15;const dp=S.droolLine.geometry.attributes.position.array;
+      dp[0]=lip.x;dp[1]=lip.y;dp[2]=lip.z;dp[3]=mid.x;dp[4]=mid.y;dp[5]=mid.z;dp[6]=chin.x;dp[7]=chin.y;dp[8]=chin.z;
+      dp[9]=chin.x;dp[10]=chin.y-.03*S.droolAmt;dp[11]=chin.z-.01;
+      S.droolLine.geometry.attributes.position.needsUpdate=true;S.droolLine.material.opacity=clamp(S.droolAmt,.0,.55);S.droolLine.visible=true}
+    else S.droolLine.visible=false}
+  // --- PANTING BREATH: visible puffs from mouth when breathing hard ---
+  if(!S.breathPuffs){S.breathPuffs=[];const bm=new THREE.MeshBasicMaterial({color:0xffeeff,transparent:true,opacity:.08});
+    const bg=new THREE.SphereGeometry(.008,5,4);for(let i=0;i<6;i++){const m=new THREE.Mesh(bg,bm.clone());m.visible=false;scene.add(m);S.breathPuffs.push({m,life:0,v:V(0,0,0)})}}
+  if(hN>.5){const breathPhase=Math.sin(S.time*breathFast*Math.PI*2);
+    if(breathPhase>.7&&!S.breathPuffed){S.breathPuffed=true;const idle=S.breathPuffs.find(p=>p.life<=0);
+      if(idle){const mp=wpos(J.head,0,.01,.14);idle.m.position.copy(mp);idle.v.set((Math.random()-.5)*.02,.015+Math.random()*.01,.03+Math.random()*.02);idle.life=.6+Math.random()*.4;idle.m.visible=true;idle.m.material.opacity=.1+hN*.12}}
+    if(breathPhase<.3)S.breathPuffed=false}
+  for(const p of S.breathPuffs){if(p.life<=0)continue;p.life-=dt;p.m.position.add(p.v.clone().multiplyScalar(dt));
+    p.m.scale.setScalar(1+(1-p.life/.8)*.8);p.m.material.opacity=clamp(p.life/.5,0,.15)*hN;if(p.life<=0)p.m.visible=false}
+  // --- WETNESS SHEEN: inner thigh reflectivity at high heat ---
+  if(skins.barelegs&&hN>.65){const wet=(hN-.65)/.35;for(const m of skins.barelegs){if(m.material&&m.material.shininess!==undefined)m.material.shininess=wet*30;
+    if(m.material&&m.material.emissive)m.material.emissive.setScalar(wet*.04)}}
+  else if(skins.barelegs)for(const m of skins.barelegs){if(m.material&&m.material.shininess!==undefined)m.material.shininess=0;if(m.material&&m.material.emissive)m.material.emissive.setScalar(0)}
+  // --- TEARS OF PLEASURE: at peak heat, glistening at eye corners (drawn on face canvas) ---
+  S.tearAmt=clamp((hN-.9)/.1,0,1)}
   // face
   if(S.time>blinkAt+.36)blinkAt=S.time+(Math.random()<.12?.12:(S.eyes?3.5:1.6)+Math.random()*(S.eyes?5:3.6));else if(Math.abs(vel.look)>130&&S.time<blinkAt-.5)blinkAt=S.time;S.talk=Math.max(0,S.talk-dt);S.chew=Math.max(0,S.chew-dt);
   {const b=S.time-blinkAt,lid=b<0?0:b<.07?ease(b/.07):b<.11?1:b<.35?(1-(b-.11)/.24)**2:0,m=S.move;if(S.time>glance.t){glance.t=S.time+1.2+Math.random()*3.2;const r=Math.random(),a=Math.random()-.5;glance.x=r<.6?0:a*(r<.87?2:4.4);glance.y=Math.random()<.85?0:r<.87?.6:1.1}
@@ -2184,6 +2222,37 @@ addP(['blow a kiss','blow kiss','blowing a kiss','kissy'],'blow_kiss');
 addP(['finger wag','no no no','naughty','tsk tsk','not so fast'],'finger_wag');
 addP(['sexy hair flip','flip hair sexy','seductive hair flip','hair toss'],'sexy_hairflip');
 addP(['pillow hump','ride the pillow','pillow ride hard'],'pillow_grind_hard');
+// --- CAMERA, SLOW-MO, PHOTO MODE ---
+addP(['photo mode','freeze','screenshot mode','camera mode','take a photo','photo','snap'],{_cmd:'photoMode'});
+addP(['slow motion','slow mo','slo mo','quarter speed','slow it down'],{_cmd:'slowMo'});
+addP(['normal speed','regular speed','speed up','full speed'],{_cmd:'normalSpeed'});
+addP(['zoom in','closer','come closer camera','get closer'],{_cmd:'zoomIn'});
+addP(['zoom out','further','pull back','wider shot'],{_cmd:'zoomOut'});
+// --- EXPANDED OUTFIT ANIMATIONS ---
+addP(['put on lingerie slowly','slip into lingerie slowly','lingerie on slow'],'put_lingerie');
+addP(['put on robe slowly','slip on robe slowly'],'put_robe');
+addP(['put on stockings slowly','stockings on slowly','roll on stockings slowly'],'put_thighhighs');
+addP(['put on heels slowly','step into heels slowly'],'put_heels');
+addP(['put on bodysuit slowly','slip into bodysuit slowly'],'put_bodysuit');
+addP(['put on corset slowly','lace up corset slowly'],'put_corset');
+addP(['put on harness slowly','strap on harness slowly'],'put_harness');
+// --- EXPANDED INTERACTIONS ---
+addP(['grab it','pick it up','take it','get it'],'grab_item');
+addP(['set it down','put it down','drop it','put down'],'put_down');
+addP(['sip','take a sip','drink it','sip it'],'sip_drink');
+addP(['eat it','take a bite','bite it'],'eat_bite');
+addP(['lick it','lick that','tongue it'],'lick_item');
+addP(['slow strip tease','strip tease for me','tease me','strip for me slowly','slow tease','give me a show'],'slow_strip');
+addP(['lap dance for me','dance on my lap','give me a lap dance','private dance'],'lap_dance');
+addP(['body roll for me','roll your body','body wave for me'],'body_roll');
+addP(['missionary fuck','fuck missionary','missionary sex'],'missionary_motion');
+addP(['ride me hard','fuck me hard','harder','pound me','go harder'],'ride_hard');
+addP(['doggy fuck','fuck from behind','hit it from the back','back shots please'],'doggy_motion');
+addP(['she comes','make her cum','orgasm now','climax now','finish her'],'orgasm_anim');
+addP(['spoon fuck','spooning sex','side fuck'],'spoon_motion');
+addP(['slow strip then bed','strip and lie down'],{_seq:['slow_strip','lie_sexy']});
+addP(['strip and crawl','undress and crawl'],{_seq:['strip_all','crawl_bed']});
+addP(['undress and beckon','strip and beckon'],{_seq:['strip_all','beckon']});
 addP(['light candles','candles on','set the mood','mood lighting'],{});
 addP(['grab feather','pick up feather','use feather','feather tease'],{armRf:60,elbowR:80,palmR:90});
 addP(['use ice','ice on skin','ice cube tease','ice play'],{heat:30});
@@ -2247,6 +2316,17 @@ async function tell(text){text=text.trim();if(!text||busy)return;const k=Object.
   // try local engine first — instant, free, no API
   const local=localEngine(text);
   if(local){busy=true;go_.disabled=true;
+    // special commands: photo mode, slow-mo, zoom
+    if(local.pose&&local.pose._cmd){const cmd=local.pose._cmd;
+      if(cmd==='photoMode'){togglePhotoMode();note.textContent=S.photoMode?'Photo mode. Drag to orbit, pinch to zoom, 📸 to save.':'Back to normal.'}
+      else if(cmd==='slowMo'){S.slowMo=.25;note.textContent='Slow motion on.'}
+      else if(cmd==='normalSpeed'){S.slowMo=1;note.textContent='Full speed.'}
+      else if(cmd==='zoomIn'){cam.dist=Math.max(1.5,cam.dist*.6);cam.touched=S.time;note.textContent='Zoomed in.'}
+      else if(cmd==='zoomOut'){cam.dist=Math.min(10,cam.dist*1.6);cam.touched=S.time;note.textContent='Zoomed out.'}
+      busy=false;go_.disabled=false;return}
+    // animation sequences: chain multiple moves
+    if(local.pose&&local.pose._seq){const seq=local.pose._seq;note.textContent='Got it.';
+      start(async()=>{for(const m of seq){if(MOVES[m])await move(m)}});busy=false;go_.disabled=false;return}
     if(local.move&&MOVES[local.move]){note.textContent='Got it.';start(()=>move(local.move))}
     else if(local.pose){const def={keys:[{t:0},{t:local.dur||1.2,...local.pose}]};if(local.pose.face){def.face=local.pose.face;delete local.pose.face}note.textContent='Got it.';start(()=>{startMove(def);return wait(def.keys[1].t+.3)})}
     busy=false;go_.disabled=false;return}
@@ -2272,7 +2352,30 @@ el.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return
   if(ptrs.size===1){cam.yaw-=dx*.006;cam.pitch=clamp(cam.pitch+dy*.005,.12,1.15);moved+=Math.abs(dx)+Math.abs(dy)}else if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)cam.dist=clamp(cam.dist*pinch/d,2,12);pinch=d;moved=99}});
 el.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId);pinch=0;if(moved<8)tap(e)});el.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);pinch=0});
 el.addEventListener('wheel',e=>{e.preventDefault();cam.touched=S.time;cam.dist=clamp(cam.dist*(1+e.deltaY*.001),2,12)},{passive:false});
-function tap(e){const r=el.getBoundingClientRect(),near=[J.head,J.chest,J.pel,J.knR].some(o=>{const p=wpos(o).project(camera);return Math.hypot((p.x+1)/2*r.width-(e.clientX-r.left),(1-p.y)/2*r.height-(e.clientY-r.top))<46});if(near&&!S.look){S.look=()=>camera.position;say('hey',1.6);setTimeout(()=>{if(!busy)S.look=null},1700)}}
+// --- PHOTO MODE: freeze, free orbit, save screenshot ---
+S.photoMode=false;S.slowMo=1;
+function togglePhotoMode(){S.photoMode=!S.photoMode;const dock=$('dock');if(dock)dock.style.display=S.photoMode?'none':'';
+  if(S.photoMode){cam.touched=Infinity;const btn=document.createElement('button');btn.id='photoSave';btn.textContent='📸 Save';btn.style.cssText='position:fixed;bottom:20px;right:20px;padding:12px 24px;border-radius:12px;border:none;background:#e88aa6;color:#1a1218;font:600 16px system-ui;z-index:999;cursor:pointer';
+    btn.onclick=()=>{renderer.render(scene,camera);renderer.domElement.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='scarlet_'+Date.now()+'.png';a.click();URL.revokeObjectURL(a.href)},'image/png')};
+    document.body.appendChild(btn);const exit=document.createElement('button');exit.id='photoExit';exit.textContent='✕ Exit Photo Mode';exit.style.cssText='position:fixed;top:20px;right:20px;padding:8px 16px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.6);color:#fff;font:14px system-ui;z-index:999;cursor:pointer';
+    exit.onclick=togglePhotoMode;document.body.appendChild(exit)}
+  else{cam.touched=S.time;const s=document.getElementById('photoSave');if(s)s.remove();const x=document.getElementById('photoExit');if(x)x.remove()}}
+// --- TOUCH REACTIONS: tap on body, she reacts based on where + heat ---
+function tap(e){if(S.photoMode)return;const r=el.getBoundingClientRect(),hN=clamp(cur.heat/100,0,1);
+  // find which body part is closest to tap
+  const parts=[['head',J.head,0,.1,0],['chest',J.chest,0,.083,.1],['belly',J.spine,0,.05,.1],['hip',J.pel,0,-.05,0],['legR',J.hipR,0,-.13,0],['legL',J.hipL,0,-.13,0]];
+  let closest=null,closestD=60;
+  for(const [name,bone,ox,oy,oz] of parts){const p=wpos(bone,ox,oy,oz).project(camera);const d=Math.hypot((p.x+1)/2*r.width-(e.clientX-r.left),(1-p.y)/2*r.height-(e.clientY-r.top));if(d<closestD){closestD=d;closest=name}}
+  if(!closest)return;S.look=()=>camera.position;setTimeout(()=>{if(!busy)S.look=null},2000);
+  // reactions based on body part and heat level
+  const lo=hN<.3,hi=hN>.6;
+  if(closest==='head'){startMove(hi?{keys:[{t:0},{t:.3,nod:-8,jawOpen:.2,tip:12},{t:.8,nod:-4,jawOpen:.05,tip:4}]}:{keys:[{t:0},{t:.2,nod:-6,tip:8,look:14},{t:.6,nod:0,tip:0,look:0}]})}
+  else if(closest==='chest'){if(lo)startMove({keys:[{t:0},{t:.15,shoulderR:14,shoulderL:14,armRf:30,elbowR:90,nod:8},{t:.5,shoulderR:0,shoulderL:0,armRf:4,elbowR:14,nod:0}]});
+    else startMove({keys:[{t:0},{t:.3,nod:-10,jawOpen:.3,bend:-4,shoulderR:6,shoulderL:6,heat:Math.min(100,cur.heat+8)},{t:.8,nod:-4,jawOpen:.1,bend:0}]})}
+  else if(closest==='belly'){startMove({keys:[{t:0},{t:.2,bend:6,nod:8,side:4},{t:.5,bend:0,nod:0,side:0}]})}
+  else if(closest==='hip'){if(lo)startMove({keys:[{t:0},{t:.15,hips:12,side:6,nod:4},{t:.4,hips:0,side:0,nod:0}]});
+    else startMove({keys:[{t:0},{t:.3,hips:10,hipTwist:8,nod:-6,jawOpen:.2,heat:Math.min(100,cur.heat+5)},{t:.7,hips:0,hipTwist:0,nod:0,jawOpen:0}]})}
+  else if(closest.startsWith('leg')){startMove({keys:[{t:0},{t:.2,nod:4,look:closest==='legR'?-14:14},{t:.5,nod:0,look:0}]})}}
 // one button: she walks, reads and changes her shirt for 45 seconds while every frame is timed, then the numbers are shown to copy
 let probe=null;
 async function speedCheck(){if(probe)return;$('speed').hidden=false;$('speedC').hidden=true;$('speedR').textContent='';$('speedT').textContent='Speed check running';const parts=[['walking','Come here',9],['reading','Read manga',20],['cloth','Change shirt',16]],out=[];
@@ -2286,14 +2389,17 @@ $('speedC').onclick=async()=>{try{await navigator.clipboard.writeText($('speedR'
 function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setPixelRatio(chunky?(light?1/1.7:1/1.2):Math.min(devicePixelRatio||1,2));renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?52:42;camera.updateProjectionMatrix()}
 addEventListener('resize',size);
 function follow(dt){const z=S.x>-1.7&&S.x<.2&&S.z<-1.2?'closet':S.x<-2.2?(S.z<-.9||S.mode==='bed'||S.mode==='tuck'?'bed':'kitchen'):S.place==='couch'?'couch':S.place==='desk'?'desk':'room';
-  if(S.time-cam.touched>7&&!ptrs.size){const v=S.view||VIEWS[z],k=1-Math.exp(-(S.view?.[6]||.9)*dt);cam.yaw+=angle(v[0]-cam.yaw)*k;cam.pitch+=(v[1]-cam.pitch)*k;cam.dist+=(v[2]-cam.dist)*k}
+  // smart camera: pulls in during intimate moments, adjusts angle for poses
+  const hN=clamp(cur.heat/100,0,1);
+  if(S.time-cam.touched>7&&!ptrs.size&&!S.photoMode){const v=S.view||VIEWS[z],baseDist=v[2],intimateDist=hN>.4?lerp(baseDist,Math.max(2,baseDist*.55),(hN-.4)/.6):baseDist,k=1-Math.exp(-(S.view?.[6]||.9)*dt);
+    cam.yaw+=angle(v[0]-cam.yaw)*k;cam.pitch+=(v[1]+(hN>.6?.08:0)-cam.pitch)*k;cam.dist+=(intimateDist-cam.dist)*k}
   cam.bob+=dt;const ty=S.view?.[3]??(S.mode==='bed'?.75:onFloor()||S.mode==='floor'?.6:1),fx=S.x+(S.view?.[4]||0),fz=S.z+(S.view?.[5]||0),wx=fx+Math.sin(cam.yaw)*Math.cos(cam.pitch)*cam.dist,wy=ty+Math.sin(cam.pitch)*cam.dist+Math.sin(cam.bob*.8)*.04,wz=fz+Math.cos(cam.yaw)*Math.cos(cam.pitch)*cam.dist,k=1-Math.pow(.03,dt);
   cam.x+=(wx-cam.x)*k;cam.y+=(wy-cam.y)*k;cam.z+=(wz-cam.z)*k;cam.lx=(cam.lx??fx)+(fx-(cam.lx??fx))*k;cam.lz=(cam.lz??fz)+(fz-(cam.lz??fz))*k;cam.ly=(cam.ly??1)+(ty-(cam.ly??1))*k;camera.position.set(cam.x,cam.y,cam.z);camera.lookAt(cam.lx,cam.ly-.18,cam.lz)}
 
 // ================= 10. EVERY FRAME =================
 function toss(){const hp=items.hotpocket;if(!tossing)return;const u=(S.time*2.6)%2,a=wpos(J[u<1?'haR':'haL'],0,-GRIP,.02),b=wpos(J[u<1?'haL':'haR'],0,-GRIP,.02),t=u%1;hp.g.position.lerpVectors(a,b,t);hp.g.position.y+=Math.sin(t*Math.PI)*.16+.03;hp.g.rotation.set(t*3,S.yaw+t*2,0)}
 const usedBones=[...new Set(Object.values(clothes).flatMap(g=>g.w.flat().map(x=>x[0])))];let clothT=0;function moveClothes(dt){clothT+=dt;const steps=Math.min(3,Math.round(clothT*60));clothT=clamp(clothT-steps/60,-.01,.01);for(const n of usedBones)boneM(n).multiplyMatrices(J[n].matrixWorld,skel.boneInverses[boneAt(n)]);for(let i=0;i<steps;i++)for(const n in clothes)clothes[n].step(1/60);const bare=clothes[wearing].state!=='worn';for(const m of skins.tank)m.visible=bare}
-function update(dt){const n=Math.max(1,Math.ceil(Math.min(dt,.3)*50-.01));for(let i=0;i<n;i++)updateOnce(Math.min(dt,.3)/n)}
+function update(dt){if(S.photoMode)return;dt*=S.slowMo;const n=Math.max(1,Math.ceil(Math.min(dt,.3)*50-.01));for(let i=0;i<n;i++)updateOnce(Math.min(dt,.3)/n)}
 function updateOnce(dt){tick(dt);microwave(dt);body(dt);{const e=J.pel.matrixWorld.elements;FROM.pos.value.set(e[12],e[14]);FROM.yaw.value=Math.atan2(e[8],e[10]);FROM.fork.value=.036/Math.max(.03,J.hipR.quaternion.angleTo(J.hipL.quaternion)-.05);{const f=s=>clamp((-2*Math.asin(clamp(J['hip'+s].quaternion.x,-1,1))-.25)/1.1,0,1);FROM.flex.value.set(f('R'),f('L'))}}moveClothes(dt);toss();if(items.hotpocket.on==='plate')items.hotpocket.g.position.copy(items.plate.g.position).add(V(0,.035,0)),items.hotpocket.g.rotation.y=items.plate.g.rotation.y+.4;onHerOwn();follow(dt)}
 const scr=V(0,0,0);function pin(node,p,dx=0){scr.copy(p).project(camera);const w=innerWidth;node.style.left=clamp((scr.x+1)/2*w+dx,84,w-84)+'px';node.style.top=Math.max(96,(1-scr.y)/2*innerHeight)+'px'}
 let last=performance.now();
