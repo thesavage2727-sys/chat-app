@@ -580,6 +580,274 @@ const MOVES={
     {t:0,pitch:90,legRo:12,kneeR:16,kneeL:20,armRf:140,elbowR:100,nod:-2,jawOpen:.05,heat:25},
     {t:3,nod:2,legRo:14,heat:20},
     {t:6,nod:-2,legRo:12,heat:15}]},
+  // ===== EROTIC: detailed intimate animations with body mechanics =====
+  // --- FOREPLAY ---
+  // neck kisses: head tilts to expose neck, shivers, heat builds
+  neck_kisses:{loop:true,keys:[
+    {t:0,nod:14,tip:-25,look:20,shoulderR:-6,jawOpen:.1,heat:35},
+    {t:.8,nod:12,tip:-28,shoulderR:-4,jawOpen:.2,heat:40,shoulderL:6},
+    {t:1.6,nod:16,tip:-22,shoulderR:-8,jawOpen:.05,heat:42},
+    {t:2.4,nod:12,tip:-26,shoulderR:-4,jawOpen:.15,heat:45}]},
+  // body kisses: trailing down, she watches, breathing quickens
+  body_kisses:{loop:true,keys:[
+    {t:0,pitch:90,nod:-18,jawOpen:.1,handR:'behindhead',armRf:160,elbowR:110,heat:45,legRo:14,legLo:14},
+    {t:1.2,nod:-14,jawOpen:.2,heat:50,legRo:18},
+    {t:2.4,nod:-20,jawOpen:.3,heat:55,kneeR:22,kneeL:22,legRo:22},
+    {t:3.6,nod:-16,jawOpen:.15,heat:52,legRo:16}]},
+  // ear whisper: head turns, she leans in, bites lip
+  ear_whisper:{loop:true,keys:[
+    {t:0,tip:20,look:-30,nod:6,shoulderR:8,jawOpen:.05,heat:35},
+    {t:1.5,tip:22,look:-32,shoulderR:10,jawOpen:.15,heat:40},
+    {t:3,tip:18,look:-28,shoulderR:6,jawOpen:.05,heat:38}]},
+  // making out: heads close, mouths open, hands wander
+  making_out:{loop:true,keys:[
+    {t:0,nod:4,look:0,jawOpen:.3,handR:'chin',elbowR:80,armRf:50,heat:45},
+    {t:.6,nod:8,jawOpen:.4,tip:8,heat:48},
+    {t:1.2,nod:2,jawOpen:.25,tip:-8,handR:'chest',heat:50},
+    {t:1.8,nod:6,jawOpen:.35,tip:4,handR:'chin',heat:52}]},
+  // hands exploring: she touches herself slowly, teasing
+  self_explore:{loop:true,keys:[
+    {t:0,handR:'chest',elbowR:80,armRf:30,palmR:130,shapeR:'relax',nod:-6,jawOpen:.1,heat:45,top:0},
+    {t:1.5,handR:'belly',nod:-4,jawOpen:.15,heat:48},
+    {t:3,handR:'hip',nod:-8,jawOpen:.2,heat:52,legRo:18},
+    {t:4.5,handR:'lap',nod:-12,jawOpen:.3,heat:58,legRo:24},
+    {t:6,handR:'chest',nod:-6,jawOpen:.1,heat:50,legRo:14}]},
+  // finger tease: light touch between legs, buildup
+  finger_tease:{loop:true,keys:[
+    {t:0,pitch:90,handR:'lap',elbowR:70,armRf:20,palmR:140,legRo:28,legLo:28,kneeR:30,kneeL:30,nod:-6,jawOpen:.1,heat:55},
+    {t:1,nod:-10,jawOpen:.25,heat:60,legRo:32},
+    {t:2,nod:-4,jawOpen:.1,heat:58,legRo:26},
+    {t:3,nod:-12,jawOpen:.35,heat:65,legRo:34,hips:6}]},
+  // finger intense: faster, building toward climax
+  finger_intense:{loop:true,keys:[
+    {t:0,pitch:90,handR:'lap',elbowR:65,armRf:18,legRo:35,kneeR:35,nod:-10,jawOpen:.3,heat:72,hips:8},
+    {t:.5,nod:-14,jawOpen:.45,heat:78,hips:-4,shoulderR:6,shoulderL:6},
+    {t:1,nod:-8,jawOpen:.25,heat:75,hips:10,shoulderR:0,shoulderL:0},
+    {t:1.5,nod:-16,jawOpen:.5,heat:82,hips:-6,shoulderR:8,shoulderL:8}]},
+  // --- ORAL ---
+  // giving head: on knees, head bobbing, hands on thighs
+  giving_head:{loop:true,keys:[
+    {t:0,pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,nod:8,jawOpen:.5,handR:'lap',handL:'lap',palmR:140,palmL:140,heat:55},
+    {t:.4,nod:14,jawOpen:.55,heat:58},
+    {t:.8,nod:4,jawOpen:.45,heat:56},
+    {t:1.2,nod:16,jawOpen:.6,heat:60}]},
+  // giving head deep: more intensity
+  giving_head_deep:{loop:true,keys:[
+    {t:0,pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,nod:6,jawOpen:.6,heat:62,handR:'hip',handL:'hip'},
+    {t:.3,nod:18,jawOpen:.65,heat:65,shoulderR:4,shoulderL:4},
+    {t:.6,nod:2,jawOpen:.5,heat:63},
+    {t:.9,nod:20,jawOpen:.7,heat:68,shoulderR:6,shoulderL:6}]},
+  // receiving oral: lying back, legs spread, reacting
+  receiving_oral:{loop:true,keys:[
+    {t:0,pitch:90,legRo:38,legLo:38,kneeR:35,kneeL:35,armRf:160,elbowR:110,handR:'behindhead',nod:-12,jawOpen:.3,heat:65},
+    {t:.8,nod:-16,jawOpen:.45,heat:70,legRo:42,hips:6},
+    {t:1.6,nod:-10,jawOpen:.25,heat:68,legRo:36,hips:-4},
+    {t:2.4,nod:-18,jawOpen:.5,heat:75,legRo:44,hips:8,shoulderR:6,shoulderL:6}]},
+  // receiving oral intense: close to finishing
+  receiving_oral_intense:{loop:true,keys:[
+    {t:0,pitch:90,legRo:44,legLo:44,kneeR:40,kneeL:40,handR:'behindhead',handL:'belly',nod:-14,jawOpen:.5,heat:82,armRf:160,elbowR:100},
+    {t:.4,nod:-20,jawOpen:.6,heat:88,hips:10,bend:-4,shoulderR:8,shoulderL:8},
+    {t:.8,nod:-12,jawOpen:.4,heat:85,hips:-6},
+    {t:1.2,nod:-22,jawOpen:.7,heat:92,hips:12,bend:-6,shoulderR:10,shoulderL:10}]},
+  // --- POSITION VARIATIONS ---
+  // missionary slow: gentle, intimate, eye contact
+  missionary_slow:{loop:true,keys:[
+    {t:0,pitch:90,legRf:55,legLf:55,kneeR:75,kneeL:75,legRo:26,legLo:26,armRf:14,handR:'chest',nod:-4,jawOpen:.15,heat:55},
+    {t:1,nod:-8,jawOpen:.2,heat:58,kneeR:78},
+    {t:2,nod:-4,jawOpen:.1,heat:56,kneeR:72},
+    {t:3,nod:-10,jawOpen:.25,heat:60,kneeR:80}]},
+  // missionary hard: intense pounding
+  missionary_hard:{loop:true,keys:[
+    {t:0,pitch:90,legRf:65,legLf:65,kneeR:85,kneeL:85,legRo:35,legLo:35,nod:-12,jawOpen:.4,heat:78},
+    {t:.3,nod:-18,jawOpen:.55,heat:82,shoulderR:8,shoulderL:8,hips:6},
+    {t:.6,nod:-10,jawOpen:.3,heat:80,hips:-4},
+    {t:.9,nod:-20,jawOpen:.6,heat:85,shoulderR:10,shoulderL:10,hips:8}]},
+  // legs over shoulders: deep, intense
+  legs_over_shoulders:{loop:true,keys:[
+    {t:0,pitch:90,legRf:120,legLf:120,kneeR:20,kneeL:20,legRo:20,legLo:20,nod:-14,jawOpen:.4,heat:75,armRf:14},
+    {t:.4,nod:-20,jawOpen:.55,heat:80,hips:6},
+    {t:.8,nod:-12,jawOpen:.3,heat:78},
+    {t:1.2,nod:-22,jawOpen:.6,heat:84,hips:8,shoulderR:8,shoulderL:8}]},
+  // prone bone: lying face down, from behind
+  prone_bone:{loop:true,keys:[
+    {t:0,pitch:90,roll:180,legRo:14,legLo:14,armRf:160,elbowR:95,nod:8,jawOpen:.3,heat:70},
+    {t:.5,nod:14,jawOpen:.4,heat:75,hips:6},
+    {t:1,nod:6,jawOpen:.25,heat:72},
+    {t:1.5,nod:16,jawOpen:.5,heat:78,hips:8}]},
+  // standing from behind: bent over, gripping edge
+  standing_behind:{loop:true,keys:[
+    {t:0,bend:65,nod:8,armRf:40,elbowR:14,shapeR:'grip',shapeL:'grip',jawOpen:.3,heat:68,legRo:14},
+    {t:.4,bend:60,nod:12,jawOpen:.45,heat:72,hips:6},
+    {t:.8,bend:68,nod:6,jawOpen:.25,heat:70},
+    {t:1.2,bend:58,nod:14,jawOpen:.5,heat:76,hips:8}]},
+  // against wall: standing, pinned
+  against_wall:{loop:true,keys:[
+    {t:0,legRf:50,kneeR:70,legRo:22,armRf:170,armLf:170,elbowR:20,elbowL:20,nod:-10,jawOpen:.3,heat:68,bend:-4},
+    {t:.5,nod:-14,jawOpen:.45,heat:72,kneeR:74},
+    {t:1,nod:-8,jawOpen:.2,heat:70,kneeR:66},
+    {t:1.5,nod:-16,jawOpen:.5,heat:76,kneeR:76,shoulderR:6,shoulderL:6}]},
+  // cowgirl slow: sensual grinding, circles
+  cowgirl_slow:{loop:true,keys:[
+    {t:0,legRf:70,legLf:70,kneeR:100,kneeL:100,legRo:25,legLo:25,bend:-4,nod:-6,hips:8,hipTwist:6,heat:58,handR:'chest'},
+    {t:1,hips:-6,hipTwist:-4,bend:-2,nod:-10,heat:62},
+    {t:2,hips:10,hipTwist:8,bend:-6,nod:-4,heat:60,handR:'behindhead',armRf:160,elbowR:110},
+    {t:3,hips:-6,hipTwist:-4,bend:-2,nod:-12,heat:64}]},
+  // reverse cowgirl hard
+  reverse_cow_hard:{loop:true,keys:[
+    {t:0,legRf:70,legLf:70,kneeR:100,kneeL:100,legRo:28,legLo:28,bend:8,turn:180,nod:6,jawOpen:.4,heat:78},
+    {t:.3,bend:4,nod:10,jump:.04,jawOpen:.5,heat:82},
+    {t:.6,bend:10,nod:4,jump:0,jawOpen:.3,heat:80},
+    {t:.9,bend:4,nod:12,jump:.05,jawOpen:.55,heat:85,shoulderR:6,shoulderL:6}]},
+  // 69 position
+  sixty_nine:{loop:true,keys:[
+    {t:0,pitch:90,roll:180,nod:-14,jawOpen:.5,legRo:20,heat:65,armRf:14},
+    {t:.8,nod:-18,jawOpen:.6,heat:70,hips:4},
+    {t:1.6,nod:-12,jawOpen:.4,heat:68,hips:-4},
+    {t:2.4,nod:-20,jawOpen:.65,heat:75,hips:6}]},
+  // riding face: sitting on face, grinding
+  face_sitting:{loop:true,keys:[
+    {t:0,legRf:70,legLf:70,kneeR:110,kneeL:110,legRo:30,legLo:30,hips:8,hipTwist:6,nod:-8,jawOpen:.3,heat:65,handR:'chest'},
+    {t:.8,hips:-6,hipTwist:-4,nod:-12,jawOpen:.4,heat:70},
+    {t:1.6,hips:10,hipTwist:8,nod:-6,jawOpen:.25,heat:68},
+    {t:2.4,hips:-6,hipTwist:-4,nod:-14,jawOpen:.5,heat:74}]},
+  // --- INTENSITY & EDGING ---
+  // edge: build to almost climax, then back off
+  edge:{keys:[
+    {t:0,heat:60},{t:1,heat:75,nod:-10,jawOpen:.3,shoulderR:6,shoulderL:6},
+    {t:2,heat:88,nod:-16,jawOpen:.5,shoulderR:10,shoulderL:10,bend:-4},
+    {t:3,heat:92,nod:-20,jawOpen:.6,shoulderR:12,shoulderL:12,bend:-6},
+    {t:4,heat:70,nod:-8,jawOpen:.2,shoulderR:4,shoulderL:4,bend:0},
+    {t:5,heat:55,nod:-4,jawOpen:.05,shoulderR:0,shoulderL:0}]},
+  // multiple orgasms: peaks, dips, peaks again harder
+  multi_orgasm:{keys:[
+    {t:0,heat:80},{t:1,heat:95,nod:-16,jawOpen:.5,bend:-6,shoulderR:10,shoulderL:10},
+    {t:2,heat:100,nod:-20,jawOpen:.7,bend:-10,shapeR:'fist',shapeL:'fist'},
+    {t:3.5,heat:70,nod:-8,jawOpen:.2,bend:-2},
+    {t:4.5,heat:85,nod:-12,jawOpen:.4,bend:-4},
+    {t:5.5,heat:98,nod:-18,jawOpen:.6,bend:-8,shoulderR:12,shoulderL:12},
+    {t:6.5,heat:100,nod:-22,jawOpen:.8,bend:-12,shapeR:'fist',shapeL:'fist'},
+    {t:8,heat:40,nod:-4,jawOpen:.1,bend:0,shoulderR:0,shoulderL:0,shapeR:'relax',shapeL:'relax'}]},
+  // gentle finish: slow building, tender climax
+  gentle_finish:{keys:[
+    {t:0,heat:50,nod:-4},{t:2,heat:65,nod:-8,jawOpen:.2,handR:'chest',elbowR:80},
+    {t:4,heat:78,nod:-12,jawOpen:.35,shoulderR:4,shoulderL:4},
+    {t:6,heat:90,nod:-16,jawOpen:.5,shoulderR:8,shoulderL:8,bend:-4},
+    {t:7.5,heat:100,nod:-18,jawOpen:.6,shoulderR:10,shoulderL:10,bend:-6},
+    {t:9,heat:30,nod:-4,jawOpen:.05,shoulderR:0,shoulderL:0,bend:0}]},
+  // --- POST-INTIMACY ---
+  // cuddling: lying together, hand on chest, legs intertwined
+  cuddle:{loop:true,face:'love',keys:[
+    {t:0,pitch:90,roll:30,legRf:30,kneeR:50,handR:'chest',elbowR:80,armRf:30,nod:4,heat:15},
+    {t:3,nod:8,heat:12,kneeR:48},
+    {t:6,nod:4,heat:10,kneeR:52}]},
+  // pillow talk: lying face to face, smiling, tracing fingers
+  pillow_talk:{loop:true,face:'smile',keys:[
+    {t:0,pitch:90,roll:60,armRf:50,elbowR:80,handR:'chin',palmR:100,nod:-4,heat:10},
+    {t:2.5,nod:0,look:8,tip:6,heat:8},
+    {t:5,nod:-4,look:0,tip:0,heat:6}]},
+  post_stretch:{keys:[
+    {t:0,pitch:90,heat:15},{t:.8,armRf:170,armLf:170,elbowR:14,elbowL:14,legRo:8,footR:30,footL:30,nod:-12,bend:-4,heat:10},
+    {t:2,armRf:172,armLf:172,legRo:10,nod:-8,heat:8},
+    {t:3,armRf:14,armLf:14,elbowR:30,elbowL:30,legRo:4,footR:0,footL:0,nod:0,bend:0,heat:5}]},
+  // ===== 200+ EROTIC ANIMATIONS =====
+  // --- MORE FOREPLAY ---
+  dry_hump:{loop:true,keys:[{t:0,legRf:50,legLf:50,kneeR:80,kneeL:80,legRo:20,legLo:20,hips:10,hipTwist:6,heat:40,top:1,bottom:1},{t:.6,hips:-6,hipTwist:-4,heat:44},{t:1.2,hips:12,hipTwist:8,heat:46},{t:1.8,hips:-6,hipTwist:-4,heat:42}]},
+  nipple_play:{loop:true,keys:[{t:0,handR:'chest',elbowR:80,armRf:30,palmR:130,shapeR:'pinch',nod:-8,jawOpen:.2,heat:48,top:0},{t:1,nod:-12,jawOpen:.3,heat:52},{t:2,nod:-6,jawOpen:.15,heat:50},{t:3,nod:-14,jawOpen:.35,heat:55}]},
+  inner_thigh:{loop:true,keys:[{t:0,pitch:90,handR:'knee',elbowR:70,legRo:28,kneeR:30,nod:-6,jawOpen:.1,heat:42},{t:1.2,legRo:34,nod:-10,jawOpen:.2,heat:48},{t:2.4,legRo:26,nod:-4,jawOpen:.05,heat:44}]},
+  back_massage_hot:{loop:true,keys:[{t:0,pitch:90,roll:180,armRf:14,heat:35},{t:1.5,nod:6,shoulderR:-4,shoulderL:-4,heat:42},{t:3,nod:-2,shoulderR:4,shoulderL:4,heat:45}]},
+  bite_neck:{loop:true,keys:[{t:0,nod:16,tip:-26,shoulderR:-8,jawOpen:.15,heat:48},{t:.6,jawOpen:.3,shoulderR:-6,heat:52},{t:1.2,jawOpen:.1,shoulderR:-10,heat:50}]},
+  suck_fingers:{loop:true,keys:[{t:0,handR:'mouth',palmR:90,shapeR:'point',jawOpen:.4,nod:4,heat:45},{t:.6,jawOpen:.5,nod:8,heat:48},{t:1.2,jawOpen:.35,nod:2,heat:46}]},
+  body_worship:{loop:true,keys:[{t:0,pitch:90,top:0,bottom:0,armRf:170,elbowR:20,handR:'behindhead',handL:'belly',nod:-6,heat:40},{t:2,handL:'chest',nod:-4,heat:44},{t:4,handL:'hip',nod:-8,heat:46}]},
+  ass_grab_pose:{keys:[{t:0},{t:.4,turn:160,look:-50,nod:-4,handR:'hip',handL:'hip',palmR:160,palmL:160,shapeR:'grip',shapeL:'grip',hips:8,heat:45},{t:2,hips:6,nod:-6,heat:48}]},
+  hair_pull_kiss:{loop:true,keys:[{t:0,handR:'behindhead',palmR:60,shapeR:'grip',nod:6,jawOpen:.3,heat:52},{t:.8,nod:10,jawOpen:.4,heat:56},{t:1.6,nod:4,jawOpen:.25,heat:54}]},
+  pin_wrists:{loop:true,keys:[{t:0,pitch:90,armRf:175,armLf:175,elbowR:20,elbowL:20,shapeR:'fist',shapeL:'fist',palmR:90,palmL:90,nod:-8,heat:52,legRo:20},{t:2,nod:-4,heat:55,legRo:24},{t:4,nod:-8,heat:52,legRo:20}]},
+  slow_grind_clothed:{loop:true,keys:[{t:0,legRf:50,legLf:50,kneeR:80,kneeL:80,hips:6,hipTwist:4,heat:35,top:2,bottom:2},{t:1.2,hips:-4,hipTwist:-3,heat:38},{t:2.4,hips:8,hipTwist:6,heat:40}]},
+  lap_grind:{loop:true,keys:[{t:0,legRf:60,legLf:60,kneeR:90,kneeL:90,legRo:24,hips:10,hipTwist:8,heat:45,nod:-6},{t:.7,hips:-6,hipTwist:-4,nod:-10,heat:50},{t:1.4,hips:12,hipTwist:10,nod:-4,heat:48}]},
+  strip_kiss:{keys:[{t:0,top:1},{t:.4,nod:6,jawOpen:.3,handR:'chin',elbowR:80,armRf:50,heat:45},{t:.8,handR:'chest',nod:4,top:0,heat:50},{t:1.2,nod:8,jawOpen:.2,heat:48}]},
+  tongue_body:{loop:true,keys:[{t:0,pitch:90,nod:-16,jawOpen:.4,handR:'behindhead',armRf:160,elbowR:110,heat:50,legRo:16},{t:1.5,nod:-12,jawOpen:.5,heat:55},{t:3,nod:-18,jawOpen:.35,heat:52}]},
+  chest_worship:{loop:true,keys:[{t:0,top:0,handR:'chest',handL:'chest',elbowR:80,elbowL:80,armRf:30,armLf:30,palmR:130,palmL:130,nod:-6,heat:48},{t:1.5,nod:-10,jawOpen:.2,heat:52},{t:3,nod:-4,jawOpen:.1,heat:50}]},
+  // --- MORE ORAL VARIATIONS ---
+  teasing_oral:{loop:true,keys:[{t:0,pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,nod:4,jawOpen:.3,heat:50},{t:1,nod:12,jawOpen:.4,heat:52},{t:2,nod:2,jawOpen:.2,heat:48},{t:3,nod:14,jawOpen:.45,heat:54}]},
+  sloppy_head:{loop:true,keys:[{t:0,pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,nod:4,jawOpen:.65,heat:62},{t:.25,nod:18,jawOpen:.7,heat:66},{t:.5,nod:0,jawOpen:.55,heat:64},{t:.75,nod:20,jawOpen:.75,heat:68}]},
+  lying_oral:{loop:true,keys:[{t:0,pitch:90,nod:8,jawOpen:.5,armRf:14,heat:58,handR:'hip'},{t:.5,nod:14,jawOpen:.6,heat:62},{t:1,nod:4,jawOpen:.4,heat:60}]},
+  standing_oral:{loop:true,keys:[{t:0,pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,nod:6,jawOpen:.5,heat:55,handR:'hip',handL:'hip'},{t:.5,nod:14,jawOpen:.55,heat:58},{t:1,nod:4,jawOpen:.4,heat:56}]},
+  eat_from_behind:{loop:true,keys:[{t:0,pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,armRf:160,elbowR:95,nod:10,jawOpen:.4,heat:62,bottom:0,bend:20},{t:.6,nod:16,jawOpen:.5,heat:66},{t:1.2,nod:8,jawOpen:.35,heat:64}]},
+  clit_lick:{loop:true,keys:[{t:0,pitch:90,legRo:40,kneeR:35,handR:'behindhead',armRf:160,elbowR:110,nod:-14,jawOpen:.25,heat:68},{t:.4,nod:-18,jawOpen:.4,heat:72,hips:4},{t:.8,nod:-12,jawOpen:.2,heat:70},{t:1.2,nod:-20,jawOpen:.45,heat:76,hips:6}]},
+  face_ride_hard:{loop:true,keys:[{t:0,legRf:70,legLf:70,kneeR:110,kneeL:110,legRo:32,hips:12,hipTwist:8,nod:-12,jawOpen:.4,heat:72},{t:.4,hips:-8,hipTwist:-6,nod:-16,jawOpen:.55,heat:78},{t:.8,hips:14,hipTwist:10,nod:-10,jawOpen:.3,heat:75}]},
+  // --- MORE POSITIONS ---
+  lotus:{loop:true,keys:[{t:0,legRf:70,legLf:70,kneeR:100,kneeL:100,legRo:30,legLo:30,armRf:14,handR:'chin',elbowR:80,jawOpen:.2,heat:55,bend:-4},{t:1,hips:6,jawOpen:.3,heat:58},{t:2,hips:-4,jawOpen:.15,heat:56}]},
+  pretzel:{loop:true,keys:[{t:0,pitch:90,roll:60,legRf:80,kneeR:40,legLf:20,kneeL:60,armRf:14,nod:-8,jawOpen:.3,heat:62},{t:.6,nod:-12,jawOpen:.4,heat:66},{t:1.2,nod:-6,jawOpen:.2,heat:64}]},
+  bridge_pose:{loop:true,keys:[{t:0,pitch:90,bend:-20,armRf:14,kneeR:90,kneeL:90,legRf:50,legLf:50,footR:40,footL:40,nod:-14,jawOpen:.3,heat:65},{t:.5,nod:-18,jawOpen:.45,heat:70},{t:1,nod:-12,jawOpen:.25,heat:68}]},
+  piledriver:{loop:true,keys:[{t:0,pitch:90,legRf:130,legLf:130,kneeR:10,kneeL:10,armRf:14,nod:20,jawOpen:.5,heat:78},{t:.35,nod:24,jawOpen:.6,heat:82},{t:.7,nod:18,jawOpen:.4,heat:80}]},
+  table_bend:{loop:true,keys:[{t:0,bend:50,armRf:40,elbowR:14,shapeR:'grip',shapeL:'grip',nod:6,jawOpen:.3,heat:65,legRo:12},{t:.5,bend:46,nod:10,jawOpen:.45,heat:70},{t:1,bend:52,nod:4,jawOpen:.25,heat:68}]},
+  chair_ride:{loop:true,keys:[{t:0,legRf:65,legLf:65,kneeR:95,kneeL:95,legRo:28,bend:-6,nod:-8,hips:8,heat:60,armRf:14,handR:'behindhead',armLf:14},{t:.5,hips:-4,nod:-12,heat:65,jump:.03},{t:1,hips:10,nod:-6,heat:62,jump:0}]},
+  shower_press:{loop:true,keys:[{t:0,bend:4,armRf:170,armLf:170,elbowR:20,elbowL:20,shapeR:'flat',shapeL:'flat',nod:-8,jawOpen:.3,heat:62,top:0,bottom:0},{t:.5,nod:-12,jawOpen:.4,heat:66},{t:1,nod:-6,jawOpen:.2,heat:64}]},
+  sideways_lying:{loop:true,keys:[{t:0,pitch:90,roll:70,legRf:50,legLf:30,kneeR:70,kneeL:50,nod:-8,jawOpen:.3,heat:60},{t:.7,nod:-12,jawOpen:.4,heat:64,hips:6},{t:1.4,nod:-6,jawOpen:.2,heat:62,hips:-4}]},
+  butterfly:{loop:true,keys:[{t:0,pitch:90,legRf:70,legLf:70,kneeR:20,kneeL:20,legRo:40,legLo:40,armRf:14,nod:-10,jawOpen:.35,heat:68},{t:.4,nod:-16,jawOpen:.5,heat:72},{t:.8,nod:-8,jawOpen:.25,heat:70}]},
+  amazon:{loop:true,keys:[{t:0,legRf:70,legLf:70,kneeR:100,kneeL:100,legRo:30,legLo:30,bend:-8,nod:-10,armRf:40,elbowR:14,handR:'chest',heat:65,handL:'hip',palmL:160,shapeL:'grip'},{t:.4,nod:-14,jawOpen:.4,heat:70,jump:.03},{t:.8,nod:-8,jawOpen:.2,heat:68,jump:0}]},
+  straddle_chair:{loop:true,keys:[{t:0,legRf:60,legLf:60,kneeR:100,kneeL:100,legRo:35,turn:180,bend:4,nod:6,hips:8,heat:58},{t:.6,hips:-6,nod:10,heat:62},{t:1.2,hips:10,nod:4,heat:60}]},
+  edge_of_bed:{loop:true,keys:[{t:0,legRf:70,legLf:70,kneeR:85,kneeL:85,legRo:30,bend:-4,nod:-10,jawOpen:.3,heat:65},{t:.4,nod:-14,jawOpen:.45,heat:70},{t:.8,nod:-8,jawOpen:.2,heat:68}]},
+  on_lap_facing:{loop:true,keys:[{t:0,legRf:65,legLf:65,kneeR:100,kneeL:100,legRo:28,handR:'chin',elbowR:80,jawOpen:.25,heat:58,hips:6},{t:.8,hips:-4,jawOpen:.35,heat:62},{t:1.6,hips:8,jawOpen:.2,heat:60}]},
+  splits_ride:{loop:true,keys:[{t:0,legRo:65,legLo:65,kneeR:10,kneeL:10,bend:-4,nod:-10,jawOpen:.4,heat:72},{t:.4,nod:-14,jawOpen:.5,heat:76,jump:.03},{t:.8,nod:-8,jawOpen:.3,heat:74,jump:0}]},
+  standing_lift:{loop:true,keys:[{t:0,legRf:80,legLf:80,kneeR:90,kneeL:90,legRo:30,armRf:14,handR:'behindhead',nod:-10,jawOpen:.35,heat:65},{t:.5,nod:-14,jawOpen:.45,heat:70},{t:1,nod:-8,jawOpen:.25,heat:68}]},
+  bent_over_couch:{loop:true,keys:[{t:0,bend:55,armRf:40,elbowR:60,nod:8,jawOpen:.3,heat:62,legRo:14},{t:.45,bend:50,nod:12,jawOpen:.45,heat:66},{t:.9,bend:58,nod:6,jawOpen:.25,heat:64}]},
+  against_door:{loop:true,keys:[{t:0,legRf:60,kneeR:80,armRf:170,armLf:170,elbowR:20,elbowL:20,nod:-12,jawOpen:.35,heat:65,bottom:0},{t:.5,nod:-16,jawOpen:.5,heat:70,kneeR:84},{t:1,nod:-10,jawOpen:.25,heat:68,kneeR:76}]},
+  on_counter:{loop:true,keys:[{t:0,legRf:75,legLf:75,kneeR:70,kneeL:70,legRo:32,armRf:14,elbowR:14,nod:-10,jawOpen:.35,heat:64,bend:-4},{t:.5,nod:-14,jawOpen:.5,heat:68},{t:1,nod:-8,jawOpen:.25,heat:66}]},
+  floor_grind:{loop:true,keys:[{t:0,pitch:90,roll:180,legRo:14,hips:10,hipTwist:8,nod:8,jawOpen:.25,heat:55},{t:.6,hips:-6,hipTwist:-4,nod:12,jawOpen:.35,heat:60},{t:1.2,hips:12,hipTwist:10,nod:6,jawOpen:.2,heat:58}]},
+  seated_grind:{loop:true,keys:[{t:0,legRf:85,legLf:85,kneeR:95,kneeL:95,legRo:20,hips:8,bend:-4,nod:-6,heat:52},{t:.8,hips:-6,nod:-10,heat:56},{t:1.6,hips:10,nod:-4,heat:54}]},
+  face_to_face:{loop:true,keys:[{t:0,legRf:60,kneeR:80,legLf:60,kneeL:80,legRo:28,handR:'chin',jawOpen:.3,nod:4,heat:58},{t:.6,jawOpen:.4,nod:8,heat:62},{t:1.2,jawOpen:.2,nod:2,heat:60}]},
+  // --- SPEED/INTENSITY VARIATIONS ---
+  doggy_slow:{loop:true,keys:[{t:0,pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,armRf:160,armLf:160,elbowR:14,elbowL:14,wristR:-60,wristL:-60,palmR:170,palmL:170,nod:-28,bend:-8,heat:55},{t:1,bend:-4,nod:-32,heat:58},{t:2,bend:-12,nod:-26,heat:56}]},
+  doggy_hard:{loop:true,keys:[{t:0,pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,armRf:160,armLf:160,elbowR:14,elbowL:14,wristR:-60,wristL:-60,nod:-30,bend:-10,heat:80,jawOpen:.4},{t:.25,nod:-36,jawOpen:.55,heat:85,hips:6},{t:.5,nod:-26,jawOpen:.3,heat:82},{t:.75,nod:-38,jawOpen:.6,heat:88,hips:8}]},
+  cowgirl_bounce:{loop:true,keys:[{t:0,legRf:70,legLf:70,kneeR:100,kneeL:100,legRo:26,bend:-6,nod:-8,heat:65},{t:.3,nod:-14,jump:.05,heat:70,jawOpen:.4},{t:.6,nod:-6,jump:0,heat:68,jawOpen:.2},{t:.9,nod:-16,jump:.06,heat:72,jawOpen:.5}]},
+  cowgirl_grind:{loop:true,keys:[{t:0,legRf:70,legLf:70,kneeR:100,kneeL:100,legRo:25,hips:12,hipTwist:10,bend:-4,nod:-6,heat:58},{t:1,hips:-8,hipTwist:-6,nod:-10,heat:62},{t:2,hips:14,hipTwist:12,nod:-4,heat:60}]},
+  missionary_deep:{loop:true,keys:[{t:0,pitch:90,legRf:110,legLf:110,kneeR:30,kneeL:30,legRo:25,nod:-16,jawOpen:.45,heat:75},{t:.4,nod:-22,jawOpen:.6,heat:80},{t:.8,nod:-14,jawOpen:.35,heat:78}]},
+  prone_hard:{loop:true,keys:[{t:0,pitch:90,roll:180,legRo:16,armRf:160,elbowR:95,nod:6,jawOpen:.4,heat:78},{t:.3,nod:14,jawOpen:.55,heat:82,hips:8},{t:.6,nod:4,jawOpen:.3,heat:80},{t:.9,nod:16,jawOpen:.6,heat:86,hips:10}]},
+  standing_hard:{loop:true,keys:[{t:0,bend:60,armRf:40,elbowR:14,shapeR:'grip',nod:8,jawOpen:.4,heat:75,legRo:14},{t:.3,bend:55,nod:14,jawOpen:.55,heat:80},{t:.6,bend:62,nod:6,jawOpen:.3,heat:78}]},
+  wall_hard:{loop:true,keys:[{t:0,legRf:55,kneeR:75,armRf:170,armLf:170,elbowR:20,elbowL:20,nod:-14,jawOpen:.45,heat:78},{t:.3,nod:-20,jawOpen:.6,heat:82},{t:.6,nod:-12,jawOpen:.3,heat:80}]},
+  spoon_deep:{loop:true,keys:[{t:0,pitch:90,roll:70,legRf:45,kneeR:65,nod:-10,jawOpen:.35,heat:62},{t:.6,nod:-14,jawOpen:.5,heat:68,hips:6},{t:1.2,nod:-8,jawOpen:.25,heat:65,hips:-4}]},
+  // --- SOLO VARIATIONS ---
+  shower_solo:{loop:true,keys:[{t:0,top:0,bottom:0,handR:'lap',elbowR:70,armRf:20,nod:-8,jawOpen:.2,heat:55,legRo:16},{t:1,nod:-12,jawOpen:.35,heat:60},{t:2,nod:-6,jawOpen:.15,heat:58}]},
+  bed_solo_slow:{loop:true,keys:[{t:0,pitch:90,top:0,bottom:0,handR:'lap',elbowR:65,armRf:18,legRo:24,kneeR:28,nod:-6,jawOpen:.15,heat:48},{t:2,nod:-10,jawOpen:.25,heat:55},{t:4,nod:-4,jawOpen:.1,heat:52}]},
+  bed_solo_fast:{loop:true,keys:[{t:0,pitch:90,top:0,bottom:0,handR:'lap',elbowR:60,armRf:16,legRo:30,kneeR:34,nod:-12,jawOpen:.4,heat:72},{t:.5,nod:-18,jawOpen:.55,heat:78,hips:6},{t:1,nod:-10,jawOpen:.3,heat:75,hips:-4}]},
+  standing_solo:{loop:true,keys:[{t:0,top:0,bottom:0,handR:'lap',elbowR:70,armRf:18,nod:-8,jawOpen:.2,heat:55,kneeR:8,bend:4},{t:1,nod:-12,jawOpen:.3,heat:60,bend:6},{t:2,nod:-6,jawOpen:.15,heat:58,bend:4}]},
+  bath_solo:{loop:true,keys:[{t:0,pitch:90,top:0,bottom:0,handR:'lap',elbowR:65,armRf:18,legRo:20,nod:-6,jawOpen:.15,heat:50,armLf:14,handL:'chest'},{t:1.5,nod:-10,jawOpen:.25,heat:56,handL:'belly'},{t:3,nod:-8,jawOpen:.2,heat:54,handL:'chest'}]},
+  prone_solo:{loop:true,keys:[{t:0,pitch:90,roll:180,top:0,bottom:0,handR:'lap',elbowR:65,nod:6,jawOpen:.2,heat:52,hips:6},{t:.8,nod:10,jawOpen:.3,heat:58,hips:-4},{t:1.6,nod:4,jawOpen:.15,heat:55,hips:8}]},
+  pillow_hump_slow:{loop:true,keys:[{t:0,legRf:65,legLf:65,kneeR:100,kneeL:100,legRo:20,hips:6,heat:35,nod:-4},{t:1.2,hips:-4,nod:-6,heat:40},{t:2.4,hips:8,nod:-2,heat:38}]},
+  reading_solo:{loop:true,keys:[{t:0,pitch:90,top:0,handR:'lap',elbowR:65,armRf:18,handL:[.1,-.01,.35],palmL:150,legRo:16,nod:14,jawOpen:.1,heat:42},{t:2,nod:12,jawOpen:.2,heat:48},{t:4,nod:16,jawOpen:.08,heat:45}]},
+  // --- POWER DYNAMICS ---
+  spanking:{keys:[{t:0},{t:.2,bend:40,armRf:14,nod:8},{t:.4,shoulderR:8,shoulderL:8,nod:12},{t:.5,shoulderR:0,nod:16,bend:38,heat:45},{t:.7,shoulderR:6,nod:10,heat:48},{t:.8,nod:14,shoulderR:0,heat:52},{t:1.2,bend:40,nod:8}]},
+  riding_crop_tease:{loop:true,keys:[{t:0,pitch:90,top:0,nod:-8,heat:40,armRf:14,shoulderR:4},{t:.8,shoulderR:8,nod:-12,heat:45},{t:1.2,shoulderR:0,nod:-6},{t:1.6,shoulderR:10,nod:-14,heat:50}]},
+  worship_feet:{loop:true,keys:[{t:0,pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,nod:20,armRf:40,elbowR:60,heat:40},{t:1.5,nod:24,jawOpen:.2,heat:44},{t:3,nod:18,jawOpen:.05,heat:42}]},
+  worship_body:{loop:true,keys:[{t:0,pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,nod:-10,handR:'belly',elbowR:60,jawOpen:.15,heat:48},{t:1,handR:'chest',nod:-6,heat:52},{t:2,handR:'hip',nod:-12,heat:50}]},
+  beg:{loop:true,face:'shy',keys:[{t:0,pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,nod:-20,look:0,armRf:50,elbowR:80,handR:[0,-.06,.2],handL:[0,-.06,.2],palmR:90,palmL:90,heat:55},{t:1.5,nod:-16,heat:58},{t:3,nod:-20,heat:55}]},
+  deny:{keys:[{t:0,heat:85},{t:.5,heat:72,nod:-8,jawOpen:.2},{t:1.5,heat:55,nod:-4,jawOpen:.05},{t:3,heat:40,nod:0}]},
+  tease_deny:{keys:[{t:0,heat:40},{t:2,heat:70,nod:-10,jawOpen:.3},{t:3,heat:85,nod:-16,jawOpen:.5},{t:4,heat:60,nod:-6,jawOpen:.1},{t:6,heat:82,nod:-14,jawOpen:.45},{t:7,heat:50,nod:-4,jawOpen:.05}]},
+  controlled:{loop:true,keys:[{t:0,armRf:175,armLf:175,elbowR:30,elbowL:30,shapeR:'fist',shapeL:'fist',nod:-8,heat:60},{t:1.5,nod:-12,jawOpen:.3,heat:65},{t:3,nod:-6,jawOpen:.1,heat:62}]},
+  obedient_kneel:{loop:true,keys:[{t:0,pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,legRo:24,nod:30,handR:'lap',handL:'lap',heat:50,armRf:14},{t:2,nod:28,heat:52},{t:4,nod:30,heat:50}]},
+  // --- REACTIONS DURING ---
+  biting_pillow:{loop:true,keys:[{t:0,pitch:90,roll:180,nod:10,jawOpen:.4,armRf:160,elbowR:80,handR:'mouth',heat:75},{t:.5,nod:14,jawOpen:.5,heat:80,shoulderR:8,shoulderL:8},{t:1,nod:8,jawOpen:.35,heat:78}]},
+  gripping_sheets:{loop:true,keys:[{t:0,pitch:90,shapeR:'fist',shapeL:'fist',armRf:14,nod:-14,jawOpen:.4,heat:72,armRo:20,armLo:20},{t:.6,nod:-18,jawOpen:.55,heat:78,shoulderR:8,shoulderL:8},{t:1.2,nod:-12,jawOpen:.3,heat:75}]},
+  eyes_rolling:{keys:[{t:0,heat:85},{t:.3,nod:-18,jawOpen:.55,blinkR:.5,blinkL:.5,heat:92},{t:.8,nod:-22,jawOpen:.7,blinkR:.7,blinkL:.7,heat:98},{t:1.5,nod:-14,jawOpen:.4,blinkR:.3,blinkL:.3,heat:88}]},
+  toe_curling:{loop:true,keys:[{t:0,pitch:90,footR:50,footL:50,legRo:20,nod:-14,jawOpen:.4,heat:78,shapeR:'fist',shapeL:'fist'},{t:.5,footR:55,footL:55,nod:-18,jawOpen:.55,heat:82},{t:1,footR:45,footL:45,nod:-12,jawOpen:.3,heat:80}]},
+  arching_reaction:{keys:[{t:0,pitch:90,heat:75},{t:.4,bend:-16,nod:-18,jawOpen:.5,heat:85,shoulderR:8,shoulderL:8},{t:1,bend:-20,nod:-22,jawOpen:.6,heat:90},{t:1.8,bend:-8,nod:-12,jawOpen:.3,heat:82}]},
+  squirming:{loop:true,keys:[{t:0,pitch:90,hips:8,side:4,nod:-10,jawOpen:.3,heat:72},{t:.4,hips:-6,side:-4,nod:-14,jawOpen:.4,heat:76},{t:.8,hips:10,side:6,nod:-8,jawOpen:.25,heat:74},{t:1.2,hips:-8,side:-6,nod:-16,jawOpen:.45,heat:78}]},
+  trembling_legs:{loop:true,keys:[{t:0,pitch:90,legRo:30,kneeR:25,footR:35,footL:35,nod:-12,jawOpen:.35,heat:80},{t:.2,kneeR:28,kneeL:22,shoulderR:6},{t:.4,kneeR:22,kneeL:28,shoulderR:0},{t:.6,kneeR:28,kneeL:22,shoulderR:6}]},
+  panting_heavy:{loop:true,keys:[{t:0,nod:-8,jawOpen:.4,shoulderR:6,shoulderL:6,heat:70},{t:.3,nod:-4,jawOpen:.2,shoulderR:0,shoulderL:0},{t:.6,nod:-10,jawOpen:.45,shoulderR:8,shoulderL:8,heat:72}]},
+  back_arch_moan:{keys:[{t:0,heat:70},{t:.3,bend:-18,nod:-20,jawOpen:.5,heat:82,armRf:14,elbowR:30},{t:.8,bend:-24,nod:-26,jawOpen:.65,heat:88},{t:1.5,bend:-12,nod:-14,jawOpen:.3,heat:78}]},
+  collapse:{keys:[{t:0,heat:95},{t:.5,heat:60,pitch:90,nod:-4,jawOpen:.3,bend:0},{t:1.5,heat:40,jawOpen:.1,armRf:14},{t:3,heat:20,jawOpen:.02}]},
+  // --- CLIMAX VARIATIONS ---
+  hard_orgasm:{keys:[{t:0,heat:90},{t:.3,heat:96,nod:-18,jawOpen:.6,bend:-8,shoulderR:12,shoulderL:12,shapeR:'fist',shapeL:'fist'},{t:.8,heat:100,nod:-24,jawOpen:.8,bend:-14,footR:50,footL:50},{t:1.5,heat:95,nod:-16,jawOpen:.5,footR:30,footL:30},{t:2.5,heat:60,nod:-8,jawOpen:.2,bend:0,footR:0,footL:0},{t:3.5,heat:30,jawOpen:.05}]},
+  quick_orgasm:{keys:[{t:0,heat:85},{t:.5,heat:100,nod:-20,jawOpen:.7,bend:-10,shoulderR:10,shoulderL:10},{t:1.2,heat:50,nod:-8,jawOpen:.2,bend:0},{t:2,heat:25,jawOpen:.05}]},
+  prolonged:{keys:[{t:0,heat:88},{t:1,heat:94,nod:-14,jawOpen:.4,shoulderR:8},{t:2,heat:98,nod:-18,jawOpen:.55,shoulderR:10},{t:3,heat:100,nod:-22,jawOpen:.7,shoulderR:12,footR:50,footL:50},{t:4.5,heat:96,nod:-16,jawOpen:.5},{t:6,heat:70,nod:-8,jawOpen:.2},{t:8,heat:30,jawOpen:.05,footR:0,footL:0}]},
+  squirt:{keys:[{t:0,heat:92,pitch:90,legRo:40},{t:.3,heat:100,nod:-22,jawOpen:.7,bend:-10,shoulderR:14,shoulderL:14,legRo:50,footR:50,footL:50,shapeR:'fist',shapeL:'fist'},{t:.8,nod:-18,jawOpen:.6,heat:96},{t:1.5,heat:80,nod:-10,jawOpen:.3,legRo:30},{t:3,heat:40,jawOpen:.1,legRo:14,footR:0,footL:0}]},
+  simultaneous:{keys:[{t:0,heat:85},{t:1,heat:92,nod:-14,jawOpen:.4},{t:2,heat:98,nod:-18,jawOpen:.55,shapeR:'grip'},{t:2.5,heat:100,nod:-22,jawOpen:.7,shapeR:'fist',shoulderR:12,shoulderL:12},{t:3.5,heat:70,nod:-10,jawOpen:.3,shapeR:'relax'},{t:5,heat:25,jawOpen:.05}]},
+  // --- ROUND TWO & AFTER ---
+  round_two_start:{keys:[{t:0,heat:20,pitch:90},{t:1,heat:30,nod:-4,handR:'chest',elbowR:80,armRf:30},{t:2,heat:45,nod:-8,jawOpen:.15,handR:'lap'},{t:3,heat:55,nod:-10,jawOpen:.25,legRo:20}]},
+  sleepy_after:{loop:true,face:'sleepy',keys:[{t:0,pitch:90,kneeR:40,kneeL:30,armRf:14,nod:6,heat:8},{t:3,nod:10,heat:5},{t:6,nod:6,heat:4}]},
+  giggly_after:{face:'happy',keys:[{t:0,pitch:90,heat:15},{t:.4,shoulderR:8,shoulderL:8,nod:-4,jawOpen:.2},{t:.8,shoulderR:0,nod:2},{t:1.2,shoulderR:10,shoulderL:10,nod:-6,jawOpen:.25},{t:1.6,shoulderR:0,shoulderL:0,nod:0}]},
+  clingy_after:{loop:true,face:'love',keys:[{t:0,pitch:90,roll:40,legRf:40,kneeR:60,armRf:50,elbowR:130,shoulderR:8,nod:4,heat:12},{t:2.5,nod:8,shoulderR:10,heat:10},{t:5,nod:4,shoulderR:8,heat:8}]},
+  satisfied_sigh:{keys:[{t:0,pitch:90,heat:20},{t:.5,nod:-8,jawOpen:.15,shoulderR:-4,shoulderL:-4,heat:15},{t:1.5,nod:-4,jawOpen:.05,heat:10},{t:2.5,nod:0,jawOpen:0,heat:5}]},
   // --- EXPRESSIONS & REACTIONS ---
   // gasp/surprised reaction
   gasp_react:{keys:[
@@ -2305,6 +2573,144 @@ addP(['spoon fuck','spooning sex','side fuck'],'spoon_motion');
 addP(['slow strip then bed','strip and lie down'],{_seq:['slow_strip','lie_sexy']});
 addP(['strip and crawl','undress and crawl'],{_seq:['strip_all','crawl_bed']});
 addP(['undress and beckon','strip and beckon'],{_seq:['strip_all','beckon']});
+// --- MASSIVE EROTIC PHRASE LIBRARY ---
+addP(['dry hump','dry humping','grind on me clothed','clothed grinding'],'dry_hump');
+addP(['play with nipples','nipple play','touch nipples','pinch nipples','suck nipples'],'nipple_play');
+addP(['inner thigh','touch inner thigh','inner thigh tease','stroke inner thigh'],'inner_thigh');
+addP(['sexy massage','hot massage','massage turn on'],'back_massage_hot');
+addP(['bite my neck','neck bite','bite her neck','nibble neck'],'bite_neck');
+addP(['suck my fingers','suck fingers','finger in mouth sexy','suck on fingers'],'suck_fingers');
+addP(['worship her body','body worship','admire her body','worship'],'body_worship');
+addP(['grab her ass','ass grab','grab booty','squeeze her ass','smack her ass'],'ass_grab_pose');
+addP(['pull hair and kiss','kiss while pulling hair','hair pull makeout'],'hair_pull_kiss');
+addP(['pin her wrists','pin her down','hold her down','wrists pinned'],'pin_wrists');
+addP(['grind clothed','grind with clothes on','dry grind'],'slow_grind_clothed');
+addP(['lap grind','grind in lap','grind on his lap'],'lap_grind');
+addP(['strip and kiss','kiss while stripping','undress kissing'],'strip_kiss');
+addP(['lick body','tongue on body','lick her body','tongue trail'],'tongue_body');
+addP(['worship chest','worship her chest','chest worship','breast worship'],'chest_worship');
+addP(['make out','making out','kiss','kissing','makeout'],'making_out');
+addP(['neck kisses','kiss her neck','kissing neck','neck kiss'],'neck_kisses');
+addP(['kiss body','body kisses','kiss down her body','trail kisses'],'body_kisses');
+addP(['whisper in ear','ear whisper','whisper sexy','tell her something'],'ear_whisper');
+addP(['explore herself','hands exploring','self explore','touch herself slowly'],'self_explore');
+addP(['finger her','finger tease','tease with fingers','finger play'],'finger_tease');
+addP(['finger her hard','finger fast','finger intense','finger fuck'],'finger_intense');
+addP(['give head','suck dick','blow job','blowjob','bj','suck it','head'],'giving_head');
+addP(['deep throat','deepthroat','suck deep','take it deep','all the way down'],'giving_head_deep');
+addP(['eat her out','eat pussy','go down on her','lick her','oral on her','eat her'],'receiving_oral');
+addP(['eat her out hard','intense oral','lick her hard','oral intense'],'receiving_oral_intense');
+addP(['teasing blowjob','tease with mouth','slow blowjob','teasing head'],'teasing_oral');
+addP(['sloppy blowjob','sloppy head','messy blowjob','sloppy'],'sloppy_head');
+addP(['lying blowjob','blowjob lying down','head while lying'],'lying_oral');
+addP(['standing blowjob','blowjob standing','head while standing'],'standing_oral');
+addP(['eat from behind','lick from behind','oral from behind','tongue from behind'],'eat_from_behind');
+addP(['lick clit','clit lick','tongue on clit','clit play'],'clit_lick');
+addP(['sit on face','face sit','ride his face','sit on his face','face sitting hard'],'face_ride_hard');
+addP(['69','sixty nine','69 position'],'sixty_nine');
+addP(['missionary slow','slow missionary','gentle missionary','love making'],'missionary_slow');
+addP(['missionary hard','hard missionary','pound missionary','missionary pounding'],'missionary_hard');
+addP(['missionary deep','deep missionary','deep strokes','go deep missionary'],'missionary_deep');
+addP(['legs over shoulders','shoulders up','legs up missionary','deep angle'],'legs_over_shoulders');
+addP(['prone bone','prone','face down fuck','lying face down fuck'],'prone_bone');
+addP(['prone hard','prone bone hard','pound prone','hard prone'],'prone_hard');
+addP(['standing from behind','bent over standing','standing doggy','standing back shots'],'standing_behind');
+addP(['standing hard','hard standing','pound standing','standing rough'],'standing_hard');
+addP(['against the wall','wall fuck','push against wall','pin to wall','wall sex'],'against_wall');
+addP(['wall hard','hard against wall','pound against wall','wall pounding'],'wall_hard');
+addP(['cowgirl slow','slow cowgirl','slow ride','gentle ride','ride slow'],'cowgirl_slow');
+addP(['cowgirl bounce','bouncing cowgirl','bounce on it','bouncing ride'],'cowgirl_bounce');
+addP(['cowgirl grind','grinding cowgirl','grind on top','hip circles on top'],'cowgirl_grind');
+addP(['reverse cowgirl hard','hard reverse','reverse pound','reverse bounce hard'],'reverse_cow_hard');
+addP(['doggy slow','slow doggy','gentle from behind','slow back shots'],'doggy_slow');
+addP(['doggy hard','hard doggy','pound from behind','rough doggy','smash from behind','hard back shots'],'doggy_hard');
+addP(['lotus','lotus position','face to face sitting','intimate position'],'lotus');
+addP(['pretzel','pretzel position','twisted position'],'pretzel');
+addP(['bridge','bridge position','arched bridge'],'bridge_pose');
+addP(['piledriver','pile driver','folded over','jackhammer'],'piledriver');
+addP(['bend over table','table fuck','on the table','bent over table'],'table_bend');
+addP(['chair sex','ride on chair','fuck on chair','chair ride'],'chair_ride');
+addP(['shower sex','fuck in shower','shower fuck','sex in shower'],'shower_press');
+addP(['sideways','sideways position','lying sideways','side fuck'],'sideways_lying');
+addP(['butterfly','butterfly position','edge fuck','edge of bed sex'],'butterfly');
+addP(['amazon','amazon position','woman on top dominant','dominant ride'],'amazon');
+addP(['straddle the chair','straddle chair ride','reverse chair'],'straddle_chair');
+addP(['edge of bed','bed edge','fuck on edge','edge position'],'edge_of_bed');
+addP(['facing each other','face to face','face to face standing'],'face_to_face');
+addP(['splits ride','splits position','full splits ride','flexible ride'],'splits_ride');
+addP(['standing lift','lift and fuck','held up','carry fuck'],'standing_lift');
+addP(['bent over couch','couch doggy','couch from behind','over the couch'],'bent_over_couch');
+addP(['against the door','door fuck','pinned to door','door sex'],'against_door');
+addP(['on the counter','counter sex','kitchen counter','counter fuck'],'on_counter');
+addP(['floor sex','floor fuck','on the floor','floor grind'],'floor_grind');
+addP(['seated grind','chair grind','seated grinding','sit and grind'],'seated_grind');
+addP(['on his lap','lap sex','in his lap facing','sitting on lap'],'on_lap_facing');
+addP(['spoon deep','deep spooning','spoon hard','spooning deep'],'spoon_deep');
+addP(['edge','edging','almost there','tease to edge','edge her','bring to edge'],'edge');
+addP(['multiple orgasms','multi orgasm','come again','come twice','double orgasm','keep coming'],'multi_orgasm');
+addP(['gentle orgasm','soft orgasm','tender climax','gentle finish','slow climax'],'gentle_finish');
+addP(['hard orgasm','intense orgasm','strong orgasm','powerful orgasm','hard climax'],'hard_orgasm');
+addP(['quick orgasm','fast orgasm','quick finish','come fast','quick climax'],'quick_orgasm');
+addP(['prolonged orgasm','long orgasm','extended climax','drawn out orgasm'],'prolonged');
+addP(['squirt','squirting','make her squirt','she squirts'],'squirt');
+addP(['come together','simultaneous orgasm','come at same time','together'],'simultaneous');
+addP(['deny orgasm','orgasm denial','dont let her come','ruined orgasm','deny'],'deny');
+addP(['tease and deny','edge and deny','build and stop','tease then deny'],'tease_deny');
+addP(['round two','again','go again','one more round','round 2','another round'],'round_two_start');
+addP(['cuddle','cuddling','hold her','snuggle','cuddle after'],'cuddle');
+addP(['pillow talk','talk after','lying together talking','post sex talk'],'pillow_talk');
+addP(['sleepy after','falling asleep','tired after','pass out'],'sleepy_after');
+addP(['giggly after','laughing after','giggling','silly after'],'giggly_after');
+addP(['clingy after','clingy','holding on','dont let go','clingy cuddle'],'clingy_after');
+addP(['satisfied sigh','content','satisfied','happy sigh','blissful'],'satisfied_sigh');
+addP(['shower solo','solo in shower','touch herself shower','masturbate shower'],'shower_solo');
+addP(['bed solo slow','slow masturbate','solo slow','touch herself slowly in bed'],'bed_solo_slow');
+addP(['bed solo fast','fast masturbate','solo fast','touch herself fast'],'bed_solo_fast');
+addP(['standing solo','standing masturbate','touch herself standing'],'standing_solo');
+addP(['bath solo','bath masturbate','solo in bath','touch herself bath'],'bath_solo');
+addP(['prone solo','face down solo','prone masturbate','hump the bed'],'prone_solo');
+addP(['pillow hump slow','slow pillow','gentle pillow ride','pillow grind slow'],'pillow_hump_slow');
+addP(['reading and touching','manga and masturbate','reading solo','touch while reading'],'reading_solo');
+addP(['spank her','spanking','smack her ass','spank','slap her ass'],'spanking');
+addP(['crop tease','riding crop play','tease with crop','use the crop on her'],'riding_crop_tease');
+addP(['worship her feet','foot worship','kiss her feet','feet worship'],'worship_feet');
+addP(['worship her','full body worship','worship everything'],'worship_body');
+addP(['beg','begging','make her beg','she begs','please'],'beg');
+addP(['control her','controlled','under control','obey','obedient'],'controlled');
+addP(['obedient kneel','kneel and wait','waiting on knees','kneel obedient'],'obedient_kneel');
+addP(['bite the pillow','pillow biting','face in pillow','muffled moans'],'biting_pillow');
+addP(['grip the sheets','gripping sheets','grab the sheets','clutching sheets'],'gripping_sheets');
+addP(['eyes rolling back','eyes roll','eyes in back of head','rolling eyes pleasure'],'eyes_rolling');
+addP(['toes curling','toe curl','curling toes','feet curling'],'toe_curling');
+addP(['arching back moan','arch and moan','back arch reaction','arching in pleasure'],'arching_reaction');
+addP(['squirming','squirm','writhing','cant stay still','wiggling'],'squirming');
+addP(['trembling','legs trembling','legs shaking','trembling legs','shaking'],'trembling_legs');
+addP(['heavy panting','panting hard','breathing heavy','out of breath'],'panting_heavy');
+addP(['back arch moan','moaning arch','arch with moan'],'back_arch_moan');
+addP(['collapse','collapsed','fall over','drop','exhausted'],'collapse');
+addP(['boob drop','titty drop','breast drop','drop them','let them drop'],{top:0,bend:-4,nod:-8,shoulderR:-4,shoulderL:-4,heat:40});
+addP(['oil on breasts','oil her boobs','rub oil on chest','oily breasts','oil tits'],{top:0,handR:'chest',handL:'chest',elbowR:80,elbowL:80,armRf:30,armLf:30,palmR:130,palmL:130,heat:45});
+addP(['oil her body','oil up','rub oil everywhere','oily body','oil all over','lube up','oil on body'],{top:0,bottom:0,handR:'belly',handL:'chest',elbowR:70,elbowL:80,heat:48});
+addP(['use dildo','dildo','toy play','use toy','play with toy','vibrator','use vibrator'],{top:0,bottom:0,handR:'lap',elbowR:65,armRf:18,legRo:28,kneeR:30,nod:-10,jawOpen:.3,heat:60});
+addP(['dildo fast','toy fast','vibrator high','intense toy','hard with toy'],{top:0,bottom:0,handR:'lap',elbowR:60,armRf:16,legRo:32,kneeR:34,nod:-14,jawOpen:.5,heat:78});
+addP(['ride dildo','ride toy','bounce on dildo','dildo ride','toy ride'],{top:0,bottom:0,legRf:65,legLf:65,kneeR:100,kneeL:100,legRo:24,hips:10,nod:-10,jawOpen:.35,heat:65});
+addP(['dildo deep','deep toy','push it deep','all the way in'],{top:0,bottom:0,handR:'lap',elbowR:55,armRf:14,legRo:35,nod:-16,jawOpen:.5,heat:75});
+addP(['lube up','apply lube','put lube on','lubing up'],{handR:'lap',elbowR:70,armRf:20,palmR:140,nod:10,heat:35});
+addP(['twerk','twerking','shake her ass','booty shake','shake it','twerk on it'],{bend:30,hips:16,hipTwist:14,kneeR:20,kneeL:20,legRo:12,heat:45});
+addP(['twerk slow','slow twerk','sexy twerk'],{bend:28,hips:10,hipTwist:8,kneeR:16,heat:40});
+addP(['twerk fast','hard twerk','twerk hard','go crazy'],{bend:32,hips:20,hipTwist:18,kneeR:24,heat:55});
+addP(['boob bounce','bounce them','jiggle','bounce her boobs'],{top:0,bend:-4,jump:.03,nod:-6,heat:40});
+addP(['boob squeeze','squeeze boobs','grab and squeeze','knead them'],{top:0,handR:'chest',handL:'chest',shapeR:'grip',shapeL:'grip',elbowR:85,elbowL:85,palmR:135,palmL:135,nod:-8,heat:48});
+addP(['put oil on','oil massage','sensual oil','rub down with oil'],{handR:'belly',handL:'chest',elbowR:70,elbowL:80,heat:42,top:0,bottom:0});
+addP(['whipped cream on body','whipped cream play','cream on her','spray cream'],{top:0,armRf:50,elbowR:70,palmR:120,heat:35});
+addP(['ice on nipples','ice on her chest','cold on nipples'],{top:0,handR:'chest',elbowR:80,armRf:30,heat:30,shoulderR:10,shoulderL:10});
+addP(['candle wax','wax play','drip wax','hot wax'],{top:0,nod:-10,shoulderR:10,shoulderL:10,jawOpen:.2,heat:50});
+addP(['strip poker pose','lost a hand','taking it off bet'],{top:1,bottom:1,nod:8,look:18,tip:8,heat:30});
+addP(['mirror masturbate','solo in mirror','watching herself','touch herself in mirror'],{top:0,bottom:0,handR:'lap',elbowR:65,turn:90,look:-50,nod:-8,jawOpen:.2,heat:55});
+addP(['morning solo','morning masturbate','wake up horny','morning touch'],{pitch:90,top:0,handR:'lap',elbowR:65,armRf:18,legRo:20,nod:-6,jawOpen:.15,heat:45});
+addP(['orgasm on toy','come on dildo','climax with toy','finish with toy'],{top:0,bottom:0,handR:'lap',elbowR:55,legRo:35,nod:-20,jawOpen:.6,heat:100,shapeL:'fist',footR:50,footL:50});
+addP(['riding toy slow','slow dildo ride','gentle toy ride'],{top:0,bottom:0,legRf:65,legLf:65,kneeR:100,kneeL:100,legRo:22,hips:6,nod:-6,jawOpen:.15,heat:50});
+addP(['riding toy fast','fast dildo ride','bounce on toy hard','intense toy ride'],{top:0,bottom:0,legRf:68,legLf:68,kneeR:102,kneeL:102,legRo:26,hips:14,nod:-14,jawOpen:.5,heat:80,jump:.04});
 // --- SCENE DIRECTOR ---
 addP(['romantic evening','set the mood','romantic night','candle lit','romantic scene'],'Romantic evening');
 addP(['morning after','wake up','good morning','morning scene','waking up'],'Morning after');
