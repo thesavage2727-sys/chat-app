@@ -309,7 +309,310 @@ const MOVES={
     {t:1.4,bend:20,legRf:20,kneeR:20,nod:8},
     {t:1.8,bend:30,legLf:40,kneeL:60,handL:'knee',nod:14},
     {t:2.4,bend:20,legLf:20,kneeL:20,nod:6},
-    {t:2.8,bend:0,nod:0}]}
+    {t:2.8,bend:0,nod:0}]},
+  // ===== EXPANDED ANIMATIONS: outfit changes, prop use, interactions =====
+  // --- OUTFIT CHANGES ---
+  // put on lingerie: reach behind, clasp, adjust
+  put_lingerie:{face:'smile',keys:[
+    {t:0,bottom:0,top:0},{t:.3,armRf:30,armLf:30,elbowR:90,elbowL:90,bend:20,nod:12},
+    {t:.7,bend:14,bottom:1,handR:'hip',handL:'hip',palmR:160,palmL:160},
+    {t:1.1,armRf:-10,armLf:-10,elbowR:100,elbowL:100,bend:0,top:1,nod:4},
+    {t:1.5,armRf:4,armLf:4,elbowR:14,elbowL:14,nod:0}]},
+  // put on robe: reach, slip arms in, tie
+  put_robe:{keys:[
+    {t:0,top:0},{t:.4,armRf:-20,armLf:-20,elbowR:30,elbowL:30,palmR:170,palmL:170,nod:4,twist:12},
+    {t:.8,armRf:10,armLf:10,elbowR:60,elbowL:60,twist:-12,top:1},
+    {t:1.2,handR:'belly',handL:'belly',elbowR:90,elbowL:90,palmR:140,palmL:140,twist:0},
+    {t:1.6,armRf:4,armLf:4,elbowR:14,elbowL:14}]},
+  // put on thigh highs: sit, roll up each leg
+  put_thighhighs:{keys:[
+    {t:0,legRf:90,kneeR:90,legLf:90,kneeL:90},{t:.4,legRf:100,kneeR:50,handR:'knee',nod:16,bend:14},
+    {t:.8,legRf:80,kneeR:70,handR:'knee',nod:14},
+    {t:1.2,legRf:90,kneeR:90,nod:8},
+    {t:1.6,legLf:100,kneeL:50,handL:'knee',nod:16,bend:14},
+    {t:2.0,legLf:80,kneeL:70,handL:'knee',nod:14},
+    {t:2.4,legLf:90,kneeL:90,bend:0,nod:0}]},
+  // put on heels: balance, step in
+  put_heels:{keys:[
+    {t:0},{t:.3,legRf:40,kneeR:60,bend:20,handR:'knee',nod:16},
+    {t:.7,legRf:10,kneeR:10,footR:40,bend:12,nod:10},
+    {t:1.0,legLf:40,kneeL:60,handL:'knee',nod:16},
+    {t:1.4,legLf:10,kneeL:10,footL:40,bend:0,nod:0}]},
+  // put on choker/collar: hands to neck
+  put_choker:{keys:[
+    {t:0},{t:.3,handR:'chin',handL:'chin',palmR:120,palmL:120,shapeR:'pinch',shapeL:'pinch',nod:8},
+    {t:.7,armRf:-8,armLf:-8,elbowR:90,elbowL:90,nod:12,look:14},
+    {t:1.0,armRf:4,armLf:4,elbowR:14,elbowL:14,nod:0,look:0}]},
+  // slip into bodysuit: step in, pull up
+  put_bodysuit:{keys:[
+    {t:0,top:0,bottom:0},{t:.3,bend:30,handR:'hip',handL:'hip',nod:14,bottom:1},
+    {t:.7,bend:20,handR:'belly',handL:'belly',elbowR:90,elbowL:90,nod:10},
+    {t:1.1,bend:4,armRf:30,armLf:30,elbowR:70,elbowL:70,top:1,nod:4},
+    {t:1.5,armRf:4,armLf:4,elbowR:14,elbowL:14,bend:0,nod:0}]},
+  // put on corset: wrap, lace up
+  put_corset:{keys:[
+    {t:0,top:0},{t:.4,armRf:30,armLf:30,elbowR:100,elbowL:100,handR:'belly',handL:'belly',nod:8},
+    {t:.8,handR:'chest',handL:'chest',elbowR:95,elbowL:95,top:1,nod:12},
+    {t:1.2,armRf:-10,armLf:-10,elbowR:100,elbowL:100,nod:14,bend:4},
+    {t:1.6,armRf:4,armLf:4,elbowR:14,elbowL:14,nod:0,bend:0}]},
+  // put on harness: straps over shoulders
+  put_harness:{keys:[
+    {t:0},{t:.4,armRf:120,armLf:120,elbowR:60,elbowL:60,nod:-8},
+    {t:.8,armRf:40,armLf:40,elbowR:90,elbowL:90,handR:'chest',handL:'chest',nod:4},
+    {t:1.2,armRf:4,armLf:4,elbowR:14,elbowL:14,nod:0}]},
+  // put on cat/bunny ears: reach up, place on head
+  put_ears:{face:'happy',keys:[
+    {t:0},{t:.3,armRf:150,elbowR:60,handR:'headtop',palmR:40,shapeR:'pinch',nod:-8},
+    {t:.7,armRf:170,elbowR:40,nod:-12},
+    {t:1.0,armRf:140,elbowR:50,nod:0,look:14,tip:8},
+    {t:1.3,armRf:4,elbowR:14,look:0,tip:0}]},
+  // remove bra: reach behind, unclasp, let fall
+  remove_bra:{face:'shy',keys:[
+    {t:0,top:1},{t:.3,armRf:-12,armLf:-12,elbowR:100,elbowL:100,nod:8,shoulderR:8,shoulderL:8},
+    {t:.7,armRf:10,armLf:10,elbowR:80,elbowL:80,shoulderR:14,shoulderL:14,nod:12,look:18},
+    {t:1.0,armRf:20,armLf:20,elbowR:50,elbowL:50,top:0,shoulderR:4,shoulderL:4,nod:16},
+    {t:1.4,armRf:4,armLf:4,elbowR:14,elbowL:14,nod:4,look:0,shoulderR:0,shoulderL:0}]},
+  // remove panties: thumbs hook, slide down, step out
+  remove_panties:{face:'shy',keys:[
+    {t:0,bottom:1},{t:.3,handR:'hip',handL:'hip',palmR:160,palmL:160,shapeR:'grip',shapeL:'grip',bend:6},
+    {t:.6,bend:20,hips:4,bottom:0,nod:10},
+    {t:1.0,bend:40,kneeR:16,legRf:12},
+    {t:1.3,kneeR:30,legRf:24,kneeL:10},
+    {t:1.6,kneeR:0,legRf:0,kneeL:0,bend:4},
+    {t:1.9,bend:0,nod:0}]},
+  // --- PROP INTERACTIONS ---
+  // reach and grab any item
+  grab_item:{keys:[
+    {t:0},{t:.3,armRf:60,elbowR:40,palmR:170,shapeR:'open',nod:4},
+    {t:.6,armRf:50,elbowR:60,shapeR:'grip',nod:6},
+    {t:.9,armRf:30,elbowR:80,nod:2}]},
+  // put item down
+  put_down:{keys:[
+    {t:0},{t:.3,armRf:50,elbowR:50,bend:16,nod:12},
+    {t:.6,armRf:20,elbowR:30,shapeR:'open',bend:20,nod:14},
+    {t:.9,armRf:4,elbowR:14,shapeR:'relax',bend:0,nod:0}]},
+  // drink from glass: raise, sip, lower
+  sip_drink:{face:'smile',keys:[
+    {t:0},{t:.3,handR:'mouth',palmR:120,shapeR:'grip',elbowR:80,armRf:50,nod:-6},
+    {t:.8,handR:'mouth',nod:-8,jawOpen:.15},
+    {t:1.2,handR:'mouth',nod:-4,jawOpen:0},
+    {t:1.6,armRf:30,elbowR:60,nod:0}]},
+  // eat something: raise to mouth, bite, chew
+  eat_bite:{keys:[
+    {t:0},{t:.3,handR:'mouth',palmR:90,elbowR:85,armRf:50,nod:0},
+    {t:.6,nod:4,jawOpen:.3},
+    {t:.8,jawOpen:.05,nod:2},
+    {t:1.0,jawOpen:.25,nod:4},
+    {t:1.2,jawOpen:.05,nod:2}]},
+  // lick something: tongue out, slow
+  lick_item:{keys:[
+    {t:0},{t:.3,handR:'mouth',palmR:90,elbowR:80,armRf:50,nod:-4},
+    {t:.6,nod:-8,jawOpen:.3},
+    {t:1.0,nod:-4,jawOpen:.35},
+    {t:1.4,nod:-8,jawOpen:.2},
+    {t:1.8,jawOpen:0,nod:0}]},
+  // spray/apply something to body
+  apply_body:{keys:[
+    {t:0},{t:.3,armRf:30,elbowR:70,handR:'chest',palmR:130,nod:8},
+    {t:.8,handR:'belly',nod:10,bend:4},
+    {t:1.3,handR:'hip',nod:12,bend:6},
+    {t:1.8,armRf:4,elbowR:14,nod:0,bend:0}]},
+  // brush hair: long strokes
+  brush_hair:{loop:true,keys:[
+    {t:0,armRf:140,elbowR:70,handR:'behindhead',palmR:40,nod:-4},
+    {t:.6,armRf:120,elbowR:50,nod:-2},
+    {t:1.2,armRf:140,elbowR:70,nod:-4}]},
+  // selfie: arm out, pose, snap
+  selfie_pose:{face:'happy',keys:[
+    {t:0},{t:.4,armRf:120,elbowR:14,palmR:0,shapeR:'texting',nod:-4,look:0,tip:8,hips:6},
+    {t:1.0,armRf:118,elbowR:16,nod:-6,hips:4,look:8},
+    {t:1.5,armRf:122,elbowR:12,nod:-2,hips:8}]},
+  // play controller: button mashing, focused
+  gaming_session:{loop:true,face:'smile',keys:[
+    {t:0,armRf:30,armLf:30,elbowR:90,elbowL:90,palmR:140,palmL:140,nod:8,bend:4},
+    {t:.4,nod:10,shoulderR:4},
+    {t:.8,nod:6,shoulderL:4,shoulderR:0,side:3},
+    {t:1.2,nod:10,shoulderR:3,shoulderL:0,side:-3},
+    {t:1.6,nod:8,shoulderR:0,side:0}]},
+  // guitar strum: hold, strum rhythm
+  play_guitar:{loop:true,keys:[
+    {t:0,armRf:30,elbowR:90,armLf:40,elbowL:110,palmR:90,palmL:160,nod:12,bend:4,side:4},
+    {t:.35,wristR:30,nod:10},
+    {t:.7,wristR:-20,nod:14,side:2},
+    {t:1.05,wristR:30,nod:10,side:6}]},
+  // read/study: looking down at book
+  reading:{loop:true,face:'smile',keys:[
+    {t:0,armRf:20,elbowR:80,armLf:20,elbowL:80,palmR:150,palmL:150,nod:16,bend:4},
+    {t:3,nod:18,bend:5,look:4},
+    {t:6,nod:16,bend:4,look:0}]},
+  // yoga: warrior pose
+  yoga_warrior:{keys:[
+    {t:0},{t:.8,legRf:70,kneeR:80,legLf:-20,kneeL:14,armRf:170,armLf:170,armRo:80,armLo:80,elbowR:14,elbowL:14,bend:-4,nod:-8},
+    {t:2.5,legRf:72,kneeR:82,armRo:82,armLo:78,nod:-6},
+    {t:3.5,legRf:0,kneeR:0,legLf:0,armRf:0,armLf:0,armRo:0,armLo:0,bend:0,nod:0}]},
+  // yoga: downward dog
+  yoga_down:{keys:[
+    {t:0},{t:.8,bend:100,armRf:170,armLf:170,elbowR:14,elbowL:14,palmR:170,palmL:170,wristR:-60,wristL:-60,shapeR:'flat',shapeL:'flat',nod:20,legRo:8,legLo:8},
+    {t:2.5,bend:98,nod:22},
+    {t:3.5,bend:0,armRf:0,armLf:0,nod:0}]},
+  // dumbbell curl
+  bicep_curl:{loop:true,keys:[
+    {t:0,armRf:12,elbowR:14,palmR:0,shapeR:'grip',armLf:12,elbowL:14,palmL:0,shapeL:'grip'},
+    {t:.6,elbowR:130,elbowL:14,bend:2},
+    {t:1.2,elbowR:14,elbowL:130,bend:2},
+    {t:1.8,elbowR:14,elbowL:14,bend:0}]},
+  // jump rope
+  jump_rope:{loop:true,keys:[
+    {t:0,armRo:20,armLo:20,elbowR:90,elbowL:90,footR:0,footL:0,jump:0},
+    {t:.3,wristR:40,wristL:40,jump:.12,footR:20,footL:20},
+    {t:.5,wristR:-20,wristL:-20,jump:0,footR:0,footL:0},
+    {t:.6,jump:0}]},
+  // --- ADULT INTERACTIONS ---
+  // feather tease: light touch, trailing
+  feather_tease:{loop:true,face:'smirk',keys:[
+    {t:0,armRf:50,elbowR:60,palmR:90,nod:-4,handR:'chest',heat:30},
+    {t:1,handR:'belly',nod:-2,heat:35},
+    {t:2,handR:'hip',nod:4,heat:40},
+    {t:3,handR:'chest',nod:-4,heat:45}]},
+  // ice play: cold touch, she reacts
+  ice_play:{loop:true,keys:[
+    {t:0,armRf:50,elbowR:70,handR:'chest',palmR:120,nod:-8,heat:25},
+    {t:.5,shoulderR:12,shoulderL:12,nod:-12},
+    {t:1.0,handR:'belly',shoulderR:4,shoulderL:4,nod:-6},
+    {t:1.5,shoulderR:14,shoulderL:14,nod:-10},
+    {t:2.0,handR:'chest',shoulderR:4,shoulderL:4,nod:-8}]},
+  // massage: lying on stomach, hands on back
+  massage_lying:{loop:true,keys:[
+    {t:0,pitch:90,roll:180,armRf:14,elbowR:14,heat:20},
+    {t:1.5,nod:4,heat:30,shoulderR:-4,shoulderL:-4},
+    {t:3,nod:-4,heat:35,shoulderR:4,shoulderL:4}]},
+  // collar and leash: neck presented, submissive
+  collared:{loop:true,face:'shy',keys:[
+    {t:0,pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,nod:-20,look:0,armRf:4,armLf:4,heat:40},
+    {t:2,nod:-18,look:8,heat:45},
+    {t:4,nod:-20,look:0,heat:40}]},
+  // tied wrists above head: vulnerable, stretched
+  tied_up:{loop:true,face:'shy',keys:[
+    {t:0,armRf:175,armLf:175,elbowR:30,elbowL:30,handR:[0,.14,.06],handL:[0,.14,.06],shapeR:'fist',shapeL:'fist',palmR:90,palmL:90,nod:-8,heat:50},
+    {t:2,nod:-4,side:4,heat:55},
+    {t:4,nod:-8,side:-4,heat:50}]},
+  // tied wrists behind back
+  tied_behind:{loop:true,face:'shy',keys:[
+    {t:0,armRf:-18,armLf:-18,elbowR:80,elbowL:80,palmR:170,palmL:170,shapeR:'fist',shapeL:'fist',nod:-6,bend:-4,heat:50},
+    {t:2,nod:-2,twist:8,heat:55},
+    {t:4,nod:-6,twist:-8,heat:50}]},
+  // blindfolded: can't see, heightened senses
+  blindfolded:{loop:true,keys:[
+    {t:0,blinkR:1,blinkL:1,nod:4,armRf:30,elbowR:70,palmR:100,shapeR:'open',heat:40},
+    {t:1.5,nod:8,tip:10,shoulderR:6,heat:45},
+    {t:3,nod:4,tip:-8,shoulderR:0,heat:40}]},
+  // lap dance: in his lap, rhythmic
+  lap_dance:{loop:true,face:'smirk',keys:[
+    {t:0,legRf:50,legLf:50,kneeR:80,kneeL:80,legRo:20,legLo:20,hips:10,hipTwist:6,bend:-4,nod:-6,armRf:14,heat:50},
+    {t:.7,hips:-6,hipTwist:-4,bend:-2,nod:-8,heat:55},
+    {t:1.4,hips:12,hipTwist:8,bend:-6,nod:-4,armRf:60,elbowR:90,handR:'behindhead',heat:58},
+    {t:2.1,hips:-6,hipTwist:-4,bend:-2,nod:-10,armRf:14,heat:55}]},
+  // body roll: standing, slow wave through body
+  body_roll:{loop:true,face:'smirk',keys:[
+    {t:0,bend:-8,nod:-6,hips:4,heat:30},
+    {t:.5,bend:8,nod:4,hips:-4},
+    {t:1.0,bend:16,nod:8,hips:8},
+    {t:1.5,bend:-4,nod:-4,hips:0},
+    {t:2.0,bend:-8,nod:-6,hips:4}]},
+  // slow strip tease: hip sway while undressing
+  slow_strip:{face:'smirk',keys:[
+    {t:0,top:2,bottom:2,hips:8,hipTwist:4,heat:20},
+    {t:1,hips:-8,hipTwist:-4,handR:'belly',handL:'belly',elbowR:110,elbowL:110,armRf:30,armLf:30},
+    {t:2,armRf:140,armLf:140,elbowR:50,elbowL:50,nod:-14,top:1,heat:30,hips:8},
+    {t:3,armRf:175,armLf:175,elbowR:16,elbowL:16,hips:-8},
+    {t:3.5,armRf:40,armLf:40,elbowR:30,elbowL:30,nod:0},
+    {t:4,handR:'hip',handL:'hip',palmR:160,palmL:160,shapeR:'grip',shapeL:'grip',bend:6,hips:8,heat:40,top:0},
+    {t:4.8,bend:24,hipTwist:-4,bottom:1,hips:-8},
+    {t:5.5,bend:44,kneeR:18,hipTwist:4,bottom:0,heat:50},
+    {t:6,kneeR:0,bend:4,hips:8},
+    {t:6.5,bend:0,nod:0,hips:0,heat:55}]},
+  // missionary motion: lying back, rhythmic
+  missionary_motion:{loop:true,keys:[
+    {t:0,pitch:90,legRf:60,legLf:60,kneeR:80,kneeL:80,legRo:28,legLo:28,armRf:14,heat:60},
+    {t:.5,kneeR:85,kneeL:75,nod:-8,heat:65},
+    {t:1.0,kneeR:75,kneeL:85,nod:-4,heat:68},
+    {t:1.5,kneeR:85,kneeL:75,nod:-10,heat:70}]},
+  // cowgirl motion: on top, bouncing
+  cowgirl_motion:{loop:true,keys:[
+    {t:0,legRf:70,legLf:70,kneeR:100,kneeL:100,legRo:25,legLo:25,bend:-6,nod:-8,handR:'chest',heat:65},
+    {t:.4,bend:-2,nod:-12,jump:.03,heat:70},
+    {t:.8,bend:-8,nod:-6,jump:0,heat:72},
+    {t:1.2,bend:-2,nod:-14,jump:.03,heat:75}]},
+  // doggy motion: on all fours, rhythmic
+  doggy_motion:{loop:true,keys:[
+    {t:0,pitch:75,kneeR:110,kneeL:110,legRf:85,legLf:85,armRf:160,armLf:160,elbowR:14,elbowL:14,wristR:-60,wristL:-60,palmR:170,palmL:170,nod:-30,bend:-10,heat:65},
+    {t:.4,bend:-6,nod:-34,heat:70},
+    {t:.8,bend:-14,nod:-26,heat:72},
+    {t:1.2,bend:-6,nod:-34,heat:75}]},
+  // riding hard: intense bounce
+  ride_hard:{loop:true,keys:[
+    {t:0,legRf:70,legLf:70,kneeR:100,kneeL:100,legRo:28,legLo:28,bend:-8,nod:-10,heat:80},
+    {t:.25,bend:-2,nod:-14,jump:.05,heat:85},
+    {t:.5,bend:-10,nod:-6,jump:0,heat:82},
+    {t:.75,bend:-2,nod:-16,jump:.05,heat:88}]},
+  // spoon: lying on side, gentle
+  spoon_motion:{loop:true,keys:[
+    {t:0,pitch:90,roll:70,legRf:40,legLf:40,kneeR:60,kneeL:60,armRf:14,elbowR:30,heat:50},
+    {t:1,nod:-4,heat:55},
+    {t:2,nod:4,heat:58},
+    {t:3,nod:-4,heat:55}]},
+  // reverse cowgirl motion
+  reverse_cow_motion:{loop:true,keys:[
+    {t:0,legRf:70,legLf:70,kneeR:100,kneeL:100,legRo:25,legLo:25,bend:6,turn:180,nod:4,heat:65},
+    {t:.4,bend:2,nod:8,jump:.03,heat:70},
+    {t:.8,bend:8,nod:2,jump:0,heat:72},
+    {t:1.2,bend:2,nod:8,jump:.03,heat:75}]},
+  // orgasm animation: building, peak, release
+  orgasm_anim:{keys:[
+    {t:0,heat:85},{t:.5,heat:90,nod:-8,bend:-4,shoulderR:8,shoulderL:8,shapeR:'fist',shapeL:'fist'},
+    {t:1.0,heat:95,nod:-14,bend:-8,shoulderR:14,shoulderL:14,jawOpen:.4},
+    {t:1.5,heat:100,nod:-18,bend:-12,jawOpen:.6,armRf:14,elbowR:30},
+    {t:2.5,heat:80,nod:-10,bend:-6,jawOpen:.3,shoulderR:6,shoulderL:6},
+    {t:3.5,heat:50,nod:-4,bend:0,jawOpen:.1,shoulderR:0,shoulderL:0},
+    {t:4.5,heat:30,nod:0,jawOpen:0}]},
+  // afterglow: lying relaxed, satisfied
+  afterglow:{loop:true,face:'smile',keys:[
+    {t:0,pitch:90,legRo:12,kneeR:16,kneeL:20,armRf:140,elbowR:100,nod:-2,jawOpen:.05,heat:25},
+    {t:3,nod:2,legRo:14,heat:20},
+    {t:6,nod:-2,legRo:12,heat:15}]},
+  // --- EXPRESSIONS & REACTIONS ---
+  // gasp/surprised reaction
+  gasp_react:{keys:[
+    {t:0},{t:.15,nod:-12,jawOpen:.5,shoulderR:10,shoulderL:10,armRf:30,elbowR:70},
+    {t:.5,nod:-8,jawOpen:.3,shoulderR:6,shoulderL:6},
+    {t:1,nod:0,jawOpen:0,shoulderR:0,shoulderL:0,armRf:4,elbowR:14}]},
+  // moan: head back, mouth open
+  moan_react:{keys:[
+    {t:0,heat:50},{t:.3,nod:-14,jawOpen:.4,bend:-4,shoulderR:4,shoulderL:4,heat:60},
+    {t:.8,nod:-10,jawOpen:.25,heat:55},
+    {t:1.2,nod:-6,jawOpen:.1,bend:0,heat:50}]},
+  // shiver: quick body shake
+  shiver:{keys:[
+    {t:0},{t:.1,shoulderR:12,shoulderL:12,side:4},{t:.2,shoulderR:-2,shoulderL:-2,side:-4},
+    {t:.3,shoulderR:10,shoulderL:10,side:3},{t:.4,shoulderR:0,shoulderL:0,side:0}]},
+  // tease look: over the shoulder
+  tease_look:{face:'smirk',keys:[
+    {t:0},{t:.4,turn:120,look:-50,nod:-6,tip:12,hips:8,handR:'hip',palmR:150},
+    {t:2,turn:118,look:-48,nod:-4,hips:6},
+    {t:2.8,turn:0,look:0,nod:0,tip:0,hips:0,armRf:4}]},
+  // blowing a kiss
+  blow_kiss:{face:'wink',keys:[
+    {t:0},{t:.3,handR:'mouth',palmR:0,shapeR:'flat',elbowR:80,armRf:50,nod:-4},
+    {t:.6,armRf:80,elbowR:30,shapeR:'open',nod:-6},
+    {t:1,armRf:4,elbowR:14,nod:0}]},
+  // finger wag: no no no
+  finger_wag:{loop:true,face:'smirk',keys:[
+    {t:0,armRf:60,elbowR:90,palmR:90,shapeR:'point',nod:-4},{t:.25,wristSideR:30},{t:.5,wristSideR:-20},{t:.75,wristSideR:30},{t:1,wristSideR:0}]},
+  // hair flip sexy
+  sexy_hairflip:{face:'smirk',keys:[
+    {t:0},{t:.4,handR:'behindhead',handL:'behindhead',nod:8,shapeR:'open',shapeL:'open',hips:6},
+    {t:.9,handR:[.3,.26,.04],handL:[.3,.26,.04],nod:-14,look:14,hips:-6},
+    {t:1.4,look:-12,nod:-4,hips:4},{t:1.8,look:0,nod:0,hips:0}]}
 };
 
 for(const [n,f] of Object.entries({wave:'happy',no:'upset',shrug:'smirk',crossarms:'bored',thumbsup:'happy',peace:'wink',hairflip:'smirk',stretch:'sleepy',laugh:'laugh',think:'worried',facepalm:'upset',clap:'happy',jump:'happy',spin:'happy',dance:'happy',cartwheel:'happy',handstand:'surprised'}))if(MOVES[n])MOVES[n].face=f;
@@ -1822,6 +2125,65 @@ addP(['drop towel','towel drop','lose the towel','let towel fall'],'towel_drop')
 addP(['blanket peek','peek from blanket','peek from covers','peek out','under the covers'],'blanket_peek');
 addP(['blanket reveal','pull blanket down','pull covers down','reveal under blanket','show under covers'],'blanket_reveal');
 addP(['put on fishnets','fishnets on','wear fishnets slowly'],'fishnets_on');
+// --- NEW ANIMATION PHRASES ---
+addP(['put on lingerie','slip into lingerie','lingerie on slowly'],'put_lingerie');
+addP(['put on robe','robe on','slip on robe','wear a robe'],'put_robe');
+addP(['put on thigh highs','thigh highs on','roll on stockings','put on stockings slowly'],'put_thighhighs');
+addP(['put on heels','heels on','step into heels','slip on heels'],'put_heels');
+addP(['put on choker','choker on','wear a choker','put choker on'],'put_choker');
+addP(['put on collar','collar on','wear collar','put collar on'],'put_choker');
+addP(['put on bodysuit','slip into bodysuit','bodysuit on','wear bodysuit slowly'],'put_bodysuit');
+addP(['put on corset','lace up corset','corset on','wear corset slowly'],'put_corset');
+addP(['put on harness','harness on','strap on harness','wear harness'],'put_harness');
+addP(['put on cat ears','cat ears on','wear cat ears slowly'],'put_ears');
+addP(['put on bunny ears','bunny ears on','wear bunny ears slowly'],'put_ears');
+addP(['remove bra','take off bra','bra off','unclasp bra','unhook bra','lose the bra'],'remove_bra');
+addP(['remove panties','take off panties','panties off','panties down','slide panties off','lose the panties'],'remove_panties');
+addP(['grab something','pick something up','reach for it','grab it'],'grab_item');
+addP(['put it down','set it down','drop it','put that down'],'put_down');
+addP(['sip drink','take a sip','drink','sip','sip wine','drink wine','sip champagne'],'sip_drink');
+addP(['eat','take a bite','bite','eat it','eat that'],'eat_bite');
+addP(['lick','lick it','lick that','tongue','use tongue'],'lick_item');
+addP(['lick lollipop','suck lollipop','lollipop in mouth'],'lick_item');
+addP(['lick popsicle','eat popsicle','suck popsicle'],'lick_item');
+addP(['apply lotion','rub lotion','put on lotion','moisturize','lotion up'],'apply_body');
+addP(['apply oil','rub oil','massage oil on','oil up','oil her up'],'apply_body');
+addP(['spray perfume','put on perfume','perfume on'],'apply_body');
+addP(['brush her hair','brush hair','brushing her hair','hair brush'],'brush_hair');
+addP(['take a selfie','selfie','selfie pose','snap a pic','phone selfie','pose for selfie'],'selfie_pose');
+addP(['play games','gaming','pick up controller','play video games','gaming session'],'gaming_session');
+addP(['play guitar','strum guitar','guitar time','play a song'],'play_guitar');
+addP(['read','reading','read a book','read manga','studying'],'reading');
+addP(['yoga warrior','warrior pose','warrior one','yoga 1'],'yoga_warrior');
+addP(['downward dog','yoga down','down dog'],'yoga_down');
+addP(['bicep curls','curls','dumbbell curls','lift weights','pump iron'],'bicep_curl');
+addP(['jump rope','skipping','skip rope'],'jump_rope');
+addP(['feather tease','use the feather','tease with feather','feather play','trail feather'],'feather_tease');
+addP(['ice play','use ice','ice on her','ice tease','ice on skin','ice cube on her'],'ice_play');
+addP(['massage her','give her a massage','massage','rub her down','oil massage'],'massage_lying');
+addP(['collar her','put on collar and leash','collared','leash her','on a leash'],'collared');
+addP(['tie her up','tied up','tie wrists','bind her','restrain her','rope her'],'tied_up');
+addP(['tie hands behind back','wrists behind back','tied behind back','hands behind her back'],'tied_behind');
+addP(['blindfold her','put blindfold on','blindfolded','blind her','cover her eyes'],'blindfolded');
+addP(['lap dance','give a lap dance','dance on me','dance in my lap','grind on me'],'lap_dance');
+addP(['body roll','rolling body','wave body','body wave','slow body roll'],'body_roll');
+addP(['slow strip','strip tease','striptease','slow striptease','strip slowly','tease strip'],'slow_strip');
+addP(['missionary','missionary position','missionary motion','lie back and take it'],'missionary_motion');
+addP(['cowgirl','ride me','ride him','cowgirl motion','on top motion','bounce on top'],'cowgirl_motion');
+addP(['doggy','doggy style','from behind','hit it from behind','doggy motion','back shots'],'doggy_motion');
+addP(['ride hard','ride faster','bounce harder','hard riding','intense riding','faster'],'ride_hard');
+addP(['spoon','spooning','spoon position','spoon motion','side by side'],'spoon_motion');
+addP(['reverse cowgirl','reverse ride','facing away on top','reverse cowgirl motion'],'reverse_cow_motion');
+addP(['orgasm','come','cumming','climax','finish','finishing','she comes','make her come'],'orgasm_anim');
+addP(['afterglow','after coming','post orgasm','satisfied','bliss','basking'],'afterglow');
+addP(['gasp','surprised','shocked','oh my god','omg'],'gasp_react');
+addP(['moan','moaning','she moans','make her moan'],'moan_react');
+addP(['shiver','shivering','trembling','tremble'],'shiver');
+addP(['tease look','look over shoulder','over the shoulder','flirty look back','look back sexy'],'tease_look');
+addP(['blow a kiss','blow kiss','blowing a kiss','kissy'],'blow_kiss');
+addP(['finger wag','no no no','naughty','tsk tsk','not so fast'],'finger_wag');
+addP(['sexy hair flip','flip hair sexy','seductive hair flip','hair toss'],'sexy_hairflip');
+addP(['pillow hump','ride the pillow','pillow ride hard'],'pillow_grind_hard');
 addP(['light candles','candles on','set the mood','mood lighting'],{});
 addP(['grab feather','pick up feather','use feather','feather tease'],{armRf:60,elbowR:80,palmR:90});
 addP(['use ice','ice on skin','ice cube tease','ice play'],{heat:30});
