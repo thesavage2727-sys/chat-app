@@ -2032,6 +2032,7 @@ const strands=(cols,dark)=>paint(96,256,(x,w,h,p)=>{p(0,0,w,h,cols[1]);for(let i
   for(const X of [0,2,23,46,48,50,71,94])for(let y=0;y<h;y++)p(X+Math.sin(y*.045+X)*1.4,y,1,1,dark,.5)});
 const hairTex=strands(['#b0694a','#7c4541','#c2784c','#5e3336','#9a5644','#8a4a40'],'#2a161e'),goldTex=strands(['#f2ae62','#d8924c','#ffc878','#b87440','#f0a95e','#9c5f3a'],'#5a2f28');
 const tm=(map,e)=>rounded(new THREE.MeshToonMaterial({map,gradientMap:ramp}),e),vc=(e,a=1)=>rounded(new THREE.MeshToonMaterial({vertexColors:true,gradientMap:ramp}),e,a);
+let _skinCtrl;try{_skinCtrl=upgradedSkinShader(SKINMAT,THREE)}catch(e){console.warn("skin patch:",e)}
 const herMats={skin:SKINMAT,finger:SKINMAT,legs:drawn(vc(EDGE.jean,.3),'jean',false,'normal',true),hips:drawn(vc(EDGE.jean,.3),'jean',false,'normal',true),hair:drawn(vc(EDGE.hair,.3),'hair',false,'normalize(vec3(position.x,0.,position.z+.045))',true),gold:rounded(new THREE.MeshToonMaterial({map:SHEET,vertexColors:true,gradientMap:ramp2}),EDGE.hair,.14),tank:vc(EDGE.knit),under:vc(EDGE.hair,.4),shoe:drawn(vc(EDGE.shoe,.4),'shoe',false,'normal',true),bare:SKINMAT,nude:SKINMAT,barehips:SKINMAT,barelegs:SKINMAT,bra:vc(EDGE.knit),panties:vc(EDGE.knit)};
 // one closed tube of skin through a list of rings: [y, half width, half depth (or [front, back]), {bone:weight}, x, z, color]. Rings near a joint belong to more than one bone,
 // so the skin bends over the joint the way skin does, instead of two stiff pieces meeting there.
@@ -2373,6 +2374,1997 @@ const TOUCH=[['anR',0,-.07,-.05,0],['anL',0,-.07,-.05,0],['anR',0,-.07,.08,0],['
 let tossing=false;const S={x:.2,z:.9,yaw:.4,yawT:.4,yawV:0,path:[],v:0,keep:false,ph:0,rate:.8,mode:'stand',seatY:.55,seatW:0,extraBend:0,tuck:0,loose:false,leanIn:0,twistIn:0,balW:0,balSide:0,lean:0,lift:0,face:'smile',faceT:0,mood:'',soft:0,was:'',time:0,move:null,talk:0,chew:0,look:null,label:'',place:''};
 const cur={},vel={},T={},Tp={},TV={};for(const c in CTRL)cur[c]=vel[c]=T[c]=Tp[c]=0;cur.top=T.top=Tp.top=2;cur.bottom=T.bottom=Tp.bottom=2;
 const hand={R:{w:0,pos:V(0,1,.3),vel:V(0,0,0),reach:null,carry:null},L:{w:0,pos:V(0,1,.3),vel:V(0,0,0),reach:null,carry:null}};
+
+// ===== UPGRADED PHYSICS (patch files) =====
+// ============================================================
+//  UPGRADED BREAST PHYSICS — independent L/R, multi-axis,
+//  gravity-aware, velocity-dependent, with collision, nipple
+//  direction, impact settling, and breathing integration.
+//
+//  Call once per frame inside the update() loop, AFTER the chest
+//  bone has its final world-space transform for this frame but
+//  BEFORE the final root.updateMatrixWorld().
+//
+//  Replaces the old TRAIL bust-spring block (lines 2586-2589)
+//  AND the gravity-aware shape block (lines 2614-2626) AND the
+//  secondary-motion-timing block (lines 2627-2630).
+// ============================================================
+
+function upgradedBreastPhysics(J, S, TRAIL, cur, dt, V, wpos, clamp, ease, spring) {
+  // ----- constants -----
+  const DT   = Math.min(dt, 1/30);          // cap to avoid explosion
+  const SUBS = 3;                            // sub-steps for stability
+  const h    = DT / SUBS;
+
+  // clothing factor: 0=bare (most motion), 1=bra/tank, 2=full
+  const topSt   = clamp(cur.top, 0, 2);
+  const bare    = topSt < 0.5;
+  const bra     = topSt >= 0.5 && topSt < 1.5;
+  const clothed = topSt >= 1.5;
+  // effective mass multiplier — bare tissue is free, clothing constrains
+  const massMul   = bare ? 2.5 : bra ? 1.6 : 1.0;
+  // damping multiplier — clothing kills oscillation faster
+  const dampMul   = bare ? 1.0 : bra ? 1.4 : 2.2;
+  // amplitude multiplier — how far they can move
+  const ampMul    = bare ? 1.0 : bra ? 0.55 : 0.18;
+  // natural asymmetry: left slightly heavier (1-3% larger is anatomically common)
+  const ASYM_L = 1.025;
+  const ASYM_R = 0.975;
+
+  // ----- per-side state init -----
+  if (!S._bp) {
+    const makeSide = (asym) => ({
+      // displacement from rest in local chest space (x=lateral, y=vertical, z=forward)
+      ox: 0, oy: 0, oz: 0,
+      // velocity
+      vx: 0, vy: 0, vz: 0,
+      // settling energy (for impact response)
+      settle: 0, settleV: 0,
+      // mass asymmetry factor
+      mass: asym,
+      // previous world position for velocity tracking
+      prevW: null,
+    });
+    S._bp = {
+      L: makeSide(ASYM_L),
+      R: makeSide(ASYM_R),
+      // shared state
+      prevChestPos: null,
+      prevChestVel: null,
+      breathPhase: 0,
+      impactEnergy: 0,
+      impactV: 0,
+    };
+  }
+  const BP = S._bp;
+
+  // ----- chest world transform -----
+  const Q  = J.chest.getWorldQuaternion(new THREE.Quaternion());
+  const Qi = Q.clone().invert();
+
+  // gravity in local chest space
+  const gravWorld = V(0, -1, 0);
+  const gravLocal = gravWorld.clone().applyQuaternion(Qi);
+
+  // orientation factors from local gravity
+  const facingDown = clamp(gravLocal.z, -1, 1);    // >0 = bent forward
+  const upright    = clamp(-gravLocal.y, -1, 1);    // >0 = upright
+  const sideGrav   = clamp(gravLocal.x, -1, 1);     // >0 = gravity pulling left
+
+  // ----- chest acceleration in local space -----
+  const chestWP = wpos(J.chest, 0, 0.083, 0.08);
+  let localAcc  = V(0, 0, 0);
+  if (BP.prevChestPos) {
+    const vel = chestWP.clone().sub(BP.prevChestPos).multiplyScalar(1 / Math.max(DT, 0.001));
+    if (BP.prevChestVel) {
+      const rawAcc = vel.clone().sub(BP.prevChestVel).multiplyScalar(1 / Math.max(DT, 0.001));
+      // clamp to prevent insane values
+      rawAcc.clampLength(0, 40 * massMul);
+      localAcc = rawAcc.applyQuaternion(Qi);
+    }
+    BP.prevChestVel = vel;
+  }
+  BP.prevChestPos = chestWP.clone();
+
+  // velocity magnitude for velocity-dependent response
+  const velMag = BP.prevChestVel ? BP.prevChestVel.length() : 0;
+  // velocity scaling: gentle movements get small response, fast get big
+  const velScale = clamp(velMag * 3.5, 0.15, 2.0);
+
+  // ----- impact detection -----
+  // sudden large acceleration = impact (landing, dropping to bed, etc.)
+  const accMag = localAcc.length();
+  if (accMag > 8) {
+    BP.impactEnergy = Math.min(BP.impactEnergy + accMag * 0.004 * massMul, 0.02);
+  }
+  // impact settles over 1-2 seconds
+  BP.impactV += (0 - BP.impactEnergy) * -60 * DT;
+  BP.impactV *= Math.exp(-4.0 / dampMul * DT);
+  BP.impactEnergy += BP.impactV * DT;
+  BP.impactEnergy = clamp(BP.impactEnergy, 0, 0.025);
+
+  // ----- breathing integration -----
+  const heatN     = clamp((cur.heat || 0) / 100, 0, 1);
+  const breathRate = 14/60 + clamp(S.v || 0, 0, 0.8) * 6/60 + heatN * 10/60;
+  BP.breathPhase  += breathRate * Math.PI * 2 * DT;
+  const breathAmp  = (bare ? 0.0008 : bra ? 0.0004 : 0.0001) * (1 + heatN * 0.6);
+  const breathY    = Math.sin(BP.breathPhase) * breathAmp;
+  const breathZ    = Math.sin(BP.breathPhase - 0.3) * breathAmp * 0.5;
+
+  // ----- per-side simulation -----
+  // rest positions in local chest space (relative to bust bone default)
+  // these shift based on gravity/orientation
+  const restBase = { x: 0, y: 0.083, z: 0.08 };
+
+  const sides = [
+    { key: 'L', sign: -1, side: BP.L },
+    { key: 'R', sign:  1, side: BP.R },
+  ];
+
+  // spring constants per axis (tuned for realistic soft tissue)
+  // Y (vertical): bounciest — tissue hangs and bounces freely
+  // X (lateral): slower, heavier sway
+  // Z (forward-back): medium, dependent on bending
+  const kY = -220 / massMul;    // vertical spring
+  const kX = -180 / massMul;    // lateral spring
+  const kZ = -200 / massMul;    // forward-back spring
+  const dY = 14 * dampMul;      // vertical damping
+  const dX = 16 * dampMul;      // lateral damping (heavier)
+  const dZ = 15 * dampMul;      // forward-back damping
+
+  // amplitude limits scale with clothing
+  const limY = 0.010 * ampMul;
+  const limX = 0.007 * ampMul;
+  const limZ = 0.007 * ampMul;
+
+  // how much acceleration drives each axis
+  const accelDriveY = 0.00035 * massMul * velScale;
+  const accelDriveX = 0.00025 * massMul * velScale;
+  const accelDriveZ = 0.00030 * massMul * velScale;
+
+  let finalLx = 0, finalLy = 0, finalLz = 0;
+  let finalRx = 0, finalRy = 0, finalRz = 0;
+
+  for (const { key, sign, side } of sides) {
+    const m = side.mass;
+
+    // ----- gravity rest target -----
+    // where this breast "wants" to be based on current orientation
+    let targetX = 0, targetY = 0, targetZ = 0;
+
+    if (bare || bra) {
+      const gScale = bare ? 1 : 0.35;
+
+      // upright: slight separation, natural sag
+      targetX += sign * 0.002 * gScale;
+      targetY -= (1 - upright) * 0.004 * gScale * m;
+
+      // bent forward: hang down and swing freely
+      targetZ += clamp(facingDown, 0, 1) * 0.014 * gScale * m;
+      targetY -= Math.abs(facingDown) * 0.007 * gScale * m;
+
+      // lying on back: fall to sides, flatten
+      if (upright < 0.3) {
+        const backFactor = (0.3 - upright) * gScale;
+        targetX += sign * 0.012 * backFactor * m;  // spread apart
+        targetY -= 0.003 * backFactor;               // flatten
+        targetZ -= 0.004 * backFactor;               // sink back
+      }
+
+      // face down: compressed, spread sideways
+      if (facingDown < -0.3) {
+        const proneFactor = clamp(-facingDown - 0.3, 0, 0.7) * gScale;
+        targetX += sign * 0.008 * proneFactor * m;
+        targetZ -= 0.008 * proneFactor;              // compressed
+        targetY -= 0.002 * proneFactor;
+      }
+
+      // lying on side: top breast falls across, bottom compressed
+      if (Math.abs(sideGrav) > 0.3) {
+        const sideFactor = clamp(Math.abs(sideGrav) - 0.3, 0, 0.7) * gScale;
+        const whichSide  = Math.sign(sideGrav);
+        // both breasts shift toward gravity
+        targetX += whichSide * 0.010 * sideFactor * m;
+        // the "top" breast (opposite gravity) hangs more
+        if (sign !== whichSide) {
+          targetX += whichSide * 0.006 * sideFactor * m;
+          targetY -= 0.003 * sideFactor;
+        }
+        // the "bottom" breast (same side as gravity) is compressed
+        if (sign === whichSide) {
+          targetZ -= 0.003 * sideFactor;
+        }
+      }
+
+      // upside down: lift toward chin
+      if (upright < -0.2) {
+        const invFactor = clamp(-upright - 0.2, 0, 0.8) * gScale;
+        targetY += 0.010 * invFactor * m;
+        targetZ += 0.004 * invFactor;
+      }
+    }
+
+    // add breathing
+    targetY += breathY * m;
+    targetZ += breathZ * m;
+
+    // add impact settling (sinusoidal secondary bounce)
+    if (BP.impactEnergy > 0.0001) {
+      targetY += Math.sin(S.time * 18 + (key === 'L' ? 0 : 0.4)) * BP.impactEnergy * m;
+      targetX += Math.sin(S.time * 14 + (key === 'L' ? 0.7 : 0)) * BP.impactEnergy * 0.5 * m;
+    }
+
+    // ----- sub-stepped spring integration -----
+    for (let i = 0; i < SUBS; i++) {
+      // acceleration drive (inertia: breast resists chest movement)
+      const driveY = clamp(-localAcc.y * accelDriveY * m, -limY * 3, limY * 3);
+      const driveX = clamp(-localAcc.x * accelDriveX * m, -limX * 3, limX * 3);
+      const driveZ = clamp(-localAcc.z * accelDriveZ * m, -limZ * 3, limZ * 3);
+
+      // spring force toward gravity rest target + acceleration drive
+      side.vy += ((targetY - side.oy) * kY + driveY / h) * h;
+      side.vx += ((targetX - side.ox) * kX + driveX / h) * h;
+      side.vz += ((targetZ - side.oz) * kZ + driveZ / h) * h;
+
+      // damping
+      const dampExp = Math.exp(-h);
+      side.vy *= Math.exp(-dY * h);
+      side.vx *= Math.exp(-dX * h);
+      side.vz *= Math.exp(-dZ * h);
+
+      // integrate position
+      side.oy += side.vy * h;
+      side.ox += side.vx * h;
+      side.oz += side.vz * h;
+
+      // soft clamp with tanh (prevents clipping, smooth at limits)
+      side.oy = limY * Math.tanh(side.oy / limY);
+      side.ox = limX * Math.tanh(side.ox / limX);
+      side.oz = limZ * Math.tanh(side.oz / limZ);
+    }
+
+    // store final per-side values
+    if (key === 'L') { finalLx = side.ox; finalLy = side.oy; finalLz = side.oz; }
+    else             { finalRx = side.ox; finalRy = side.oy; finalRz = side.oz; }
+  }
+
+  // ----- collision between breasts -----
+  // when both breasts move toward center (negative X for L, positive for R),
+  // push them apart — they can't overlap
+  if (bare || bra) {
+    const collScale = bare ? 1 : 0.4;
+    // distance between inner edges (rest separation ~0.06 units)
+    const restSep  = 0.055;
+    const leftEdge  = -finalLx;    // L breast inner edge (positive = toward center)
+    const rightEdge =  finalRx;    // R breast inner edge (positive = toward center)
+    const overlap   = (leftEdge + rightEdge) - restSep;
+
+    if (overlap > 0) {
+      // push each breast outward proportionally
+      const pushAmt = overlap * 0.6 * collScale;
+      finalLx -= pushAmt * 0.5;  // push left breast left
+      finalRx += pushAmt * 0.5;  // push right breast right
+      // slight forward bulge from compression
+      finalLz += overlap * 0.3 * collScale;
+      finalRz += overlap * 0.3 * collScale;
+    }
+  }
+
+  // ----- inertia continuation -----
+  // when velocity drops, we DON'T instantly stop the springs — the existing
+  // spring system handles this naturally via the velocity state. But we
+  // add an extra slow-decay settling mode for heavier tissue.
+  const settling = clamp(1 - (S.v || 0) / 0.3, 0, 1);
+  if (settling > 0.5 && (bare || bra)) {
+    const inertiaScale = (bare ? 0.0005 : 0.0002) * (settling - 0.5);
+    const inertiaFreq  = bare ? 3.8 : 5.2;  // bare = slower oscillation
+    finalLy += Math.sin(S.time * inertiaFreq + 1.3) * inertiaScale * BP.L.mass;
+    finalRy += Math.sin(S.time * inertiaFreq + 1.7) * inertiaScale * BP.R.mass;
+    finalLz += Math.sin(S.time * inertiaFreq * 0.9 + 0.7) * inertiaScale * 0.5;
+    finalRz += Math.sin(S.time * inertiaFreq * 0.9 + 1.1) * inertiaScale * 0.5;
+  }
+
+  // ----- apply to bust bone -----
+  // average L/R for the single bust bone position
+  const avgX = (finalLx + finalRx) * 0.5;
+  const avgY = (finalLy + finalRy) * 0.5;
+  const avgZ = (finalLz + finalRz) * 0.5;
+
+  J.bust.position.set(
+    avgX,
+    restBase.y + avgY,
+    restBase.z + avgZ
+  );
+
+  // ----- nipple direction via bust bone rotation -----
+  // nipples point in direction of gravity pull + motion offset
+  // the difference between L and R creates a natural roll
+  const diffY = finalLy - finalRy;  // if left lower, roll one way
+  const diffX = finalLx - finalRx;  // lateral difference
+
+  // nipple pitch: follows gravity — bent forward they point down, lying back they point up
+  const nipplePitchGrav = bare ? clamp(facingDown * 0.15 + (1 - upright) * 0.08, -0.25, 0.25) : 0;
+  // nipple pitch from vertical motion
+  const nipplePitchMotion = clamp(-avgY * 6 * ampMul, -0.2, 0.2);
+
+  // nipple yaw: follows lateral motion
+  const nippleYaw = clamp(avgX * 4 * ampMul, -0.15, 0.15);
+
+  // nipple roll: from L/R asymmetric motion
+  const nippleRoll = clamp(diffY * 3 * ampMul, -0.12, 0.12);
+
+  // gravity-based spread: lying on back, nipples point outward/upward
+  const gravSpread = bare && upright < 0.3 ? (0.3 - upright) * 0.08 : 0;
+
+  J.bust.rotation.set(
+    nipplePitchGrav + nipplePitchMotion,
+    nippleYaw,
+    nippleRoll + gravSpread
+  );
+
+  J.bust.updateMatrixWorld(true);
+
+  // ----- store data for TRAIL compatibility -----
+  // the old system stored B.l — keep it available for other code that reads it
+  if (TRAIL.l) {
+    TRAIL.l.set(avgX, avgY, avgZ);
+  } else {
+    TRAIL.l = V(avgX, avgY, avgZ);
+  }
+}
+
+// Full-body soft tissue physics upgrade
+// Replaces the basic thigh jiggle (lines 2602-2613) with comprehensive body physics
+// Call once per frame inside the update loop, AFTER skeleton pose is applied but BEFORE rendering
+
+function upgradedBodyPhysics(J, S, TRAIL, cur, dt, V, wpos, clamp, ease, spring) {
+  const botBare = cur.bottom < 0.5 ? 1 : cur.bottom < 1.5 ? 0.4 : 0;
+  const topBare = cur.top < 0.5 ? 1 : cur.top < 1.5 ? 0.4 : 0;
+  const heatN = clamp(cur.heat / 100, 0, 1);
+  // Oil/sweat surface state: oiled skin = less damping = more jiggle
+  if (S.oiled === undefined) S.oiled = 0;
+  const surfaceSlip = clamp(S.oiled + (heatN > 0.6 ? (heatN - 0.6) * 0.5 : 0), 0, 1);
+  // dampMul < 1 means less damping = longer oscillation; springMul > 1 means bouncier
+  const dampMul = 1 - surfaceSlip * 0.4;   // 1.0 dry → 0.6 oiled
+  const springMul = 1 + surfaceSlip * 0.3;  // 1.0 dry → 1.3 oiled
+
+  // --- vertical acceleration from body movement (shared driver) ---
+  const acY = TRAIL.ac ? TRAIL.ac.y : 0;
+  const acX = TRAIL.ac ? TRAIL.ac.x : 0;
+  const acZ = TRAIL.ac ? TRAIL.ac.z : 0;
+  const acMag = Math.sqrt(acY * acY + acX * acX + acZ * acZ);
+
+  // =====================================================================
+  // 1. THIGH JIGGLE — independent L/R springs
+  // =====================================================================
+  for (const side of ['R', 'L']) {
+    const key = 'thigh' + side;
+    const st = S[key] || (S[key] = { y: 0, vy: 0, x: 0, vx: 0, z: 0, vz: 0 });
+    const bone = J['hip' + side];
+    if (!bone || botBare <= 0) {
+      // not bare — decay to zero
+      st.y *= 0.9; st.vy *= 0.9; st.x *= 0.9; st.vx *= 0.9;
+      continue;
+    }
+
+    // Drive: vertical accel for up/down jiggle, lateral for inner/outer sway
+    // Walking phase offset: R and L are ~180 degrees out of phase
+    const walkPhase = S.ph || 0;
+    const phaseOff = side === 'L' ? 0.5 : 0;
+    const stepImpact = S.v > 0.02 ? Math.abs(Math.sin((walkPhase + phaseOff) * Math.PI * 2)) : 0;
+
+    // Vertical jiggle (main bounce)
+    const targetY = clamp(acY * 0.0005 + stepImpact * 0.001, -0.004, 0.004) * botBare;
+    const kY = 220 * springMul;
+    const dY = 15 * dampMul;
+    st.vy += (targetY - st.y) * -kY * dt;
+    st.vy *= Math.exp(-dY * dt);
+    st.y += st.vy * dt;
+    st.y = 0.005 * Math.tanh(st.y / 0.005);
+
+    // Lateral jiggle (inner/outer thigh wobble) — driven by hip twist
+    const hipTwistDelta = (cur.hipTwist || 0) * 0.00008;
+    const targetX = clamp(acX * 0.0003 + hipTwistDelta, -0.003, 0.003) * botBare;
+    const kX = 180 * springMul;
+    const dX = 16 * dampMul;
+    st.vx += (targetX - st.x) * -kX * dt;
+    st.vx *= Math.exp(-dX * dt);
+    st.x += st.vx * dt;
+    st.x = 0.003 * Math.tanh(st.x / 0.003);
+
+    // Sitting: compression when legs bent past 50 degrees
+    const legFwd = side === 'R' ? cur.legRf : cur.legLf;
+    const sitFactor = ease(clamp((legFwd - 50) / 40, 0, 1));
+    const sitCompress = sitFactor * 0.003 * botBare;
+    // Sitting also spreads thighs slightly outward
+    const sitSpread = sitFactor * 0.002 * botBare;
+
+    bone.position.y += st.y - sitCompress;
+    bone.position.x += st.x + (side === 'R' ? sitSpread : -sitSpread);
+  }
+
+  // =====================================================================
+  // 2. GLUTE/BUTT PHYSICS — independent L/R with mass and inertia
+  // =====================================================================
+  for (const side of ['R', 'L']) {
+    const key = 'glute' + side;
+    const st = S[key] || (S[key] = { y: 0, vy: 0, z: 0, vz: 0, x: 0, vx: 0 });
+    if (botBare <= 0) {
+      st.y *= 0.85; st.vy *= 0.85; st.z *= 0.85; st.vz *= 0.85;
+      continue;
+    }
+
+    // Twerking detection: hip oscillation amplitude
+    const hipOsc = Math.abs(cur.hips || 0);
+    const twerkDrive = hipOsc > 4 ? (hipOsc - 4) * 0.0003 : 0;
+
+    // Walking: alternating glute movement
+    const walkPhase = S.ph || 0;
+    const phaseOff = side === 'L' ? 0.5 : 0;
+    const stepPush = S.v > 0.02 ? Math.sin((walkPhase + phaseOff) * Math.PI * 2) * 0.0008 : 0;
+
+    // Vertical bounce (main glute jiggle)
+    const targetY = clamp(acY * 0.0004 + twerkDrive + stepPush, -0.005, 0.005) * botBare;
+    const kY = 200 * springMul;
+    const dY = 13 * dampMul;  // glutes are heavier = less damping = more bounce
+    st.vy += (targetY - st.y) * -kY * dt;
+    st.vy *= Math.exp(-dY * dt);
+    st.y += st.vy * dt;
+    st.y = 0.006 * Math.tanh(st.y / 0.006);
+
+    // Forward/back (z-axis): twerk response with delay
+    const twerkZ = (cur.hips || 0) * 0.0002;
+    const targetZ = clamp(twerkZ + acZ * 0.0003, -0.004, 0.004) * botBare;
+    const kZ = 160 * springMul;
+    const dZ = 11 * dampMul;
+    st.vz += (targetZ - st.z) * -kZ * dt;
+    st.vz *= Math.exp(-dZ * dt);
+    st.z += st.vz * dt;
+    st.z = 0.005 * Math.tanh(st.z / 0.005);
+
+    // Sitting compression: glutes compress against surface
+    const legFwd = side === 'R' ? cur.legRf : cur.legLf;
+    const sitFactor = ease(clamp((legFwd - 50) / 40, 0, 1));
+
+    // Apply to pelvis area (offset from hip bone back direction)
+    const bone = J['hip' + side];
+    if (bone) {
+      bone.position.y += st.y;
+      bone.position.z += st.z + sitFactor * 0.005 * botBare;  // sitting pushes glutes back
+    }
+  }
+
+  // =====================================================================
+  // 3. BELLY SOFTNESS — breathing, bending, heat-based tension
+  // =====================================================================
+  {
+    const st = S.bellySpring || (S.bellySpring = { y: 0, vy: 0, z: 0, vz: 0 });
+
+    // Breathing drive (shared with existing breathing system)
+    const breathRate = 14 / 60 + clamp(S.v || 0, 0, 0.8) * 6 / 60 + heatN * 10 / 60;
+    const breathPhase = (S.time || 0) * breathRate * Math.PI * 2;
+    const breathAmp = 0.0006 * (1 + heatN * 0.5);
+    const bellyBreath = Math.sin(breathPhase - 0.4) * breathAmp;
+
+    // Bending: forward bend compresses belly, back arch stretches it
+    const bendAmt = (cur.bend || 0) / 90;  // -0.33 to 1
+    const bendCompress = bendAmt > 0 ? -bendAmt * 0.004 : -bendAmt * 0.002;
+
+    // Heat = relaxed muscle = softer belly = more movement
+    const tensionFactor = 1 - heatN * 0.3;  // less tense when aroused
+
+    // Inertial response to vertical acceleration
+    const targetY = clamp(acY * 0.0003 / tensionFactor + bellyBreath, -0.004, 0.004);
+    const kY = 180 * tensionFactor;
+    const dY = 16 * dampMul;
+    st.vy += (targetY - st.y) * -kY * dt;
+    st.vy *= Math.exp(-dY * dt);
+    st.y += st.vy * dt;
+    st.y = 0.004 * Math.tanh(st.y / 0.004);
+
+    // Forward/back belly bulge
+    const targetZ = clamp(bendCompress + acZ * 0.0002, -0.005, 0.005);
+    const kZ = 150 * tensionFactor;
+    const dZ = 14 * dampMul;
+    st.vz += (targetZ - st.z) * -kZ * dt;
+    st.vz *= Math.exp(-dZ * dt);
+    st.z += st.vz * dt;
+    st.z = 0.005 * Math.tanh(st.z / 0.005);
+
+    if (J.spine2) {
+      J.spine2.position.y += st.y;
+      J.spine2.position.z += st.z;
+    }
+  }
+
+  // =====================================================================
+  // 4. MUSCLE FLEX DYNAMICS — subtle bone shifts suggesting muscle engagement
+  // =====================================================================
+  {
+    const st = S.muscleFlex || (S.muscleFlex = {
+      shR: 0, vshR: 0, shL: 0, vshL: 0,
+      thR: 0, vthR: 0, thL: 0, vthL: 0
+    });
+
+    // Shoulder/bicep engagement when elbow bent past 90
+    for (const side of ['R', 'L']) {
+      const elbow = side === 'R' ? cur.elbowR : cur.elbowL;
+      const flexAmt = clamp((elbow - 90) / 50, 0, 1);  // 0 at 90, 1 at 140
+      const shKey = 'sh' + side;
+      const vKey = 'vsh' + side;
+
+      // Target: shoulder lifts slightly and tenses when flexing
+      const targetSh = flexAmt * 0.003 * topBare;
+      const kSh = 120;
+      const dSh = 20;
+      st[vKey] += (targetSh - st[shKey]) * -kSh * dt;
+      st[vKey] *= Math.exp(-dSh * dt);
+      st[shKey] += st[vKey] * dt;
+
+      if (J['sh' + side]) {
+        J['sh' + side].position.y += st[shKey];
+        // Slight shoulder width increase when flexing
+        J['sh' + side].position.x += (side === 'R' ? 1 : -1) * st[shKey] * 0.3;
+      }
+    }
+
+    // Thigh engagement when pushing from squat (legFwd decreasing from high value)
+    for (const side of ['R', 'L']) {
+      const legFwd = side === 'R' ? cur.legRf : cur.legLf;
+      const knee = side === 'R' ? cur.kneeR : cur.kneeL;
+      // Engaged when knee bent AND straightening (pushing up)
+      const pushAmt = clamp((knee - 60) / 40, 0, 1) * clamp(1 - legFwd / 90, 0, 1);
+      const thKey = 'th' + side;
+      const vKey = 'vth' + side;
+
+      const targetTh = pushAmt * 0.002 * botBare;
+      const kTh = 100;
+      const dTh = 18;
+      st[vKey] += (targetTh - st[thKey]) * -kTh * dt;
+      st[vKey] *= Math.exp(-dTh * dt);
+      st[thKey] += st[vKey] * dt;
+
+      if (J['hip' + side]) {
+        // Thigh bulges slightly forward and outward when engaged
+        J['hip' + side].position.z += st[thKey];
+        J['hip' + side].position.x += (side === 'R' ? 1 : -1) * st[thKey] * 0.4;
+      }
+    }
+  }
+
+  // =====================================================================
+  // 5. WEIGHT SHIFTING — standing hip tilt and soft tissue drape
+  // =====================================================================
+  {
+    const st = S.weightShift || (S.weightShift = { tilt: 0, vtilt: 0, shift: 0, vshift: 0 });
+
+    // Detect which leg bears more weight
+    const legRload = clamp(1 - (cur.legRf || 0) / 60, 0, 1) * clamp(1 - (cur.kneeR || 0) / 40, 0, 1);
+    const legLload = clamp(1 - (cur.legLf || 0) / 60, 0, 1) * clamp(1 - (cur.kneeL || 0) / 40, 0, 1);
+    const balance = legRload - legLload;  // positive = weight on right
+
+    // Only apply when standing (pitch near 0)
+    const standFactor = clamp(1 - Math.abs((cur.pitch || 0) - 0) / 30, 0, 1);
+
+    // Pelvis tilt: hip on loaded side lifts
+    const targetTilt = balance * 0.008 * standFactor;
+    const kTilt = 60;
+    const dTilt = 12;
+    st.vtilt += (targetTilt - st.tilt) * -kTilt * dt;
+    st.vtilt *= Math.exp(-dTilt * dt);
+    st.tilt += st.vtilt * dt;
+
+    // Lateral shift: body leans toward loaded leg
+    const targetShift = balance * 0.004 * standFactor;
+    const kShift = 50;
+    const dShift = 10;
+    st.vshift += (targetShift - st.shift) * -kShift * dt;
+    st.vshift *= Math.exp(-dShift * dt);
+    st.shift += st.vshift * dt;
+
+    if (J.pel) {
+      J.pel.rotation.z += st.tilt;
+      J.pel.position.x += st.shift;
+    }
+
+    // Soft tissue on the unloaded side hangs more
+    if (botBare > 0) {
+      const hangSide = balance > 0.1 ? 'L' : balance < -0.1 ? 'R' : null;
+      if (hangSide && J['hip' + hangSide]) {
+        J['hip' + hangSide].position.y -= Math.abs(balance) * 0.002 * botBare * standFactor;
+      }
+    }
+  }
+
+  // =====================================================================
+  // 6. SKIN RIPPLE ON IMPACT — cascading spring wave through soft tissue
+  // =====================================================================
+  {
+    const st = S.ripple || (S.ripple = {
+      trigger: 0, phase: 0,
+      thigh: 0, vThigh: 0,
+      glute: 0, vGlute: 0,
+      belly: 0, vBelly: 0,
+      chest: 0, vChest: 0
+    });
+
+    // Detect impact: sudden downward deceleration
+    const impactStrength = clamp(-acY - 5, 0, 20) * 0.0002;
+
+    if (impactStrength > 0.001 && st.trigger <= 0) {
+      st.trigger = 0.6;  // cooldown before next ripple
+      st.phase = 0;
+      st.vThigh = impactStrength * 400;  // initial impulse
+    }
+    st.trigger = Math.max(0, st.trigger - dt);
+    st.phase += dt;
+
+    // Cascading springs: thigh → glute → belly → chest
+    // Each spring is driven by the previous one's velocity, with time delay
+
+    // Thigh (immediate)
+    const kR = 300 * springMul;
+    const dR = 12 * dampMul;
+    st.vThigh += (0 - st.thigh) * -kR * dt;
+    st.vThigh *= Math.exp(-dR * dt);
+    st.thigh += st.vThigh * dt;
+    st.thigh = 0.004 * Math.tanh(st.thigh / 0.004);
+
+    // Glute (20ms delay, driven by thigh velocity)
+    if (st.phase > 0.02) {
+      st.vGlute += st.vThigh * 0.6 * dt + (0 - st.glute) * -kR * 0.9 * dt;
+      st.vGlute *= Math.exp(-dR * 0.85 * dt);
+      st.glute += st.vGlute * dt;
+      st.glute = 0.004 * Math.tanh(st.glute / 0.004);
+    }
+
+    // Belly (40ms delay, driven by glute velocity)
+    if (st.phase > 0.04) {
+      st.vBelly += st.vGlute * 0.5 * dt + (0 - st.belly) * -kR * 0.8 * dt;
+      st.vBelly *= Math.exp(-dR * 0.9 * dt);
+      st.belly += st.vBelly * dt;
+      st.belly = 0.003 * Math.tanh(st.belly / 0.003);
+    }
+
+    // Chest (60ms delay, driven by belly velocity, dampened by clothing)
+    if (st.phase > 0.06) {
+      st.vChest += st.vBelly * 0.4 * dt + (0 - st.chest) * -kR * 0.7 * dt;
+      st.vChest *= Math.exp(-dR * (1 + (1 - topBare) * 0.5) * dt);
+      st.chest += st.vChest * dt;
+      st.chest = 0.002 * Math.tanh(st.chest / 0.002);
+    }
+
+    // Apply ripple to bones
+    const rippleScale = botBare > 0 || topBare > 0 ? 1 : 0.15;
+    if (J.hipR) J.hipR.position.y += st.thigh * botBare;
+    if (J.hipL) J.hipL.position.y += st.thigh * botBare;
+    if (J.pel) J.pel.position.y += st.glute * botBare;
+    if (J.spine2) J.spine2.position.y += st.belly * rippleScale;
+    // chest ripple handled by existing bust physics
+  }
+
+  // =====================================================================
+  // 7. SWEAT/OIL SURFACE PHYSICS — damping modifier
+  // =====================================================================
+  // The damping/spring modifiers are computed at the top (dampMul, springMul)
+  // and applied throughout all the other systems above.
+  // S.oiled is set externally via animations/commands (e.g. oil_body sets S.oiled=1)
+  // Natural sweat from heat is factored in via surfaceSlip.
+  // Oil decays slowly over time if not refreshed
+  if (S.oiled > 0 && heatN < 0.3) {
+    S.oiled = Math.max(0, S.oiled - dt * 0.01);  // slow decay when cool
+  }
+
+  // =====================================================================
+  // 8. HIP SWAY INERTIA — smooth follow-through on hip movement
+  // =====================================================================
+  {
+    const st = S.hipSway || (S.hipSway = {
+      x: 0, vx: 0,  // lateral sway
+      twist: 0, vtwist: 0  // rotational sway
+    });
+
+    // Walking sway: hips swing side-to-side with each step
+    const walkSpeed = S.v || 0;
+    const walkPhase = S.ph || 0;
+    const lateralDrive = walkSpeed > 0.02 ?
+      Math.sin(walkPhase * Math.PI * 2) * walkSpeed * 0.015 : 0;
+
+    // Add any explicit hip twist from animations
+    const twistDrive = (cur.hipTwist || 0) * 0.0003;
+
+    // Lateral sway spring — heavy, fluid feel
+    const kLat = 40;   // low stiffness = slow, heavy oscillation
+    const dLat = 6 * dampMul;  // low damping = continues after stopping
+    st.vx += (lateralDrive - st.x) * -kLat * dt;
+    st.vx *= Math.exp(-dLat * dt);
+    st.x += st.vx * dt;
+    st.x = 0.008 * Math.tanh(st.x / 0.008);
+
+    // Twist sway spring
+    const kTw = 45;
+    const dTw = 7 * dampMul;
+    st.vtwist += (twistDrive - st.twist) * -kTw * dt;
+    st.vtwist *= Math.exp(-dTw * dt);
+    st.twist += st.vtwist * dt;
+    st.twist = 0.015 * Math.tanh(st.twist / 0.015);
+
+    if (J.pel) {
+      J.pel.position.x += st.x;
+      J.pel.rotation.y += st.twist;
+    }
+  }
+
+  // =====================================================================
+  // 9. SPINE FLEXIBILITY — momentum-driven twist and curve
+  // =====================================================================
+  {
+    const st = S.spineFlex || (S.spineFlex = {
+      twistLow: 0, vTwistLow: 0,    // lower spine twist
+      twistUp: 0, vTwistUp: 0,       // upper spine twist
+      curveLow: 0, vCurveLow: 0,     // lower spine bend
+      curveUp: 0, vCurveUp: 0,       // upper spine bend
+      lateralLow: 0, vLateralLow: 0, // lower spine side lean
+      lateralUp: 0, vLateralUp: 0    // upper spine side lean
+    });
+
+    // Turn velocity drives spine twist (upper follows lower with delay)
+    const yawV = S.yawV || 0;
+    const turnDrive = yawV * 0.004;
+
+    // Lower spine twist — faster response
+    const kTw = 80;
+    const dTw = 14 * dampMul;
+    st.vTwistLow += (turnDrive - st.twistLow) * -kTw * dt;
+    st.vTwistLow *= Math.exp(-dTw * dt);
+    st.twistLow += st.vTwistLow * dt;
+    st.twistLow = 0.03 * Math.tanh(st.twistLow / 0.03);
+
+    // Upper spine twist — slower, follows lower
+    const kTwU = 55;
+    const dTwU = 10 * dampMul;
+    st.vTwistUp += (st.twistLow * 0.6 - st.twistUp) * -kTwU * dt;
+    st.vTwistUp *= Math.exp(-dTwU * dt);
+    st.twistUp += st.vTwistUp * dt;
+    st.twistUp = 0.025 * Math.tanh(st.twistUp / 0.025);
+
+    // Forward/back curve — natural spine flex when bending
+    const bendDrive = (cur.bend || 0) * 0.0002;
+    const kC = 70;
+    const dC = 12;
+    st.vCurveLow += (bendDrive * 0.6 - st.curveLow) * -kC * dt;
+    st.vCurveLow *= Math.exp(-dC * dt);
+    st.curveLow += st.vCurveLow * dt;
+
+    st.vCurveUp += (bendDrive * 0.4 + acZ * 0.0001 - st.curveUp) * -kC * 0.8 * dt;
+    st.vCurveUp *= Math.exp(-dC * 0.9 * dt);
+    st.curveUp += st.vCurveUp * dt;
+
+    // Lateral lean — side movement distributes through spine
+    const sideDrive = (cur.side || 0) * 0.0003;
+    const kLat = 65;
+    const dLat = 11;
+    st.vLateralLow += (sideDrive * 0.6 - st.lateralLow) * -kLat * dt;
+    st.vLateralLow *= Math.exp(-dLat * dt);
+    st.lateralLow += st.vLateralLow * dt;
+
+    st.vLateralUp += (sideDrive * 0.4 + st.lateralLow * 0.3 - st.lateralUp) * -kLat * 0.7 * dt;
+    st.vLateralUp *= Math.exp(-dLat * 0.9 * dt);
+    st.lateralUp += st.vLateralUp * dt;
+
+    // Apply to spine bones
+    if (J.spine) {
+      J.spine.rotation.y += st.twistLow;
+      J.spine.rotation.x += st.curveLow;
+      J.spine.rotation.z += st.lateralLow;
+    }
+    if (J.spine2) {
+      J.spine2.rotation.y += st.twistUp;
+      J.spine2.rotation.x += st.curveUp;
+      J.spine2.rotation.z += st.lateralUp;
+    }
+  }
+}
+
+// Export for merging into scarlet.html
+if (typeof module !== 'undefined') module.exports = upgradedBodyPhysics;
+
+// ============================================================
+// patch-skin.js — Enhanced skin shader + hair physics
+// Drop-in upgrades for scarlet.html's character system
+// ============================================================
+
+// ---- FUNCTION 1: UPGRADED SKIN SHADER ----
+// Enhances MeshToonMaterial with SSS, specular, oil/wet,
+// heat effects, goosebumps, and procedural skin detail.
+// Returns {material, ctrl} where ctrl has setter methods.
+
+function upgradedSkinShader(SKINMAT, THREE) {
+  // Uniform values stored here, updated via ctrl setters
+  const U = {
+    uWet:        { value: 0.0 },
+    uOil:        { value: 0.0 },
+    uHeat:       { value: 0.0 },
+    uGoosebumps: { value: 0.0 },
+    uTime:       { value: 0.0 },
+  };
+
+  // Chain onto existing onBeforeCompile (the arm deformation shader is already there)
+  const prevCompile = SKINMAT.onBeforeCompile;
+  const prevCacheKey = SKINMAT.customProgramCacheKey;
+
+  SKINMAT.customProgramCacheKey = () => 'skinUpgrade_' + prevCacheKey.call(SKINMAT);
+
+  SKINMAT.onBeforeCompile = (shader) => {
+    // Run the previous compile hook first (arm muscles etc.)
+    if (prevCompile) prevCompile.call(SKINMAT, shader);
+
+    // Inject our uniforms
+    shader.uniforms.uWet        = U.uWet;
+    shader.uniforms.uOil        = U.uOil;
+    shader.uniforms.uHeat       = U.uHeat;
+    shader.uniforms.uGoosebumps = U.uGoosebumps;
+    shader.uniforms.uTime       = U.uTime;
+
+    // ---- VERTEX SHADER ADDITIONS ----
+    // Add varyings for world normal, world position, view direction
+    shader.vertexShader = shader.vertexShader.replace(
+      /void main\(\)\s*\{/,
+      `varying vec3 vWorldNormal;
+varying vec3 vWorldPos;
+varying vec3 vViewDir;
+varying vec2 vSkinUV;
+void main() {`
+    );
+
+    // After transforms, compute world-space vectors
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <worldpos_vertex>',
+      `#include <worldpos_vertex>
+      vWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+      vWorldNormal = normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz);
+      vViewDir = normalize(cameraPosition - vWorldPos);
+      vSkinUV = position.xy * 12.0 + position.yz * 7.3;`
+    );
+
+    // ---- FRAGMENT SHADER ADDITIONS ----
+    // Declare uniforms and varyings at top of fragment
+    shader.fragmentShader = shader.fragmentShader.replace(
+      /void main\(\)\s*\{/,
+      `uniform float uWet;
+uniform float uOil;
+uniform float uHeat;
+uniform float uGoosebumps;
+uniform float uTime;
+varying vec3 vWorldNormal;
+varying vec3 vWorldPos;
+varying vec3 vViewDir;
+varying vec2 vSkinUV;
+
+// --- Simplex-ish noise for skin detail ---
+float hash31(vec3 p) {
+  p = fract(p * vec3(443.897, 441.423, 437.195));
+  p += dot(p, p.yzx + 19.19);
+  return fract((p.x + p.y) * p.z);
+}
+float noise3(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash31(i), b = hash31(i + vec3(1,0,0)),
+        c = hash31(i + vec3(0,1,0)), d = hash31(i + vec3(1,1,0)),
+        e = hash31(i + vec3(0,0,1)), g = hash31(i + vec3(1,0,1)),
+        h = hash31(i + vec3(0,1,1)), k = hash31(i + vec3(1,1,1));
+  return mix(mix(mix(a,b,f.x), mix(c,d,f.x), f.y),
+             mix(mix(e,g,f.x), mix(h,k,f.x), f.y), f.z);
+}
+float fbm3(vec3 p) {
+  return noise3(p) * 0.5 + noise3(p * 2.1) * 0.25 + noise3(p * 4.3) * 0.125;
+}
+
+// --- Subsurface scattering approximation ---
+float sssWrap(vec3 N, vec3 L, float wrap) {
+  return max(0.0, (dot(N, L) + wrap) / (1.0 + wrap));
+}
+
+// --- Goosebump normal perturbation ---
+vec3 goosebumpNormal(vec3 N, vec3 pos, float amount) {
+  if (amount < 0.01) return N;
+  float n = noise3(pos * 80.0 + uTime * 0.3);
+  float bump = smoothstep(0.4, 0.6, n) * amount;
+  vec3 tangent = normalize(cross(N, vec3(0.0, 1.0, 0.001)));
+  vec3 bitangent = cross(N, tangent);
+  float dx = noise3((pos + tangent * 0.001) * 80.0) - n;
+  float dy = noise3((pos + bitangent * 0.001) * 80.0) - n;
+  return normalize(N + (tangent * dx + bitangent * dy) * bump * 6.0);
+}
+
+void main() {`
+    );
+
+    // After the toon shading computes gl_FragColor, inject our enhancements
+    // We hook right before the final output encoding
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <dithering_fragment>',
+      `// === SKIN ENHANCEMENTS ===
+{
+  vec3 N = normalize(vWorldNormal);
+  vec3 V = normalize(vViewDir);
+  // Approximate main light direction (sun-ish, from above-front)
+  vec3 L = normalize(vec3(0.3, 0.8, 0.5));
+
+  // --- Goosebumps: perturb normal ---
+  N = goosebumpNormal(N, vWorldPos, uGoosebumps);
+
+  float NdotV = max(dot(N, V), 0.0);
+  float NdotL = max(dot(N, L), 0.0);
+  float fresnel = pow(1.0 - NdotV, 3.0);
+
+  // --- 1. Subsurface scattering ---
+  // Warm reddish glow at edges (backlit translucency)
+  float sss = sssWrap(N, L, 0.5) * fresnel * 0.35;
+  vec3 sssColor = vec3(0.85, 0.22, 0.12) * sss;
+  gl_FragColor.rgb += sssColor * (0.3 + uHeat * 0.4);
+
+  // --- 2. Specular highlights (soft, broad) ---
+  vec3 H = normalize(L + V);
+  float NdotH = max(dot(N, H), 0.0);
+  // Two-lobe specular: broad skin + sharp wet
+  float specBroad = pow(NdotH, 12.0) * 0.15;
+  float specSharp = pow(NdotH, 64.0) * 0.4;
+  float wetOil = max(uWet, uOil);
+  float specAmount = specBroad * (1.0 + wetOil * 2.0) + specSharp * wetOil;
+  // Heat adds sweat sheen
+  specAmount += uHeat * 0.12 * pow(NdotH, 20.0);
+  vec3 specColor = mix(vec3(1.0, 0.95, 0.9), vec3(1.0), wetOil);
+  gl_FragColor.rgb += specColor * specAmount;
+
+  // --- 3. Oil/wet mode ---
+  // Oil: glossy sheen, reflection-like rim light
+  if (uOil > 0.01) {
+    float oilRim = fresnel * uOil * 0.5;
+    // Oil has a warm golden tint
+    gl_FragColor.rgb += vec3(0.95, 0.85, 0.65) * oilRim;
+    // Oil makes the surface slightly darker in crevices (fake AO)
+    float crevice = 1.0 - smoothstep(0.0, 0.3, NdotV);
+    gl_FragColor.rgb *= 1.0 - crevice * uOil * 0.1;
+  }
+  // Wet: cooler tone, sharper highlights, slight darkening
+  if (uWet > 0.01) {
+    gl_FragColor.rgb *= 1.0 - uWet * 0.08; // wet skin is slightly darker
+    float wetRim = fresnel * uWet * 0.3;
+    gl_FragColor.rgb += vec3(0.8, 0.85, 1.0) * wetRim;
+  }
+
+  // --- 4. Heat-driven changes ---
+  if (uHeat > 0.01) {
+    // Slight emissive glow (body warmth)
+    float glow = uHeat * 0.03;
+    gl_FragColor.rgb += vec3(0.9, 0.3, 0.2) * glow;
+
+    // Vein visibility at very high heat (wrists, neck area)
+    // Use world position to target limb areas
+    float limbFactor = smoothstep(0.1, 0.3, abs(vWorldPos.x)); // further from center = more limb
+    float neckFactor = smoothstep(0.3, 0.45, vWorldPos.y) * smoothstep(0.55, 0.45, vWorldPos.y);
+    float veinArea = max(limbFactor, neckFactor);
+    if (uHeat > 0.7 && veinArea > 0.1) {
+      float veinNoise = noise3(vWorldPos * 40.0 + vec3(0.0, uTime * 0.1, 0.0));
+      float veinLine = smoothstep(0.48, 0.52, veinNoise) * (uHeat - 0.7) / 0.3 * veinArea;
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.35, 0.25, 0.55), veinLine * 0.15);
+    }
+  }
+
+  // --- 5. Goosebumps visual ---
+  // Already perturbed the normal above; add subtle highlight on bumps
+  if (uGoosebumps > 0.01) {
+    float bumpVis = noise3(vWorldPos * 80.0 + uTime * 0.3);
+    float bumpHighlight = smoothstep(0.45, 0.55, bumpVis) * uGoosebumps * 0.06;
+    gl_FragColor.rgb += vec3(0.9, 0.85, 0.8) * bumpHighlight;
+  }
+
+  // --- 6. Freckles / skin detail ---
+  // Procedural skin micro-variation: breaks up flat color
+  float skinDetail = fbm3(vWorldPos * 35.0) * 0.08 - 0.04;
+  gl_FragColor.rgb += skinDetail * gl_FragColor.rgb;
+  // Faint freckle-like spots on face/shoulders
+  float freckleNoise = noise3(vWorldPos * 55.0);
+  float freckles = smoothstep(0.62, 0.65, freckleNoise) * 0.04;
+  float shoulderFace = smoothstep(0.35, 0.5, vWorldPos.y); // upper body
+  gl_FragColor.rgb -= vec3(0.04, 0.02, 0.0) * freckles * shoulderFace;
+}
+#include <dithering_fragment>`
+    );
+  };
+
+  // Force recompile
+  SKINMAT.needsUpdate = true;
+
+  // Controller object
+  const ctrl = {
+    setWet(v)        { U.uWet.value        = Math.max(0, Math.min(1, v)); },
+    setOil(v)        { U.uOil.value        = Math.max(0, Math.min(1, v)); },
+    setHeat(v)       { U.uHeat.value       = Math.max(0, Math.min(1, v)); },
+    setGoosebumps(v) { U.uGoosebumps.value = Math.max(0, Math.min(1, v)); },
+    // Call every frame to update time uniform
+    update(time)     { U.uTime.value = time; },
+    // Convenience: set all from game state
+    updateFromState(S, cur) {
+      const heatN = Math.max(0, Math.min(1, (cur.heat || 0) / 100));
+      this.setHeat(heatN);
+      // Auto sweat sheen at high heat
+      this.setWet(Math.max(U.uWet.value, heatN > 0.5 ? (heatN - 0.5) * 0.6 : 0));
+      // Goosebumps at low heat when bare, or when transitioning from clothed to bare
+      const bare = cur.top < 0.5 ? 1 : 0;
+      const chill = bare * Math.max(0, 0.3 - heatN) * 2;
+      this.setGoosebumps(Math.max(U.uGoosebumps.value * 0.95, chill));
+      this.update(S.time || 0);
+    }
+  };
+
+  return { material: SKINMAT, ctrl };
+}
+
+
+// ---- FUNCTION 2: UPGRADED HAIR PHYSICS ----
+// Enhanced hair draping with proper gravity response, momentum,
+// wet-hair volume changes, and bare-skin interaction.
+// Call once per frame INSTEAD of the existing hair spring block (lines 2582-2585).
+// All state stored in S.hairPhys.
+
+function upgradedHairPhysics(J, S, hairS, hairV, cur, dt, spring, clamp, V, wpos) {
+  // Initialize persistent state
+  if (!S.hairPhys) {
+    S.hairPhys = {
+      // Previous head world position for velocity tracking
+      prevHeadPos: null,
+      headVel: { x: 0, y: 0, z: 0 },
+      // Angular momentum from head turns
+      angMomentum: 0,
+      // Wetness state (0 = dry, 1 = soaked)
+      wetness: 0,
+      wetnessTarget: 0,
+      // Wind/motion streaking
+      streak: { x: 0, y: 0, z: 0 },
+      streakV: { x: 0, y: 0, z: 0 },
+      // Settling timer — how long since last major movement
+      settleTimer: 0,
+      // Per-strand offset for draping variation
+      strandPhase: [0, 0.7, 1.4, 2.1, 2.8, 3.5],
+    };
+  }
+  const HP = S.hairPhys;
+
+  // --- Clamp dt for stability ---
+  const sdt = Math.min(dt, 1 / 30);
+
+  // --- Compute head world position & velocity ---
+  const headWorld = wpos(J.head, 0, 0, 0);
+  if (!HP.prevHeadPos) HP.prevHeadPos = headWorld.clone();
+  const rawVel = headWorld.clone().sub(HP.prevHeadPos).multiplyScalar(1 / Math.max(sdt, 0.001));
+  // Smooth velocity
+  const velSmooth = 1 - Math.exp(-12 * sdt);
+  HP.headVel.x += (rawVel.x - HP.headVel.x) * velSmooth;
+  HP.headVel.y += (rawVel.y - HP.headVel.y) * velSmooth;
+  HP.headVel.z += (rawVel.z - HP.headVel.z) * velSmooth;
+  HP.prevHeadPos.copy(headWorld);
+
+  const headSpeed = Math.sqrt(HP.headVel.x ** 2 + HP.headVel.y ** 2 + HP.headVel.z ** 2);
+
+  // --- Get body orientation ---
+  // pitch: 0=standing, 90=lying back. roll: 0=normal, 180=face down
+  const pitch = cur.pitch || 0;
+  const roll = cur.roll || 0;
+  const bend = cur.bend || 0;
+  const side = cur.side || 0;
+  const look = cur.look || 0;
+  const nod = cur.nod || 0;
+  const tip = cur.tip || 0;
+
+  // Convert orientation to gravity vector in head-local space
+  const pitchRad = pitch * Math.PI / 180;
+  const rollRad = roll * Math.PI / 180;
+  const bendRad = bend * Math.PI / 180;
+
+  // Effective forward tilt of head (combines pitch, bend, nod)
+  const totalTilt = pitch + bend + nod;
+
+  // Gravity direction relative to body:
+  // Standing (pitch=0): gravity pulls hair down (behind head = positive x rotation on hair bones)
+  // Lying back (pitch=90): gravity pulls hair backward (spread on pillow)
+  // Face down (roll=180): gravity pulls hair forward (hanging past face)
+  // On side: gravity pulls hair to one side
+
+  const standFactor = Math.cos(pitchRad);       // 1 when standing, 0 when lying
+  const lyingBackFactor = Math.sin(pitchRad) * Math.cos(rollRad); // 1 when on back
+  const faceDownFactor = -Math.cos(pitchRad) * (rollRad > Math.PI / 2 ? 1 : 0) +
+                          Math.sin(pitchRad) * (rollRad > Math.PI / 4 ? -Math.sin(rollRad) : 0);
+  const sideFactor = Math.sin(rollRad);          // how much on side
+  const invertedFactor = clamp((Math.abs(((pitch % 360) + 540) % 360 - 180) - 95) / 60, 0, 1);
+
+  // --- Wetness: affects weight, volume, bounce ---
+  // Externally set via S.hairPhys.wetnessTarget
+  HP.wetness += (HP.wetnessTarget - HP.wetness) * (1 - Math.exp(-2 * sdt));
+  const wetMul = 1 - HP.wetness * 0.6;    // wet hair moves less
+  const wetHang = 1 + HP.wetness * 0.8;   // wet hair hangs more
+  const wetSpring = 1 - HP.wetness * 0.4; // wet hair has less bounce
+
+  // --- Settlement tracking ---
+  if (headSpeed > 0.1 || Math.abs(vel.nod) > 20 || Math.abs(vel.look) > 30) {
+    HP.settleTimer = 0;
+  } else {
+    HP.settleTimer = Math.min(HP.settleTimer + sdt, 3);
+  }
+  const settled = clamp(HP.settleTimer / 1.5, 0, 1); // 0 = moving, 1 = fully settled
+
+  // --- Angular momentum from head turns ---
+  const lookVel = vel.look || 0;
+  const nodVel = vel.nod || 0;
+  HP.angMomentum += (lookVel * 0.015 - HP.angMomentum) * (1 - Math.exp(-6 * sdt));
+
+  // --- Motion streaking: hair trails behind fast movement ---
+  const streakDamp = 8 * wetHang;
+  const streakK = 14;
+  for (const a of ['x', 'y', 'z']) {
+    const target = -HP.headVel[a] * 0.08 * (1 + headSpeed * 0.5);
+    HP.streakV[a] += (target - HP.streak[a]) * streakK * sdt;
+    HP.streakV[a] *= Math.exp(-streakDamp * sdt);
+    HP.streak[a] += HP.streakV[a] * sdt;
+    HP.streak[a] = clamp(HP.streak[a], -0.15, 0.15);
+  }
+
+  // --- Compute spring targets for each hair parameter ---
+  const RAD = Math.PI / 180;
+  const ca = Math.cos(look * RAD);
+  const sa = Math.sin(look * RAD);
+
+  // Hair-up state (ponytail etc.)
+  const hu = S.hairUp || 0;
+
+  // Base hang from nod and tilt
+  const dn = -nod * 0.88 * ca - clamp(totalTilt - 50, 0, 60) * 0.25 * (1 - invertedFactor);
+  const fr0 = clamp(-(totalTilt + nod), -105, 24) * (1 - invertedFactor);
+  const fr = fr0 * ca;
+
+  // === GRAVITY-AWARE TARGETS ===
+
+  // x1,x2,x3: forward/backward curl of main hair chain
+  // Standing: hangs down behind → moderate positive x
+  // Lying back: fans out flat → near zero x
+  // Face down: forward past face → negative x
+  // Inverted: everything flips
+
+  const gravHang = standFactor * 3 + lyingBackFactor * (-8) + invertedFactor * 92;
+  const gravSpread = Math.abs(lyingBackFactor) * 12; // spread when lying
+
+  // x1: root section
+  let x1Target = dn * 0.58 * wetMul + gravHang + hu * 100;
+  // x2: mid section - more gravity influence, more lag
+  let x2Target = dn * 0.3 * wetMul - nodVel * 0.03 * wetMul + gravHang * 0.5 + hu * 30 + invertedFactor * 46;
+  // x3: tips - most gravity, most movement
+  let x3Target = dn * 0.12 * wetMul + gravHang * 0.25 + invertedFactor * 24 + Math.sin(S.time * 2.1) * 1.6 * wetMul;
+
+  // z1,z2,z3: side-to-side sway
+  // On side: drapes to gravity side. Standing: follows head tilt
+  const sideGravity = sideFactor * 25 * wetHang;
+  let z1Target = clamp(side + tip - nod * 0.95 * sa + sideGravity, -62, 62);
+  let z3Target = clamp(side + tip + fr0 * 0.8 * sa + sideGravity * 1.3, -62, 62);
+
+  // l1,l2: side-lock draping (long strands framing face)
+  // Face down: strands fall forward. Lying back: strands fall to sides
+  const lockHang = faceDownFactor * (-20) + lyingBackFactor * (-5);
+  let l1Target = (fr * 0.62 - hu * 26 - invertedFactor * 80 + lockHang) * wetHang;
+  let l2Target = (fr * 0.24 - nodVel * 0.05 * wetMul - invertedFactor * 30 + lockHang * 0.5) * wetHang;
+
+  // y1,y2: yaw (rotation around vertical axis)
+  // Angular momentum from head turns creates whip effect
+  let y1Target = -look * 0.3 + HP.angMomentum * 20 * wetMul;
+  let y2Target = -look * 0.26 + HP.angMomentum * 35 * wetMul;
+
+  // --- Apply motion streaking ---
+  // Streak in local head coords: x = streak forward/back, z = streak sideways
+  x1Target += HP.streak.y * -60; // vertical streak → hair lifts/drops
+  x2Target += HP.streak.y * -40;
+  z1Target += HP.streak.x * 80;  // horizontal streak → side sway
+  z3Target += HP.streak.x * 60;
+
+  // --- Bare skin interaction ---
+  // When hair touches bare shoulders/back, constrain downward draping
+  const bare = cur.top < 0.5 ? 1 : cur.top < 1.5 ? 0.5 : 0;
+  if (bare > 0 && standFactor > 0.5) {
+    // Hair rests on shoulders instead of clipping through chest
+    // Soften the forward curl so hair settles on back/shoulders
+    const shoulderStop = bare * standFactor * 0.3;
+    l1Target = clamp(l1Target, -80, 15 + shoulderStop * 10);
+    l2Target = clamp(l2Target, -50, 10 + shoulderStop * 8);
+    // Add slight spread over bare shoulders
+    z1Target += bare * standFactor * 2;
+    z3Target -= bare * standFactor * 2;
+  }
+
+  // --- Spring constants ---
+  // Wet hair: stiffer springs (heavier), lower frequency
+  // Settled: stiffer springs (damped to rest)
+  const baseSprings = {
+    x1: 9, x2: 7, x3: 5.5,
+    z1: 11, z2: 4.6, z3: 11,
+    l1: 8.5, l2: 6.5,
+    y1: 6, y2: 4.5,
+  };
+
+  // Wet = heavier, slower. Settled = damped to rest faster.
+  const springScale = wetSpring * (1 + settled * 0.5);
+
+  // --- Apply springs ---
+  spring(hairS, hairV, 'x1', x1Target, baseSprings.x1 * springScale, sdt);
+  spring(hairS, hairV, 'x2', x2Target, baseSprings.x2 * springScale, sdt);
+  spring(hairS, hairV, 'x3', x3Target, baseSprings.x3 * springScale, sdt);
+  spring(hairS, hairV, 'z1', z1Target, baseSprings.z1 * springScale, sdt);
+  spring(hairS, hairV, 'z3', z3Target, baseSprings.z3 * springScale, sdt);
+  spring(hairS, hairV, 'l1', l1Target, baseSprings.l1 * springScale, sdt);
+  spring(hairS, hairV, 'l2', l2Target, baseSprings.l2 * springScale, sdt);
+  spring(hairS, hairV, 'y1', y1Target, baseSprings.y1 * springScale, sdt);
+  spring(hairS, hairV, 'y2', y2Target, baseSprings.y2 * springScale, sdt);
+  spring(hairS, hairV, 'z2', HP.angMomentum * 15 * wetMul, baseSprings.z2 * springScale, sdt);
+
+  // --- Volume scaling ---
+  // Wet hair: strands clump, less volume, hang straighter
+  // This modifies the spread of side strands
+  if (J.hs1R && J.hs1L) {
+    const volScale = 1 - HP.wetness * 0.3;
+    // Squeeze side strands inward when wet
+    for (const s of ['R', 'L']) {
+      const k = s === 'R' ? -1 : 1;
+      const bone = J['hs1' + s];
+      if (bone) {
+        bone.position.x = k * (0.045 - HP.wetness * 0.008);
+      }
+    }
+  }
+
+  // --- Return computed values for the bone application code (lines 2584-2585) ---
+  // The caller (scarlet.html) uses hairS values to position hair bones via the r() function.
+  // We've updated hairS/hairV in place via spring(), so the existing bone application code works.
+  // No return needed — springs modified in place.
+}
+
+// ===== UPGRADED FLUID & PARTICLE SYSTEM =====
+// Replaces the basic sweat/drool/breath/wetness with high-fidelity versions
+// Plus oil/lube particles, tears of pleasure, and contact deformation physics
+
+function upgradedFluidSystem(root, J, S, cur, dt, THREE, V, wpos, clamp) {
+  const hN = clamp(cur.heat / 100, 0, 1);
+  const moveSpeed = S.v || 0;
+  const activity = clamp(moveSpeed * 2 + hN, 0, 2);
+  const jawAmt = typeof cur.jawOpen === 'number' ? cur.jawOpen : 0;
+  const topBare = cur.top < 0.5;
+  const botBare = cur.bottom < 0.5;
+
+  // =============================================
+  // 1. SWEAT SYSTEM — 120 particles, body-surface sliding, merging, glistening
+  // =============================================
+  if (!S.sweatSys) {
+    const sweatGeo = new THREE.SphereGeometry(0.003, 5, 4);
+    S.sweatSys = { parts: [], trails: [], timer: 0, trailTimer: 0 };
+    for (let i = 0; i < 120; i++) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xffffff, transparent: true, opacity: 0,
+        roughness: 0.1, metalness: 0.6, emissive: 0x222222
+      });
+      const mesh = new THREE.Mesh(sweatGeo, mat);
+      mesh.visible = false;
+      mesh.renderOrder = 10;
+      root.add(mesh);
+      S.sweatSys.parts.push({
+        m: mesh, life: 0, maxLife: 0, bone: null, boneKey: '',
+        off: V(0, 0, 0), vel: V(0, 0, 0), size: 1, merged: false
+      });
+    }
+    // Trail streaks — fading lines behind droplets
+    const trailMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.15 });
+    for (let i = 0; i < 30; i++) {
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(6);
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const line = new THREE.Line(geo, trailMat.clone());
+      line.visible = false;
+      root.add(line);
+      S.sweatSys.trails.push({ line, life: 0 });
+    }
+  }
+
+  // Spawn zones: bone key + offset range
+  const sweatZones = [
+    { bone: 'head', weight: 0.8, offX: [-0.03, 0.03], offY: [0.06, 0.1], offZ: [0.04, 0.08] },   // forehead
+    { bone: 'chest', weight: topBare ? 1.5 : 0.3, offX: [-0.06, 0.06], offY: [0.02, 0.08], offZ: [0.04, 0.1] }, // chest
+    { bone: 'chest', weight: topBare ? 1.2 : 0.2, offX: [-0.015, 0.015], offY: [0.04, 0.09], offZ: [0.08, 0.12] }, // between breasts
+    { bone: 'spine', weight: 0.6, offX: [-0.05, 0.05], offY: [0.0, 0.06], offZ: [-0.08, -0.04] },  // lower back
+    { bone: 'hipR', weight: botBare ? 1.0 : 0.2, offX: [-0.02, 0.04], offY: [-0.02, 0.04], offZ: [0.02, 0.06] }, // inner thigh R
+    { bone: 'hipL', weight: botBare ? 1.0 : 0.2, offX: [-0.04, 0.02], offY: [-0.02, 0.04], offZ: [0.02, 0.06] }, // inner thigh L
+    { bone: 'shR', weight: 0.5, offX: [0.02, 0.06], offY: [-0.04, 0.0], offZ: [-0.02, 0.02] },    // underarm R
+    { bone: 'shL', weight: 0.5, offX: [-0.06, -0.02], offY: [-0.04, 0.0], offZ: [-0.02, 0.02] },   // underarm L
+    { bone: 'spine2', weight: 0.4, offX: [-0.04, 0.04], offY: [0.0, 0.05], offZ: [0.03, 0.07] },   // belly
+  ];
+
+  // Spawn sweat
+  if (hN > 0.35 || activity > 0.6) {
+    const intensity = clamp((hN - 0.3) * 2 + activity * 0.5, 0, 2);
+    const spawnRate = 0.05 + intensity * 0.2;
+    S.sweatSys.timer += dt;
+    if (S.sweatSys.timer > 1 / (spawnRate * 120)) {
+      S.sweatSys.timer = 0;
+      const idle = S.sweatSys.parts.find(p => p.life <= 0);
+      if (idle) {
+        // Weight-based zone selection
+        const totalW = sweatZones.reduce((s, z) => s + z.weight, 0);
+        let r = Math.random() * totalW, zone = sweatZones[0];
+        for (const z of sweatZones) { r -= z.weight; if (r <= 0) { zone = z; break; } }
+
+        const bone = J[zone.bone];
+        if (bone) {
+          idle.bone = bone;
+          idle.boneKey = zone.bone;
+          idle.off.set(
+            zone.offX[0] + Math.random() * (zone.offX[1] - zone.offX[0]),
+            zone.offY[0] + Math.random() * (zone.offY[1] - zone.offY[0]),
+            zone.offZ[0] + Math.random() * (zone.offZ[1] - zone.offZ[0])
+          );
+          idle.vel.set(0, 0, 0);
+          idle.maxLife = 3 + Math.random() * 4;
+          idle.life = idle.maxLife;
+          idle.size = 0.6 + Math.random() * 0.8;
+          idle.merged = false;
+          idle.m.visible = true;
+          idle.m.scale.setScalar(idle.size);
+        }
+      }
+    }
+  }
+
+  // Update sweat particles
+  const gravWorld = V(0, -1, 0);
+  for (const p of S.sweatSys.parts) {
+    if (p.life <= 0) continue;
+    p.life -= dt;
+
+    // Gravity in bone-local space: droplets slide DOWN the body surface
+    if (p.bone) {
+      const Q = p.bone.getWorldQuaternion(new THREE.Quaternion());
+      const localGrav = gravWorld.clone().applyQuaternion(Q.clone().invert());
+      // Slide along surface: gravity projected onto XY plane of bone
+      p.vel.x += localGrav.x * 0.0003 * dt * p.size;
+      p.vel.y += localGrav.y * 0.0006 * dt * p.size;
+      p.vel.z += localGrav.z * 0.0001 * dt;
+      // Friction/surface tension
+      p.vel.multiplyScalar(Math.exp(-3 * dt));
+      p.off.add(p.vel.clone().multiplyScalar(dt));
+
+      const wp = wpos(p.bone, p.off.x, p.off.y, p.off.z);
+      p.m.position.copy(wp);
+    }
+
+    // Opacity and glistening
+    const fadeIn = clamp(1 - p.life / p.maxLife, 0, 1) * 3;
+    const fadeOut = clamp(p.life / 1.5, 0, 1);
+    p.m.material.opacity = clamp(Math.min(fadeIn, fadeOut) * (0.3 + hN * 0.4), 0, 0.7);
+    p.m.material.emissive.setScalar(0.05 + hN * 0.15); // Glistening
+
+    if (p.life <= 0) p.m.visible = false;
+  }
+
+  // Merge nearby droplets
+  const parts = S.sweatSys.parts.filter(p => p.life > 0);
+  for (let i = 0; i < parts.length; i++) {
+    if (parts[i].merged) continue;
+    for (let j = i + 1; j < parts.length; j++) {
+      if (parts[j].merged) continue;
+      if (parts[i].boneKey === parts[j].boneKey) {
+        const dist = parts[i].off.distanceTo(parts[j].off);
+        if (dist < 0.012) {
+          // Merge: bigger absorbs smaller
+          parts[i].size = Math.min(parts[i].size + parts[j].size * 0.4, 2.5);
+          parts[i].m.scale.setScalar(parts[i].size);
+          parts[i].vel.add(parts[j].vel).multiplyScalar(0.5);
+          parts[j].life = 0;
+          parts[j].m.visible = false;
+          parts[j].merged = true;
+        }
+      }
+    }
+  }
+
+  // Sweat trails (wet streaks behind larger drops)
+  S.sweatSys.trailTimer += dt;
+  if (S.sweatSys.trailTimer > 0.15) {
+    S.sweatSys.trailTimer = 0;
+    const bigDrops = parts.filter(p => p.size > 1.2 && p.vel.length() > 0.0001);
+    for (const drop of bigDrops) {
+      const trail = S.sweatSys.trails.find(t => t.life <= 0);
+      if (trail && drop.bone) {
+        const wp = wpos(drop.bone, drop.off.x, drop.off.y, drop.off.z);
+        const prev = wp.clone().sub(drop.vel.clone().normalize().multiplyScalar(0.015));
+        const arr = trail.line.geometry.attributes.position.array;
+        arr[0] = prev.x; arr[1] = prev.y; arr[2] = prev.z;
+        arr[3] = wp.x; arr[4] = wp.y; arr[5] = wp.z;
+        trail.line.geometry.attributes.position.needsUpdate = true;
+        trail.line.visible = true;
+        trail.life = 1.5;
+      }
+    }
+  }
+  for (const t of S.sweatSys.trails) {
+    if (t.life <= 0) continue;
+    t.life -= dt;
+    t.line.material.opacity = clamp(t.life / 1.5, 0, 0.12) * hN;
+    if (t.life <= 0) t.line.visible = false;
+  }
+
+  // =============================================
+  // 2. DROOL SYSTEM — multiple strands, stretching, breaking, dripping
+  // =============================================
+  if (!S.droolSys) {
+    S.droolSys = { strands: [], drips: [], amt: 0, timer: 0 };
+    // 4 possible strands
+    for (let i = 0; i < 4; i++) {
+      const pts = [];
+      for (let j = 0; j < 8; j++) pts.push(V(0, 0, 0));
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const geo = new THREE.TubeGeometry(curve, 8, 0.002, 4, false);
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xeeddee, transparent: true, opacity: 0,
+        roughness: 0.05, metalness: 0.3
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.visible = false;
+      root.add(mesh);
+      S.droolSys.strands.push({
+        mesh, mat, pts, curve, active: false, length: 0, breakTimer: 0,
+        startOff: V((Math.random() - 0.5) * 0.01, -0.02, 0.12 + i * 0.003),
+        thickness: 0.002 - i * 0.0003
+      });
+    }
+    // Drip particles
+    const dripGeo = new THREE.SphereGeometry(0.004, 4, 3);
+    for (let i = 0; i < 8; i++) {
+      const mat = new THREE.MeshStandardMaterial({ color: 0xeeddee, transparent: true, opacity: 0, roughness: 0.05 });
+      const mesh = new THREE.Mesh(dripGeo, mat);
+      mesh.visible = false;
+      root.add(mesh);
+      S.droolSys.drips.push({ m: mesh, life: 0, pos: V(0, 0, 0), vel: V(0, 0, 0) });
+    }
+  }
+
+  // Drool activation
+  const droolTarget = (hN > 0.7 && jawAmt > 0.15) ? (hN - 0.7) * 3.33 * jawAmt : 0;
+  S.droolSys.amt += (droolTarget - S.droolSys.amt) * (1 - Math.exp(-2 * dt));
+  const numStrands = S.droolSys.amt > 0.6 ? 3 : S.droolSys.amt > 0.3 ? 2 : S.droolSys.amt > 0.05 ? 1 : 0;
+
+  // Get body orientation for drool behavior
+  const headQ = J.head.getWorldQuaternion(new THREE.Quaternion());
+  const headUp = V(0, 1, 0).applyQuaternion(headQ);
+  const isUpright = headUp.y > 0.3;
+
+  for (let i = 0; i < S.droolSys.strands.length; i++) {
+    const strand = S.droolSys.strands[i];
+    strand.active = i < numStrands;
+
+    if (strand.active) {
+      const lip = wpos(J.head, strand.startOff.x, strand.startOff.y, strand.startOff.z);
+      const chin = wpos(J.head, strand.startOff.x * 0.8, -0.06, strand.startOff.z * 0.7);
+
+      // Strand stretches with gravity
+      strand.length += dt * (isUpright ? 0.08 : 0.02) * S.droolSys.amt;
+      strand.length = Math.min(strand.length, isUpright ? 0.25 : 0.08);
+
+      // Update spline points
+      const hangDir = isUpright ? V(0, -1, 0) : V(0, -0.3, 0.7).normalize();
+      for (let j = 0; j < strand.pts.length; j++) {
+        const t = j / (strand.pts.length - 1);
+        const p = strand.pts[j];
+        p.lerpVectors(lip, chin, t * 0.3);
+        p.addScaledVector(hangDir, t * t * strand.length);
+        // Slight sway
+        p.x += Math.sin(S.time * 2.5 + i + j * 0.3) * 0.002 * t;
+      }
+
+      // Rebuild tube geometry
+      strand.curve.points = strand.pts;
+      const newGeo = new THREE.TubeGeometry(strand.curve, 8, strand.thickness * (1 - 0.3 * S.droolSys.amt), 4, false);
+      strand.mesh.geometry.dispose();
+      strand.mesh.geometry = newGeo;
+      strand.mesh.visible = true;
+      strand.mat.opacity = clamp(S.droolSys.amt * 0.6, 0, 0.55);
+
+      // Break if too long
+      if (strand.length > 0.18 && Math.random() < dt * 2) {
+        // Spawn drip
+        const drip = S.droolSys.drips.find(d => d.life <= 0);
+        if (drip) {
+          drip.pos.copy(strand.pts[strand.pts.length - 1]);
+          root.localToWorld(drip.pos);
+          drip.vel.set(0, -0.08, 0);
+          drip.life = 1.2;
+          drip.m.visible = true;
+        }
+        strand.length = 0.02;
+      }
+    } else {
+      strand.length *= Math.exp(-5 * dt);
+      if (strand.length < 0.005) {
+        strand.mesh.visible = false;
+        strand.length = 0;
+      }
+    }
+  }
+
+  // Update drip particles
+  for (const d of S.droolSys.drips) {
+    if (d.life <= 0) continue;
+    d.life -= dt;
+    d.vel.y -= 0.3 * dt;
+    d.pos.addScaledVector(d.vel, dt);
+    d.m.position.copy(d.pos);
+    d.m.material.opacity = clamp(d.life / 0.8, 0, 0.5);
+    if (d.life <= 0) d.m.visible = false;
+  }
+
+  // =============================================
+  // 3. BREATH SYSTEM — chest-driven puffs, panting, variable size
+  // =============================================
+  if (!S.breathSys) {
+    S.breathSys = { puffs: [], phase: 0, lastPuff: 0 };
+    const puffGeo = new THREE.SphereGeometry(0.01, 6, 5);
+    for (let i = 0; i < 12; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xfff5ee, transparent: true, opacity: 0 });
+      const mesh = new THREE.Mesh(puffGeo, mat);
+      mesh.visible = false;
+      root.parent.add(mesh); // Add to scene, not root
+      S.breathSys.puffs.push({ m: mesh, life: 0, maxLife: 0, vel: V(0, 0, 0), size: 1 });
+    }
+  }
+
+  const breathRate = 14 / 60 + clamp(moveSpeed, 0, 0.8) * 6 / 60 + hN * 12 / 60;
+  S.breathSys.phase += dt * breathRate * Math.PI * 2;
+  const breathVal = Math.sin(S.breathSys.phase);
+
+  // Puff on exhale peak
+  const puffThreshold = hN > 0.8 ? 0.3 : hN > 0.5 ? 0.6 : 0.85;
+  if (breathVal > puffThreshold && S.time - S.breathSys.lastPuff > 0.15 / breathRate) {
+    S.breathSys.lastPuff = S.time;
+    const idle = S.breathSys.puffs.find(p => p.life <= 0);
+    if (idle) {
+      const mp = wpos(J.head, 0, 0.005, 0.14);
+      idle.m.position.copy(mp);
+      const headFwd = V(0, 0, 1).applyQuaternion(headQ);
+      const puffSize = 0.5 + hN * 1.5 + Math.random() * 0.5;
+      idle.vel.copy(headFwd).multiplyScalar(0.04 + hN * 0.03);
+      idle.vel.y += 0.01 + Math.random() * 0.01;
+      idle.vel.x += (Math.random() - 0.5) * 0.01;
+      idle.maxLife = 0.4 + hN * 0.4 + Math.random() * 0.2;
+      idle.life = idle.maxLife;
+      idle.size = puffSize;
+      idle.m.visible = true;
+      idle.m.scale.setScalar(puffSize * 0.3);
+    }
+  }
+
+  for (const p of S.breathSys.puffs) {
+    if (p.life <= 0) continue;
+    p.life -= dt;
+    p.m.position.addScaledVector(p.vel, dt);
+    p.vel.multiplyScalar(Math.exp(-2 * dt));
+    // Expand and fade
+    const progress = 1 - p.life / p.maxLife;
+    p.m.scale.setScalar(p.size * (0.3 + progress * 1.2));
+    p.m.material.opacity = clamp((1 - progress * progress) * (0.08 + hN * 0.1), 0, 0.18);
+    if (p.life <= 0) p.m.visible = false;
+  }
+
+  // =============================================
+  // 4. WETNESS SYSTEM — gradual buildup, spreading, dripping, slow dry-off
+  // =============================================
+  if (!S.wetSys) {
+    S.wetSys = { level: 0, spread: 0, drips: [], dryTimer: 0 };
+    // Drip particles for wetness
+    const dripGeo = new THREE.SphereGeometry(0.005, 4, 3);
+    for (let i = 0; i < 10; i++) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xeeeeff, transparent: true, opacity: 0,
+        roughness: 0.02, metalness: 0.5
+      });
+      const mesh = new THREE.Mesh(dripGeo, mat);
+      mesh.visible = false;
+      root.add(mesh);
+      S.wetSys.drips.push({ m: mesh, life: 0, pos: V(0, 0, 0), vel: V(0, 0, 0) });
+    }
+  }
+
+  // Gradual buildup based on heat
+  const wetTarget = hN > 0.5 ? (hN - 0.5) * 2 : 0;
+  if (wetTarget > S.wetSys.level) {
+    S.wetSys.level += (wetTarget - S.wetSys.level) * (1 - Math.exp(-0.5 * dt)); // Slow buildup
+  } else {
+    // Slow dry-off — takes 30+ seconds
+    S.wetSys.level += (wetTarget - S.wetSys.level) * (1 - Math.exp(-0.03 * dt));
+  }
+  S.wetSys.level = clamp(S.wetSys.level, 0, 1);
+
+  // Spread from center outward
+  S.wetSys.spread += (S.wetSys.level - S.wetSys.spread) * (1 - Math.exp(-0.3 * dt));
+
+  // Apply wetness sheen to bare leg materials
+  if (S.skins && S.skins.barelegs && botBare) {
+    const wet = S.wetSys.level;
+    for (const m of S.skins.barelegs) {
+      if (m.material) {
+        if (m.material.roughness !== undefined) m.material.roughness = 1 - wet * 0.8;
+        if (m.material.metalness !== undefined) m.material.metalness = wet * 0.4;
+        if (m.material.emissive) m.material.emissive.setScalar(wet * 0.06);
+      }
+    }
+  }
+  // Also apply to barehips
+  if (S.skins && S.skins.barehips && botBare) {
+    const wet = S.wetSys.level;
+    for (const m of S.skins.barehips) {
+      if (m.material) {
+        if (m.material.roughness !== undefined) m.material.roughness = 1 - wet * 0.7;
+        if (m.material.metalness !== undefined) m.material.metalness = wet * 0.35;
+      }
+    }
+  }
+
+  // Wetness drip particles at high intensity
+  if (S.wetSys.level > 0.6 && botBare) {
+    S.wetSys.dryTimer += dt;
+    const dripRate = (S.wetSys.level - 0.6) * 2.5;
+    if (S.wetSys.dryTimer > 1 / dripRate) {
+      S.wetSys.dryTimer = 0;
+      const drip = S.wetSys.drips.find(d => d.life <= 0);
+      if (drip) {
+        const pelPos = wpos(J.pel, (Math.random() - 0.5) * 0.04, -0.02, 0.03);
+        drip.pos.copy(pelPos);
+        drip.vel.set((Math.random() - 0.5) * 0.005, -0.04 - Math.random() * 0.02, 0);
+        drip.life = 1.5 + Math.random();
+        drip.m.visible = true;
+      }
+    }
+  }
+
+  for (const d of S.wetSys.drips) {
+    if (d.life <= 0) continue;
+    d.life -= dt;
+    d.vel.y -= 0.08 * dt;
+    d.pos.addScaledVector(d.vel, dt);
+    d.m.position.copy(d.pos);
+    d.m.material.opacity = clamp(d.life / 1.0, 0, 0.5) * S.wetSys.level;
+    // Stretch droplet vertically as it falls
+    const stretch = 1 + Math.abs(d.vel.y) * 8;
+    d.m.scale.set(1, stretch, 1);
+    if (d.life <= 0) d.m.visible = false;
+  }
+
+  // =============================================
+  // 5. OIL / LUBE SYSTEM — shiny spreading droplets, pooling, body shine
+  // =============================================
+  if (!S.oilSys) {
+    S.oilSys = {
+      level: 0, // 0-1, set externally when oil is applied
+      zones: { chest: 0, belly: 0, legs: 0, butt: 0, arms: 0, full: 0 },
+      drips: [], poolTimer: 0
+    };
+    const oilGeo = new THREE.SphereGeometry(0.006, 5, 4);
+    for (let i = 0; i < 15; i++) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xffeecc, transparent: true, opacity: 0,
+        roughness: 0.02, metalness: 0.8, emissive: 0x111100
+      });
+      const mesh = new THREE.Mesh(oilGeo, mat);
+      mesh.visible = false;
+      root.add(mesh);
+      S.oilSys.drips.push({ m: mesh, life: 0, bone: null, off: V(0, 0, 0), vel: V(0, 0, 0), pooled: false });
+    }
+  }
+
+  // Oil level driven by animation commands (e.g. 'oil on breasts' sets S.oilSys.zones.chest = 1)
+  const oilTotal = Object.values(S.oilSys.zones).reduce((s, v) => s + v, 0);
+
+  if (oilTotal > 0) {
+    // Apply oil sheen to skin materials
+    const SKINMAT_ref = S.SKINMAT;
+    if (SKINMAT_ref) {
+      if (SKINMAT_ref.roughness !== undefined) {
+        SKINMAT_ref.roughness = Math.max(0.1, 1 - clamp(oilTotal / 3, 0, 0.8));
+      }
+      if (SKINMAT_ref.metalness !== undefined) {
+        SKINMAT_ref.metalness = clamp(oilTotal / 4, 0, 0.6);
+      }
+    }
+
+    // Oil drip particles — slide along body in gravity direction
+    S.oilSys.poolTimer += dt;
+    if (S.oilSys.poolTimer > 0.5) {
+      S.oilSys.poolTimer = 0;
+      const drip = S.oilSys.drips.find(d => d.life <= 0);
+      if (drip) {
+        // Pick a zone that has oil
+        const oiledZones = Object.entries(S.oilSys.zones).filter(([, v]) => v > 0.3);
+        if (oiledZones.length > 0) {
+          const [zone] = oiledZones[Math.floor(Math.random() * oiledZones.length)];
+          const boneMap = { chest: 'chest', belly: 'spine2', legs: 'hipR', butt: 'pel', arms: 'shR', full: 'spine' };
+          const boneKey = boneMap[zone] || 'spine';
+          drip.bone = J[boneKey];
+          drip.off.set((Math.random() - 0.5) * 0.08, Math.random() * 0.06, (Math.random() - 0.3) * 0.08);
+          drip.vel.set(0, 0, 0);
+          drip.life = 4 + Math.random() * 3;
+          drip.pooled = false;
+          drip.m.visible = true;
+        }
+      }
+    }
+
+    for (const d of S.oilSys.drips) {
+      if (d.life <= 0) continue;
+      d.life -= dt;
+      if (d.bone && !d.pooled) {
+        const Q = d.bone.getWorldQuaternion(new THREE.Quaternion());
+        const localGrav = V(0, -1, 0).applyQuaternion(Q.clone().invert());
+        // Oil is thicker than sweat — moves slower
+        d.vel.x += localGrav.x * 0.00008 * dt;
+        d.vel.y += localGrav.y * 0.00015 * dt;
+        d.vel.z += localGrav.z * 0.00005 * dt;
+        d.vel.multiplyScalar(Math.exp(-5 * dt)); // Higher friction than sweat
+        d.off.add(d.vel.clone().multiplyScalar(dt));
+
+        // Pool in concave areas (low Y offset = body curve)
+        if (Math.abs(d.vel.y) < 0.0001 && d.life < d.life * 0.7) {
+          d.pooled = true;
+          d.m.scale.set(1.8, 0.4, 1.8); // Flatten into pool
+        }
+
+        const wp = wpos(d.bone, d.off.x, d.off.y, d.off.z);
+        d.m.position.copy(wp);
+      }
+      d.m.material.opacity = clamp(d.life / 2, 0, 0.6);
+      d.m.material.emissive.setScalar(0.03 + oilTotal * 0.02);
+      if (d.life <= 0) d.m.visible = false;
+    }
+  }
+
+  // =============================================
+  // 6. TEARS OF PLEASURE — glistening droplets at eye corners, rolling down
+  // =============================================
+  if (!S.tearSys) {
+    S.tearSys = { drops: [], amt: 0 };
+    const tearGeo = new THREE.SphereGeometry(0.002, 4, 3);
+    for (let i = 0; i < 6; i++) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xffffff, transparent: true, opacity: 0,
+        roughness: 0.0, metalness: 0.8, emissive: 0x222222
+      });
+      const mesh = new THREE.Mesh(tearGeo, mat);
+      mesh.visible = false;
+      root.add(mesh);
+      S.tearSys.drops.push({
+        m: mesh, life: 0, side: i % 2 === 0 ? 1 : -1,
+        off: V(0, 0, 0), vel: V(0, 0, 0), rolling: false
+      });
+    }
+  }
+
+  const tearTarget = hN > 0.85 ? (hN - 0.85) * 6.67 : 0;
+  S.tearSys.amt += (tearTarget - S.tearSys.amt) * (1 - Math.exp(-1.5 * dt));
+
+  if (S.tearSys.amt > 0.1) {
+    // Spawn tears at eye corners
+    for (const drop of S.tearSys.drops) {
+      if (drop.life > 0) continue;
+      if (Math.random() > dt * S.tearSys.amt * 2) continue;
+
+      drop.off.set(drop.side * 0.025, 0.04, 0.1);
+      drop.vel.set(0, 0, 0);
+      drop.life = 3 + Math.random() * 2;
+      drop.rolling = false;
+      drop.m.visible = true;
+      drop.m.scale.setScalar(0.6 + Math.random() * 0.4);
+      break; // One per frame max
+    }
+  }
+
+  for (const drop of S.tearSys.drops) {
+    if (drop.life <= 0) continue;
+    drop.life -= dt;
+
+    // Accumulate at eye corner, then start rolling
+    if (!drop.rolling && drop.life < (3 + 2) - 0.8) {
+      drop.rolling = true;
+    }
+
+    if (drop.rolling) {
+      const Q = J.head.getWorldQuaternion(new THREE.Quaternion());
+      const localGrav = V(0, -1, 0).applyQuaternion(Q.clone().invert());
+      drop.vel.y += localGrav.y * 0.0002 * dt;
+      drop.vel.x += localGrav.x * 0.0001 * dt;
+      drop.vel.multiplyScalar(Math.exp(-4 * dt));
+      drop.off.add(drop.vel.clone().multiplyScalar(dt));
+    }
+
+    const wp = wpos(J.head, drop.off.x, drop.off.y, drop.off.z);
+    drop.m.position.copy(wp);
+    drop.m.material.opacity = clamp(drop.life / 1.5, 0, 0.7) * S.tearSys.amt;
+    drop.m.material.emissive.setScalar(0.1 + S.tearSys.amt * 0.2);
+
+    if (drop.life <= 0) drop.m.visible = false;
+  }
+
+  // Store tearAmt for face canvas
+  S.tearAmt = S.tearSys.amt;
+}
+
+
+// ===== UPGRADED CONTACT PHYSICS =====
+// Body deformation when pressing against surfaces — sitting, lying, leaning
+
+function upgradedContactPhysics(J, S, cur, dt, clamp) {
+  // Helper: spring toward target
+  const spr = (obj, key, target, w) => {
+    if (!obj._cv) obj._cv = {};
+    if (obj._cv[key] === undefined) obj._cv[key] = 0;
+    const x = (obj[key] || 0) - target;
+    const v = obj._cv[key] + w * x;
+    const e = Math.exp(-w * dt);
+    obj[key] = target + (x + v * dt) * e;
+    obj._cv[key] = (obj._cv[key] - w * v * dt) * e;
+  };
+
+  if (!S.contact) {
+    S.contact = {
+      sitTime: 0, lieTime: 0, proneLieTime: 0,
+      buttCompress: 0, backFlatten: 0, chestCompress: 0, bellyFlatten: 0,
+      thighSpread: 0, shoulderPress: 0,
+      forearmFlexR: 0, forearmFlexL: 0,
+      weightShift: { x: 0, y: 0 },
+      settled: 0
+    };
+  }
+  const C = S.contact;
+
+  const pitch = cur.pitch || 0;
+  const legBent = Math.max(cur.legRf || 0, cur.legLf || 0);
+  const kneeBent = Math.max(cur.kneeR || 0, cur.kneeL || 0);
+  const roll = cur.roll || 0;
+  const bend = cur.bend || 0;
+  const topBare = cur.top < 0.5;
+  const botBare = cur.bottom < 0.5;
+
+  // =============================================
+  // 1. SITTING COMPRESSION
+  // =============================================
+  const isSitting = pitch > 60 && pitch < 120 && legBent > 40 && kneeBent > 50;
+  if (isSitting) {
+    C.sitTime = Math.min(C.sitTime + dt, 5); // Max settle after 5 seconds
+  } else {
+    C.sitTime = Math.max(C.sitTime - dt * 3, 0); // Quick recovery
+  }
+
+  const sitFactor = clamp(C.sitTime / 2, 0, 1); // Ramp over 2 seconds
+  const sitScale = botBare ? 1.0 : 0.4;
+
+  // Butt compression — pelvis drops slightly, spreads
+  spr(C, 'buttCompress', sitFactor * 0.005 * sitScale, 12);
+  if (C.buttCompress > 0.0005) {
+    J.pel.position.y -= C.buttCompress;
+    J.pel.position.z += C.buttCompress * 0.6; // Push forward slightly
+  }
+
+  // Thighs spread under weight when sitting
+  spr(C, 'thighSpread', sitFactor * 0.003 * sitScale, 10);
+  if (C.thighSpread > 0.0003) {
+    J.hipR.position.x += C.thighSpread;
+    J.hipL.position.x -= C.thighSpread;
+  }
+
+  // =============================================
+  // 2. LYING COMPRESSION
+  // =============================================
+  const isLyingBack = pitch > 70 && pitch < 110 && Math.abs(roll) < 30 && legBent < 30;
+  const isLyingProne = pitch > 70 && pitch < 110 && Math.abs(roll) > 150;
+
+  if (isLyingBack) {
+    C.lieTime = Math.min(C.lieTime + dt, 4);
+  } else {
+    C.lieTime = Math.max(C.lieTime - dt * 2, 0);
+  }
+
+  if (isLyingProne) {
+    C.proneLieTime = Math.min(C.proneLieTime + dt, 4);
+  } else {
+    C.proneLieTime = Math.max(C.proneLieTime - dt * 2, 0);
+  }
+
+  const lieFactor = clamp(C.lieTime / 1.5, 0, 1);
+  const proneFactor = clamp(C.proneLieTime / 1.5, 0, 1);
+
+  // Lying on back: butt flattens, shoulder blades press, body settles
+  spr(C, 'backFlatten', lieFactor * 0.004, 10);
+  spr(C, 'shoulderPress', lieFactor * 0.003, 8);
+  if (C.backFlatten > 0.0003) {
+    J.pel.position.z -= C.backFlatten; // Flatten into surface
+    J.spine.position.z -= C.backFlatten * 0.5;
+  }
+  if (C.shoulderPress > 0.0002) {
+    J.shR.position.z -= C.shoulderPress;
+    J.shL.position.z -= C.shoulderPress;
+    J.shR.position.y -= C.shoulderPress * 0.3;
+    J.shL.position.y -= C.shoulderPress * 0.3;
+  }
+
+  // Lying face down: breasts compress (reduce bust extension), belly flattens
+  spr(C, 'chestCompress', proneFactor * 0.006 * (topBare ? 1.5 : 0.6), 10);
+  spr(C, 'bellyFlatten', proneFactor * 0.003, 10);
+  if (C.chestCompress > 0.0005) {
+    J.bust.position.z -= C.chestCompress;
+    J.bust.position.y -= C.chestCompress * 0.5;
+    // Breasts spread to sides when pressed against surface
+    J.bust.rotation.z += C.chestCompress * 2 * (topBare ? 1 : 0.3);
+  }
+  if (C.bellyFlatten > 0.0003) {
+    J.spine2.position.z -= C.bellyFlatten;
+  }
+
+  // =============================================
+  // 3. LEANING DEFORMATION
+  // =============================================
+  const leaningOnArms = bend > 30 && (cur.elbowR < 30 || cur.elbowL < 30);
+
+  spr(C, 'forearmFlexR', leaningOnArms && cur.elbowR < 30 ? 0.002 : 0, 14);
+  spr(C, 'forearmFlexL', leaningOnArms && cur.elbowL < 30 ? 0.002 : 0, 14);
+
+  // Subtle forearm widening when bearing weight
+  if (C.forearmFlexR > 0.0002 && J.elR) {
+    J.elR.position.y += C.forearmFlexR;
+  }
+  if (C.forearmFlexL > 0.0002 && J.elL) {
+    J.elL.position.y += C.forearmFlexL;
+  }
+
+  // =============================================
+  // 4. GRIP DEFORMATION — forearm muscle flex
+  // =============================================
+  const grippingR = cur.shapeR === 'grip' || cur.shapeR === 'fist';
+  const grippingL = cur.shapeL === 'grip' || cur.shapeL === 'fist';
+
+  // Forearm muscle tension when gripping
+  const gripFlexR = grippingR ? 0.002 : 0;
+  const gripFlexL = grippingL ? 0.002 : 0;
+  spr(C, 'forearmFlexR', Math.max(C.forearmFlexR, gripFlexR), 18);
+  spr(C, 'forearmFlexL', Math.max(C.forearmFlexL, gripFlexL), 18);
+
+  // =============================================
+  // 5. WEIGHT DISTRIBUTION — center of mass tracking
+  // =============================================
+  // Estimate center of mass shift based on pose
+  const comX = ((cur.legRo || 0) - (cur.legLo || 0)) * 0.001 + (cur.side || 0) * 0.002;
+  const comZ = (bend || 0) * 0.001 - (pitch > 80 ? 0.01 : 0);
+
+  spr(C, 'settled', isSitting || isLyingBack || isLyingProne ? 1 : 0, 3);
+
+  // Weight-bearing side gets subtle compression
+  spr(C.weightShift, 'x', comX * C.settled, 8);
+  spr(C.weightShift, 'y', comZ * C.settled, 8);
+
+  if (Math.abs(C.weightShift.x) > 0.0003) {
+    // Shift pelvis toward weight-bearing side
+    J.pel.position.x += C.weightShift.x;
+    // Non-weight-bearing hip lifts slightly
+    if (C.weightShift.x > 0) {
+      J.hipL.position.y += Math.abs(C.weightShift.x) * 0.5;
+    } else {
+      J.hipR.position.y += Math.abs(C.weightShift.x) * 0.5;
+    }
+  }
+}
+
+// ===== END PATCHES =====
+
 const spring=(o,v,k,t,w,dt)=>{const x=o[k]-t,m=(v[k]+w*x)*dt,e=Math.exp(-w*dt);o[k]=t+(x+m)*e;v[k]=(v[k]-w*m)*e};
 // How a person's hip, knee and ankle really turn over one stride, every tenth of it from heel down to heel down (standard gait measurements, in degrees).
 const GL={},GV={},glide=(k,t,w,dt)=>{GL[k]??=t;GV[k]??=0;spring(GL,GV,k,t,w,dt);return GL[k]},soft0=x=>x>0?x*x:0;
@@ -2666,6 +4658,14 @@ function body(dt){S.time+=dt;S.dt=dt;S.soft=Math.max(0,S.soft-dt);
   else if(skins.barelegs)for(const m of skins.barelegs){if(m.material&&m.material.shininess!==undefined)m.material.shininess=0;if(m.material&&m.material.emissive)m.material.emissive.setScalar(0)}
   // --- TEARS OF PLEASURE: at peak heat, glistening at eye corners (drawn on face canvas) ---
   S.tearAmt=clamp((hN-.9)/.1,0,1)}
+  // === UPGRADED PHYSICS CALLS ===
+  try{upgradedBreastPhysics(J,S,TRAIL,cur,dt,V,wpos,clamp,ease,spring)}catch(e){}
+  try{upgradedBodyPhysics(J,S,TRAIL,cur,dt,V,wpos,clamp,ease,spring)}catch(e){}
+  try{upgradedContactPhysics(J,S,cur,dt,clamp)}catch(e){}
+  try{upgradedFluidSystem(root,J,S,cur,dt,THREE,V,wpos,clamp)}catch(e){}
+  try{upgradedHairPhysics(J,S,hairS,hairV,cur,dt,spring,clamp,V,wpos)}catch(e){}
+  try{if(_skinCtrl)_skinCtrl.ctrl.updateFromState(S,cur)}catch(e){}
+
   // face
   if(S.time>blinkAt+.36)blinkAt=S.time+(Math.random()<.12?.12:(S.eyes?3.5:1.6)+Math.random()*(S.eyes?5:3.6));else if(Math.abs(vel.look)>130&&S.time<blinkAt-.5)blinkAt=S.time;S.talk=Math.max(0,S.talk-dt);S.chew=Math.max(0,S.chew-dt);
   {const b=S.time-blinkAt,lid=b<0?0:b<.07?ease(b/.07):b<.11?1:b<.35?(1-(b-.11)/.24)**2:0,m=S.move;if(S.time>glance.t){glance.t=S.time+1.2+Math.random()*3.2;const r=Math.random(),a=Math.random()-.5;glance.x=r<.6?0:a*(r<.87?2:4.4);glance.y=Math.random()<.85?0:r<.87?.6:1.1}
