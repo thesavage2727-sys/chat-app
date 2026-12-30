@@ -12,7 +12,8 @@ if ! git diff --quiet origin/main -- index.html; then
   if [ "$live" = "$mine" ]; then echo "STOP: raise APP_VERSION by one."; exit 1; fi
   if ! git show origin/main:index.html | cmp -s - previous.html; then echo "STOP: previous.html is not the live app. Run: git show origin/main:index.html > previous.html"; exit 1; fi
 fi
-for t in check character character-browser; do
+# room-browser runs the test room (scarlet.html) in a real browser. It was added after Dec 29, when an evening of room changes went out unrun and broken.
+for t in check character character-browser room-browser; do
   out=$(node "tests/$t.js" 2>&1); code=$?
   last=$(echo "$out" | grep -E 'checks passed|failed|Skipped|STOPPED' | tail -1)
   echo "$t: $last"
