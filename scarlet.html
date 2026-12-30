@@ -117,7 +117,9 @@ const CTRL={
   pitch:[-360,360,'whole body tips forward around the hips (180 is upside down)'],roll:[-360,360,'whole body tips to her left (360 is a cartwheel)'],turn:[-1080,1080,'whole body spins to her left'],
   crouch:[0,100,'squats with both heels flat (100 is all the way down). Hips go back, chest leans forward and knees go over the toes by themselves, so use this for any squat, crouch or landing'],
   wristSideR:[-22,35,'right hand tilts toward the little finger (negative is toward the thumb)'],wristSideL:[-22,35,'left hand, same'],
-  jump:[0,0.9,'meters off the floor'],step:[-0.7,0.7,'meters forward'],sway:[-0.5,0.5,'meters to her left']
+  jump:[0,0.9,'meters off the floor'],step:[-0.7,0.7,'meters forward'],sway:[-0.5,0.5,'meters to her left'],
+  top:[0,2,'upper clothing state: 2=shirt, 1=tank top or bra, 0=bare skin'],bottom:[0,2,'lower clothing state: 2=jeans, 1=underwear, 0=bare skin'],
+  heat:[0,100,'arousal/temperature: 0=calm, 50=warm/flushed, 100=intense. Drives skin flush, breathing rate, pupil dilation']
 };
 const TRAVEL=['turn','step','sway','pitch','roll'];          // these stay where the move leaves them
 // what the fingers can do: thumb across, thumb bend, then index, middle, ring and little finger curl, and how far they spread
@@ -332,7 +334,7 @@ const strands=(cols,dark)=>paint(96,256,(x,w,h,p)=>{p(0,0,w,h,cols[1]);for(let i
   for(const X of [0,2,23,46,48,50,71,94])for(let y=0;y<h;y++)p(X+Math.sin(y*.045+X)*1.4,y,1,1,dark,.5)});
 const hairTex=strands(['#b0694a','#7c4541','#c2784c','#5e3336','#9a5644','#8a4a40'],'#2a161e'),goldTex=strands(['#f2ae62','#d8924c','#ffc878','#b87440','#f0a95e','#9c5f3a'],'#5a2f28');
 const tm=(map,e)=>rounded(new THREE.MeshToonMaterial({map,gradientMap:ramp}),e),vc=(e,a=1)=>rounded(new THREE.MeshToonMaterial({vertexColors:true,gradientMap:ramp}),e,a);
-const herMats={skin:SKINMAT,finger:SKINMAT,legs:drawn(vc(EDGE.jean,.3),'jean',false,'normal',true),hips:drawn(vc(EDGE.jean,.3),'jean',false,'normal',true),hair:drawn(vc(EDGE.hair,.3),'hair',false,'normalize(vec3(position.x,0.,position.z+.045))',true),gold:rounded(new THREE.MeshToonMaterial({map:SHEET,vertexColors:true,gradientMap:ramp2}),EDGE.hair,.14),tank:vc(EDGE.knit),under:vc(EDGE.hair,.4),shoe:drawn(vc(EDGE.shoe,.4),'shoe',false,'normal',true),bare:SKINMAT};
+const herMats={skin:SKINMAT,finger:SKINMAT,legs:drawn(vc(EDGE.jean,.3),'jean',false,'normal',true),hips:drawn(vc(EDGE.jean,.3),'jean',false,'normal',true),hair:drawn(vc(EDGE.hair,.3),'hair',false,'normalize(vec3(position.x,0.,position.z+.045))',true),gold:rounded(new THREE.MeshToonMaterial({map:SHEET,vertexColors:true,gradientMap:ramp2}),EDGE.hair,.14),tank:vc(EDGE.knit),under:vc(EDGE.hair,.4),shoe:drawn(vc(EDGE.shoe,.4),'shoe',false,'normal',true),bare:SKINMAT,nude:SKINMAT,barehips:SKINMAT,barelegs:SKINMAT,bra:vc(EDGE.knit),panties:vc(EDGE.knit)};
 // one closed tube of skin through a list of rings: [y, half width, half depth (or [front, back]), {bone:weight}, x, z, color]. Rings near a joint belong to more than one bone,
 // so the skin bends over the joint the way skin does, instead of two stiff pieces meeting there.
 herMats.legs.userData.leg=1;const heaps={};
@@ -391,7 +393,7 @@ ${skinned?'':'transformed-=objectNormal*.0052*smoothstep(.3,.5,vBend)*smoothstep
 if(vArm.z<.06){vec3 e=floor(vArm.xyz/.0019+.5)*.0019;float m=e.y<0.?max(.85*smoothstep(.0045,.0012,abs(e.x-.001))*smoothstep(-.016,-.007,e.z)*smoothstep(.014,.007,e.z),smoothstep(.0075,.001,abs(e.x+.0145+e.z*.3))*smoothstep(-.028,-.012,e.z)*smoothstep(.008,-.003,e.z))*(1.-smoothstep(.2,.5,vBend)):smoothstep(.007,.0015,abs(e.x-.003+e.z*.25))*smoothstep(-.016,-.004,e.z)*smoothstep(.02,.006,e.z)*(1.-smoothstep(.15,.4,vBend));
 diffuseColor.rgb*=mix(vec3(1.),vec3(.80,.54,.50),m)*mix(vec3(1.),vec3(.30,.10,.09),smoothstep(-.0042,-.001,vArm.w)*(.4+.6*smoothstep(.6,.85,vBend)));}`)}}
 const skins={};function sew(){for(const n in heaps){const h=heaps[n];skins[n]=[[h.pos,herMats[n]],[h.out,n==='skin'?ARMLINE:n==='shoe'?EDGELINE:n==='finger'?FINGERLINE:n==='gold'||n==='under'?SOFTLINE:LINE]].map(([p,m])=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(h.nor,3));g.setAttribute('color',new THREE.Float32BufferAttribute(h.col,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(h.uv,2));g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(h.si,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(h.sw,4));g.setIndex(h.idx);
-  const o=new THREE.SkinnedMesh(g,m);o.frustumCulled=false;o.castShadow=m!==ARMLINE&&m!==LINE&&m!==FINGERLINE&&m!==EDGELINE&&m!==SOFTLINE;root.add(o);o.bind(skel,new THREE.Matrix4());if(n==='skin'||n==='finger'||n==='bare')o.onBeforeRender=armFrame;return o})}}
+  const o=new THREE.SkinnedMesh(g,m);o.frustumCulled=false;o.castShadow=m!==ARMLINE&&m!==LINE&&m!==FINGERLINE&&m!==EDGELINE&&m!==SOFTLINE;root.add(o);o.bind(skel,new THREE.Matrix4());if(n==='skin'||n==='finger'||n==='bare'||n==='nude')o.onBeforeRender=armFrame;return o})}}
 const HIPW=(p,e,H,G)=>{const y=p[1];if(y<-.215||!e)return;const m=.9*ease(clamp((.075-Math.abs(p[0]))/.07,0,1))*ease(clamp((y+.215)/.08,0,1)),w=Object.fromEntries(e),h=w[H]||0,g=w[G]||0,s=h+g+(w.pel||0);return [[H,h*(1-m)/s],[G,(g*(1-m)+h*m)/s],['pel',((w.pel||0)+g*m)/s]]};const hemH=(x,z)=>{const a=(Math.abs(x)-.0848)/.0806,b=z/(z>0?.095:.115),l=Math.hypot(a,b)+1e-4;return 0.0645+0.0175*b/l-0.0040*a/l+0.0126*b*b/l/l},SKIN=0xffa87c,JEAN=0x768cb6,bump=(p,x,y,sx,sy)=>Math.exp(-(((p[0]-x)/sx)**2)-(((p[1]-y)/sy)**2));
 // the front of her chest under a knit: one smooth rounded shape, the cloth goes straight across the middle
 const CHEST={y:[-1,.205,.222,.24,.258,.278,.3,.325,.35,.374,.398,.424,1],z:[0,.001,.0215,.0565,.0878,.1035,.1128,.1101,.0973,.0596,.0246,0,0],w:.12};
@@ -519,6 +521,28 @@ Object.assign(MANE,{y:[.2262,.219,.2118,.2046,.1974,.1902,.183,.1758,.1686,.1614
 // the side of the lower lock that looks toward her face is dark, only its outer edge is gold (seen from the other front corner, as drawn)
 for(const [k,a,,e] of LOCKS){const P=heaps.gold.pos,C=heaps.gold.col,row=21,s=j=>.66*k*P[j*3]+.7513*P[j*3+2],u=j=>.66*k*P[j*3]-.7513*P[j*3+2];for(let r=a;r<e;r+=row){let m=9,M=-9,h=9,H=-9;for(let j=r;j<r+row;j++){m=Math.min(m,s(j));M=Math.max(M,s(j));h=Math.min(h,u(j));H=Math.max(H,u(j))}
   for(let j=r;j<r+row;j++){const y=P[j*3+1]-.497,edge=(1-ease(clamp(((u(j)-h)/(H-h||1)-.34)/.2,0,1)))*ease(clamp((y-.036)/.012,0,1)),q=Math.max(1.32*edge,1-ease(clamp(((s(j)-m)/(M-m||1)-.7)/.18,0,1)));C[j*3]*=1-.66*q;C[j*3+1]*=1-.72*q;C[j*3+2]*=1-.7*q}}}
+// ================= ADULT BODY: bare skin layers, underwear =================
+// bare torso: same body shape as tank but with skin material, uncompressed by fabric
+skin([[-.004,.05,.05,{pel:1}],...RINGS.map(([y,w,f,b])=>{const t=y<.05?.018:y>.35?.009:.004;return [y,w-t,[f-t,b-t],BONES(y)]}),[.392,.088,[.05,.054],{chest:1}],[.398,.05,[.035,.04],{chest:1}]],SKIN,p=>{waist(p,-.004);front(p);if(p[2]>0){const y=p[1];p[1]-=.014*ease(clamp((y-.25)/.11,0,1))*(1-ease(clamp((y-.372)/.02,0,1)))*Math.exp(-((p[0]/.05)**2))}},24,(y,x,z,nz)=>.0072*(1-ease(clamp((y-.3)/.03,0,1))),'nude');
+// areola coloring on the nude mesh
+{const h=heaps.nude,ac=new THREE.Color(0xc06858);for(let i=0;i<h.pos.length/3;i++){const x=h.pos[i*3],y=h.pos[i*3+1],z=h.pos[i*3+2],nx=Math.abs(x)-.058,ny=y-.293,d=Math.sqrt(nx*nx+ny*ny);if(d<.022&&z>.12){const t=ease(1-d/.022)*.65;h.col[i*3]=h.col[i*3]*(1-t)+ac.r*t;h.col[i*3+1]=h.col[i*3+1]*(1-t)+ac.g*t;h.col[i*3+2]=h.col[i*3+2]*(1-t)+ac.b*t}}}
+// bust bone weighting for nude mesh (matches tank weighting)
+{const h=heaps.nude,ch=boneAt('chest'),bu=boneAt('bust');for(let i=0;i<h.pos.length/3;i++){const y=h.pos[i*3+1],z=h.pos[i*3+2],am=.92*ease(clamp((z-.1)/.1,0,1));if(am<.02||y<.2)continue;for(let q=0;q<4;q++)if(h.si[i*4+q]===ch&&h.sw[i*4+q]>.05){const w=h.sw[i*4+q];for(let f=0;f<4;f++)if(f!==q&&h.sw[i*4+f]<.004){h.si[i*4+f]=bu;h.sw[i*4+f]=w*am;h.sw[i*4+q]=w*(1-am);break}break}}}
+// muscle bone weighting for nude mesh (matches skin/tank weighting)
+{const h=heaps.nude,name=bones.map(b=>b.name);for(let v=0;v<h.pos.length/3;v++){const p=[h.pos[v*3],h.pos[v*3+1],h.pos[v*3+2]];let w={};for(let q=0;q<4;q++)if(h.sw[v*4+q]>0){const b=name[h.si[v*4+q]];w[b]=(w[b]||0)+h.sw[v*4+q]}const s=p[0]<0?'R':'L',u=w['sh'+s]||0;
+  if(u>.15){const g=(a,b,c)=>Math.exp(-(((a-b)/c)**2)),f=clamp(p[2]/.028,-1,1),m={bi:.9*Math.max(0,f)*g(p[1],.246,.046),tr:.9*Math.max(0,-f)*g(p[1],.266,.05),de:.75*g(p[1],.335,.032)},t=m.bi+m.tr+m.de,z=Math.min(1,.95/Math.max(t,.001));for(const k in m)w[k+s]=u*m[k]*z;w['sh'+s]=u*(1-t*z)}
+  else w=yoke(p,w,.5);
+  const e=Object.entries(w).filter(q=>q[1]>.004).sort((a,b)=>b[1]-a[1]).slice(0,4),t=e.reduce((a,b)=>a+b[1],0);for(let q=0;q<4;q++){h.si[v*4+q]=e[q]?boneAt(e[q][0]):0;h.sw[v*4+q]=e[q]?e[q][1]/t:0}}}
+// bare hips: natural pelvis to upper thigh, slightly inside jeans dimensions
+skin([[.088,.094,[.076,.064],{pel:.3,spine:.45,body:.25}],[.07,.104,[.081,.072],{pel:.5,body:.4,spine:.1}],[.052,.118,[.088,.089],{pel:.7,body:.3}],[.036,.133,[.096,.112],{pel:.85,body:.15}],[.014,.148,[.103,.123],{pel:1}],[-.008,.157,[.11,.13],{pel:1}],[-.03,.163,[.115,.133],{pel:1}],[-.051,.167,[.1155,.124],{pel:1}],[-.074,.169,[.113,.116],{pel:1}],[-.096,.167,[.105,.105],{pel:1}],[-.116,.158,[.09,.097],{pel:1}],[-.132,.128,[.064,.073],{pel:1}],[-.143,.048,[.028,.038],{pel:1}],[-.144,.002,.002,{pel:1}]],SKIN,(p,a)=>{if(p[2]>0){const y=p[1],x=p[0]*p[0],q=Math.abs(Math.sin(a)),c=Math.cos(a);if(c>1e-3)p[2]*=lerp(1,Math.pow(1-Math.pow(q,3.6),1/3.6)/c,ease(clamp((.075-y)/.04,0,1))*ease(clamp((y+.11)/.05,0,1)));p[2]-=.016*ease(clamp((.03-y)/.07,0,1))*Math.exp(-x/.003)}if(p[2]<0)p[2]-=.018*(bump(p,.076,-.058,.056,.05)+bump(p,-.076,-.058,.056,.05))-.014*Math.exp(-((p[0]/.02)**2)-(((p[1]+.07)/.05)**2))},24,.0072,'barehips');
+// bare legs: natural thigh to ankle, skin material (both sides)
+for(const [s,k] of [['R',-1],['L',1]]){const H='hip'+s,G='hh'+s,K='kn'+s,M='kh'+s,R=(y,cx,rx,f,b,w,z=0)=>[y,rx,[f,b],w,k*cx,z];
+  skin([R(.0,.085,.028,.028,.028,{pel:1}),R(-.018,.086,.064,.073,.078,{pel:.65,[G]:.35}),R(-.034,.086,.078,.086,.092,{pel:.52,[G]:.48}),R(-.055,.086,.0825,.0965,.098,{pel:.4,[G]:.6}),R(-.075,.086,.083,.1025,.102,{pel:.3,[G]:.7}),R(-.112,.0865,.083,.1065,.094,{[G]:.6,[H]:.3,pel:.1}),R(-.15,.0835,.0785,.0995,.079,{[H]:.75,[G]:.25}),R(-.193,.078,.0725,.0825,.075,{[H]:1}),R(-.22,.0735,.0675,.0755,.0725,{[H]:1}),R(-.247,.072,.06,.069,.067,{[H]:1}),R(-.274,.0695,.0535,.062,.062,{[H]:1}),R(-.301,.0665,.0475,.053,.058,{[H]:1}),R(-.328,.0642,.0443,.039,.0595,{[H]:1},-.002),R(-.355,.0632,.0432,.0225,.067,{[H]:.93,[M]:.07},-.005),R(-.382,.0633,.0423,.009,.077,{[H]:.65,[M]:.35},-.007),R(-.409,.067,.0395,.034,.0605,{[H]:.35,[M]:.65},-.032),R(-.436,.0692,.0423,.03,.068,{[M]:1},-.0345),R(-.463,.0715,.0467,.032,.0705,{[M]:.55,[K]:.45},-.0355),R(-.49,.0732,.0495,.037,.0715,{[M]:.16,[K]:.84},-.0357),R(-.544,.0748,.0517,.041,.0735,{[K]:1},-.0325),R(-.598,.0754,.0557,.0515,.0735,{[K]:1},-.0325),R(-.652,.0775,.0596,.059,.076,{[K]:1},-.0295),R(-.706,.0787,.0647,.065,.084,{[K]:1},-.0235),R(-.76,.0808,.0706,.073,.0955,{[K]:1},-.0145),R(-.814,.0818,.0758,.075,.112,{[K]:.95,['an'+s]:.05}),R(-.858,.0842,.0782,.088,.113,{[K]:.87,['an'+s]:.13}),R(-.888,.0848,.0786,.093,.113,{[K]:.87,['an'+s]:.13}),R(-.8885,.084,.068,.082,.108,{[K]:.87,['an'+s]:.13})],SKIN,(p,a,cx,cz,e)=>{const fc=Math.max(0,Math.cos(a));p[0]+=k*.006*fc*ease(clamp((-.43-p[1])/.06,0,1))*(1-ease(clamp((-.72-p[1])/.08,0,1)));p[2]+=.009*Math.sqrt(fc)*Math.exp(-(((p[1]+.383)/.028)**2));return HIPW(p,e,H,G)},20,.0072,'barelegs',k<0)}
+// bra: covers chest area with fabric, slightly outside bare skin
+skin([[.15,.083,[.116,.061],{chest:1}],[.175,.082,[.126,.063],{chest:1}],[.195,.088,[.132,.068],{chest:1}],[.215,.096,[.131,.074],{chest:1}],[.235,.105,[.123,.081],{chest:1}],[.26,.114,[.114,.088],{chest:1}],[.29,.122,[.108,.094],{chest:1}],[.32,.125,[.102,.096],{chest:1}],[.345,.126,[.095,.095],{chest:.85,clR:.075,clL:.075}],[.362,.123,[.089,.09],{chest:.85,clR:.075,clL:.075}],[.378,.116,[.078,.08],{chest:.85,clR:.075,clL:.075}]],0xe8c8d8,p=>{waist(p,.003);front(p,.98)},20,.006,'bra');
+// panties: covers hip area with fabric
+skin([[.065,.124,[.094,.098],{pel:.5,body:.4,spine:.1}],[.045,.138,[.1,.117],{pel:.85,body:.15}],[.014,.153,[.108,.128],{pel:1}],[-.008,.162,[.115,.135],{pel:1}],[-.03,.168,[.12,.138],{pel:1}],[-.051,.172,[.12,.129],{pel:1}],[-.074,.174,[.118,.121],{pel:1}],[-.096,.172,[.11,.11],{pel:1}],[-.108,.166,[.1,.105],{pel:1}],[-.12,.14,[.072,.08],{pel:1}],[-.13,.06,[.035,.045],{pel:1}]],0xe8c8d8,(p,a)=>{if(p[2]<0)p[2]-=.012*(bump(p,.076,-.058,.056,.05)+bump(p,-.076,-.058,.056,.05))-.01*Math.exp(-((p[0]/.02)**2)-(((p[1]+.07)/.05)**2))},20,.006,'panties');
+// ================= END ADULT BODY =================
 sew();
 {const P=heaps.gold.pos,n=P.length/3,far=pchip([-.125,-.09,-.0456,-.0348,-.024,-.0132,-.0024,.0084,.0191,.0299,.0407,.0515,.0623,.0731],[.1,.108,.1115,.107,.0998,.0935,.0944,.1052,.1142,.1195,.1249,.124,.124,.1169]),D=[0,1,2,3].map(()=>new Float32Array(n*3));
   LOCKS.forEach(([k,a],i)=>{const row=21,s=j=>.66*k*P[j*3]+.7513*P[j*3+2],e=LOCKS[i][3]??n;for(let r=a;r<e;r+=row){let y=0,m=-9;for(let j=r;j<r+row;j++){y+=(P[j*3+1]-.497)/row;m=Math.max(m,s(j))}
@@ -649,7 +673,7 @@ const TOUCH=[['anR',0,-.07,-.05,0],['anL',0,-.07,-.05,0],['anR',0,-.07,.08,0],['
 
 // ================= 6. HOW SHE MOVES =================
 let tossing=false;const S={x:.2,z:.9,yaw:.4,yawT:.4,yawV:0,path:[],v:0,keep:false,ph:0,rate:.8,mode:'stand',seatY:.55,seatW:0,extraBend:0,tuck:0,loose:false,leanIn:0,twistIn:0,balW:0,balSide:0,lean:0,lift:0,face:'smile',faceT:0,mood:'',soft:0,was:'',time:0,move:null,talk:0,chew:0,look:null,label:'',place:''};
-const cur={},vel={},T={},Tp={},TV={};for(const c in CTRL)cur[c]=vel[c]=T[c]=Tp[c]=0;
+const cur={},vel={},T={},Tp={},TV={};for(const c in CTRL)cur[c]=vel[c]=T[c]=Tp[c]=0;cur.top=T.top=Tp.top=2;cur.bottom=T.bottom=Tp.bottom=2;
 const hand={R:{w:0,pos:V(0,1,.3),vel:V(0,0,0),reach:null,carry:null},L:{w:0,pos:V(0,1,.3),vel:V(0,0,0),reach:null,carry:null}};
 const spring=(o,v,k,t,w,dt)=>{const x=o[k]-t,m=(v[k]+w*x)*dt,e=Math.exp(-w*dt);o[k]=t+(x+m)*e;v[k]=(v[k]-w*m)*e};
 // How a person's hip, knee and ankle really turn over one stride, every tenth of it from heel down to heel down (standard gait measurements, in degrees).
@@ -676,7 +700,7 @@ function balance(c,dt){const d=clamp(c.crouch/100,0,1),on=S.mode==='stand'&&(S.s
   // sideways: over the foot that is down when the other one is up, and against a sideways lean
   const lift=S.lift||0,sl=.2*sinD(c.side),sideGoal=((Math.abs(lift)>.025?Math.sign(lift)*.068*clamp((Math.abs(lift)-.025)/.07,0,1):0)-(sl-clamp(sl,-.02,.02))*.8)*S.balW*(d>.3?0:1);S.balSide+=(sideGoal-S.balSide)*(1-Math.exp(-7*dt));S.lean=lean;
   return {K,th,lean,out:9*d,z:hipx+back,x:S.balSide,tilt:Math.asin(clamp(-back/.78,-.5,.5))/RAD*(1-d)}}
-function basePose(){const t=S.time,b=Math.sin(t*1.7),w2=Math.PI*2;for(const c in CTRL)T[c]=0;
+function basePose(){const t=S.time,b=Math.sin(t*1.7),w2=Math.PI*2;for(const c in CTRL)T[c]=0;T.top=2;T.bottom=2;T.heat=0;
   const HANG=[4.1,25,12,12,96,0,4];Object.assign(T,{armRo:HANG[0],armLo:HANG[0],armRf:HANG[1],armLf:HANG[1],elbowR:HANG[2]+b*2,elbowL:HANG[2]+b*2,wristR:HANG[3],wristL:HANG[3],bend:1+b*.8,nod:2,shoulderR:b*1.4,shoulderL:b*1.4,palmR:HANG[4],palmL:HANG[4],armRt:HANG[5],armLt:HANG[5],wristSideR:HANG[6],wristSideL:HANG[6]});if(S.mode==='stand'){const g=Math.max(0,cur.bend+(S.lean||0)-6)*.8;T.armRf=T.armLf=g}      // arms hang straight down when she bends over
   const sitting=S.mode==='sit'||S.mode==='stand'&&S.seatW>.001;
   if(sitting){const w=ease(clamp(S.seatW,0,1)),q=S.mode==='sit'?w:w;Object.assign(T,{legRf:86*q,legLf:86*q,kneeR:84*q+S.tuck*17,kneeL:84*q+S.tuck*13,legRo:3+2*q,legLo:3+2*q,armRf:22*q,armLf:22*q,elbowR:lerp(13,58,q),elbowL:lerp(13,58,q),bend:2+2*q+b,palmR:lerp(72,165,q),palmL:lerp(72,165,q)});if(S.fid)for(const c in S.fid)T[c]+=S.fid[c]*q}
@@ -861,10 +885,51 @@ function body(dt){S.time+=dt;S.dt=dt;S.soft=Math.max(0,S.soft-dt);
   spring(hairS,hairV,'l1',fr*.62+flick*.25-hu*26-inv*80,8.5,dt);spring(hairS,hairV,'l2',fr*.24-vel.nod*.05-inv*30,6.5,dt);spring(hairS,hairV,'y1',-c.look*.3,6,dt);spring(hairS,hairV,'y2',-c.look*.26,4.5,dt);spring(hairS,hairV,'z2',flick*.7,4.6,dt);
   {const h=hairS,u=1-inv,lb=clamp(lean-22,0,45)*u,bk=v=>Math.max(v,-1.5-lb*.06)*u,A=hsw.a*u,B=hsw.b*u,F=bk(hsw.f),G=bk(hsw.g),Y=hsw.y*u,Z=hsw.z*u,rb=(S.rb=(S.rb||0)+(Math.min(1.12,legs*1.9)*u-(S.rb||0))*(1-Math.exp(-9*dt))),X=h.x1+F*.5+4*rb,X2=h.x2+F*.5+G*.35+7*rb,X3=h.x3+G*.75+9*rb;r('hair1',X,h.y1+Y*.45,h.z1*.5+A*.35);r('hair2',X2,h.y2+Y*.3+Z*.3,h.z1*.3+A*.4+B*.35);r('hair3',X3,h.y2*.6+Z*.5,h.z1*.2+B*.75);
     for(const [s,k] of [['R',-1],['L',1]]){const side=(v,m)=>k*v<0?v*m:v;r('hs1'+s,X*.97,h.y1+Y*.45,h.z1*.5+A*.35+k*hu*10);r('hs2'+s,X2,h.y2+Y*.3+Z*.3,h.z1*.3+A*.4+B*.4);r('hs3'+s,h.x3*1.2+G*.85+9*rb,h.y2*.6+Z*.5,h.z1*.2+B*.85+k*Math.sin(S.time*1.7+k)*1.2);r('fs'+s,h.l1*.5,0,h.z3*.35);{const g=clamp(-h.l1/26,0,1.3);J['fs'+s].position.set(k*(.045-.007*g),.168-.006*g,.07-.026*g)}r('lk'+s,h.l1+hsw.f*.3*u,h.y1*.4,h.z3*.55+side(A,.4)*.35);r('ll'+s,h.l2+hsw.f*.3*u+hsw.g*.25*u,h.y2*.3,h.z3*.3+side(A,.4)*.3+side(B,.4)*.35);r('lm'+s,h.l2*.5+hsw.g*.5*u,0,side(B,.5)*.7)}}root.updateMatrixWorld(true);
-  // weight: the front of her chest lags behind her body and settles, the way it does for a person in a snug knit. Small on purpose.
-  {const B=TRAIL,a=wpos(J.chest,0,.083,.08),nv=B.p?a.clone().sub(B.p).multiplyScalar(1/Math.max(dt,.001)):V(0,0,0);if(!B.p||nv.length()>5){B.o.set(0,0,0);B.v.set(0,0,0);nv.set(0,0,0);B.q.set(0,0,0)}const ac=nv.clone().sub(B.q).multiplyScalar(1/Math.max(dt,.001)).clampLength(0,26);B.q.copy(nv);B.p=a;B.ac.lerp(ac,1-Math.exp(-38*dt));
-    const Q=J.chest.getWorldQuaternion(new THREE.Quaternion()),dn=V(0,-1,0).sub(V(0,-1,0).applyQuaternion(Q)).multiplyScalar(.005);for(let i=0;i<2;i++){const h=dt/2;B.v.addScaledVector(B.o.clone().sub(dn),-260*h).addScaledVector(B.ac,-.3*h).multiplyScalar(Math.exp(-18*h));B.o.addScaledVector(B.v,h)}
-    const l=B.o.clone().applyQuaternion(Q.invert());l.x=.005*Math.tanh(l.x/.005);l.y=.008*Math.tanh(l.y/.008);l.z=.005*Math.tanh(l.z/.005);B.l.copy(l);J.bust.position.set(l.x,.083+l.y,.08+l.z);J.bust.rotation.set(-l.y*5,l.x*3,0);J.bust.updateMatrixWorld(true)}
+  // weight: the front of her chest lags behind her body and settles. Scales with clothing state — bare skin moves more freely.
+  {const B=TRAIL,clothFactor=cur.top<.5?2.5:cur.top<1.5?1.6:1,a=wpos(J.chest,0,.083,.08),nv=B.p?a.clone().sub(B.p).multiplyScalar(1/Math.max(dt,.001)):V(0,0,0);if(!B.p||nv.length()>5){B.o.set(0,0,0);B.v.set(0,0,0);nv.set(0,0,0);B.q.set(0,0,0)}const ac=nv.clone().sub(B.q).multiplyScalar(1/Math.max(dt,.001)).clampLength(0,26*clothFactor);B.q.copy(nv);B.p=a;B.ac.lerp(ac,1-Math.exp(-38*dt));
+    const springK=-260/clothFactor,damp=18/Math.sqrt(clothFactor),Q=J.chest.getWorldQuaternion(new THREE.Quaternion()),dn=V(0,-1,0).sub(V(0,-1,0).applyQuaternion(Q)).multiplyScalar(.005*clothFactor);for(let i=0;i<2;i++){const h=dt/2;B.v.addScaledVector(B.o.clone().sub(dn),springK*h).addScaledVector(B.ac,-.3*clothFactor*h).multiplyScalar(Math.exp(-damp*h));B.o.addScaledVector(B.v,h)}
+    const limX=.005*clothFactor,limY=.008*clothFactor,limZ=.005*clothFactor,l=B.o.clone().applyQuaternion(Q.invert());l.x=limX*Math.tanh(l.x/limX);l.y=limY*Math.tanh(l.y/limY);l.z=limZ*Math.tanh(l.z/limZ);B.l.copy(l);J.bust.position.set(l.x,.083+l.y,.08+l.z);J.bust.rotation.set(-l.y*5*clothFactor,l.x*3*clothFactor,0);J.bust.updateMatrixWorld(true)}
+  // ===== BREATHING =====
+  // natural chest rise/fall: 14 breaths/min at rest, faster when moving, excited, or heated. More visible when bare.
+  {const heatN=clamp(cur.heat/100,0,1),breathRate=14/60+clamp(S.v,0,.8)*6/60+heatN*10/60,phase=S.time*breathRate*Math.PI*2,bareVis=cur.top<.5?.5:cur.top<1.5?.25:0;
+    const amp=1+bareVis+heatN*.5,chestRise=Math.sin(phase)*.0012*amp,bellyRise=Math.sin(phase-.4)*.0008*amp;
+    J.chest.position.y+=chestRise;J.spine2.position.y+=bellyRise;
+    // ribcage subtle expand on inhale when bare
+    if(bareVis>0||heatN>.2){const expand=(.5+.5*Math.sin(phase))*(bareVis+heatN*.3)*.003;J.chest.position.z+=expand}
+    // ===== SKIN FLUSH =====
+    // heat makes skin redder — subtle pink/red that spreads from chest up. Modifies the shared skin material.
+    if(SKINMAT.userData.baseColor===undefined)SKINMAT.userData.baseColor=SKINMAT.color.getHex();
+    const flushAmt=heatN*.35,bc=SKINMAT.userData.baseColor,br=(bc>>16&0xff)/255,bg=(bc>>8&0xff)/255,bb=(bc&0xff)/255;
+    SKINMAT.color.setRGB(br+(1-br)*flushAmt*.6,bg-(bg*.15*flushAmt),bb-(bb*.2*flushAmt))}
+  // ===== SOFT TISSUE: thigh and glute springs =====
+  // momentum-based jiggle on the lower body, driven by vertical acceleration, visible when bare
+  {const TH=S.thighTrail||(S.thighTrail={o:0,v:0}),botBare=cur.bottom<.5?1:cur.bottom<1.5?.4:0;
+    if(botBare>0){const acY=TRAIL.ac?TRAIL.ac.y:0,target=clamp(acY*.0004*botBare,-.003,.003);
+      TH.v+=(target-TH.o)*-180*dt;TH.v*=Math.exp(-14*dt);TH.o+=TH.v*dt;
+      TH.o=.004*Math.tanh(TH.o/.004);
+      // apply to hip bones: subtle vertical displacement for jiggle
+      J.hipR.position.y+=TH.o;J.hipL.position.y+=TH.o;
+      // sitting compression: when both legs are bent past 60 degrees, compress glutes
+      const sitCompress=ease(clamp((cur.legRf-50)/40,0,1))*ease(clamp((cur.legLf-50)/40,0,1));
+      if(sitCompress>.01){J.pel.position.z+=.004*sitCompress*botBare;J.pel.position.y-=.003*sitCompress*botBare}}
+    else{TH.o*=.9;TH.v*=.9}}
+  // ===== GRAVITY-AWARE SHAPE =====
+  // breasts and soft tissue respond to gravity direction based on body orientation
+  {const Q=J.chest.getWorldQuaternion(new THREE.Quaternion()),grav=V(0,-1,0).applyQuaternion(Q.clone().invert());
+    // how much she's leaning forward (grav.z > 0 = bent forward) or on her back (grav.z < 0 = lying back)
+    const fwd=clamp(grav.z,-.8,.8),up=clamp(-grav.y,-.5,1),side=clamp(grav.x,-.6,.6);
+    const bareScale=cur.top<.5?1:cur.top<1.5?.3:0;
+    if(bareScale>0){
+      // bent forward: bust hangs forward, stretches downward
+      J.bust.position.z+=fwd*.012*bareScale;J.bust.position.y-=Math.abs(fwd)*.006*bareScale;
+      // lying on back: bust falls to sides
+      if(up<.3){const spread=(.3-up)*.015*bareScale;J.bust.position.x+=side*.01*bareScale;J.bust.rotation.z+=spread}
+      // lying on side: everything shifts
+      J.bust.position.x+=side*.008*bareScale}}
+  // ===== SECONDARY MOTION TIMING =====
+  // different body parts settle at different rates after movement stops — skeleton first, then torso mass, then soft tissue
+  {const settling=clamp(1-S.v/.3,0,1);if(settling>.5){const lag=Math.sin(S.time*4.2+1.3)*(settling-.5)*.0004*(cur.top<.5?2:1);
+    J.bust.position.y+=lag;J.bust.position.z+=lag*.5}}
   // face
   if(S.time>blinkAt+.36)blinkAt=S.time+(Math.random()<.12?.12:(S.eyes?3.5:1.6)+Math.random()*(S.eyes?5:3.6));else if(Math.abs(vel.look)>130&&S.time<blinkAt-.5)blinkAt=S.time;S.talk=Math.max(0,S.talk-dt);S.chew=Math.max(0,S.chew-dt);
   {const b=S.time-blinkAt,lid=b<0?0:b<.07?ease(b/.07):b<.11?1:b<.35?(1-(b-.11)/.24)**2:0,m=S.move;if(S.time>glance.t){glance.t=S.time+1.2+Math.random()*3.2;const r=Math.random(),a=Math.random()-.5;glance.x=r<.6?0:a*(r<.87?2:4.4);glance.y=Math.random()<.85?0:r<.87?.6:1.1}
@@ -873,6 +938,16 @@ function body(dt){S.time+=dt;S.dt=dt;S.soft=Math.max(0,S.soft-dt);
     glance.gx+=(wx-glance.gx)*q;glance.gy+=(wy-glance.gy)*q;if(Math.abs(glance.gx-glance.sx)>.36)glance.sx=Math.round(glance.gx*2)/2;if(Math.abs(glance.gy-glance.sy)>.36)glance.sy=Math.round(glance.gy*2)/2;
     drawFace(f,Math.round(lid*10)/10,glance.sx,glance.sy,mouthMoves(f,dt))}
   const shod=S.mode!=='bed'&&S.mode!=='tuck';for(const m of skins.shoe)m.visible=shod;for(const m of skins.bare)m.visible=!shod;pair.visible=!shod;
+  // clothing state: top 0=bare 1=bra/tank 2=shirt, bottom 0=bare 1=underwear 2=jeans
+  const topSt=Math.round(clamp(cur.top,0,2)),botSt=Math.round(clamp(cur.bottom,0,2));
+  if(skins.nude)for(const m of skins.nude)m.visible=topSt===0;
+  if(skins.bra)for(const m of skins.bra)m.visible=topSt===1;
+  for(const m of skins.tank)m.visible=topSt>=1;
+  if(skins.barehips)for(const m of skins.barehips)m.visible=botSt===0;
+  if(skins.barelegs)for(const m of skins.barelegs)m.visible=botSt===0;
+  if(skins.panties)for(const m of skins.panties)m.visible=botSt===1;
+  for(const m of skins.hips)m.visible=botSt>=2;
+  for(const m of skins.legs)m.visible=botSt>=2;
   // whatever she holds goes with her hands
   for(const n in items){const it=items[n];if(!it.hand||it.self)continue;const g=it.g;if(it.hand==='both')g.position.copy(wpos(J.haR,0,-.074,.02)).add(wpos(J.haL,0,-.074,.02)).multiplyScalar(.5);else g.position.copy(n==='hook'?wpos(J['ha'+it.hand],it.hand==='L'?.028:-.028,-.045,.056):wpos(J['ha'+it.hand],0,-.074,n==='plate'?.034:.024));
     if(it.level){g.rotation.set(0,S.yaw+(n==='hotpocket'?Math.PI/2:0),0);}else if(it.faceHead)g.lookAt(wpos(J.head,0,.12,.08));else g.quaternion.copy(J['ha'+it.hand].getWorldQuaternion(q1))}
