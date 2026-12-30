@@ -158,7 +158,115 @@ const MOVES={
   handstand:{keys:[{t:.55,palmR:172,palmL:172,wristR:-40,wristL:-40,wristSideR:0,wristSideL:0,shapeR:'flat',shapeL:'flat',armRf:175,armLf:175,legRf:30,kneeR:20},{t:1.15,wristR:-70,wristL:-70,armRf:178,armLf:178,bend:0,pitch:120,legLf:-55,legRf:10,kneeR:15},{t:1.6,armRf:180,armLf:180,pitch:180,legLf:0,legRf:0,footR:50,footL:50},{t:2.4,armRf:180,armLf:180,pitch:183,legRo:14,legLo:14,footR:50,footL:50},{t:3.2,wristR:-70,wristL:-70,armRf:180,armLf:180,pitch:180,footR:50,footL:50},{t:3.9,wristR:-20,wristL:-20,armRf:176,armLf:176,pitch:60,legLf:-40,legRf:40},{t:4.4,armRf:120,armLf:120,pitch:0,legRf:0,legLf:0}]},
   cartwheel:{keys:[{t:.4,armRo:165,armLo:165,legLo:30},{t:.95,armRo:172,armLo:172,roll:150,legRo:52,legLo:52,sway:.3},{t:1.35,armRo:172,armLo:172,roll:240,legRo:52,legLo:52,sway:.45},{t:1.85,roll:360,armRo:60,armLo:60,legRo:8,legLo:8,sway:.5}]},
   shakehand:{keys:[{t:.12,armRf:50,elbowR:85,wristR:50},{t:.24,wristR:-50},{t:.36,wristR:50},{t:.48,wristR:-50},{t:.6,wristR:50},{t:.72,armRf:50,elbowR:85,wristR:-40}]},
-  type:{loop:true,keys:[{t:.14,wristR:4,wristL:4,handR:[.1,-.012,.4],handL:[.1,.008,.4],nod:12},{t:.28,handR:[.1,.008,.4],handL:[.1,-.012,.4],nod:12},{t:.42,handR:[.05,-.012,.41],handL:[.12,.004,.4],nod:12},{t:.56,handR:[.12,.008,.4],handL:[.06,-.012,.41],nod:12}]}
+  type:{loop:true,keys:[{t:.14,wristR:4,wristL:4,handR:[.1,-.012,.4],handL:[.1,.008,.4],nod:12},{t:.28,handR:[.1,.008,.4],handL:[.1,-.012,.4],nod:12},{t:.42,handR:[.05,-.012,.41],handL:[.12,.004,.4],nod:12},{t:.56,handR:[.12,.008,.4],handL:[.06,-.012,.41],nod:12}]},
+  // ===== ADULT ANIMATIONS =====
+  // shirt off: cross arms, grab hem, pull up and over, reveal tank underneath
+  shirt_off:{face:'shy',keys:[
+    {t:0,top:2},{t:.3,armRf:30,armLf:30,elbowR:110,elbowL:110,palmR:170,palmL:170,handR:'belly',handL:'belly',nod:8},
+    {t:.6,armRf:60,armLf:60,elbowR:130,elbowL:130,bend:4,nod:12},
+    {t:1.0,armRf:140,armLf:140,elbowR:60,elbowL:60,bend:-6,nod:-14,top:1},
+    {t:1.3,armRf:175,armLf:175,elbowR:20,elbowL:20,palmR:60,palmL:60,shapeR:'open',shapeL:'open',nod:-18},
+    {t:1.8,armRf:60,armLf:20,elbowR:30,elbowL:14,nod:0,bend:0,shapeR:'relax',shapeL:'relax'}]},
+  // tank off: grab straps, slide them off shoulders, pull down, bare from the top
+  tank_off:{face:'shy',keys:[
+    {t:0,top:1},{t:.25,handR:[.14,.22,.08],handL:[.14,.22,.08],palmR:140,palmL:140,shapeR:'pinch',shapeL:'pinch',nod:6,shoulderR:8,shoulderL:8},
+    {t:.6,handR:[.18,.12,.06],handL:[.18,.12,.06],shoulderR:18,shoulderL:18,nod:12,look:18},
+    {t:.9,armRf:20,armLf:20,elbowR:90,elbowL:90,handR:'belly',handL:'belly',top:0,nod:16,look:-12},
+    {t:1.2,armRf:8,armLf:8,elbowR:40,elbowL:40,nod:4,look:0,shapeR:'relax',shapeL:'relax'}]},
+  // full undress top: shirt then tank in one smooth sequence
+  undress_top:{face:'shy',keys:[
+    {t:0,top:2},{t:.3,handR:'belly',handL:'belly',elbowR:110,elbowL:110,armRf:30,armLf:30,palmR:170,palmL:170,nod:8},
+    {t:.7,armRf:70,armLf:70,elbowR:130,elbowL:130,bend:4,nod:14},
+    {t:1.1,armRf:150,armLf:150,elbowR:50,elbowL:50,bend:-6,nod:-16,top:1},
+    {t:1.5,armRf:175,armLf:175,elbowR:16,elbowL:16,shapeR:'open',shapeL:'open',nod:-20},
+    {t:1.9,armRf:40,armLf:40,elbowR:30,elbowL:30,nod:0,bend:0},
+    {t:2.2,handR:[.14,.22,.08],handL:[.14,.22,.08],palmR:140,palmL:140,shapeR:'pinch',shapeL:'pinch',shoulderR:12,shoulderL:12},
+    {t:2.6,handR:[.18,.12,.06],handL:[.18,.12,.06],shoulderR:20,shoulderL:20,nod:14},
+    {t:2.9,handR:'belly',handL:'belly',elbowR:60,elbowL:60,top:0,nod:18,look:16},
+    {t:3.3,armRf:4,armLf:4,elbowR:14,elbowL:14,nod:2,look:0,shoulderR:0,shoulderL:0,shapeR:'relax',shapeL:'relax'}]},
+  // jeans off: thumbs hook waistband, shimmy and push down, step out
+  jeans_off:{keys:[
+    {t:0,bottom:2},{t:.3,handR:'hip',handL:'hip',palmR:160,palmL:160,shapeR:'grip',shapeL:'grip',bend:6,hipTwist:4},
+    {t:.7,bend:22,handR:'hip',handL:'hip',hipTwist:-4,hips:6,bottom:1},
+    {t:1.0,bend:38,armRf:10,armLf:10,elbowR:40,elbowL:40,hipTwist:4,hips:-6,bottom:0},
+    {t:1.4,bend:50,kneeR:20,legRf:14,footR:22},
+    {t:1.7,bend:46,kneeR:40,legRf:30,footR:30,kneeL:14},
+    {t:2.0,kneeR:0,legRf:0,footR:0,kneeL:30,legLf:20,footL:22},
+    {t:2.3,kneeL:0,legLf:0,footL:0,bend:4},
+    {t:2.6,bend:0}]},
+  // strip to underwear: shirt and jeans off, bra and panties stay
+  strip_underwear:{face:'smirk',keys:[
+    {t:0,top:2,bottom:2},{t:.3,handR:'belly',handL:'belly',elbowR:110,elbowL:110,armRf:30,armLf:30,palmR:170,palmL:170},
+    {t:.8,armRf:140,armLf:140,elbowR:50,elbowL:50,bend:-6,nod:-14,top:1},
+    {t:1.2,armRf:175,armLf:175,elbowR:16,elbowL:16,shapeR:'open',shapeL:'open'},
+    {t:1.6,armRf:20,armLf:20,elbowR:30,elbowL:30,bend:0,nod:0},
+    {t:1.9,handR:'hip',handL:'hip',palmR:160,palmL:160,shapeR:'grip',shapeL:'grip',bend:8},
+    {t:2.4,bend:28,hipTwist:-4,hips:6,bottom:1},
+    {t:2.8,bend:46,kneeR:20,legRf:14,hipTwist:4,hips:-6},
+    {t:3.2,kneeR:40,legRf:28,kneeL:14},
+    {t:3.5,kneeR:0,legRf:0,kneeL:30,legLf:18},
+    {t:3.8,kneeL:0,legLf:0,bend:4},
+    {t:4.1,bend:0,nod:0}]},
+  // strip everything: full undress, bare skin
+  strip_all:{face:'shy',keys:[
+    {t:0,top:2,bottom:2},{t:.4,handR:'belly',handL:'belly',elbowR:110,elbowL:110,armRf:30,armLf:30,palmR:170,palmL:170,nod:8},
+    {t:.9,armRf:140,armLf:140,elbowR:50,elbowL:50,bend:-6,nod:-14,top:0},
+    {t:1.3,armRf:175,armLf:175,elbowR:16,elbowL:16,shapeR:'open',shapeL:'open',nod:-20},
+    {t:1.7,armRf:20,armLf:20,elbowR:30,elbowL:30,bend:0,nod:0},
+    {t:2.0,handR:'hip',handL:'hip',palmR:160,palmL:160,shapeR:'grip',shapeL:'grip',bend:8},
+    {t:2.5,bend:28,bottom:0,hipTwist:-4},
+    {t:2.9,bend:48,kneeR:20,legRf:14,hipTwist:4},
+    {t:3.3,kneeR:40,legRf:28,kneeL:14},
+    {t:3.6,kneeR:0,legRf:0,kneeL:30,legLf:18},
+    {t:3.9,kneeL:0,legLf:0,bend:4},
+    {t:4.2,bend:0}]},
+  // get dressed: everything back on
+  dress:{keys:[
+    {t:0,top:0,bottom:0},{t:.3,bend:12,handR:'hip',handL:'hip'},
+    {t:.7,bend:30,bottom:1},{t:1.0,bend:44,kneeR:16},
+    {t:1.4,kneeR:0,bend:20,bottom:2},
+    {t:1.8,bend:0,handR:'belly',handL:'belly',elbowR:100,elbowL:100},
+    {t:2.2,armRf:140,armLf:140,elbowR:40,elbowL:40,nod:-12,top:1},
+    {t:2.6,armRf:20,armLf:20,elbowR:14,elbowL:14,nod:0,top:2}]},
+  // lie back: settle onto back, one arm behind head, legs slightly parted, breathing visible
+  lie_sexy:{loop:true,face:'smile',keys:[
+    {t:0,pitch:90,legRo:12,legLo:8,kneeR:18,kneeL:22,armRf:170,elbowR:120,armLf:14,elbowL:30,palmR:40,shapeR:'relax',nod:-8,side:4},
+    {t:2.5,pitch:90,legRo:14,legLo:10,kneeR:22,kneeL:18,armRf:172,elbowR:118,nod:-4,side:2,bend:1},
+    {t:5,pitch:90,legRo:12,legLo:8,kneeR:18,kneeL:22,armRf:170,elbowR:120,nod:-8,side:4,bend:0}]},
+  // arch back: standing, back arches, chest forward, arms back
+  arch:{face:'smile',keys:[
+    {t:.4,bend:-18,nod:-22,armRf:-20,armLf:-20,elbowR:14,elbowL:14,shoulderR:-6,shoulderL:-6},
+    {t:1.0,bend:-24,nod:-28,armRf:-30,armLf:-30,footR:16,footL:16,hips:4},
+    {t:1.8,bend:-22,nod:-24,armRf:-26,armLf:-26},
+    {t:2.4,bend:0,nod:0,armRf:0,armLf:0,footR:0,footL:0}]},
+  // crawl: on hands and knees, moving forward slowly
+  crawl_bed:{loop:true,face:'smirk',keys:[
+    {t:0,pitch:75,legRf:85,legLf:85,kneeR:110,kneeL:95,armRf:160,armLf:140,elbowR:14,elbowL:50,palmR:170,palmL:170,shapeR:'flat',shapeL:'flat',wristR:-60,wristL:-60,nod:-30,bend:-10,hipTwist:4},
+    {t:.8,kneeL:110,kneeR:95,armLf:160,armRf:140,elbowL:14,elbowR:50,hipTwist:-4,step:.15},
+    {t:1.6,kneeR:110,kneeL:95,armRf:160,armLf:140,elbowR:14,elbowL:50,hipTwist:4,step:.3}]},
+  // hands behind head: arms up, chest open, relaxed, confident
+  arms_up:{loop:true,face:'smirk',keys:[
+    {t:0,armRf:168,armLf:168,elbowR:120,elbowL:120,palmR:40,palmL:40,handR:'behindhead',handL:'behindhead',shapeR:'relax',shapeL:'relax',bend:-4,nod:-6,side:3},
+    {t:2,armRf:170,armLf:170,elbowR:116,elbowL:116,nod:-2,side:-3,twist:4},
+    {t:4,armRf:168,armLf:168,elbowR:120,elbowL:120,nod:-6,side:3,twist:0}]},
+  // hip sway: standing, slow seductive weight shift
+  hip_sway:{loop:true,face:'smirk',keys:[
+    {t:0,hips:8,hipTwist:6,side:-4,sway:-.03,kneeR:8,shoulderR:3},{t:.8,hips:0,hipTwist:0,side:0,sway:0},
+    {t:1.6,hips:-8,hipTwist:-6,side:4,sway:.03,kneeL:8,shoulderL:3},{t:2.4,hips:0,hipTwist:0,side:0,sway:0}]},
+  // cover up: shy, arms cross over chest
+  cover_up:{face:'shy',keys:[
+    {t:.3,armRf:40,armLf:50,elbowR:120,elbowL:130,palmR:150,palmL:150,handR:[-.08,-.08,.14],handL:[-.1,-.04,.18],shoulderR:8,shoulderL:8,nod:16,look:22,side:4},
+    {t:1.5,armRf:38,armLf:48,elbowR:118,elbowL:128,nod:18,look:-18,side:-4}]},
+  // beckon: come here finger curl
+  beckon:{loop:true,face:'smirk',keys:[
+    {t:0,armRf:50,elbowR:95,palmR:10,shapeR:'point',wristR:30,nod:-4,look:0,tip:6},
+    {t:.4,wristR:-20,shapeR:'hook',nod:-2},
+    {t:.8,wristR:30,shapeR:'point',nod:-4}]},
+  // lean wall: leaning against something, one foot up, casual sexy
+  lean_wall:{loop:true,face:'smile',keys:[
+    {t:0,bend:4,legRf:50,kneeR:90,armRf:12,armLf:30,elbowL:90,handL:'hip',palmL:160,shoulderL:4,twist:8,look:-14,nod:-6},
+    {t:2.5,bend:3,legRf:48,kneeR:88,twist:10,look:-18,nod:-4},
+    {t:5,bend:4,legRf:50,kneeR:90,twist:8,look:-14,nod:-6}]}
 };
 
 for(const [n,f] of Object.entries({wave:'happy',no:'upset',shrug:'smirk',crossarms:'bored',thumbsup:'happy',peace:'wink',hairflip:'smirk',stretch:'sleepy',laugh:'laugh',think:'worried',facepalm:'upset',clap:'happy',jump:'happy',spin:'happy',dance:'happy',cartwheel:'happy',handstand:'surprised'}))if(MOVES[n])MOVES[n].face=f;
