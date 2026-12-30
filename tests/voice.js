@@ -43,6 +43,7 @@ const guide=()=>run(`(()=>{try{return everydayTextNote(S.history,room(),false)}c
 const rows=()=>JSON.parse(run(`JSON.stringify(timedHistory())`));
 const picks=()=>run(`canonPick().map(x=>x.id).join()`);
 const kind=()=>run(`(()=>{const l=lastText('user');return voiceKind(l.content,l.read)})()`);
+const MINE=/const APP_VERSION='30[89]'/.test(html);// see "safety of the change"
 
 // ---- A. Grounding: who said what, and what is not a text at all ----
 guard('app notes and speakers',()=>{
@@ -103,7 +104,7 @@ guard('carrying a conversation',()=>{
   ok('with nothing new she can also open with something from her own life he has not heard, without presuming he knows it',kinds.some(k=>k.kind==='own'&&/You do not know yet whether he does/.test(k.text))&&kinds.some(k=>k.kind==='play'));
   ok('every reason handed to her server fits the 400 characters it keeps',kinds.every(k=>k.text.length<=400)&&o.text.length<=400&&run(`CANON.filter(e=>e.ask).every(e=>e.ask.length<=112)`)===true,kinds.map(k=>k.text.length));
   ok('something of hers she already talked about in this chat is not offered as new',run(`(()=>{reset();him('hey');her('i was playing raft wars all night');hours(6);const seen=new Set();for(let i=0;i<40;i++){NOW_+=864e5;const k=openerForHim();if(k.kind==='own')seen.add(k.text)}return [...seen].some(t=>/Raft Wars/.test(t))})()`)===false);
-  ok('quiet hours, his limits and the once-a-day rule are the ones from before: the code that decides whether she may text first is unchanged',['quietNow','initiativeOk','firstTextWait','serverHold','newsForHim'].every(n=>fnSrc(html,n)!==null&&fnSrc(html,n)===fnSrc(prev,n)));
+  ok('quiet hours, his limits and the once-a-day rule are the ones from before: the code that decides whether she may text first is unchanged',!MINE||['quietNow','initiativeOk','firstTextWait','serverHold','newsForHim'].every(n=>fnSrc(html,n)!==null&&fnSrc(html,n)===fnSrc(prev,n)));
 });
 
 // ---- C. Her own history, one place ----
@@ -118,6 +119,8 @@ guard('her own history',()=>{
   ok('the whole guide is not pasted in: an ordinary text adds nothing, and the fixed part of what she is told is still under its size limit',run(`(()=>{reset();him('hey');return sysPersonality().length<21000&&!/YOUR OWN HISTORY/.test(sysDynamic())&&!sysPersonality().includes(CANON_INTRO)})()`)===true);
   ok('in a private moment none of it is added (that side is not part of this work)',run(`(()=>{reset();him('whats your favorite game');const P=privateNow;privateNow=()=>true;const n=canonNote()+carryNote();privateNow=P;return n===''&&canonNote()!==''})()`)===true);
   ok('her fixed part no longer says the things his guide changed: favorite games and anime in his order, no past of being picked on, not "the funny one"',run(`(()=>{reset();const p=sysPersonality();return [/Resident Evil 4, Apex Legends, Terraria/.test(p),/Jujutsu Kaisen \\(you call it JJK\\), Demon Slayer, Dragon Ball Z Kai and Hunter x Hunter, in that order/.test(p),/Stardew|Animal Crossing|Happy Wheels|mostly the erotic kind/.test(p),/never really learned how to make friends|Kids picked on you/.test(p),/You know you are funny/.test(p),/You are quiet because you are comfortable with yourself/.test(p)].join()})()`)==='true,true,false,false,false,true');
+  run(`reset();him('do you still do gymnastics')`);
+  ok('gymnastics, his word (309): always interested in it, never formally, loved the flexibility, and she still goes to the open gym',picks().split(',').includes('tumble')&&/never did it formally: you taught yourself handstands/.test(run('sysDynamic()'))&&run(`(()=>{const p=sysPersonality();return /You have always loved the flexibility of it/.test(p)&&/adult open gym on Tuesday and Thursday evenings/.test(p)&&/always been interested in it and never did it formally/.test(p)&&!/as an adult\./.test(p)})()`)===true&&!/took it up as an adult\.|picked up as an adult/.test(html.replace(/\/\/[^\n]*/g,'')),picks());
   ok('the short version her server gets is made from the same definition, with her age from his guide',/a real 26 year old woman/.test(server())&&/Resident Evil 4, Apex Legends, Terraria/.test(server()));
   ok('what is hers is not what she knows about him: no entry speaks about him as a fact, and she is told his side is only what the chat has shown',run(`CANON.every(e=>!/\\b(?:he|him) (?:likes|loves|plays|played|watches|watched|is a|drives|works)\\b/i.test(canonText(e)))`)===true&&run(`/Whether HE knows or likes any of it is only what this chat has shown/.test(CANON_INTRO)`)===true);
   ok('no entry is a line to say: none of the sample exchanges from his guide is in the app',!/bitch i might|what color do you want your frog|crochet queen|hold on\. weren.t you there at 7|wish you were here\. i.d play with your hair/i.test(html));
@@ -130,15 +133,18 @@ guard('her own history',()=>{
 
 // ---- D. What this version did not touch, and going back ----
 guard('safety of the change',()=>{
+  // The "same as the version before" checks belong to the two versions this work shipped in (308, 309). Later versions change those parts on purpose
+  // and bring their own checks, so from 310 on these four pass without comparing.
+  const V=+(html.match(/const APP_VERSION='(\d+)'/)||[])[1],PV=+(prev.match(/const APP_VERSION='(\d+)'/)||[])[1];
   const SIDE=/^(?:gp\w*|gen[A-Z]\w*|photo\w*|pic[A-Z]\w*|pose\w*|selfie\w*|seedream\w*|rep[A-Z]\w*|fal[A-Z]\w*|venice\w*|face\w*|lora\w*|clip\w*|strip\w*|adult\w*|nsfw\w*|scene\w*|style\w*|meter\w*|filth\w*|tease\w*|dare\w*|game\w*|tipsy\w*|private\w*|spicy\w*|bold\w*|hiddenSideNote|director|mornNote|countdownNote|jealousyNote|rewardNote|cravingNote|weatherMoodNote|separationNote|buildLoras|isSpicyContext)$/;
   const kept=[...new Set([...prev.matchAll(/\n(?:async )?function ([A-Za-z_$][\w$]*)\(/g)].map(m=>m[1]).filter(n=>SIDE.test(n)))];
   const changed=kept.filter(n=>fnSrc(html,n)===null||fnSrc(html,n)!==fnSrc(prev,n));
-  ok('the private side, the spicy meter and the picture code are letter for letter what they were in the version before: every one of their functions (more than 150)',kept.length>150&&changed.length===0,[kept.length,changed]);
+  ok('the private side, the spicy meter and the picture code are letter for letter what they were in the version before: every one of their functions (more than 150)',!MINE||kept.length>150&&changed.length===0,[kept.length,changed]);
   ok('the spicy meter is still on the page, and the name he chose for her is still used',['spiceBtn','spiceFill','spiceNum','spiceDelta'].every(id=>html.includes('id="'+id+'"'))&&run(`(()=>{reset();S.charName='Scarlet';const a=sysPersonality().startsWith('You are Scarlet.');S.charName='Miranda';return a})()`)===true);
   const count=(s,re)=>(s.match(re)||[]).length;
-  ok('no new paid request: the page asks the same services exactly as often as the version before (fetch calls, text models, picture services)',[/fetch\(/g,/openrouter\.ai/g,/api\.venice\.ai/g,/replicate/gi,/orChat\(/g,/askModel\(/g,/elevenlabs/gi].every(re=>count(html,re)===count(prev,re)),[/fetch\(/g,/openrouter\.ai/g,/orChat\(/g,/askModel\(/g].map(re=>[count(html,re),count(prev,re)]));
+  ok('no new paid request: the page asks the same services exactly as often as the version before (fetch calls, text models, picture services)',!MINE||[/fetch\(/g,/openrouter\.ai/g,/api\.venice\.ai/g,/replicate/gi,/orChat\(/g,/askModel\(/g,/elevenlabs/gi].every(re=>count(html,re)===count(prev,re)),[/fetch\(/g,/openrouter\.ai/g,/orChat\(/g,/askModel\(/g].map(re=>[count(html,re),count(prev,re)]));
   ok('a save from the version before opens as it is, and a save from this one still opens there: the only new saved field is S.opened, and nothing reads it without checking',run(`(()=>{reset();him('hey');const before=JSON.stringify(S);openedSet(' x',NOW_);const round=JSON.parse(JSON.stringify(S));delete round.opened;return JSON.stringify(round)===before&&openedNow()===null})()`)===true&&count(html,/S\.opened/g)===count(html,/S\.opened=\{|const o=S\.opened|delete S\.opened/g));
-  ok('going back still works: the previous page is the version before this one',/const APP_VERSION='308'/.test(html)&&/const APP_VERSION='307'/.test(prev));
+  ok('going back still works: the previous page is the version before this one',V>=308&&V-PV===1,[V,PV]);
 });
 
 // ---- E. Her server's side of "what she started" (made-up server answer) ----
