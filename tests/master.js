@@ -3,6 +3,7 @@
 // none did) and what Jesse's December 30 master prompt adds to her own history, her nights and her free time. Made-up saves, a pretend
 // clock, made-up answers from "the AI" and from the meme feed. No network, no keys, no cost. These checks show what she is TOLD and what
 // the app does. They cannot show how her real replies read or which real memes she would pick.
+// 311: what she skips changed on his word ("all of it goes through"). The two checks on that rule were changed on purpose.
 let finishedRun=false;process.on('exit',()=>{if(!finishedRun){console.log('STOPPED EARLY: a check never finished, so the checks after it did not run');process.exitCode=1}});
 const fs=require('fs'),vm=require('vm'),path=require('path');
 const html=fs.readFileSync(process.env.APP||path.join(__dirname,'..','index.html'),'utf8');
@@ -109,8 +110,8 @@ function notes(){return S.history.filter(m=>m.note).map(m=>m.content).join()}`);
   r=await A(`memeWorld(n=>({pick:2,shows:'a cat at a desk',say:''}));him('work was so dumb today');const m=await getMeme('',false);return JSON.stringify([/^https:\\/\\/i\\.test\\/1-\\d+\\.jpg$/.test(m.url),m.shows,lookN,S.memesSent.length])`);
   ok('one fits: that one goes out after a single look, and the ones she looked at are not shown to her again',r==='[true,"a cat at a desk",1,4]',r);
   r=await A(`memeWorld(()=>({pick:0,shows:'',say:''}));him('work was so dumb today');await getMeme('this is you',true);return lookAsk[0]`);
-  ok('what she is asked: what lands for her, what she skips (unchanged), and that no meme beats a weak one',/What lands for you: absurd or deliberately dumb in a very specific way/.test(r)&&/Skip any you cannot read clearly, and anything about suicide, self-harm, politics, real tragedies or sex\. If none fits, pick 0: no meme beats a weak one\./.test(r)&&/With pick 0: empty if your text still makes sense with no meme, otherwise the short plain text you would send instead, with no mention of a meme or a picture/.test(r)&&/!x\.nsfw&&!x\.spoiler/.test(fnSrc(html,'getMeme')),String(r).slice(-520));
-  ok('the rule on what she skips is the one from the version before, word for word',(fnSrc(prev,'pickMeme').match(/Skip any you cannot read clearly[^.]*\./)||[''])[0]===(fnSrc(html,'pickMeme').match(/Skip any you cannot read clearly[^.]*\./)||['x'])[0]);
+  ok('what she is asked: what lands for her, that dark, crude, sexual and political jokes are fine to send (his decision, 311), the one exception when he is in a bad place, and that no meme beats a weak one',/What lands for you: absurd or deliberately dumb in a very specific way/.test(r)&&/dark, crude or sexual jokes, the inappropriate-friend kind, relationship jokes/.test(r)&&/Skip any you cannot read clearly\. Dark, crude, sexual and political jokes are all fine to send\. One exception: if anything in the chat suggests he is really in a bad place right now, nothing about suicide or self-harm\. If none fits, pick 0: no meme beats a weak one\./.test(r)&&!/politics, real tragedies or sex/.test(r)&&/With pick 0: empty if your text still makes sense with no meme, otherwise the short plain text you would send instead, with no mention of a meme or a picture/.test(r)&&/!x\.nsfw&&!x\.spoiler/.test(fnSrc(html,'getMeme')),String(r).slice(-520));
+  ok('what still keeps a meme out: a post the feed marks NSFW or spoiler, and any real talk (no meme step at all)',/!x\.nsfw&&!x\.spoiler/.test(fnSrc(html,'getMeme'))&&/needsHer\(\)\|\|room\(\)\.limited/.test(fnSrc(html,'resolveMedia')));
 
   r=await A(`memeWorld(()=>({pick:0,shows:'',say:'lmao who does that'}));him('a guy paid in nickels today');const out=await resolveMedia('[MEME]');return JSON.stringify([out.trim(),notes()])`);
   ok('a meme on its own and nothing fits: she sends the plain thing she would say instead, and no picture is claimed',r==='["lmao who does that",""]',r);
@@ -130,7 +131,7 @@ function notes(){return S.history.filter(m=>m.note).map(m=>m.content).join()}`);
 
   // ---- 5. A fresh save and a returning save ----
   r=await A(`reset();him('hey');const a=sysPersonality().length>5000&&sysDynamic().length>500&&typeof syncData().charPrompt==='string';return a+'|'+APP_VERSION`);
-  ok('a clean save starts and she can be told who she is, in the app and for her server',r==='true|310',r);
+  ok('a clean save starts and she can be told who she is, in the app and for her server',r==='true|'+(html.match(/const APP_VERSION='(\d+)'/)||[])[1],r);
   r=await A(`reset();S.peopleVersion=4;S.npcs=[{name:'Mariana',role:'best friend',who:'best friend, met through a coworker'},{name:'Tyler',role:'coworker',who:'works the next register'}];S.charEdit={texting:'She texts in lowercase and hates voice notes.'};S.nights={'2026-12-22':{until:1.5,what:'Watching anime',game:''}};S.memesSent=['https://i.test/old.jpg'];S.history=[{role:'user',content:'you up',t:NOW_-36e5},{role:'assistant',content:'[changed into a puffer jacket over a black hoodie and jeans]',t:NOW_-35e5,note:true},{role:'assistant',content:'barely',t:NOW_-34e5}];S.msgCount=40;const keep=JSON.stringify(S.history);const p=sysPersonality(),d=sysDynamic();return [/She texts in lowercase and hates voice notes\\./.test(p),JSON.stringify(S.history)===keep,S.memesSent.length,S.nights['2026-12-22'].what,S.npcs.some(x=>x.name==='Tyler')].join('|')`);
   ok('a returning save keeps what is his: his edited section, every text, her saved nights, the people he added, the memes already sent',r==='true|true|1|Watching anime|true',r);
 

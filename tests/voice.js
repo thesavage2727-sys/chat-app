@@ -43,7 +43,7 @@ const guide=()=>run(`(()=>{try{return everydayTextNote(S.history,room(),false)}c
 const rows=()=>JSON.parse(run(`JSON.stringify(timedHistory())`));
 const picks=()=>run(`canonPick().map(x=>x.id).join()`);
 const kind=()=>run(`(()=>{const l=lastText('user');return voiceKind(l.content,l.read)})()`);
-const MINE=/const APP_VERSION='3(?:0[89]|10)'/.test(html);// see "safety of the change"
+const MINE=/const APP_VERSION='3(?:0[89]|1[01])'/.test(html);// see "safety of the change"
 
 // ---- A. Grounding: who said what, and what is not a text at all ----
 guard('app notes and speakers',()=>{
