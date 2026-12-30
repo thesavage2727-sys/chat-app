@@ -1801,13 +1801,65 @@ const SCENES={
   'Cartwheel':async()=>{clearHands(true);status('Showing off');await go('rug');await move('cartwheel')},
   'Dance':async()=>{clearHands(true);status('Dancing');await go('rug');await move('dance',9)},
   'Stretch':async()=>{clearHands(true);status('Stretching');await getUp();await move('stretch')},
-  'Come here':async()=>{clearHands(true);status('Coming over');await go('you');await move('wave')}
+  'Come here':async()=>{clearHands(true);status('Coming over');await go('you');await move('wave')},
+  // ===== SCENE DIRECTOR: multi-minute scripted cinematic sequences =====
+  'Romantic evening':async()=>{clearHands(true);status('Setting the mood...');
+    // dim lights
+    sun.intensity=.6;scene.background=new THREE.Color(0x0a0610);
+    await wait(1);status('Changing into something nice...');
+    await go('closet');await move('undress_top');await move('put_lingerie');
+    await wait(.5);status('Walking to the bed...');await go('bed');
+    S.view=[.62,.25,3.2,1,0,0,1.5];await wait(.8);
+    await move('lie_sexy',8);S.view=null;status('Romantic evening')},
+  'Morning after':async()=>{clearHands(true);sun.intensity=1.4;scene.background=new THREE.Color(0x1a1218);
+    status('Waking up...');S.view=[.62,.2,3,1,0,0,1.5];
+    await move({keys:[{t:0,pitch:90,kneeR:20,armRf:14},{t:1.5,pitch:90,nod:-12,armRf:140,armLf:140,elbowR:20,elbowL:20,kneeR:16,heat:10},{t:3,armRf:60,armLf:60,elbowR:40,elbowL:40,nod:-4,heat:5}]});
+    say('mmm...');await wait(1);status('Stretching');await move('stretch');S.view=null;status('Good morning')},
+  'Strip tease show':async()=>{clearHands(true);sun.intensity=.8;status('The show is starting...');
+    await go('rug');await face(cam.yaw);S.view=[cam.yaw,-.05,3.5,1.1,0,0,1.8];await wait(.5);
+    await move('hip_sway',4);await move('slow_strip');
+    await move('body_roll',3);await move('tease_look');await move('beckon',3);S.view=null;sun.intensity=1.9;status('Show\'s over')},
+  'Shower scene':async()=>{clearHands(true);status('Heading to the shower...');
+    await go('closet');await move('strip_all');await wait(.5);
+    say('brb shower');status('In the shower');await wait(5);
+    status('Coming out...');await go('bed');await move('towel_drop');
+    await move('arms_up',4);status('Fresh out the shower')},
+  'Pillow ride':async()=>{clearHands(true);status('Getting comfortable...');
+    await go('bed');await getInBed();await move('shirt_off');await move('jeans_off');
+    say('mhm...');await wait(.5);await move('pillow_grind',8);
+    await move('pillow_grind_hard',6);await move('orgasm_anim');await move('afterglow',5);
+    status('Satisfied')},
+  'Lap dance show':async()=>{clearHands(true);sun.intensity=.7;status('Private dance...');
+    await go('rug');await face(cam.yaw);S.view=[cam.yaw,-.08,2.8,1.1,0,0,2];
+    await move('hip_sway',3);await move('shirt_off');
+    await move('body_roll',3);await move('lap_dance',8);S.view=null;sun.intensity=1.9;status('Dance is over')},
+  'Bedtime tease':async()=>{clearHands(true);sun.intensity=.5;status('Getting ready for bed...');
+    await go('bed');await getInBed();S.view=[.62,.2,2.8,.8,0,0,1.5];
+    await move('blanket_peek',4);say('come to bed...');await wait(1);
+    await move('blanket_reveal');await move('beckon',3);S.view=null;sun.intensity=1.9;status('Waiting for you')},
+  'Full session':async()=>{clearHands(true);sun.intensity=.6;status('Things are heating up...');
+    await go('bed');await getInBed();S.view=[.62,.2,3,.8,0,0,1.5];
+    await move('shirt_off');await move('jeans_off');await move('remove_bra');await move('remove_panties');
+    say('come here...');await move('beckon',2);await move('missionary_motion',8);
+    await move('cowgirl_motion',8);await move('doggy_motion',6);
+    await move('ride_hard',5);await move('orgasm_anim');await move('afterglow',6);
+    sun.intensity=1.9;S.view=null;status('Wow...')}
 };
 async function start(fn,after){run++;S.idle=Infinity;for(const s of 'RL')hand[s].reach=null;endMove();S.path=[];S.keep=false;S.extraBend=0;S.tuck=0;S.loose=false;S.ooh=0;tossing=false;S.view=null;S.hairUp=0;S.noGaze=false;S.scoot=0;S.eyes=null;S.fid=null;MG.hold='';MG.turn=0;S.faceT=0;S.mood='';for(const s of 'RL')hand[s].shape=hand[s].q=null;for(const n in clothes){const g=clothes[n];g.tug=0;if(n===wearing?g.state!=='worn':g.state!=='hang'&&g.state!=='heap')g.to(n===wearing?'worn':'hang')}for(const n in doors)doors[n].t=0;mw.on=false;await null;const my=run;
   try{await fn();if(my===run){S.idle=S.time+(after??4);if(!S.place)status('Hanging out')}}catch(e){if(!(e instanceof Stop)){console.error(e);if(my===run){clearHands();S.idle=S.time+3}}}}
 // left alone, she finds something to do (in the real app this is her actual schedule)
-const alone=['Read manga','Change shirt','Under the bed','Cross her arms','Crochet','Couch and phone','Desk','Stretch','Dance','Handstand','Make a hot pocket'];let lastAlone='Make a hot pocket';S.idle=Infinity;
-function onHerOwn(){if(S.time<S.idle||busy)return;S.idle=Infinity;const pick=alone.filter(n=>n!==lastAlone)[Math.floor(Math.random()*(alone.length-1))];lastAlone=pick;start(SCENES[pick])}
+const alone=['Read manga','Change shirt','Under the bed','Cross her arms','Crochet','Couch and phone','Desk','Stretch','Dance','Handstand','Make a hot pocket'];
+const aloneSpicy=['Strip tease show','Lap dance show','Bedtime tease','Pillow ride'];let lastAlone='Make a hot pocket';S.idle=Infinity;
+// speech bubbles: she says things based on mood and heat
+const WHISPERS={low:['hmm...','*scrolling*','...','lol','bruh','this show tho','*yawns*'],mid:['hey :)','whatcha doing','hii','you good?','*stretches*','bored lol'],hot:['hey...','come here','*bites lip*','mhm...','you just gonna watch?','...i see you looking','getting warm in here'],peak:['mmm~','come to bed...','i need you','please...','oh god...','right there...','don\'t stop']};
+function whisper(){if(busy)return;const hN=clamp(cur.heat/100,0,1),tier=hN>.8?'peak':hN>.5?'hot':hN>.2?'mid':'low',pool=WHISPERS[tier];say(pool[Math.floor(Math.random()*pool.length)],2.5)}
+function onHerOwn(){if(S.time<S.idle||busy)return;S.idle=Infinity;const hN=clamp(cur.heat/100,0,1);
+  // at high heat, she initiates adult behavior on her own
+  if(hN>.6&&Math.random()<.5){const pool=aloneSpicy;const pick=pool[Math.floor(Math.random()*pool.length)];lastAlone=pick;start(SCENES[pick]);return}
+  // random whisper when idle
+  if(Math.random()<.3)whisper();
+  // normal idle
+  const pick=alone.filter(n=>n!==lastAlone)[Math.floor(Math.random()*(alone.length-1))];lastAlone=pick;start(SCENES[pick])}
 
 // ================= 8. A PROMPT BECOMES A MOVE =================
 // The AI is given her controls and answers with data. Nothing it writes is ever run as code: checkPlan() reads it, keeps what is allowed,
@@ -2253,6 +2305,25 @@ addP(['spoon fuck','spooning sex','side fuck'],'spoon_motion');
 addP(['slow strip then bed','strip and lie down'],{_seq:['slow_strip','lie_sexy']});
 addP(['strip and crawl','undress and crawl'],{_seq:['strip_all','crawl_bed']});
 addP(['undress and beckon','strip and beckon'],{_seq:['strip_all','beckon']});
+// --- SCENE DIRECTOR ---
+addP(['romantic evening','set the mood','romantic night','candle lit','romantic scene'],'Romantic evening');
+addP(['morning after','wake up','good morning','morning scene','waking up'],'Morning after');
+addP(['strip tease show','give me a show','strip show','put on a show','dance and strip','strip tease'],'Strip tease show');
+addP(['shower scene','take a shower','shower','go shower','shower time'],'Shower scene');
+addP(['pillow ride scene','ride the pillow scene','pillow session'],'Pillow ride');
+addP(['lap dance show','give me a private dance','private show','private dance show'],'Lap dance show');
+addP(['bedtime tease','bedtime','tease in bed','bed tease','tease me in bed'],'Bedtime tease');
+addP(['full session','go all the way','full scene','the works','everything','do everything','full experience'],'Full session');
+// --- MOOD LIGHTING ---
+addP(['dim lights','dim the lights','low lights','mood lighting','dark room'],{_cmd:'dimLights'});
+addP(['lights on','bright','normal lights','turn lights on','lights up'],{_cmd:'lightsOn'});
+addP(['candlelight','candle light','warm light','warm glow','golden light'],{_cmd:'candleLight'});
+addP(['blacklight','uv light','neon','glow','blacklight mode'],{_cmd:'blacklight'});
+addP(['sunrise','dawn','morning light','warm morning'],{_cmd:'sunrise'});
+addP(['sunset','evening light','golden hour','warm evening'],{_cmd:'sunset'});
+// --- REPLAY ---
+addP(['replay','replay that','again','do that again','replay it','one more time'],{_cmd:'replay'});
+addP(['replay slow','replay slow motion','replay in slow mo','slow replay'],{_cmd:'replaySlow'});
 addP(['light candles','candles on','set the mood','mood lighting'],{});
 addP(['grab feather','pick up feather','use feather','feather tease'],{armRf:60,elbowR:80,palmR:90});
 addP(['use ice','ice on skin','ice cube tease','ice play'],{heat:30});
@@ -2313,6 +2384,14 @@ function localEngine(text){const t=text.toLowerCase().replace(/[?.!,'"]/g,'').tr
   return {pose,dur}}
 
 async function tell(text){text=text.trim();if(!text||busy)return;const k=Object.keys(SCENES).find(n=>n.toLowerCase()===text.toLowerCase());if(k){start(SCENES[k]);return}
+  // combo chains: "X then Y then Z" chains animations together
+  if(text.toLowerCase().includes(' then ')){const parts=text.split(/\bthen\b/i).map(s=>s.trim()).filter(s=>s);
+    if(parts.length>1){const moves=parts.map(p=>localEngine(p)).filter(Boolean);
+      if(moves.length>1){busy=true;go_.disabled=true;note.textContent='Chaining '+moves.length+' moves...';
+        start(async()=>{for(const m of moves){if(m.move&&MOVES[m.move])await move(m.move);
+          else if(m.move&&SCENES[m.move])await SCENES[m.move]();
+          else if(m.pose){const def={keys:[{t:0},{t:m.dur||1.2,...m.pose}]};startMove(def);await wait((m.dur||1.2)+.3)}}});
+        busy=false;go_.disabled=false;return}}}
   // try local engine first — instant, free, no API
   const local=localEngine(text);
   if(local){busy=true;go_.disabled=true;
@@ -2323,11 +2402,20 @@ async function tell(text){text=text.trim();if(!text||busy)return;const k=Object.
       else if(cmd==='normalSpeed'){S.slowMo=1;note.textContent='Full speed.'}
       else if(cmd==='zoomIn'){cam.dist=Math.max(1.5,cam.dist*.6);cam.touched=S.time;note.textContent='Zoomed in.'}
       else if(cmd==='zoomOut'){cam.dist=Math.min(10,cam.dist*1.6);cam.touched=S.time;note.textContent='Zoomed out.'}
+      else if(cmd==='dimLights'){sun.intensity=.5;scene.background=new THREE.Color(0x08050c);note.textContent='Lights dimmed.'}
+      else if(cmd==='lightsOn'){sun.intensity=1.9;scene.background=new THREE.Color(0x1a1218);note.textContent='Lights on.'}
+      else if(cmd==='candleLight'){sun.intensity=.7;sun.color.setHex(0xffcc88);scene.background=new THREE.Color(0x0d0810);note.textContent='Candlelight.'}
+      else if(cmd==='blacklight'){sun.intensity=.4;sun.color.setHex(0x8844ff);scene.background=new THREE.Color(0x060212);note.textContent='Blacklight mode.'}
+      else if(cmd==='sunrise'){sun.intensity=1.2;sun.color.setHex(0xffd4a0);scene.background=new THREE.Color(0x1a1520);note.textContent='Sunrise.'}
+      else if(cmd==='sunset'){sun.intensity=1.0;sun.color.setHex(0xff9966);scene.background=new THREE.Color(0x14101a);note.textContent='Golden hour.'}
+      else if(cmd==='replay'&&S.lastMove){S.slowMo=1;note.textContent='Replaying...';start(()=>move(S.lastMove))}
+      else if(cmd==='replaySlow'&&S.lastMove){S.slowMo=.25;note.textContent='Slow motion replay...';start(()=>{const p=move(S.lastMove);return p.then?p.then(()=>{S.slowMo=1}):void(S.slowMo=1)})}
+      else if(cmd==='replay'){note.textContent='Nothing to replay yet.'}
       busy=false;go_.disabled=false;return}
     // animation sequences: chain multiple moves
     if(local.pose&&local.pose._seq){const seq=local.pose._seq;note.textContent='Got it.';
       start(async()=>{for(const m of seq){if(MOVES[m])await move(m)}});busy=false;go_.disabled=false;return}
-    if(local.move&&MOVES[local.move]){note.textContent='Got it.';start(()=>move(local.move))}
+    if(local.move&&(MOVES[local.move]||SCENES[local.move])){note.textContent='Got it.';S.lastMove=local.move;if(SCENES[local.move])start(SCENES[local.move]);else start(()=>move(local.move))}
     else if(local.pose){const def={keys:[{t:0},{t:local.dur||1.2,...local.pose}]};if(local.pose.face){def.face=local.pose.face;delete local.pose.face}note.textContent='Got it.';start(()=>{startMove(def);return wait(def.keys[1].t+.3)})}
     busy=false;go_.disabled=false;return}
   const useVenice=!!veniceKey();
