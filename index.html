@@ -1146,7 +1146,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='311';
+const APP_VERSION='314';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -1594,7 +1594,7 @@ $('roomTest').onclick=async function(){this.disabled=true;try{await testRooms($(
 if($('fixClear'))$('fixClear').onclick=function(){if(confirm('Forget how you meant those texts?')){S.readFix=[];save();lifeRender()}};$('trClear').onclick=function(){if(confirm('Clear all of her training (likes, fixes and dislikes)?')){S.train={good:[],bad:[],fix:[]};save();lifeRender()}};
 $('sysReset').onclick=function(){if(confirm('Reset all systems? This keeps your chat history and her memory, but resets:\n• Activity/doing state\n• Preferences & interests\n• Inner life (will re-seed)\n• Follow-ups\n• Day timeline\n• Money state\n• Reality check log\n\nAre you sure?')){lifeEpoch++;lifeWaiting.clear();_lastMonologue={};for(const key of ['lifeHealth','heartbeat','lifeLog','decisionLog','emotionalTrace','caughtUntil','evidence','catchFrom','intentions','factSources','lastIssues','reflectDay','locOverride'])delete S[key];delete S.rhythm;delete S.quirk;delete S.doing;delete S.preferences;delete S.inner;delete S.followups;delete S.dayTimeline;delete S.dayHighlight;delete S.dayHighlightAt;delete S.dayHighlightOf;delete S.todo;delete S.nightNotes;delete S.money;delete S.budget;delete S.worldEvents;delete S.worldDay;delete S.npcs;delete S.peopleVersion;delete S.outings;delete S.rcLog;delete S.reflectDay;delete S.possessions;delete S.habits;delete S.npcText;save();this.textContent='Reset done!';var t=this;setTimeout(function(){t.textContent='Reset systems (keeps chat & memory)';lifeRender()},1500)}};$('lfCap').onchange=function(){S.ig=S.ig||{posts:[],stories:[]};S.ig.cap=Number(this.value);save();toast('Saved')};
 $('clashBtn').onclick=async function(){this.disabled=true;try{await showClashes($('clashOut'))}finally{this.disabled=false}};
-$('lfSave').onclick=function(){saveCore($('lfCore').value);S.persona=$('lfPersona').value.trim()||null;S.goals=$('lfGoals').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts=S.facts||{him:[],her:[],dates:[]};S.facts.her=$('lfHer').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts.him=$('lfHim').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.factSources=S.factSources||{};for(const k of ['him','her'])for(const f of S.facts[k])S.factSources[k+f]={direct:true,at:Date.now()};/* he looked these over himself */save();this.textContent='Saved';var t=this;setTimeout(function(){t.textContent='Save changes'},1500)};
+$('lfSave').onclick=function(){saveCore($('lfCore').value);S.persona=$('lfPersona').value.trim()||null;S.goals=$('lfGoals').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts=S.facts||{him:[],her:[],dates:[]};S.facts.her=$('lfHer').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.facts.him=$('lfHim').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);S.factSources=S.factSources||{};ownerLooked();/* he looked these over himself: his word, kept apart from what was inferred */save();this.textContent='Saved';var t=this;setTimeout(function(){t.textContent='Save changes'},1500)};
 lifeBalances()}
 async function lifeBalances(){var out=[];if(S.apiKey){try{var r=await fetch('https://openrouter.ai/api/v1/credits',{headers:{Authorization:'Bearer '+S.apiKey}});var d=await r.json();if(d.data)out.push('OpenRouter: $'+(d.data.total_credits-d.data.total_usage).toFixed(2)+' left ($'+(+d.data.total_usage).toFixed(2)+' used all time)')}catch(e){}}if(S.elKey){try{var r2=await fetch('https://api.elevenlabs.io/v1/user/subscription',{headers:{'xi-api-key':S.elKey}});var e2=await r2.json();if(e2.character_limit)out.push('ElevenLabs: '+(e2.character_limit-e2.character_count).toLocaleString()+' of '+e2.character_limit.toLocaleString()+' characters left this month')}catch(e){}}if(S.veniceKey){try{var r3=await fetch('https://api.venice.ai/api/v1/api_keys/rate_limits',{headers:{Authorization:'Bearer '+S.veniceKey}});var v=await r3.json();var bal=v&&v.data&&v.data.balances;if(bal)out.push('Venice: '+Object.keys(bal).map(function(k){return k+' '+(+bal[k]).toFixed(2)}).join(', '))}catch(e){}}var el=$('lfBal');if(el)el.innerHTML=out.length?out.map(esc).join('<br>'):'Could not load balances right now.'}
 $('lifeBtn').onclick=function(){lifeRender();$('lifeModal').classList.add('show')};$('lifeClose').onclick=function(){$('lifeModal').classList.remove('show')};$('lifeModal').addEventListener('click',function(e){if(e.target===this)this.classList.remove('show')});
@@ -2787,17 +2787,29 @@ function deferTravel(){
   S.lateDue=Date.now()+60000;save();setTimeout(checkLate,60500);return true;
 }
 function memoryLabel(side,fact){
- const v=S.factSources?.[side+fact];
+ const v=S.factSources?.[side+fact];if(PICK&&PICK.facts.length<60&&!(typeof SBX!=='undefined'&&SBX.inside))PICK.facts.push(side+fact);
+ if(v&&v.once&&side==='her')return '[said once, not settled] '+fact;
  return !v?'[unverified] '+fact:v.direct?fact:(Date.now()-v.at>30*86400000?'[vague, ask first] ':'[inferred, do not assume] ')+fact;
 }
+const OPINION=/^(?:thinks?|finds?|feels?|believes?|prefers?|would rather|is (?:not )?(?:sure|convinced|a fan))\b|\b(?:overrated|underrated|better than|worse than|the best|the worst)\b/i;
 function rememberSources(j,history){
- const sources=S.factSources||(S.factSources={});
+ const sources=S.factSources||(S.factSources={}),now=Date.now();
  for(const side of ['him','her']){
-   const msgs=history.filter(m=>m.role===(side==='him'?'user':'assistant')&&!m.note);
    for(const fact of j[side]){
-     const quote=j.evidence?.[fact];
-     const direct=msgs.some(m=>[fact,quote].some(q=>typeof q==='string'&&q.trim().length>=5&&String(m.content).toLowerCase().includes(q.toLowerCase())));
-     if(!sources[side+fact]?.direct)sources[side+fact]={direct,at:Date.now()};
+     const quote=j.evidence?.[fact],old=sources[side+fact];
+     // Said outright: that person's own text holds the fact or the quoted evidence, and plainly says it (saysIt). A question, a maybe,
+     // a joke, the opposite, or a sentence about someone else leaves the fact inferred.
+     const m=quoteMsg(fact,history,side)||quoteMsg(quote,history,side),direct=!!m&&m.read!=='joking'&&saysIt(fact,m.content);
+     // made: first filed. said: the time of the text in which that person said it. src: that text. seen: the learning step handed the
+     // fact back again, which confirms nothing and never moves said. A save from before 312 has only direct and at.
+     // once: a view of hers that she has given one time. It is shown to her as said once, not as something to stay consistent with,
+     // and it settles when she says it again in a later text.
+     if(!old)sources[side+fact]=Object.assign({direct:direct,at:now,made:now},direct?{said:m.t,src:msgRef(m)}:{},side==='her'&&OPINION.test(fact)?{once:true}:{});
+     else{
+       old.seen=now;if(!old.made)old.made=old.at||now;
+       if(direct&&m.t>(old.said||0)){if(old.said)delete old.once;old.direct=true;old.said=m.t;old.src=msgRef(m)}
+       else if(!old.direct)old.at=now;
+     }
    }
  }
  for(const k of Object.keys(sources))if(!S.facts[k.slice(0,3)]?.includes(k.slice(3)))delete sources[k];
@@ -2807,7 +2819,7 @@ function engaged(){return room().tender||Date.now()-(lastTurn()?.t||0)<300000&&s
 function planNote(){
  const a=focusState(),plans=(S.intentions||[]).slice().sort((x,y)=>x.due-y.due);
  const prefs=Object.entries(S.preferences||{}).filter(([k,v])=>v.score>=2).map(([k,v])=>Date.now()-v.last>14*86400000?'Rediscover '+k:v.streak>=3?'Take a break from '+k:'').filter(Boolean);
- return [a.what+' at '+a.place+'. Attention '+a.attention+'. Next: '+nextUp(a)+'. Adapt to available time.',...prefs.slice(0,3),
+ return [(/^at\b/i.test(a.what)?a.what.replace(/\bher\b/g,'your'):a.what+' at '+a.place)+'. Attention '+a.attention+'. Next: '+nextUp(a)+'. Adapt to available time.',...prefs.slice(0,3),
  ...plans.slice(0,5).map(i=>i.id+' '+i.text+(i.due<=Date.now()?' (due if appropriate)':' ('+whenBy(i.due)+')')),
  'Plans are not completed events. Address the current message first. For a specific promise, concern, question or story to revisit append [INTENT: hours or after work | brief detail]. When actually addressed append [DONE: id].'].join('\n')+'\n';
 }
@@ -3126,6 +3138,9 @@ function dashboard(){
  for(const e of S.worldEvents||[])if(e.choice&&!e.resolved)lines.push(e.id+' due '+lifeDate(new Date(e.deadline))+' · '+e.text);
  for(const x of (S.decisionLog||[]).slice(-5))lines.push(x.id+' · '+x.decision+' → '+x.effect);
  for(const x of (S.budget?.ledger||[]).slice(-6))lines.push(x.day+' · '+x.what+' $'+x.amount);
+ try{const fr=factRecords();lines.push('Facts on file · '+fr.filter(x=>x.status==='current').length+' said by him or her, or confirmed by you · '+fr.filter(x=>x.status==='uncertain').length+' not confirmed · '+fr.filter(x=>x.status==='historical').length+' no longer true');for(const t of threadsKept().filter(t=>t&&THREAD_OPEN.includes(t.status)).slice(-5))lines.push('Open conversation · '+t.subj+' · '+t.status+(t.owes?' · next word: '+t.owes:'')+' · '+t.left);
+ for(const w of wasList().slice(-5))lines.push('No longer true · '+w.side+' · '+w.f+(nowShown(w)?' → '+nowShown(w):w.now?' (replacement named by the learning step, not confirmed: '+w.now+')':''));
+ for(const x of (S.emoLog||[]).slice(-4))if(x&&x.why)lines.push('Feeling moved · '+new Date(x.at).toLocaleString()+' · '+x.f+' '+x.n+'/10 · '+x.why+(x.cause?' ('+x.cause+')':''))}catch(e){}
  for(const x of (S.lifeLog||[]).slice(-18).reverse())lines.push(new Date(x.at).toLocaleTimeString()+' · '+x.job+' · '+x.state+' '+x.detail);
  return '<details><summary>Coordinator and activity log</summary>'+lines.map(esc).join('<br>')+'</details>';
 }
@@ -3443,7 +3458,7 @@ const CHARACTER=[
  [1,'Mostly lowercase, short, plain words. How much you write follows what you have to say: one word, a line, or several texts in a row when you really have something to tell.'],
  [0,'You text the way people text: no period on a short text, a word stretched when you feel it ("nooo", "morninggg"), caps when something really gets you.'],
  [0,'When something is funny you laugh ("lmao", "LMAO", "stop"), and a laugh can be the whole reply.'],
- [0,'Your words are ordinary everyday ones, the same ones everybody repeats ("lol", "yeah", "wait", "honestly").'],
+ [0,'Your words are ordinary everyday ones, the same ones everybody repeats ("lol", "yeah", "ok", "true").'],
  [1,()=>EMOJI_USE[emojiUse()]+hisEmojiLine()],
  [0,'You two text all the time, so he rubs off on you: a word of his, the way he shortens things, an emoji he likes turn up in your texts, bent your way. When he is hyped you get pulled along, in your own key.'],
  [0,'When he tells you something, you answer what he actually said: the part that caught you, what you think of it, what you want to know. He can always tell you read it.'],
@@ -3672,7 +3687,7 @@ function memSync(all){
   if(fresh.length)MEM.sort((a,b)=>a.t-b.t);
   return memWrite(fresh);
 }
-function memErase(){delete S.talkRatings;delete S.sharedTalk;delete S.runningJokes;MEM=[];memKeys.clear();if(memDB)try{memDB.transaction('msgs','readwrite').objectStore('msgs').clear()}catch{}try{recErase()}catch{}}
+function memErase(){delete S.talkRatings;delete S.sharedTalk;delete S.threads;delete S.runningJokes;MEM=[];memKeys.clear();if(memDB)try{memDB.transaction('msgs','readwrite').objectStore('msgs').clear()}catch{}try{recErase()}catch{}}
 // "yesterday", "last week", "on friday" and so on
 function memWhen(t){
   const d=new Date();d.setHours(0,0,0,0);const day=864e5,z=+d;let m;
@@ -3686,12 +3701,12 @@ function memWhen(t){
 }
 const memPrivate=/\b(naked|nudes?|sexy?|horny|pussy|dick|cock|boobs?|tits|lingerie|orgasm|cum|fuck(ing)? me)\b/i;
 function recallWords(){
-  const asks=S.history.filter(m=>m.role==='user'&&!m.note).slice(-2),last=String(asks.at(-1)?.content||'');
+  const turn=hisTurn(),last=turn.text;
   if(!last||!MEM.length)return {hits:[],asked:false};
   const asked=/\b(remember|remind|last time|you (said|told|mentioned)|i (said|told|mentioned)|what did (i|you)|did i (ever )?tell|forgot)\b/i.test(last);
   const inPrompt=S.history.slice(-CHAT_SEEN)[0]?.t||Date.now(),span=memWhen(last),pool=MEM.filter(m=>m.t<inPrompt&&!memPrivate.test(m.x)&&(!span||m.t>=span[0]&&m.t<span[1]));
   if(!pool.length)return {hits:[],asked};
-  const weigh=new Map();memTerms(String(asks.length>1?asks[0].content:'')).forEach(w=>weigh.set(w,.35));memTerms(last).forEach(w=>weigh.set(w,1));
+  const weigh=new Map();memTerms(turn.before).forEach(w=>weigh.set(w,.35));memTerms(last).forEach(w=>weigh.set(w,1));
   const want=[...weigh.keys()],alias=want.map(w=>MEM_MAP[w]),seen=want.map(()=>0),found=[];
   for(const m of pool){
     m.w||=memTerms(m.x);if(!m.w.length)continue;
@@ -3792,10 +3807,13 @@ const recIndex=lifeJob('recall','recall',async function(){
 // What his message is about, written the way the stretches of old chat are written, so like is compared with like.
 // A message of six words or more stands by itself; a shorter one ("what about that?") is read together with the two texts before it.
 function recAsk(){
-  const turns=S.history.filter(m=>!m.note&&typeof m.content==='string').slice(-3);let i=turns.length-1;while(i>=0&&turns[i].role!=='user')i--;
-  if(i<0)return null;const last=turns[i],mine=(memRow(last)||{}).x||'';if(mine.length<2||memPrivate.test(mine))return null;
-  const before=mine.split(/\s+/).length>=6?[]:turns.slice(0,i).map(m=>(m.role==='user'?'He: ':'She: ')+((memRow(m)||{}).x||'').slice(0,160)).filter(l=>l.length>8&&!memPrivate.test(l));
-  return{key:last.t+':'+recHash(mine),text:before.concat('He: '+mine.slice(0,300)).join('\n')};
+  const all=S.history.filter(m=>!m.note&&typeof m.content==='string'),turns=all.slice(-3);let i=turns.length-1;while(i>=0&&turns[i].role!=='user')i--;
+  if(i<0)return null;const last=turns[i],newest=(memRow(last)||{}).x||'';if(newest.length<2||memPrivate.test(newest))return null;
+  // 312, second pass: the texts he sent in a row are looked up together (up to four), so "did you ever finish that blanket" / "lol" still finds the blanket.
+  const at=all.indexOf(last),run=hisRunAt(all,at).slice(-4),start=at-run.length+1;
+  const mine=run.slice(0,-1).map(m=>((memRow(m)||{}).x||'').slice(0,160)).filter(x=>x.length>1&&!memPrivate.test(x)).concat(newest.slice(0,300)).join(' / ');
+  const before=mine.split(/\s+/).length>=6?[]:(run.length>1?all.slice(Math.max(0,start-2),start):turns.slice(0,i)).map(m=>(m.role==='user'?'He: ':'She: ')+((memRow(m)||{}).x||'').slice(0,160)).filter(l=>l.length>8&&!memPrivate.test(l));
+  return{key:last.t+':'+recHash(mine),text:before.concat('He: '+mine).join('\n')};
 }
 // Before she answers: his message becomes numbers, and every indexed memory gets a closeness to it. Asked once per message.
 async function recallPrep(){
@@ -3840,19 +3858,21 @@ async function recTry(text){
   }catch(e){return 'The model could not be reached: '+String(e&&e.message||e)}
 }
 function recall(){
-  const got=recallWords(),last=String(S.history.filter(m=>m.role==='user'&&!m.note).at(-1)?.content||'');let deep=[];
+  const got=recallWords(),last=hisTurn().text;let deep=[];
   try{deep=recClosest(got.asked,memWhen(last),S.history.slice(-CHAT_SEEN)[0]?.t||Date.now())}catch(e){console.warn('recall',e)}
   return{hits:got.hits,asked:got.asked,deep};
 }
 function recallNote(){
   let got;try{got=recall()}catch(e){console.warn('recall',e);return ''}
   const deep=got.deep||[],words=got.hits.filter(m=>!deep.some(d=>m.t>=d.it.t&&m.t<=d.it.e)).slice(0,Math.max(0,3-deep.length));// a text already inside a stretch she is shown is not listed twice
-  if(!deep.length&&!words.length){REC.shown=[];return got.asked?'HE IS ASKING ABOUT SOMETHING FROM BEFORE and nothing in your memory clearly matches. Unless it is in this chat, do not make it up. Say you do not remember exactly and ask him.\n\n':''}
+  if(!deep.length&&!words.length){REC.shown=[];REC.spans=[];return got.asked?'HE IS ASKING ABOUT SOMETHING FROM BEFORE and nothing in your memory clearly matches. Unless it is in this chat, do not make it up. Say you do not remember exactly and ask him.\n\n':''}
   const day=t=>new Date(t).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+' ('+ago(Date.now()-t)+' ago) ';
   const rows=deep.map(d=>({t:d.it.t,by:'by meaning',line:day(d.it.t)+d.it.x.split('\n').map(l=>l.replace(/^He: /,'him: ').replace(/^She: /,'you: ')).join(' / ').slice(0,420)})).concat(words.map(m=>{
     const i=MEM.indexOf(m),next=MEM[i+1],pair=next&&next.t-m.t<10*60000&&!memPrivate.test(next.x)?' / '+(next.r==='u'?'him':'you')+': '+next.x.slice(0,110):'';
     return{t:m.t,by:'by his words',line:day(m.t)+(m.r==='u'?'him':'you')+': '+m.x.slice(0,200)+pair};
   })).sort((a,b)=>a.t-b.t);
+  for(const r of rows){const who=staleSides(r.line,r.t);if(who.length)r.line+=' ('+who.join(' and ')+' side of this has changed since)'}
+  REC.spans=deep.map(d=>[d.it.t,d.it.e||d.it.t]).concat(words.map(m=>[m.t,m.t]));// what the lookup found for this turn, for the thread note
   REC.shown=rows.map(r=>({by:r.by,text:r.line}));
   return 'THINGS YOU TWO REALLY SAID BEFORE that connect to his message (real memories; use one only if it fits, in your own words, never recite dates or quote them like a record):\n- '+rows.map(r=>r.line).join('\n- ')+'\n\n';
 }
@@ -5065,7 +5085,7 @@ function emotionalContext(){
   const current=S.emo,n=feelingStrength(),now=Date.now();
   const memories=(S.emoLog||[]).filter(x=>x.at!==current?.at&&x.n>=6&&x.why&&now-x.at<7*86400000).slice(-3);
   if(current&&n===0&&current.why&&current.n>=6&&now-current.at<7*86400000)memories.push(current);
-  let note=n?'\nPresent mood: '+current.f+' ('+n+'/10), '+inWorld(current.why)+' · '+ago(now-current.at)+' ago.'+(playingMad(current)?' You are only playing.':feelingBad()&&!emoNeg()?' He did not cause it.':'')+(areDating()&&FLUSTERED.test(current.f)&&!feelingBad()?' It is the good kind: it makes you want more of him, not less.':''):'';
+  let note=n?'\nPresent mood: '+current.f+' ('+n+'/10), '+inWorld(current.why)+' · '+ago(now-current.at)+' ago.'+(playingMad(current)?'':feelShows(current.f,n))+(playingMad(current)?' You are only playing.':feelingBad()&&!emoNeg()?' He did not cause it.':'')+(areDating()&&FLUSTERED.test(current.f)&&!feelingBad()?' It is the good kind: it makes you want more of him, not less.':''):'';
   // What still colors her now comes from marksNote(). The plain list is only the fallback for feelings saved before marks existed.
   note+=marksNote()||(memories.length?'\nEarlier meaningful moments: '+memories.map(x=>new Date(x.at).toLocaleDateString()+' '+x.f+' — '+inWorld(x.why)).join(' | '):'');
   return note+'\nLet relevant shared experiences inform warmth, humor or caution. Treat old feelings as context, never proof of how either of you feels now. Notice repair and changed circumstances. Do not reopen resolved arguments, treat delays as rejection or demand reassurance. Follow up once on an unfinished plan only when timely, without inventing the outcome. Your mood is yours to carry: he is not responsible for fixing it.\n'
@@ -6934,18 +6954,18 @@ function bareText(text){const s=String(text||'').replace(/\[[^\]]*\]/g,' ').trim
 function shareNote(){try{
   if(privateNow()||isSpicyContext()||emoNeg())return '';
   const r=room();if(r.tender||r.danger||r.limited||heavyRoom(r))return '';
-  const last=lastText('user');if(!last)return '';
+  const last=lastText('user'),st=turnState();if(!last||st.hold)return '';
   const asked=/\?\s*$/.test(String(last.content||'').trim()),things=r.busy?[]:ownThings(3);
   if(!S.share||typeof S.share!=='object')S.share={at:0,t:0,yes:false};
   if(S.share.t!==last.t){// decided once for each text of his
     const mine=S.history.filter(m=>m.role==='assistant'&&!m.note&&Date.now()-(m.t||0)<40*6e4).length;
     const news=projects().filter(p=>p.news&&Date.now()-p.news.at<36*36e5&&!(S.told||[]).includes(hc('proj'+p.id+p.news.at))&&['done','setback','back'].includes(p.news.kind)).sort((a,b)=>b.news.at-a.news.at)[0];
     const quiet=lowEffort(last.content);
-    S.share.t=last.t;S.share.yes=!r.busy&&!asked&&mine>=2&&(quiet||Date.now()-(S.share.at||0)>=SHARE_GAP&&(!!news||Math.random()<0.4));
+    S.share.t=last.t;S.share.yes=!r.busy&&!asked&&!st.asks&&mine>=2&&(quiet||Date.now()-(S.share.at||0)>=SHARE_GAP&&(!!news||Math.random()<0.4));
     S.share.topic=S.share.yes&&news?projectLine(news):'';
   }
   const list=things.length?'\n- '+things.map(x=>x.text).join('\n- '):'';
-  if(S.share.yes)return '\n\nSOMETHING OF YOURS: this is a good moment to tell him one small thing he did not ask about: something from your shift or your day, what you are doing or making right now, a thought you had, something that annoyed you or made you happy. In your own voice, and true to what is under RIGHT NOW and your day. It is how he gets to know you.'+(S.share.topic?' A real project development you might share: '+S.share.topic+'.':'')+(list?'\nReally going on with you:'+list:'')+'\n';
+  if(S.share.yes)return '\n\nSOMETHING OF YOURS: this is a good moment to tell him one small thing he did not ask about: something from your shift or your day, what you are doing or making right now, a thought you had, something that annoyed you or made you happy. In your own voice, and true to what is under RIGHT NOW and your day. It is how he gets to know you.'+ORDER_NOTE+(S.share.topic?' A real project development you might share: '+S.share.topic+'.':'')+(list?'\nReally going on with you:'+list:'')+'\n';
   return list&&!asked?'\n\nYOUR OWN THINGS (really going on with you. One of them can come up when it fits what you two are talking about. Never forced, and nothing made up):'+list+'\n':'';
 }catch(e){return ''}}
 // Called with her words once they have gone out: only then is a thing of hers told, and only then does the hour between pushes start.
@@ -7076,14 +7096,44 @@ function canonHit(e,s){const m=s?s.match(new RegExp(e.k.source,'g')):null;return
 //   childhood or about right now leans to the entries of that time;
 // - a short follow-up with nothing of its own ("who did you main", "which one ran with you") takes its subject from the last few texts;
 // - when he lists three things at once ("Toji and Illumi and Zuko"), three entries fit, inside the same 1300 characters. A plain "lol" brings nothing along.
+// 312: the texts he sent in a row since her last one are one message. A pause of half an hour starts a new one, and an app note
+// between two of his texts does not split them. Her own history is looked up for the whole run, so "you ever play apex" /
+// "i mained wraith" / "lol" still brings Apex: before, only the newest text counted and a closing "lol" brought nothing.
+// Second pass: the run is anchored at his newest text wherever that sits in the list, every text in it is counted, and the
+// newest text is what the conversation is about now. The earlier ones are background, unless the newest is only a reaction.
+function runRows(list){return (list||S.history).filter(m=>m&&!m.note&&!m.call&&/^(?:user|assistant)$/.test(m.role))}
+// His texts in a row that end at row li. Half an hour between two of them starts a new message.
+function hisRunAt(rows,li){const out=[];for(let i=li;i>=0;i--){const m=rows[i];if(m.role!=='user')break;if(out.length&&m.t&&out[0].t&&out[0].t-m.t>30*6e4)break;out.unshift(m)}return out}
+// The run she has not answered yet. It exists only while his text is the newest thing in the chat: after a text of her own
+// (a first text she is about to send, a draft being looked over once it is posted) there is none, and nothing is counted.
+function hisRun(list){const rows=runRows(list);return rows.length&&rows.at(-1).role==='user'?hisRunAt(rows,rows.length-1):[]}
+function hisRunText(list){return hisRun(list).map(m=>typeof m.content==='string'?m.content.replace(/\s+/g,' ').trim():'').filter(Boolean)}
+const MOVES_ON=/^(?:(?:but |ok |okay |oh |lol |so )?(?:anyway|anyways|anyhow)|on another note|unrelated(?: but)?|different (?:question|subject|topic)|change of subject|btw|by the way|oh (?:also|and|yeah)|speaking of)\b/i;
+function runAsks(t){return /\?/.test(t)||unmarkedQ(t)||/\b(?:wyd|wbu|hbu|what (?:are|r) (?:you|u)|what'?s up|how (?:are|r|was|is|did|do|about)|did (?:you|u)|do (?:you|u)|are (?:you|u)|can (?:you|u)|have (?:you|u)|you (?:up|busy|home|there|good|ok|okay|free)|(?:you|u) (?:think|ever|remember|wanna|want to|know (?:if|what|how|why)))\b/i.test(t)}
+// What she is told when he sent more than one. Not in a private moment: those texts keep their own rules untouched.
+// Every text is counted (there is no cap), a run that took a while is said to have taken a while, a newest text that is only
+// a reaction points back at the ones before it, and one that changes the subject is where she answers.
+function runNote(list){try{
+  if(privateNow()||isSpicyContext())return '';
+  const run=hisRun(list).filter(m=>typeof m.content==='string'&&m.content.trim()),texts=run.map(m=>m.content.replace(/\s+/g,' ').trim());if(texts.length<2)return '';
+  const newest=texts.at(-1),earlier=texts.slice(0,-1),span=(run.at(-1).t||0)-(run[0].t||0);let low=false;try{low=lowEffort(newest)}catch(e){}
+  const head='HE SENT '+texts.length+' TEXTS '+(span>10*6e4?'SINCE YOUR LAST ONE, over about '+ago(span):'IN A ROW')+'.';
+  const tail=low?'The newest one is only a reaction: what he is really saying is in the ones before it'+(earlier.some(runAsks)?', and the question in them gets its answer':'')+'.'
+    :MOVES_ON.test(newest)?'His newest text moves on to something else. Answer that one, and give what came before it a line of its own first: it still happened'+(earlier.some(runAsks)?', and the question in it still gets its answer':'')+'.'
+    :'News or a feeling in the earlier ones gets its reaction'+(texts.some(runAsks)?', the question in there gets its answer':'')+', and the newest one is where the conversation is now.';
+  return '\n\n'+head+' They are one message: read all of them before you answer, and answer what they add up to. '+tail+' One reply for the lot, not one per text, and nothing in them is skipped as if he never sent it.\n';
+}catch(e){return ''}}
 function canonPick(list,max){
   const rows=(list||S.history).filter(m=>m&&!m.note&&!m.call&&typeof m.content==='string');
   let li=-1;for(let i=rows.length-1;i>=0;i--)if(rows[i].role==='user'){li=i;break}
   if(li<0)return [];
-  const lastHis=rows[li],near=m=>!!m&&Math.abs((lastHis.t||0)-(m.t||0))<30*6e4,a=canonClean(lastHis.content);
-  const before=rows.slice(Math.max(0,li-4),li).filter(near),prevHis=before.filter(m=>m.role==='user').at(-1),herLast=before.filter(m=>m.role==='assistant').at(-1);
-  let going=true;try{going=!lowEffort(lastHis.content)}catch(e){}
-  const b=going&&prevHis?canonClean(prevHis.content):'';
+  const run=hisRunAt(rows,li),start=li-run.length+1,newest=String(run.at(-1).content||''),earlier=run.slice(0,-1).map(m=>m.content).join(' . ');
+  let low=false;try{low=lowEffort(newest)}catch(e){}
+  const said=low&&earlier?earlier+' . '+newest:newest;
+  const lastHis=rows[li],near=m=>!!m&&Math.abs((lastHis.t||0)-(m.t||0))<30*6e4,a=canonClean(said);
+  const before=rows.slice(Math.max(0,start-4),start).filter(near),prevHis=before.filter(m=>m.role==='user').at(-1),herLast=before.filter(m=>m.role==='assistant').at(-1);
+  let going=true;try{going=!lowEffort(said)}catch(e){}
+  const b=going?canonClean((low||!earlier?'':earlier+' . ')+(prevHis?prevHis.content:'')):'';
   const follow=going&&a.split(/\s+/).length<=8&&/\b(?:it|that|those|them|one|ones|he|she|they|who|which|why|how come|main(?:ed)?|favou?rite|what about)\b/.test(a);
   const c=follow?before.filter(m=>m!==prevHis).map(m=>canonClean(m.content)).join(' '):'';
   const kid=/\b(?:grow(?:ing)? up|grew up|as a kid|childhood|when (?:you|u) (?:were|was) (?:little|young|younger|a kid))\b/.test(a),nowish=/\b(?:lately|rn|right now|these days|tonight|currently)\b/.test(a);
@@ -7100,7 +7150,7 @@ function canonNote(list){try{
   if(privateNow()||isSpicyContext())return '';
   if(!list){const last=lastText('user');if(!last||isPicRequest(last.content))return ''}
   const picks=canonPick(list);
-  return picks.length?'\n\n'+CANON_INTRO+':\n- '+picks.map(x=>x.text).join('\n- ')+'\n':'';
+  return picks.length?'\n\n'+CANON_INTRO+':\n- '+picks.map(x=>x.text).join('\n- ')+'\n'+(picks.some(x=>TAKES.has(x.id))?TAKE_NOTE:''):'';
 }catch(e){return ''}}
 // The same entries for the second look at a draft, so a reply that got her own history right is not "corrected" back.
 function canonTruth(list){try{const picks=canonPick(list);return picks.length?'\nHER OWN HISTORY THAT APPLIES HERE (true. A draft that says this is right: never change it to something else):\n- '+picks.map(x=>x.text).join('\n- ')+'\n':''}catch(e){return ''}}
@@ -7269,6 +7319,9 @@ const TALK_RATINGS={
   voice:['Out of character','Stay with your established voice.'],
   missed:['Missed my joke','Read his exaggeration in context. Play along if you get it.'],
   loud:['Too enthusiastic','Keep the reaction low-key.'],
+  wrong:['Got a fact wrong','Check what you actually know before you state it. What is not in your notes, you are not sure about.'],
+  off:['Missed the point','Answer what he actually said before anything of your own.'],
+  cold:['Wrong tone for the moment','Read how he feels first and meet that before a joke or a new subject.'],
   funny:['Actually funny','He enjoyed this kind of humor. Let it happen naturally.'],
   right:['Perfect response','He liked this balance. Keep the feeling without copying the line.']
 };
@@ -7527,6 +7580,15 @@ function everydayTextNote(list,r,dm){
   if(!everydayChannel(list,r,dm))return '';
   return talkGuidance(list,r,dm,relNow(),false);
 }
+// 312: a filler word opening text after text ("wait ...", "honestly ...") reads as a tic. Counted over her last eight texts; a word that
+// is the whole text does not count, and neither does a laugh: "lol" and "yeah" are how people text.
+function openerTic(list){
+  const mine=list.filter(m=>m&&m.role==='assistant'&&!m.note&&typeof m.content==='string').slice(-8),count={};
+  // The filler has to open a real sentence: at least three more words after it. "wait!", "well...", "wait what" and "omg 😭" are reactions.
+  for(const m of mine){const w=(m.content.replace(/\[[^\]]*\]/g,' ').trim().toLowerCase().match(/^(wait|honestly|okay so|ok so|i mean|ngl|tbh|omg)\b[^a-z0-9]*(?:[a-z0-9'\u2019]+[^a-z0-9'\u2019]+){2}[a-z0-9]/)||[])[1];if(w)count[w]=(count[w]||0)+1}
+  const top=Object.entries(count).sort((a,b)=>b[1]-a[1])[0];
+  return top&&top[1]>=3?'\nSeveral of your recent texts opened with "'+top[0]+'". Start this one with the point itself.':'';
+}
 function talkGuidance(list,r,dm,rel,preview){
   if(r.tender||r.danger||r.pause||r.limited)return '';
 
@@ -7549,27 +7611,34 @@ function talkGuidance(list,r,dm,rel,preview){
   }
   if(turns[0]?.role!=='user')return '';
   const last=turns[0].text.toLowerCase().replace(/’/g,"'").replace(/[.!?\s]+$/,'');
+  // 312: "i asked if YOU ...", "thanks", "gn" or "huh" sent as its own text after another one. The run is read as one line above,
+  // so a cue that has to open or fill the line was missed whenever it was not his only text.
+  const newest=String(list.filter(m=>m&&!m.note&&m.role==='user').at(-1)?.content||'').trim().toLowerCase().replace(/’/g,"'").replace(/[.!?\s]+$/,''),cue=re=>re.test(last)||newest!==last&&re.test(newest);
   const attribution=attributionNote(last);
   if(attributionCue(last))return attribution;
-  if(turns.length>1&&/^(?:h+u+h+|what do (?:you|u) mean|wdym|um+[ ,]+(?:ok|okay)|uh+[ ,]+ok|i don'?t get it|why would you say that)$/.test(last))
+  if(turns.length>1&&cue(/^(?:h+u+h+|what do (?:you|u) mean|wdym|um+[ ,]+(?:ok|okay)|uh+[ ,]+ok|i don'?t get it|why would you say that)$/))
     return '\nHe may have missed what you meant. Clarify plainly. If your teasing landed badly, own it briefly and drop the joke. No doubling down or orders.';
   // 308: "why" / "my what" right after a text of hers: he wants the rest of it. She gets to it; it is not a quiet text to let rest.
   if(turns.length>1&&asksBack(list.filter(m=>!m.note&&m.role==='user').at(-1)?.content))
     return '\nHe is asking about what you just said. Get to it now: the reason, the thing itself or the plan, in plain words. Do not drop it, do not make him guess and do not change the subject.';
-  if(talkCue(last)==='thanks'||/^(?:thanks+|thank (?:you+|u+)|ty+|tysm|thx)(?: (?:so much|a lot))?$/.test(last))
+  if(talkCue(last)==='thanks'||cue(/^(?:thanks+|thank (?:you+|u+)|ty+|tysm|thx)(?: (?:so much|a lot))?$/))
     return '\nHe thanked you. Let the kindness stand. A small warm acknowledgment is enough. No jab about his ego, warning or follow-up question.';
-  if(/^(?:bye+|gn|good ?night|(?:i'?ll )?(?:talk to (?:you|u)|see (?:you|ya)) later|ttyl)$/.test(last)||heIsLeaving(last))
-    return '\nLet him go with a natural goodbye: short, no question and no new topic. Leave the next conversation for later.';
+  if(cue(/^(?:bye+|gn|good ?night|(?:i'?ll )?(?:talk to (?:you|u)|see (?:you|ya)) later|ttyl)$/)||heIsLeaving(last))
+    return hisRunText(list).slice(0,-1).some(runAsks)?'\nHe asked you something and then said goodnight. Answer it in a line, then let him go: no question back and no new topic.':'\nLet him go with a natural goodbye: short, no question and no new topic. Leave the next conversation for later.';
 
   const questions=turns.filter(t=>t.role==='assistant'&&/(?:\?|\b(?:how (?:many|much|long|far)|what(?:'s| is) the (?:goal|plan)|which one|you still|are you|did you|wbu)\b)/i.test(t.text));
   let note=questions.length>=2?'\nYou have asked several questions already. Give him a break from reporting progress. React, share something of your own or let it rest unless you need clarification.':'';
+  note+=openerTic(list);
   // 308: "i asked if YOU ...", "i meant ...": he is saying what he actually asked. She goes by that and answers it.
-  if(turns.length>1&&/^(?:(?:no+|nah|wait|bro|dude|lol|omg)[ ,]+)*i (?:asked|was asking|said|meant|was saying|was talking about)\b/.test(last))
+  if(turns.length>1&&cue(/^(?:(?:no+|nah|wait|bro|dude|lol|omg)[ ,]+)*i (?:asked|was asking|said|meant|was saying|was talking about)\b/))
     return note+'\nHe is correcting you: he is telling you what he actually asked or meant. Go by that now. Own the mistake in a word or two, then answer the thing he really asked. No defending your earlier read, no quoting him back and nothing else added.'+attribution;
   if(talkCue(last)==='correction'||/\b(?:actually|mixed them up|look again|meant|told you)\b/.test(last))
     return note+'\nIf you made a mistake, concede the point plainly. Check what was said before defending yourself.';
   if(/\b(?:got (?:the|a|my)|finished|made the team|passed|fixed it|booked|ran a new)\b/.test(last))
     note+='\nIf he is sharing good news, enjoy it with him before teasing.';
+  else{const st=turnState(dm?list:undefined);// third pass: a sincere moment and his excitement are met first, by his whole turn
+    if(st.warm&&!st.asks)note+='\nHe means this. Take it in and answer it plainly: what it does to you, or the same back if it is true. No joke on top of it this time.';
+    else if(st.excited)note+='\nHe is excited about this. Meet it first: react to the thing itself, ask what got him, or add your own bit about it. The dry line can wait.'}
   // 306: her half of the conversation. He went quiet on her, or she has only been reacting.
   const mineT=turns.filter(x=>x.role==='assistant'),hisT=turns.filter(x=>x.role==='user');
   if(lowEffort(hisT[0].text))note+=hisT.length>1&&lowEffort(hisT[1].text)?'\nHe has given you very little twice now. Do not point that out, do not joke about it and do not ask another question about the same thing. Let the conversation rest, or change the subject to something of your own that is really going on.':'\nHe did not give you much to go on. That is fine. Let it rest, or bring up something of your own that is really going on. No remark about his short reply.';
@@ -8249,13 +8318,15 @@ function wakeInbox(ms=500){
 }
 // What she is told for an Instagram DM, on top of the same personality block her texts use: the date, where she is, what she is doing and wearing,
 // her mood, the money he sent, how the DM reads, what they have been saying, and that this is a DM (so no phone tags).
+// Final pass: the DM gets the facts her texts get, but only the ones he said outright or confirmed himself, and only a handful.
+function dmFacts(){try{const src=S.factSources||{},f=pickFacts((S.facts&&S.facts.him)||[]).filter(x=>src['him'+x]&&src['him'+x].direct).slice(0,8);return f.length?'What you know about him for sure: '+f.join('; ')+'\n':''}catch(e){return ''}}
 function dmNow(dm,texts,texting){
  const cal=calendarInfo();let now='';try{now=nowLine()+'\n'}catch(e){}
  return 'CALENDAR: it is '+cal.term+(cal.home?', and you are visiting your family in Austin for the holiday':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'.\n'+now+'YOUR MOOD TODAY: you are '+todayMood()+'.'+dailyLifeNote()+relNote()+
-  (S.persona?'Who you are lately: '+rested(S.persona).slice(0,450)+'\n':'')+(S.memory?'You two so far: '+inWorld(S.memory).slice(0,900)+'\n':'')+
+  (S.persona?'Who you are lately: '+rested(S.persona).slice(0,450)+'\n':'')+(S.memory?'You two so far: '+inWorld(S.memory).slice(0,900)+'\n':'')+dmFacts()+wasNote(dm&&dm.list||[])+
   giftsKept()+financeContext()+agentNote()+dialogueNote(false,dm)+' '+igMemory()+
   (texts?(texting?'\nYOU TWO ARE ALSO TEXTING RIGHT NOW (context only):\n':'\nWHAT YOU TWO TEXTED EARLIER (context only, so you know what is going on. That chat is over, and so are its jokes):\n')+texts+'\n':'')+
-  canonNote(dm&&dm.list||[])+'\nTHIS IS YOUR INSTAGRAM DM WITH HIM, not your texts. You are the same person here, and you type exactly the way you text him. Answer what he just said. Phone tags do not work in a DM, so write none: no [PHOTO], [SNAP], [VOICE], [OUTFIT], [LOC], [CASH], [FEEL] or any other tag, and do not say you are sending a picture. Only your words go through. You know a post or a story only by its caption. Never ask for money.';
+  canonNote(dm&&dm.list||[])+(dm&&dm.list?runNote(dm.list):'')+'\nTHIS IS YOUR INSTAGRAM DM WITH HIM, not your texts. You are the same person here, and you type exactly the way you text him. Answer what he just said. Phone tags do not work in a DM, so write none: no [PHOTO], [SNAP], [VOICE], [OUTFIT], [LOC], [CASH], [FEEL] or any other tag, and do not say you are sending a picture. Only your words go through. You know a post or a story only by its caption. Never ask for money.';
 }
 // The DM as a real back and forth, the way her texts reach her, with the time on his messages.
 function dmTurns(list){let prev=0;return list.map(m=>{const mk=m.role==='user'&&m.t?tMark(m.t,prev):'';if(m.t)prev=m.t;return {role:m.role,content:mk+m.content}})}
@@ -8476,15 +8547,400 @@ function todayKey(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth
 function uniqMerge(a,b,max){var out=(a||[]).slice();(b||[]).forEach(function(x){x=String(x).trim();if(!x)return;var lx=x.toLowerCase();for(var i=0;i<out.length;i++){var lo=out[i].toLowerCase();if(lo===lx||lo.indexOf(lx)>=0||lx.indexOf(lo)>=0){if(x.length>out[i].length)out[i]=x;return}}out.push(x)});return out.slice(-max)}
 // Who she is changes slowly: her self-portrait is rewritten at most twice a day, however much they text.
 const PERSONA_GAP=12*36e5;
-async function extractFacts(){const epoch=lifeEpoch,source=S.history.slice(-30);if(!S.apiKey||S.history.length<4)return;if(S.learnT&&!source.some(m=>m.t>S.learnT))return;var recent=S.history.slice(-30).map(function(m,i,l){const quiet=i&&m.t&&l[i-1].t?m.t-l[i-1].t:0,fresh=i&&m===source.find(x=>x.t>(S.learnT||0));if(!fresh&&i&&privMsg(m)&&privMsg(l[i-1]))return '';return(fresh?'=== NEW SINCE YOU LAST LOOKED ===\n':'')+(quiet>=CHAT_GAP?'('+ago(quiet)+' later)\n':'')+(m.role==='user'?'Him':S.charName)+': '+memLine(m)+(/^(joking|coping)$/.test(m.read)?' (he was joking)':'')}).filter(Boolean).join('\n');S.facts=S.facts||{him:[],her:[],dates:[]};try{var o=await orChat([{role:'system',content:'From this text conversation between a man and '+S.charName+', pull out durable facts. Keep the original biography fixed. Record changing tastes, routines, friendships and earned changes of opinion. Omit technical speculation and claims about identity. Background: '+JSON.stringify(coreNow())+' . The chat may have a line "=== NEW SINCE YOU LAST LOOKED ===": everything above it was already processed and is there only as context. Report highlights, marks, settled, closer and bond only for what is below that line.'+memRule(source)+' Reply with JSON only: {"him":["facts about him: job, work schedule, family, likes, dislikes, plans, things he cares about"],"her":["specific things '+S.charName+' said about HERSELF that she must stay consistent with (names, pets, preferences, events, opinions)"],"dates":[{"label":"his birthday / day we met / his trip / etc","month":1-12,"day":1-31}],"journal":"one casual sentence, in '+S.charName+'\\u2019s voice, about what happened between you two today and how it felt","persona":"'+S.charName+'\\u2019s LIVING SELF-PORTRAIT, first person, under 130 words: who she is right now: current phase or mood lately, new interests or obsessions, opinions she has formed, the names she has for him (and where each one came from), little habits she picked up, how she feels about him lately. Start from the current self-portrait and EVOLVE it slowly: keep most of it, change or add only one or two things that this conversation actually gave a reason for, drop things that went stale and jokes that are over. It must stay true to her base personality and fixed background, never contradict them, and never turn her into a different person. A mood from one day is not a change in who she is: a passing feeling belongs in the journal, and the self-portrait only changes for something that has held for days or come up more than once."}. Include an extra evidence object mapping each new fact to an exact quote from its speaker. Only include facts actually stated and meant. Jokes, bits, sarcasm and exaggeration are not facts: if she jokes that her feet are for sale, nothing is for sale. A joke from this chat is only a joke and does not go in the self-portrait, the memory or the highlights. An inside joke belongs only in shared, never in highlights. Short phrases. Also include "highlights": 0-3 short descriptions of moments worth remembering forever (a first, something personal he shared, a promise or plan, a nickname, a turning point), empty array if nothing stands out. Also include "slang": 0-6 entries shaped {"term":"","means":""} for words, spellings or abbreviations HE typed in this conversation that are not ordinary English (loose spellings like "wut", shortened or split words like "b cuz", stretched words, new slang, words he made up), each with what he means in plain English, taken from context or from his own explanation. Only ones you are confident about. Skip these already known: '+Object.keys(S.slang||{}).join(', ')+'. Also include "memory": the existing memory below merged with this conversation, under 220 words, third person, covering key facts, emotional milestones, how they stand with each other and important events. Never drop the saved key moments. Also include "outdated": already known facts, copied exactly, that this conversation clearly shows are no longer true (he changed jobs, a plan is over), empty array if none. Also include "closer": a number from -3 to 3 for how the newest part of this conversation moved these two: 0 is small talk, 1 is a good easy conversation, 2 is opening up or having a really good time, 3 is a rare big moment, negative only for a real fight or real hurt. Teasing, roasting and crude jokes they both enjoy are friendly, never negative. Also include "bond": how this newest part moved each side of how SHE stands with him, each a number from -2 to 2, and 0 when that side did not move (most are 0 most of the time): {"trust":0,"attraction":0,"comfort":0,"respect":0,"vulnerability":0,"playfulness":0}. trust: he was honest, kept his word or handled something of hers with care (down: he lied, broke a promise, used something against her). attraction: how he acted was attractive to her. comfort: she could be herself. respect: how he took a no, a disagreement or her opinion (down: he pushed past a no or talked down to her). vulnerability: she told him something real about herself and it went well (down: it went badly). playfulness: they had real fun with each other. A joke or a roast is never a reason to lower anything. Also include "marks": 0 to 2 things from this newest part that will stay with HER for a while, each {"what":"short, like: he said her crochet was actually good","feel":"one word","kind":"compliment, embarrassed, disagreement, proud, disappointed, hurt or other","n":1-10,"open":true only for a real disagreement that was left unfinished}. Only things that really landed, never small talk, never a joke. Also include "settled": things from the still-unfinished list below that got talked through in this part, copied from the list, empty array if none. Also include "projects": 0 to 2 entries, only if SHE said something in this part about one of her own projects listed below or about starting a new one: {"name":"","note":"what she said happened","progress":0-100 or null,"into":0-10 or null,"started":true only for a new one}.\n\nAlso return "shared" with at most two grounded entries from ordinary chat only. Each has "kind" (moment for a real shared experience, bit for a joke both enjoyed, miss for a clearly failed joke, curious for a meaningful open plan of his, closed for its resolution), "what" (short topic), "quote" (exact words from him), "feel" (her reaction), "again" (boolean: welcome to revisit?), "change" (what changed, if stated). No guesses, private scenes or media. Exclude jokes from highlights.\\n\\nStill unfinished between them: '+((S.marks||[]).filter(function(m){return m.open}).map(function(m){return m.what}).join('; ')||'nothing')+'\nHer own projects: '+(projectsOpen().map(function(p){return projectLine(p)}).join(' | ')||'none on record')+'\n\nExisting memory: '+(S.memory||'(none)')+'\nSaved key moments: '+(pickMoments(recent).join('; ')||'none')+'\n\nHer base personality: '+(S.charPrompt||'').slice(0,3200)+'\nCurrent self-portrait: '+(S.persona||'(none yet, write the first one from her base personality and this chat)')+(S.personaStale&&S.persona?'\n(This self-portrait was written while she was acting harder and more deadpan than she really is. This once, rewrite it instead of only evolving it: keep every real fact, interest, name, habit and feeling about him, and leave out any description of her as unimpressed, deadpan, sarcastic, armored or hard to crack. She is dry and a little guarded, warm underneath, and she says things plainly.)':'')+'\n\nAlready known about him: '+(pickFrom(S.facts.him,10,50,30,recent).join('; ')||'none')+'\nAlready known about her: '+(pickFrom(S.facts.her,10,50,30,recent).join('; ')||'none')},{role:'user',content:recent}],false,1500);var j=grabJSON(o.text);if(epoch!==lifeEpoch)return;if(!j)throw Error();
+// 312: a fact the conversation showed is no longer true is retired, not deleted. It is kept under S.facts.was. The match no longer
+// needs the same punctuation or a leading "He": before, the copy had to be exact apart from capitals, or the old fact stayed next to the new one.
+// Second pass: a fact has a subject. It is retired for the person it is about and nobody else, so him going off Terraria leaves her
+// liking it. A retired fact is not brought back by an old text or an old summary, only by its owner saying it again afterwards.
+const FACT_STOP=new Set('that this with from have has his her him she they them their there about into just really very also when what your you and the for was were are not but can will would could does did had been being than then some any all more most much many like likes liked'.split(' '));
+function factNorm(f){return String(f||'').toLowerCase().replace(/[^a-z0-9']+/g,' ').trim().replace(/^(?:he|she|him|her)\s+(?=\S)/,'')}
+function factStems(f){return [...new Set(String(f||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(w=>w.length>3&&!FACT_STOP.has(w)).map(w=>w.slice(0,5)))]}
+function factId(side,f){return 'f'+String(side).charAt(0)+String(hc(side+':'+factNorm(f)))}
+// ---- 312, third pass: what counts as evidence ----
+// A message has no id of its own in this app: its timestamp is what the app uses as the id everywhere (feedback, memory rows).
+// A reference keeps that timestamp and a short fingerprint of the text, so it can be checked against the message it points at.
+function msgRef(m){return m&&m.t?{t:m.t,h:hc(String(m.content||'')).toString(36)}:null}
+// The words of a fact that say what it is about. "likes", "plays", "is a fan of" say how, not what.
+const FACT_GEN=new Set('lik lov enjoy play fan favorite hat into driv own work his her him she use watch read listen eat drink really big huge still again now liv stay'.split(' '));
+function factEntity(f){const all=memTerms(f),ent=all.filter(w=>!FACT_GEN.has(w));return ent.length?ent:all}
+const SAY_POS=/\b(?:can'?t (?:stop|get enough|wait|put it down)|not gonna lie|no lie|never gets old|not bad|no joke|not even (?:lying|kidding)|no doubt|not (?:only|just))\b/gi;
+const SAY_NEG=/\b(?:not|no longer|never|don'?t|doesn'?t|didn'?t|isn'?t|ain'?t|wasn'?t|aren'?t|can'?t|cannot|won'?t|wouldn'?t|couldn'?t|hate[sd]?|hating|sick of|tired of|done with|bored (?:of|with)|boring|stopped|quit|gave up|anymore|any more|(?:am|'m|im|is|are|was) (?:so |totally |kind of |kinda |pretty )?over)\b/i;
+const SAY_MAYBE=/\b(?:might|maybe|perhaps|possibly|if|wish|someday|one day|thinking (?:about|of)|considering)\b/i;
+const SAY_MAYBE2=/\b(?:probably|would|could|should|hope|hoping|ever|try|trying|planning|gonna|going to|want(?:s|ed)? to|wanna|about to|supposed to|guess)\b/i;
+const SAY_PAST=/\b(?:used to|use to|back when|remember when|remember how|when i was|years ago|a while ago|as a kid|growing up|back in the day)\b/i;
+const SAY_YOU=/\b(?:you|u|ur|your|you'?re)\b/i;
+// someone else as the one doing it: "my brother likes terraria", not "sold it to my brother"
+const SAY_KIN=/(?:^|[,;]\s*|\b(?:and|but|because|cause|cuz|so|lol|yeah|well|oh)\s+)(?:my (brother|sister|mom|mother|dad|father|friend|buddy|homie|cousin|uncle|aunt|boss|coworker|wife|girl|girlfriend|kid|son|daughter|roommate|neighbor|ex|grandma|grandpa|dog|cat)|(everyone|everybody|people|nobody|somebody|someone))\b(?! and i\b)/i;
+const SAY_QUOTE=/["\u201c\u201d]|\b(?:said|says|told me|was like|is like)\b/i;
+const SAY_JOKE=/\b(?:jk|just kidding|kidding|sike|psych|yeah right|as if)\b|\u{1F644}/iu;
+const SAY_ASK=/^\s*(?:do|does|did|are|is|am|was|were|will|would|could|should|can|have|has|what|why|how|when|where|who|which|wonder|think)\b/i;
+const SAY_ME=/\b(?:i|im|i'?m|i'?ve|ive|i'?ll|i'?d|we|we'?re)\b/i;
+// The newest text, among those this learning pass read, that holds these exact words. From that speaker when one is given.
+function quoteMsg(q,source,side,after){
+  const n=trNorm(q);if(n.length<5)return null;const role=side==='him'?'user':side==='her'?'assistant':'';
+  return (source||[]).findLast(m=>m&&!m.note&&m.t&&typeof m.content==='string'&&(!role||m.role===role)&&(!after||m.t>after)&&trNorm(m.content).includes(n))||null;
+}
+// ---- 312, final pass: evidence has to carry the claim, not just the noun ----
+const SAY_END=/\b(?:sold|traded|quit|stopped|dropped|cancel(?:l)?ed|replaced|switched|got rid of|(?:gave|give|giving) (?:\w+ )?(?:up|away)|moved (?:out|away)|broke up|done with|dead to me|no more)\b/i;
+const SAY_CHANGE=/\b(?:switched|changed|moved|started|transferred|upgraded|traded|bought|got a new|new (?:job|truck|car|place|apartment|phone|shift))\b/i;
+// Facts where a new one pushes the old one out: one job, one truck, one home, one favorite. Liking a second game does not end liking the first.
+const SAY_SLOT=/\b(works?|drives?|lives?|stays?|favou?rite|dating|married|attends)\b/i;
+const LIKE_FACT=/\b(?:likes?|loves?|enjoys?|is into|fan|favou?rite)\b/i,LIKE_SAID=/\b(?:like|love|enjoy|ador|into|fan|favou?rite|obsessed|addicted)/i;
+const LIKE_PRED="(?:like|love|enjoy|adore|am into|am back (?:on|into|to)|am a fan of|am playing|play|cant stop \\w+ing|cant get enough of)";
+// The present-tense words that can state this fact in a plain "i ..." sentence. null: there is no safe way to tell, so nothing passes.
+function factPred(f){
+  if(LIKE_FACT.test(f))return LIKE_PRED;
+  const m=/^\s*(?:he |she |him |her )?([a-z]+)\b/i.exec(String(f));if(!m)return null;const v=m[1].toLowerCase();
+  if(/^(?:has|have|owns?|got)$/.test(v))return '(?:have|has|got|own)';
+  if(/^(?:is|am|are)$/.test(v))return '(?:am)';
+  if(v.length<4||/(?:ed|ing)$/.test(v)||!/s$/.test(v))return null;
+  const base=v.replace(/ies$/,'y').replace(/(?:sses)$/,'ss').replace(/s$/,''),ing=base.replace(/e$/,'')+'ing';
+  return '(?:'+base+'|'+base+'s|am '+ing+')';
+}
+// Does this text plainly say the fact, about the one who wrote it? Used for facts as they are first learned ("said outright").
+// Every sentence in it that is about the fact has to say it: one that asks, jokes, quotes somebody, says the opposite, says maybe,
+// talks about the past or is about someone else means it was not said. Final pass: the sentence also has to carry what the fact
+// claims. "I played Terraria yesterday" names the game and does not say he likes it.
+function saysIt(fact,text){
+  const need=factEntity(fact);if(!need.length)return false;
+  const F=String(fact).replace(/[\u2018\u2019]/g,"'"),T=String(text||'').replace(/[\u2018\u2019]/g,"'").replace(SAY_POS,' ');
+  const whole=factNorm(F).length>=5&&trNorm(T).includes(trNorm(factNorm(F))),m=/^\s*(?:he |she |him |her )?([a-z]+)\b/i.exec(F),base=m&&/s$/.test(m[1])?m[1].replace(/(?:es|s)$/,''):'',verb=base.length>=3?new RegExp('\\b'+base,'i'):null;
+  const sents=(T.match(/[^.!?\n]+[.!?]*/g)||[]).filter(s=>{const has=new Set(memTerms(s));return need.some(w=>has.has(w))});
+  if(!sents.length)return false;
+  return sents.every(s=>{
+    if(/\?\s*$/.test(s)||SAY_ASK.test(s)||SAY_JOKE.test(s)||SAY_QUOTE.test(s))return false;
+    if(SAY_NEG.test(s)!==SAY_NEG.test(F))return false;
+    if(SAY_MAYBE.test(s)&&!SAY_MAYBE.test(F)||SAY_PAST.test(s)&&!SAY_PAST.test(F))return false;
+    const kin=SAY_KIN.exec(s);if(kin&&!new RegExp('\\b'+(kin[1]||kin[2])+'\\b','i').test(F))return false;
+    if(SAY_YOU.test(s)&&!SAY_ME.test(s))return false;// "you like terraria" is about the other person
+    if(whole)return true;
+    return LIKE_FACT.test(F)?LIKE_SAID.test(s):/^(?:has|have|owns?|got)$/i.test(m?m[1]:'')?/\b(?:have|has|got|own|bought|adopted)\b/i.test(s):!verb||verb.test(s);
+  });
+}
+// A retired fact is true again only on a plain first-person statement in the present: "i like terraria again", "i do like terraria",
+// "i am back on terraria". This is a whitelist on purpose. After a few lead-in words the clause has to open with "i" or "we", go
+// straight to a present-tense word for the fact, and then hold nothing but the fact's own words and small filler. Anything else
+// ("i liked", "i barely like", "tell her i like", "she thinks i like", "i like minecraft more than") is not that, and the fact stays history.
+const MINE_LEAD=new Set('ok okay yeah yea yes yep honestly actually so and but well lol lmao ngl tbh fine alright nvm nah no wait bro dude babe omg update fr'.split(' '));
+const MINE_ADV=new Set('do really still actually honestly totally definitely genuinely just officially'.split(' '));
+const MINE_TAIL=new Set('again now too still lol lmao ngl tbh fr honestly actually though tho haha rn lately'.split(' '));
+function plainlyMine(fact,text){
+  const pred=factPred(fact),need=factEntity(fact);if(!pred||!need.length)return false;
+  const F=String(fact).replace(/[\u2018\u2019]/g,"'"),T=String(text||'').toLowerCase().replace(/[\u2018\u2019]/g,"'");
+  if(SAY_JOKE.test(T)||SAY_QUOTE.test(T)||/\bnot[\s.!]*$/.test(T)||/\bin (?:my|your) dreams\b/.test(T))return false;
+  const clauses=(T.match(/[^.!?\n]+[.!?]*/g)||[]).filter(s=>!/\?\s*$/.test(s)).flatMap(s=>s.split(/[,;:]|\s+(?:but|and)\s+/)).map(c=>c.replace(/\bcan'?t\b/g,'cant').replace(/\b(?:i'?m|im)\b/g,'i am').replace(/\bwe'?re\b/g,'we are').replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim());
+  const about=c=>{const has=new Set(memTerms(c));return need.filter(w=>has.has(w)).length>=Math.ceil(need.length*.75)};
+  // a clause about the same thing that says no ("... well, not terraria really") spoils it
+  if(clauses.some(c=>about(c)&&SAY_NEG.test(c.replace(/\bcant (?:stop|get enough)\b/g,' '))!==SAY_NEG.test(F)))return false;
+  return clauses.some(c=>{
+    if(!about(c)||SAY_MAYBE.test(c)&&!SAY_MAYBE.test(F)||SAY_MAYBE2.test(c)&&!SAY_MAYBE2.test(F)||SAY_PAST.test(c)&&!SAY_PAST.test(F))return false;
+    const w=c.split(' ');let i=0;while(i<w.length&&MINE_LEAD.has(w[i]))i++;
+    if(w[i]!=='i'&&w[i]!=='we')return false;i++;
+    while(i<w.length&&MINE_ADV.has(w[i]))i++;
+    const m=new RegExp('^'+pred+'(?= |$)').exec(w.slice(i).join(' '));if(!m)return false;
+    const rest=w.slice(i).join(' ').slice(m[0].length).trim().split(' ').filter(Boolean);
+    while(rest.length&&(MINE_TAIL.has(rest.at(-1))||rest.length>1&&/^(?:a lot|so much|for real|these days)$/.test(rest.slice(-2).join(' ')))){if(MINE_TAIL.has(rest.at(-1)))rest.pop();else rest.splice(-2)}
+    return rest.every(x=>{const t=memTerms(x);return !t.length||need.includes(t[0])||/^(?:playing|new|old|whole|game|games|show)$/.test(x)});
+  });
+}
+// Does this text say the fact no longer holds? Not by naming its subject: by a statement of the writer's own that ends it
+// ("im done with terraria", "i dont enjoy it anymore", "sold the freightliner"). A question, a maybe, a joke, a quotation and a
+// sentence about someone else ("my brother hates terraria") do not.
+function deniesIt(fact,text){
+  const need=factEntity(fact);if(!need.length)return false;
+  const F=String(fact).replace(/[\u2018\u2019]/g,"'"),T=String(text||'').replace(/[\u2018\u2019]/g,"'").replace(SAY_POS,' ');
+  if(SAY_JOKE.test(T))return false;const neg=SAY_NEG.test(F);
+  return (T.match(/[^.!?\n]+[.!?]*/g)||[]).some(s=>{
+    const has=new Set(memTerms(s));if(!need.some(w=>has.has(w)))return false;
+    if(/\?\s*$/.test(s)||SAY_ASK.test(s)||SAY_QUOTE.test(s)||SAY_KIN.test(s)||SAY_MAYBE.test(s)||SAY_MAYBE2.test(s)||/\b(?:imagine|pretend|what if)\b/i.test(s)||SAY_YOU.test(s)&&!SAY_ME.test(s))return false;
+    return neg?!SAY_NEG.test(s)&&SAY_ME.test(s):SAY_NEG.test(s)||SAY_END.test(s);
+  });
+}
+// What a retirement rests on. A text by the person the fact is about, newly read in this pass, that either says the fact no longer
+// holds (deniesIt), or, for a fact that a new one pushes out (a job, a truck, a home, a favorite), announces the change and names
+// what replaces it. With a quote, that text has to hold the quote. Naming the subject is not enough: "I played Terraria yesterday",
+// "Terraria got another update" and "Do you think Terraria is boring?" retire nothing. When unsure, the fact stays.
+function retireMsg(g,source){
+  const role=g.who==='him'?'user':'assistant',since=S.learnT||0,slot=x=>(SAY_SLOT.exec(String(x||''))||[])[1],a=slot(g.fact),b=slot(g.now);
+  const swap=m=>!!g.now&&!!a&&!!b&&memTerms(a)[0]===memTerms(b)[0]&&SAY_CHANGE.test(m.content)&&!/\?\s*$/.test(m.content.trim())&&!SAY_KIN.test(m.content)&&memTerms(m.content).some(w=>factEntity(g.now).includes(w));
+  const holds=m=>m.read!=='joking'&&(deniesIt(g.fact,m.content)||swap(m));
+  if(g.quote){const m=quoteMsg(g.quote,source,g.who,since);return m&&holds(m)?m:null}
+  return (source||[]).findLast(m=>m&&!m.note&&m.t>since&&m.role===role&&typeof m.content==='string'&&holds(m))||null;
+}
+// A change the app refused (a retirement without evidence, a comeback without evidence) must not get in through the back door:
+// the summary, the diary line and her self-portrait from the same learning answer are not taken when they are about that subject.
+function taints(text,refused){
+  if(!refused||!refused.length||!text)return false;const has=new Set(memTerms(String(text)));
+  return refused.some(ent=>ent&&ent.length&&ent.filter(w=>has.has(w)).length>=Math.ceil(ent.length*.75));
+}
+// What the learning step marked as no longer true, as {who, fact, now, quote}. A plain string (the form before 312) gets a subject
+// only when there is no doubt whose fact it is. Whether it is then really retired is decided by the evidence (factsRetire).
+function goneList(raw){
+  const F=S.facts||{},has=(side,f,loose)=>(F[side]||[]).some(x=>loose?factNorm(x)===factNorm(f):String(x).trim().toLowerCase()===String(f).trim().toLowerCase());
+  return (Array.isArray(raw)?raw:[]).slice(0,6).map(x=>{
+    if(x&&typeof x==='object'){const fact=String(x.fact||'').trim(),who=x.who==='her'?'her':x.who==='him'?'him':'';return fact&&who?{who:who,fact:fact,now:String(x.now||'').trim().slice(0,160),quote:String(x.quote||'').trim().slice(0,200)}:fact||null}
+    return typeof x==='string'?x.trim():null;
+  }).map(x=>{
+    if(!x||typeof x==='object')return x;
+    const lead=/^\s*(?:he|him|his)\b/i.test(x)?'him':/^\s*(?:she|her)\b/i.test(x)||S.charName&&x.toLowerCase().startsWith(String(S.charName).toLowerCase()+' ')?'her':'';
+    const pick=loose=>{const a=has('him',x,loose),b=has('her',x,loose);return a&&!b?'him':b&&!a?'her':''};
+    const who=lead&&has(lead,x,true)?lead:pick(false)||pick(true);
+    return who?{who:who,fact:x,now:'',quote:''}:null;
+  }).filter(Boolean);
+}
+// Third pass: a fact is retired only on evidence (retireMsg). The model saying so is not enough: without a text of that person's
+// about it, the fact stays current. The retired entry keeps where the fact came from and what retired it.
+function factsRetire(side,list,gone,source){
+  const mine=(gone||[]).filter(g=>g&&g.who===side),keep=[];if(!mine.length)return list||[];
+  const src=S.factSources||{};
+  for(const f of list||[]){
+    const g=mine.find(g=>factNorm(g.fact)===factNorm(f)),m=g&&retireMsg(g,source);if(!m){if(g)g.refused=true;keep.push(f);continue}
+    const old=src[side+f]||{};
+    S.facts.was=(Array.isArray(S.facts.was)?S.facts.was:[]).filter(w=>!(w&&w.side===side&&w.f===f));// the same words about the other person are their own entry
+    S.facts.was.push({f:f,side:side,at:Date.now(),now:g.now&&factNorm(g.now)!==factNorm(f)?g.now:'',id:factId(side,f),made:old.made||old.at||0,direct:!!old.direct,...(old.by?{by:old.by}:{}),...(old.said?{said:old.said}:{}),...(old.src?{src:old.src}:{}),why:msgRef(m)});
+  }
+  if(Array.isArray(S.facts.was))S.facts.was=S.facts.was.slice(-60);return keep;
+}
+// What the learning step wants to add, checked against the history list. Third pass: mentioning the subject again brings nothing
+// back. A retired fact, or the same thing in other words ("enjoys playing Terraria", "is a Terraria fan"), is current again only
+// when the learning step quotes that person, the quote is in a text of theirs newer than the retirement, and that text plainly says
+// it about themselves in the present (plainlyMine). A new fact that only adds a word to a retired one needs its quote to hold up the ordinary way.
+// Anything short of that is dropped, and the fact stays history. out.back lists what really came back.
+function factsBack(side,incoming,source,evidence){
+  const was=(S.facts&&Array.isArray(S.facts.was)?S.facts.was:[]).filter(w=>w&&w.side===side&&w.f),back=[],dropped=[];
+  const out=!was.length?(incoming||[]).slice():(incoming||[]).filter(n=>{
+    const ne=factEntity(n),mode=x=>[SAY_NEG.test(x),SAY_PAST.test(x),SAY_MAYBE.test(x)||SAY_MAYBE2.test(x)].join();
+    const w=was.find(w=>factNorm(w.f)===factNorm(n))||was.find(w=>{const we=factEntity(w.f);return we.every(x=>ne.includes(x))&&ne.length-we.length<=1&&mode(w.f)===mode(n)&&factNorm(w.now||'')!==factNorm(n)});
+    if(!w)return true;
+    const same=factNorm(w.f)===factNorm(n)||ne.length===factEntity(w.f).length,m=quoteMsg(evidence&&evidence[n],source,side,w.at);
+    if(!m||m.read==='joking'||!(same?plainlyMine(n,m.content):saysIt(n,m.content))){dropped.push(n);return false}
+    if(same){S.facts.was=S.facts.was.filter(x=>x!==w);back.push({f:n,was:w,m:m})}
+    return true;
+  });
+  out.back=back;out.dropped=dropped;return out;
+}
+// When two wordings of one fact are merged, the record of the older wording goes to the newer one. What was verified for the old
+// words is kept under prev: the new words still have to earn "said outright" themselves, unless they only say less.
+function carrySources(side,before){
+  const src=S.factSources||(S.factSources={}),now=(S.facts&&S.facts[side])||[];
+  for(const f of before||[]){
+    if(now.includes(f)||!src[side+f])continue;
+    const g=now.find(x=>x.toLowerCase().includes(f.toLowerCase())||f.toLowerCase().includes(x.toLowerCase()));if(!g||src[side+g])continue;
+    const o=src[side+f],less=f.toLowerCase().includes(g.toLowerCase());
+    src[side+g]=Object.assign({},o,{direct:!!o.direct&&less,at:Date.now(),prev:{f:f,direct:!!o.direct,...(o.said?{said:o.said}:{}),...(o.src?{src:o.src}:{}),...(o.by?{by:o.by}:{})}});
+  }
+}
+// He saved the Life screen: a fact he typed or left standing there is his word. A fact that was already said outright in the chat
+// keeps its own record; the rest are marked as confirmed by him, which is kept apart from what the learning step inferred.
+function ownerLooked(){
+  const src=S.factSources||(S.factSources={}),now=Date.now();
+  for(const k of ['him','her'])for(const f of (S.facts&&S.facts[k])||[]){const o=src[k+f];if(o&&o.direct){o.at=now;o.ok=now}else src[k+f]=Object.assign({made:now},o,{direct:true,at:now,by:'owner',said:now})}
+}
+// What replaced a retired fact is shown only when it stands on its own: it is on the current list and was said outright or confirmed by him.
+function nowShown(w){try{const f=w&&w.now&&((S.facts||{})[w.side]||[]).find(x=>factNorm(x)===factNorm(w.now));return f&&(S.factSources||{})[w.side+f]?.direct?f:''}catch(e){return ''}}
+// One record for each fact. Six different moments are kept apart: learned (first filed), confirmed (the text in which that person
+// said it, or the day he confirmed it on the Life screen), repeated (the learning step handed it back, which confirms nothing),
+// retrieved (last shown to her for a reply that was delivered), retired, reaffirmed. A save from before 312 gives the dates it has.
+function factRecords(){
+  const src=S.factSources||{},out=[];
+  for(const side of ['him','her'])for(const f of (S.facts&&S.facts[side])||[]){const r=src[side+f]||null;
+    out.push({id:factId(side,f),subject:side,fact:f,status:r&&r.direct?'current':'uncertain',evidence:!r?'unverified':r.by==='owner'?'owner':r.direct?'said':'inferred',learned:r&&(r.made||r.at)||0,confirmed:r&&r.direct?r.said||r.at||0:0,repeated:r&&r.seen||0,retrieved:r&&r.used||0,retired:r&&r.retired||0,reaffirmed:r&&r.again||0,source:r&&r.src||null,replacedBy:''})}
+  for(const w of wasList())out.push({id:w.id||factId(w.side,w.f),subject:w.side,fact:w.f,status:'historical',evidence:w.by==='owner'?'owner':w.direct?'said':'inferred',learned:w.made||0,confirmed:w.said||0,repeated:0,retrieved:0,retired:w.at||0,reaffirmed:0,source:w.src||null,retiredBy:w.why||null,replacedBy:nowShown(w)});
+  return out;
+}
+function wasNote(list){try{
+  const w=wasShown(list);
+  return w.length?'NO LONGER TRUE (these were updated in your chats. The old version is history: never bring it back as if it were current, and where a summary or diary line still says it, that line is behind): '+w.map(x=>{const now=nowShown(x);return (x.side==='her'?inWorld(x.f):x.f)+(now?' (now: '+(x.side==='her'?inWorld(now):now)+')':'')}).join('; ')+'\n\n':'';
+}catch(e){return ''}}
+// A line from an old text that says what has since been retired is marked, so a real memory does not pass for a current fact.
+// Third pass: only for the person whose fact it was. Him going off Terraria does not mark HER old "i love terraria".
+function wasSaid(line,t,side){try{
+  const has=new Set(factStems(line));
+  return wasList().some(w=>{if(w.side!==side||!(w.at>t))return false;const need=factStems(w.f);return need.length>=2&&need.filter(x=>has.has(x)).length>=Math.ceil(need.length*.75)});
+}catch(e){return false}}
+function staleSides(line,t){
+  const out=new Set();
+  for(const seg of String(line).split(' / ')){const who=(/(?:^|\s)(him|you): /.exec(seg)||[])[1];if(who&&wasSaid(seg,t,who==='him'?'him':'her'))out.add(who==='him'?'his':'your')}
+  return [...out];
+}
+// Which retired facts she is shown. For two weeks after the change, whatever the subject. After that only when his texts are about
+// it, which is also the only time the old version is of any use: the reminder does not run out while the subject is on the table.
+// The history list, without anything that is on the current list again (he can type a fact back in on the Life screen: his word wins).
+function wasList(){const F=S.facts||{};return (Array.isArray(F.was)?F.was:[]).filter(w=>w&&w.f&&!(F[w.side]||[]).some(f=>factNorm(f)===factNorm(w.f)))}
+function wasShown(list){
+  const all=wasList();if(!all.length)return [];
+  const now=Date.now();let said='';try{said=hisRunText(list).join(' ')||(list?'':String(lastText('user')?.content||''))}catch(e){}
+  const has=new Set(factStems(said));
+  return all.filter(x=>now-x.at<14*864e5||factStems(x.f).some(w=>has.has(w))).slice(-4);
+}
+function wasLine(){const w=wasList().slice(-8);return w.map(x=>(x.side==='him'?'him: ':'her: ')+x.f).join('; ')||'none'}
+// Which note wins when two of them disagree. Only said when she has notes that could.
+// Second pass: not on a greeting or a bare reaction. There is nothing in "hey" for two notes to disagree about.
+function orderNote(){let t='';try{t=hisTurn().text.trim()}catch(e){}
+  if(!t||lowEffort(t)||/^(?:hey+|hi+|yo+|wyd|what'?s up|sup|hey you|gm|(?:good ?)?morning)[?! .]*$/i.test(t))return '';
+  return S.memory||S.facts&&(S.facts.him||[]).length+(S.facts.her||[]).length?'IF TWO NOTES DISAGREE: what he tells you in this chat about himself wins, then YOUR FIXED BACKGROUND and your own history, then the lists of facts, and a summary or diary line comes last. A detail none of them settles stays unsettled: say you are not sure.\n\n':''}
+// 312, second pass: conversations that were left open. One list, kept by the learning step that already reads every stretch of new
+// texts (no extra request): something one of them was in the middle of telling, a question that mattered and never got its answer,
+// a decision still open, a misunderstanding. Each has an id, a subject, where it was left, a status, when it last moved and the
+// texts it rests on. She is shown one only when he is back on its subject. Nothing here makes her bring one of his up on a timer.
+const THREAD_OPEN=['active','interrupted','waiting'],THREAD_ALL=THREAD_OPEN.concat('resolved','abandoned');
+// Third pass. Every change to a thread rests on words that were really said, in a text that is about that thread (or that answers
+// one that is). The model handing back a thread's id proves nothing: without such a text, newer than the thread's last change,
+// nothing about it changes. A thread's subject never changes. A new thread's quote has to be about its subject itself.
+const THREAD_GEN=new Set('his him her she he they them thing stuff about today tonight tomorrow yesterday work job bos day time week night talk tell told said say ask want need going get got mak tak whether really still just back gave giv new old big little good bad thought think know'.split(' '));
+function threadTerms(text){return memTerms(text).filter(w=>w.length>2)}
+// The words that identify a thread: a name or a number most, an everyday word (work, boss, day) least, where it was left less than its subject.
+function threadWeights(t){
+  const names=new Set((String(t.subj).match(/(?!^)\b[A-Z][a-z]+|\b\w*\d\w*\b/g)||[]).flatMap(w=>memTerms(w))),W=new Map();
+  for(const w of threadTerms(t.left||''))W.set(w,THREAD_GEN.has(w)?.25:.5);
+  for(const w of threadTerms(t.subj))W.set(w,names.has(w)?3:THREAD_GEN.has(w)?1:2);
+  return W;
+}
+function threadAbout(t,text){const W=threadWeights(t);let s=0;for(const w of new Set(threadTerms(text)))s+=W.get(w)||0;return s}
+const THREAD_BACK=/\b(?:so about|about (?:the|my|that|what|your|how)|back to|like i (?:was saying|said)|as i was saying|remember (?:when|what|that|the|how)|update on|what happened with|whatever happened|what i was (?:going|gonna) (?:to )?(?:say|tell)|(?:i|you) never (?:told|finished|said)|so anyway|anyway so|speaking of|did (?:you|i) ever)\b/i;
+// How sure it is that his turn is about this thread. One everyday word ("my boss") is not enough: it takes a name, two of the
+// thread's own words, or one of them together with a way of coming back to something ("so about", "what happened with").
+// The text just before his turn and what the memory lookup already found for this turn add a little. 3 or more shows the thread.
+function threadScore(t,turn,context){
+  let s=threadAbout(t,turn);if(!s)return 0;
+  if(THREAD_BACK.test(turn))s+=2;
+  if(context&&threadAbout(t,context)>=1)s+=.5;
+  try{const refs=(t.refs||[]).map(r=>r&&r.t||r).filter(Boolean);if((REC.spans||[]).some(([a,b])=>refs.some(x=>x>=a-6e5&&x<=b+6e5)))s+=2}catch(e){}
+  return s;
+}
+// Final pass. "Erase all memory" on the 311 page (after going back to it) does not know the thread list and leaves it in the save.
+// It does forget when the two of them first talked. So a thread older than the first text she remembers belongs to a memory
+// that was erased: it is never shown, and it is removed the next time threads are learned.
+function threadsKept(){const first=S.firstTalk||0;return (Array.isArray(S.threads)?S.threads:[]).filter(t=>t&&first&&t.made>=first)}
+function threadsLearn(rows,source){
+  const all=threadsKept().filter(t=>t&&t.id&&t.subj),now=Date.now(),tidy=(v,n)=>String(v||'').replace(/[\[\]\r\n]+/g,' ').replace(/\s+/g,' ').trim().slice(0,n);
+  const src=(source||[]).filter(m=>m&&!m.note&&m.t&&talkSafe(m));
+  // need: how much of the thread the quoted text has to carry itself. For a change, the exchange it sits in may carry it instead.
+  const proof=(x,t,after,need,near)=>{const q=trNorm(x.quote);if(q.length<5)return null;
+    const i=src.findLastIndex(m=>(!after||m.t>after)&&trNorm(m.content).includes(q));if(i<0)return null;
+    const m=src[i];// final pass: the exchange it belongs to counts, up to three texts back and ten minutes ("about my boss" / "what happened" / "he gave me the route")
+    return threadAbout(t,m.content)>=need||near&&[src[i-1],src[i-2],src[i-3]].some(q=>q&&m.t-q.t<10*6e4&&threadAbout(t,q.content)>=1)?m:null};
+  const owes=(x,old)=>x.owes==='her'?'her':x.owes==='him'?'him':x.owes==='nobody'?'':old||'';
+  for(const x of (Array.isArray(rows)?rows:[]).slice(0,2)){
+    if(!x||typeof x!=='object'||!THREAD_ALL.includes(x.status))continue;
+    const subj=tidy(x.subject,48),left=tidy(x.left,170);
+    if([subj,left].some(v=>v&&(spicyText(v)||talkMedia(v))))continue;// nothing private is kept here
+    const t=x.id&&all.find(a=>a.id===String(x.id))||subj&&all.find(a=>sameThing(a.subj,subj));
+    if(t){// update, resolve, drop or reopen: only on a newer text about it
+      const m=proof(x,t,t.at,1,true);if(!m)continue;
+      if(THREAD_OPEN.includes(x.status)&&!THREAD_OPEN.includes(t.status)){delete t.said;delete t.offers;delete t.offeredAt}// reopened
+      t.status=x.status;if(left)t.left=left;t.owes=owes(x,t.owes);t.at=now;t.refs=(t.refs||[]).concat(msgRef(m)).slice(-6);
+      continue;
+    }
+    if(!subj||!THREAD_OPEN.includes(x.status))continue;// a new one has to be open
+    const fresh={subj:subj,left:''},m=proof(x,fresh,0,2,false);if(!m)continue;// and its quote has to be about its subject
+    all.push({id:'t'+now.toString(36)+all.length.toString(36),subj:subj,left:left,status:x.status,owes:owes(x,''),at:now,made:now,refs:[msgRef(m)]});
+  }
+  // Open for three weeks with nobody coming back to it: let go. Closed ones are kept a month, so "we already settled that" still works.
+  for(const t of all)if(THREAD_OPEN.includes(t.status)&&now-t.at>21*864e5){t.status='abandoned';t.at+=21*864e5}
+  S.threads=all.filter(t=>THREAD_OPEN.includes(t.status)||now-t.at<30*864e5).slice(-40);
+}
+// What the prompt for the reply in hand offered her. It is not saved and it changes nothing by itself: building a prompt, a request
+// that fails, a draft that is dropped because he wrote again, a look at the prompt in the debug screen all leave her state alone.
+// pickCommit runs after a reply was really delivered and only then records it: which facts she was shown, that her unfinished
+// story was offered, and, if her delivered words are about it, that she told it.
+let PICK=null;
+function pickStart(){if(typeof SBX!=='undefined'&&SBX.inside)return;PICK={turn:(lastTurn()||{}).t||0,at:Date.now(),thread:'',facts:[]}}
+// The pick that the prompt just built holds. Taken in the same breath as the build, so no other prompt can get in between.
+function pickTake(){const p=PICK;PICK=null;return p}
+// The texts of hers that one delivery added to the chat: everything after the last message that was there when it began.
+function deliveredSince(tail){
+  const i=tail?S.history.lastIndexOf(tail):-1;if(tail&&i<0)return [];// the chat was cut down meanwhile: nothing is assumed
+  return S.history.slice(i+1).filter(m=>m&&m.role==='assistant'&&!m.note&&typeof m.content==='string');
+}
+// p: the pick of this reply attempt. delivered: what this attempt's delivery really put in the chat (deliveredSince). A request that
+// failed, a draft that was dropped or replaced, another reply's texts, or a delivery that put nothing out record nothing. A delivery
+// that was cut short records only what went out. What is recorded is saved right away, so it is still there after a reload.
+function pickCommit(p,delivered){try{
+  if(!p||!Array.isArray(delivered)||!delivered.length)return false;
+  const src=S.factSources||{},now=Date.now();for(const k of p.facts||[])if(src[k])src[k].used=now;
+  const t=p.thread&&threadsKept().find(x=>x.id===p.thread);
+  if(t){t.offers=(t.offers||0)+1;t.offeredAt=now;if(threadAbout(t,delivered.map(m=>m.content).join(' '))>=2)t.said=now}
+  try{save()}catch(e){}
+  return true;
+}catch(e){return false}}
+const GREETING=/^(?:hey+|hi+|yo+|wyd|what'?s up|sup|hey you)[?! .]*$/i;
+function threadNote(list){try{
+  if(list||privateNow()||isSpicyContext())return '';
+  const all=threadsKept().filter(t=>t&&t.subj),now=Date.now();if(!all.length)return '';
+  const turn=hisTurn(),rows=runRows(),run=hisRun(),before=run.length?rows[rows.indexOf(run[0])-1]:null;
+  const ctx=(before&&before.role==='assistant'?String(before.content||''):'')+' '+turn.before;
+  const hit=all.map(t=>({t:t,s:threadScore(t,turn.text,ctx)})).filter(x=>x.s>=3).sort((a,b)=>b.s-a.s);
+  const open=hit.find(x=>THREAD_OPEN.includes(x.t.status)&&now-x.t.at<21*864e5);
+  if(open){const t=open.t;return '\n\nWHERE YOU TWO LEFT OFF (his text touches this. If he is back on it, pick it up from there: do not start it over and do not make him repeat himself. If he means something else, leave it):\n- '+t.subj+': '+t.left+(t.status==='waiting'?t.owes==='her'?' (you still owe him the rest)':t.owes==='him'?' (he was going to tell you the rest)':' (still waiting on an answer)':t.status==='interrupted'?' (it got cut off)':'')+'\n'}
+  const done=hit.find(x=>x.t.status==='resolved'&&now-x.t.at<7*864e5);
+  if(done)return '\n\nALREADY SETTLED between you two, if this is what he means: '+done.t.subj+': '+done.t.left+'. Do not reopen it as if it were still open.\n';
+  // Her own unfinished story, when he only says hey and nothing in his turn asks for something else: she may finish it. Offered at
+  // most twice, a day apart, and never again once she has told it. A thread he left open is never raised by her here.
+  if(run.length===1&&GREETING.test(String(run[0].content||'').trim())&&!turnState().hold){
+    const mine=all.find(t=>THREAD_OPEN.includes(t.status)&&t.owes==='her'&&!t.said&&(t.offers||0)<2&&(!t.offeredAt||now-t.offeredAt>20*36e5)&&now-t.at>36e5&&now-t.at<7*864e5&&!S.history.some(m=>m.role==='assistant'&&!m.note&&m.t>t.at&&typeof m.content==='string'&&threadAbout(t,m.content)>=2));
+    if(mine){if(PICK&&!(typeof SBX!=='undefined'&&SBX.inside))PICK.thread=mine.id;return '\n\nIf there is room: you never finished telling him about '+mine.subj+' ('+mine.left+'). You can finish it now, in a line or two. If he does not pick it up, leave it.'+ORDER_NOTE+'\n'}
+  }
+  return '';
+}catch(e){return ''}}
+function threadsLine(){const now=Date.now(),open=threadsKept().filter(t=>t&&THREAD_OPEN.includes(t.status)&&now-t.at<21*864e5).slice(-8);return open.map(t=>t.id+' = '+t.subj+': '+(t.left||'')+' ('+t.status+')').join(' | ')||'none'}
+// 312, second pass: on one of her interests she has a take, and a take is not an experience.
+const TAKES=new Set('gfav re4 apex terraria gearly gpc gxbox gnow music movies anime jjk toji ds dbz hxh illumi atla make read tumble colors online'.split(' '));
+const TAKE_NOTE='On something you are into you have your own take: what you like about it and why, the part that bugs you, where you would push back on his. One take, not a list, and you need not wait to be asked. A good point from him can change your mind. A new take is a first impression, not a rule you now have to keep. Experiences are different: a run, a match or a finished piece only happened if your day, your projects or this chat has it. Otherwise "i would probably" is the honest form.\n';
+// 312, second pass: one line for every feeling made tired, annoyed, proud and embarrassed read alike. How the feeling she has now
+// tends to show in her texts is said in a clause. It describes, it does not prescribe: what she says is still hers.
+const FEEL_SHOWS=[
+ [/excit|hyped|thrill|giddy|stoked|pumped/i,'more words than usual, details, following the thought wherever it goes'],
+ [/proud|accomplish/i,'bringing the thing up yourself and wanting him to see it'],
+ [/embarrass|mortif|sheepish|awkward/i,'going short, laughing at yourself, or changing the subject fast'],
+ [/disappoint|let down|bummed|deflat|\bsad\b/i,'getting quieter and plainer, not sharper'],
+ [/annoy|irritat|frustrat|aggravat|fed up|\bmad\b|angry/i,'being blunt about the thing that did it, with fewer softeners'],
+ [/exhaust|drained|worn out|wiped|tired|sleepy/i,'few words, slower, softer'],
+ [/nervous|anxious|worried|uneasy/i,'circling back to it and asking the practical question'],
+ [/content|cozy|relaxed|peaceful|\bcalm\b|happy/i,'being easy and unhurried']];
+function feelShows(f,n){const row=FEEL_SHOWS.find(([re])=>re.test(String(f||'')));return row?' With you it tends to show as '+row[1]+'.'+(n>=7?' It is strong enough to show plainly, without a joke in front of it.':''):''}
+// Third pass: one reading of his whole turn (every text he sent since her last one), used by every note that would bring in
+// something of hers. Before, those notes looked at his newest text only, so "no i asked if YOU worked today" / "lol" was read as "lol".
+const SINCERE=/\b(?:appreciate|means? (?:a lot|so much|the world)|meant (?:a lot|so much)|proud of (?:you|u)|grateful|thankful|glad (?:i|we)|lucky|miss(?:ed)? (?:you|u)|love (?:you|u|talking)|care about (?:you|u)|you(?:'re| are) (?:the best|important|amazing|special)|i mean it|for real|seriously)\b/i;
+const HYPE=/!{2,}|\b(?:so hyped|hyped|can'?t wait|lets go+|let'?s go+|insane|obsessed|best (?:day|thing|game|show|part)|guess what|you have to (?:see|try|hear|play|watch)|i'?m so (?:excited|happy|pumped))\b/i;
+const PRAISE=/\byou(?:'re| are| look(?:ed|ing)?| were) (?:so |really |very |super |pretty |looking )*(?:good|great|amazing|beautiful|pretty|cute|gorgeous|hot|stunning|funny|smart|sweet|the best)\b|\bi (?:love|like) (?:your|ur|how you)\b|\bnice (?:pic|photo|fit|outfit|hair)\b/i;
+function hisHype(t){t=String(t||'');return HYPE.test(t)||/\b[A-Z]{4,}\b/.test(t.replace(/\b(?:LMAO+|LMFAO+|LOL+|OMG+|WTF+|HAHA+|BRUH+|NOO+|YES+|YOU)\b/g,''))}
+function turnState(list){
+  const st={texts:0,correction:false,confused:false,leaving:false,thanks:false,warm:false,compliment:false,excited:false,asks:false,heavy:false,hold:false};
+  try{
+    let texts=hisRun(list).map(m=>String(m.content||'')).filter(Boolean);
+    if(!texts.length&&!list){const l=lastText('user');if(l)texts=[String(l.content||'')]}
+    const N=texts.map(t=>t.trim().toLowerCase().replace(/[\u2018\u2019]/g,"'").replace(/[.!?\s]+$/,''));st.texts=texts.length;
+    st.correction=N.some(t=>/^(?:(?:no+|nah|wait|bro|dude|lol|omg)[ ,]+)*i (?:asked|was asking|said|meant|was saying|was talking about)\b/.test(t)||talkCue(t)==='correction');
+    st.confused=N.some(t=>/^(?:h+u+h+|what do (?:you|u) mean|wdym|i don'?t get it)$/.test(t));
+    st.leaving=N.slice(-2).some(t=>heIsLeaving(t)||/^(?:bye+|gn|good ?night|(?:i'?ll )?(?:talk to (?:you|u)|see (?:you|ya)) later|ttyl)$/.test(t));
+    st.thanks=N.some(t=>talkCue(t)==='thanks'||/^(?:thanks+|thank (?:you+|u+)|ty+|tysm|thx)\b/.test(t));
+    st.warm=texts.some(t=>{try{return !!cues(t).warm&&SINCERE.test(t)}catch(e){return false}});
+    try{const c=CANON.find(e=>e.id==='compliment');st.compliment=texts.some(t=>PRAISE.test(t)||!!c&&canonHit(c,canonClean(t))>0)}catch(e){}
+    st.excited=texts.some(hisHype);st.asks=texts.some(runAsks);
+    try{const r=room();st.heavy=!!(r.tender||r.danger||heavyRoom(r))}catch(e){}
+    // hold: this turn asks for something of its own, so nothing new of hers is brought in on top of it
+    st.hold=st.heavy||st.correction||st.confused||st.leaving||st.thanks||st.warm||st.compliment||st.excited;
+  }catch(e){}
+  return st;
+}
+// The order she goes by when notes pull apart. Said once, and only next to a note that brings in something of hers.
+const ORDER_NOTE=' If notes pull apart: what he needs right now and his limits come first, then what he actually means, then his questions and corrections, then getting the facts right, then your own voice. Something new of yours comes after all of that.';
+function tellHold(){return turnState().hold}
+// What he is asking is his whole turn, not only its last text: the texts he sent in a row, and the one before them as background.
+function hisTurn(){
+  const rows=runRows(),his=rows.filter(m=>m.role==='user'),run=hisRun().slice(-4);
+  if(!run.length)return {text:String(his.at(-1)?.content||''),before:String(his.at(-2)?.content||'')};
+  return {text:run.map(m=>String(m.content||'')).join(run.length>1?' . ':'').slice(-600),before:String(rows.slice(0,rows.indexOf(run[0])).filter(m=>m.role==='user').at(-1)?.content||'')};
+}
+async function extractFacts(){const epoch=lifeEpoch,source=S.history.slice(-30);if(!S.apiKey||S.history.length<4)return;if(S.learnT&&!source.some(m=>m.t>S.learnT))return;var recent=S.history.slice(-30).map(function(m,i,l){const quiet=i&&m.t&&l[i-1].t?m.t-l[i-1].t:0,fresh=i&&m===source.find(x=>x.t>(S.learnT||0));if(!fresh&&i&&privMsg(m)&&privMsg(l[i-1]))return '';return(fresh?'=== NEW SINCE YOU LAST LOOKED ===\n':'')+(quiet>=CHAT_GAP?'('+ago(quiet)+' later)\n':'')+(m.role==='user'?'Him':S.charName)+': '+memLine(m)+(/^(joking|coping)$/.test(m.read)?' (he was joking)':'')}).filter(Boolean).join('\n');S.facts=S.facts||{him:[],her:[],dates:[]};try{var o=await orChat([{role:'system',content:'From this text conversation between a man and '+S.charName+', pull out durable facts. Keep the original biography fixed. Record changing tastes, routines, friendships and earned changes of opinion. Omit technical speculation and claims about identity. Background: '+JSON.stringify(coreNow())+' . The chat may have a line "=== NEW SINCE YOU LAST LOOKED ===": everything above it was already processed and is there only as context. Report highlights, marks, settled, closer and bond only for what is below that line.'+memRule(source)+' Reply with JSON only: {"him":["facts about him: job, work schedule, family, likes, dislikes, plans, things he cares about"],"her":["specific things '+S.charName+' said about HERSELF that she must stay consistent with (names, pets, preferences, events, opinions)"],"dates":[{"label":"his birthday / day we met / his trip / etc","month":1-12,"day":1-31}],"journal":"one casual sentence, in '+S.charName+'\\u2019s voice, about what happened between you two today and how it felt","persona":"'+S.charName+'\\u2019s LIVING SELF-PORTRAIT, first person, under 130 words: who she is right now: current phase or mood lately, new interests or obsessions, opinions she has formed, the names she has for him (and where each one came from), little habits she picked up, how she feels about him lately. Start from the current self-portrait and EVOLVE it slowly: keep most of it, change or add only one or two things that this conversation actually gave a reason for, drop things that went stale and jokes that are over. It must stay true to her base personality and fixed background, never contradict them, and never turn her into a different person. A mood from one day is not a change in who she is: a passing feeling belongs in the journal, and the self-portrait only changes for something that has held for days or come up more than once."}. Include an extra evidence object mapping each new fact to an exact quote from its speaker. Only include facts actually stated and meant. An opinion she gave on one of her interests (what she likes about it, what bugs her, where she disagrees with him) is a fact about her: save it under her as her view ("thinks ..."), never as something she did. Jokes, bits, sarcasm and exaggeration are not facts: if she jokes that her feet are for sale, nothing is for sale. A joke from this chat is only a joke and does not go in the self-portrait, the memory or the highlights. An inside joke belongs only in shared, never in highlights. Short phrases. Also include "highlights": 0-3 short descriptions of moments worth remembering forever (a first, something personal he shared, a promise or plan, a nickname, a turning point), empty array if nothing stands out. Also include "slang": 0-6 entries shaped {"term":"","means":""} for words, spellings or abbreviations HE typed in this conversation that are not ordinary English (loose spellings like "wut", shortened or split words like "b cuz", stretched words, new slang, words he made up), each with what he means in plain English, taken from context or from his own explanation. Only ones you are confident about. Skip these already known: '+Object.keys(S.slang||{}).join(', ')+'. Also include "memory": the existing memory below merged with this conversation, under 220 words, third person, covering key facts, emotional milestones, how they stand with each other and important events. Never drop the saved key moments. Also include "outdated": the already known facts that this conversation clearly shows are no longer true (he changed jobs, a plan is over), each as {"who":"him or her: the person the fact is about","fact":"the known fact, copied exactly","now":"the new fact in your him or her list that replaces it, copied exactly, or empty","quote":"the exact words of that person that show it"}. Only for the person who changed: the same words in the other list stay true. What is listed here is written as past in "memory", never as current. Empty array if none. Also include "closer": a number from -3 to 3 for how the newest part of this conversation moved these two: 0 is small talk, 1 is a good easy conversation, 2 is opening up or having a really good time, 3 is a rare big moment, negative only for a real fight or real hurt. Teasing, roasting and crude jokes they both enjoy are friendly, never negative. Also include "bond": how this newest part moved each side of how SHE stands with him, each a number from -2 to 2, and 0 when that side did not move (most are 0 most of the time): {"trust":0,"attraction":0,"comfort":0,"respect":0,"vulnerability":0,"playfulness":0}. trust: he was honest, kept his word or handled something of hers with care (down: he lied, broke a promise, used something against her). attraction: how he acted was attractive to her. comfort: she could be herself. respect: how he took a no, a disagreement or her opinion (down: he pushed past a no or talked down to her). vulnerability: she told him something real about herself and it went well (down: it went badly). playfulness: they had real fun with each other. A joke or a roast is never a reason to lower anything. Also include "marks": 0 to 2 things from this newest part that will stay with HER for a while, each {"what":"short, like: he said her crochet was actually good","feel":"one word","kind":"compliment, embarrassed, disagreement, proud, disappointed, hurt or other","n":1-10,"open":true only for a real disagreement that was left unfinished}. Only things that really landed, never small talk, never a joke. Also include "settled": things from the still-unfinished list below that got talked through in this part, copied from the list, empty array if none. Also include "projects": 0 to 2 entries, only if SHE said something in this part about one of her own projects listed below or about starting a new one: {"name":"","note":"what she said happened","progress":0-100 or null,"into":0-10 or null,"started":true only for a new one}.\n\nAlso return "shared" with at most two grounded entries from ordinary chat only. Each has "kind" (moment for a real shared experience, bit for a joke both enjoyed, miss for a clearly failed joke, curious for a meaningful open plan of his, closed for its resolution), "what" (short topic), "quote" (exact words from him), "feel" (her reaction), "again" (boolean: welcome to revisit?), "change" (what changed, if stated). No guesses, private scenes or media. Exclude jokes from highlights. Also return "threads": at most two entries, only for a conversation from ordinary chat that was left open and matters: one of them was in the middle of telling something and it got cut off, a real question never got its answer, a decision or a talk was put off for later, or a misunderstanding was not cleared up. Never small talk, a greeting, a joke, a private scene, a disagreement (that is a mark) or a plan with a date. Each is {"id":"the id from the open list below when it is one of those, else empty","subject":"a few words","left":"where it stands now, one short sentence","status":"active, interrupted, waiting, resolved or abandoned","owes":"him, her or nobody: who has the next word","quote":"exact words from one of them that it rests on"}. Every entry needs such a quote from this conversation, also one that only updates or closes a thread from the open list. Use resolved when it was answered or finished in this part, abandoned when one of them dropped it, and leave an open one out when nothing about it moved.\\n\\nStill unfinished between them: '+((S.marks||[]).filter(function(m){return m.open}).map(function(m){return m.what}).join('; ')||'nothing')+'\nHer own projects: '+(projectsOpen().map(function(p){return projectLine(p)}).join(' | ')||'none on record')+'\n\nExisting memory: '+(S.memory||'(none)')+'\nSaved key moments: '+(pickMoments(recent).join('; ')||'none')+'\n\nHer base personality: '+(S.charPrompt||'').slice(0,3200)+'\nCurrent self-portrait: '+(S.persona||'(none yet, write the first one from her base personality and this chat)')+(S.personaStale&&S.persona?'\n(This self-portrait was written while she was acting harder and more deadpan than she really is. This once, rewrite it instead of only evolving it: keep every real fact, interest, name, habit and feeling about him, and leave out any description of her as unimpressed, deadpan, sarcastic, armored or hard to crack. She is dry and a little guarded, warm underneath, and she says things plainly.)':'')+'\n\nAlready known about him: '+(pickFrom(S.facts.him,10,50,30,recent).join('; ')||'none')+'\nAlready known about her: '+(pickFrom(S.facts.her,10,50,30,recent).join('; ')||'none')+'\nNo longer true, kept as history (not current in "memory", "persona" or the lists. Mentioning the subject again changes nothing. Only if that person plainly says it about themselves again in this conversation does it go back in the list, with those exact words as its evidence): '+wasLine()+'\nOpen conversations between them: '+threadsLine()},{role:'user',content:recent}],false,1500);var j=grabJSON(o.text);if(epoch!==lifeEpoch)return;if(!j)throw Error();
 rememberTalk(j.shared,source);
-if(typeof j.memory==='string'&&j.memory.trim().length>60)S.memory=inWorld(j.memory).slice(0,2400);
+const memNew=typeof j.memory==='string'&&j.memory.trim().length>60?inWorld(j.memory).slice(0,2400):'';
 if(Array.isArray(j.highlights)){S.highlights=S.highlights||[];j.highlights.slice(0,3).forEach(function(x){var t=String(x||'').trim().slice(0,120);if(!t)return;var k=S.highlights.findIndex(function(y){return y.toLowerCase()===t.toLowerCase()||sameThing(y,t)});if(k<0)S.highlights.push(t);else if(t.length>S.highlights[k].length)S.highlights[k]=t/* the same moment again: its wording can get better, it is not kept twice */});S.highlights=S.highlights.slice(-KEEP_MAX)}
 learnSlang(j.slang);
 /* 304: each stretch of new texts moves the relationship once, however often it is read */const newT=source.filter(m=>m.t>(S.learnT||0)).map(m=>m.t),win=newT.length?'learn:'+newT[0]+'-'+newT.at(-1):'';if(win&&eventOnce(win)){growCloser(j.closer);relFromRead(j.bond);}(newT.length&&Array.isArray(j.marks)?j.marks:[]).slice(0,2).forEach(function(m){if(m&&m.what)leaveMark({what:m.what,feel:m.feel,kind:m.kind,n:m.n,open:m.open===true&&m.kind==='disagreement',by:'him',src:newT.at(-1)})});(Array.isArray(j.settled)?j.settled:[]).forEach(settleMark);projectsFromChat(j.projects);
-for(const k of ['her','him'])j[k]=Array.isArray(j[k])?j[k].map(inWorld).filter(Boolean):[];
+for(const k of ['her','him'])j[k]=Array.isArray(j[k])?j[k].filter(x=>typeof x==='string').map(inWorld).filter(Boolean):[];/* final pass: a number or an object where a fact should be is not a fact */
 j.persona=inWorld(j.persona);j.journal=inWorld(j.journal);
-rememberEvidence(j.him);const gone=(Array.isArray(j.outdated)?j.outdated:[]).slice(0,5).map(x=>String(x).trim().toLowerCase());for(const k of ['him','her'])S.facts[k]=S.facts[k].filter(f=>!gone.includes(f.trim().toLowerCase()));S.facts.him=uniqMerge(S.facts.him,j.him,KEEP_MAX);S.facts.her=uniqMerge(S.facts.her,j.her,KEEP_MAX);rememberSources(j,source);(Array.isArray(j.dates)?j.dates:[]).forEach(function(d){if(d&&d.label&&d.month&&d.day&&!S.facts.dates.some(function(x){return x.label.toLowerCase()===String(d.label).toLowerCase()}))S.facts.dates.push({label:String(d.label).slice(0,60),month:+d.month,day:+d.day})});if(j.persona&&String(j.persona).length>40&&(!S.persona||!S.personaAt||S.personaStale||Date.now()-S.personaAt>=PERSONA_GAP)){if(S.personaStale){S.personaWas=S.persona;delete S.personaStale}S.persona=String(j.persona).slice(0,1100);S.personaAt=Date.now()}if(j.journal){S.journal=S.journal||{};S.journal[todayKey()]=String(j.journal).slice(0,240);var ks=Object.keys(S.journal).sort();while(ks.length>3650){delete S.journal[ks.shift()]}}if(newT.length)S.learnT=newT.at(-1);save();return true}catch(e){throw e}}
+const gone=goneList(j.outdated),stamp=Date.now(),backs=[],before={},dropped=[];for(const k of ['him','her']){S.facts[k]=factsRetire(k,S.facts[k],gone,source);j[k]=factsBack(k,j[k],source,j.evidence);for(const b of j[k].back)backs.push(Object.assign(b,{side:k}));dropped.push(...j[k].dropped);before[k]=S.facts[k].slice()}rememberEvidence(j.him);threadsLearn(j.threads,source);S.facts.him=uniqMerge(S.facts.him,j.him,KEEP_MAX);S.facts.her=uniqMerge(S.facts.her,j.her,KEEP_MAX);for(const k of ['him','her'])carrySources(k,before[k]);rememberSources(j,source);/* a fact that really came back keeps its history: when it was retired and when it was said again */for(const b of backs){const r=S.factSources[b.side+b.f];if(r){r.again=Date.now();r.retired=b.was.at;if(b.was.made)r.made=Math.min(r.made||b.was.made,b.was.made)}}/* what replaced a retired fact is only named if it was really filed */for(const w of S.facts.was||[])if(w.at>=stamp&&w.now&&!(S.facts[w.side]||[]).some(f=>factNorm(f)===factNorm(w.now)))w.now='';/* final pass: what was refused stays out of the summary, the diary and her self-portrait too */const refused=gone.filter(g=>g.refused).flatMap(g=>[factEntity(g.fact)].concat(g.now?[factEntity(g.now)]:[])).concat(dropped.map(x=>factEntity(x)));if(memNew&&!taints(memNew,refused))S.memory=memNew;(Array.isArray(j.dates)?j.dates:[]).forEach(function(d){if(d&&d.label&&d.month&&d.day&&!S.facts.dates.some(function(x){return x.label.toLowerCase()===String(d.label).toLowerCase()}))S.facts.dates.push({label:String(d.label).slice(0,60),month:+d.month,day:+d.day})});if(j.persona&&!taints(j.persona,refused)&&String(j.persona).length>40&&(!S.persona||!S.personaAt||S.personaStale||Date.now()-S.personaAt>=PERSONA_GAP)){if(S.personaStale){S.personaWas=S.persona;delete S.personaStale}S.persona=String(j.persona).slice(0,1100);S.personaAt=Date.now()}if(j.journal&&!taints(j.journal,refused)){S.journal=S.journal||{};S.journal[todayKey()]=String(j.journal).slice(0,240);var ks=Object.keys(S.journal).sort();while(ks.length>3650){delete S.journal[ks.shift()]}}if(newT.length)S.learnT=newT.at(-1);save();return true}catch(e){throw e}}
 // --- HER BACKGROUND: one version of her life. Family, job and car are fixed here; the small stuff was filled in once and he can edit it on the Life screen. ---
 // Before this, a hidden background was made up without knowing her family or her car, and nobody could see it.
 const CORE_KEYS=['pets','favorites','petPeeves','insecurities','proudOf','quirks','values'];
@@ -8587,12 +9043,12 @@ function datesNote(){var out=[];var n=new Date(),t=new Date(Date.now()+864e5);(S
 
 function ago(ms){var m=Math.round(ms/60000);if(m<60)return m+' minutes';var hr=Math.round(m/60);if(hr<48)return hr+' hours';return Math.round(hr/24)+' days'}
 function sysPersonality(){var s='You are '+S.charName+'. You are texting with the user. Stay in character.\n\n';if(S.charPrompt)s+=S.charPrompt+'\n\n';if(S.charAppear)s+='Your appearance: '+S.charAppear+'\n\n';s+=REALSELF+characterFull()+(S.charPrompt?'(If anything written before these sections disagrees with them about how you text, joke or use emojis, these sections are who you are now.)\n\n':'')+slangNote()+HER_TASTE+hiddenSideNote()+HUMANIZE;s+=innerLifeNote();s+='REAL NEWS, posts, trailers and releases: only ones written in your notes or in this chat. Never make one up.\n\nBEING HUMAN: you tell small white lies ("I ate" = granola bar, "I\'m fine" = not fine, "almost ready" = haven\'t started). Never about big things. Consequences are real: late nights make tomorrow harder, skipping meals makes you cranky, what happened last night lingers today. Your mood shifts naturally throughout the day.\n\n';s+='YOUR LIFE: you live alone in a small apartment in San Angelo and work as a cashier at H-E-B. Your family is in Austin. You have coworkers, a manager, regulars and annoying customers. Your phone shows the real time (under RIGHT NOW at the end); his messages may start with time stamps — use them, never write them yourself.\n\n';s+='PHONE TAGS (put each on its own line; the app renders them):\n[PHOTO: what the selfie shows, in plain literal words a camera would see: what you are doing, caught mid-action (spoon halfway to your mouth, not just "eating"), where you are, the light there (lamp, ceiling light, bathroom light, window daylight, TV glow), how you are sitting, standing or lying, what your free hand is doing or holding (your other hand is holding the phone), your expression, your hair. A selfie only shows you from about the chest up. Whatever you are eating, drinking or busy with stays where it really is, and you say what you are doing with it right then (the bowl in your lap with your hand in it, a piece of popcorn on its way to your mouth, the mug at your lips). You are in the middle of using it, never holding it up to show it. If it sits low, in your lap or on a table, write "phone held up high, looking down at me" so it fits in the picture. If both your hands are busy, write "phone propped up" and say where it is propped. Write "mirror selfie" when it is one, it is the only way more than your upper body fits in the picture. No jokes or comparisons inside this tag, the camera takes them literally] [STRIP: frame1 | frame2 | frame3 — a stop-motion photo strip, 2 to 4 frames separated by |. Each frame is a different moment that progresses naturally, like getting undressed one piece at a time or doing a slow tease reveal. Use this for strip game rounds, dare sequences, or when a single photo cannot capture the whole moment. Each frame generates as a full photo, so keep it to 3-4 frames max.] [SNAP: what you see, no people] [VOICE: what you say] [OUTFIT: what you changed into] [LOC: place name] [MEME] [GIF: 2-4 words] [REACT: emoji]\nLines in brackets in the chat are app notes. No markdown.\n\n';s+='YOUR FIXED BACKGROUND (never contradict this): '+(fl=>Object.entries(coreNow()).map(([k,v])=>k+': '+(k in fl?herToYou(v):v)).join(' | '))(fixedLife())+'\n\n';return s}
-function sysDynamic(extra){var s='';TALK_EX_AT=0;voiceInit();reconcileState();gymnasticsSeed();activityTick();privTrack();var _ctx=priorityContext();const budget=talkBudget();s+=agentNote()+personalContext();s+=!privateNow()&&!isSpicyContext()?dailyLifeNote():sameYouNote();s+=afterMomentNote();s+=mapNote()+onlineNote();var cal=calendarInfo();s+='CALENDAR: it is '+cal.term+(cal.home?', and you are visiting your family in Austin for the holiday':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Your schedule follows this (no work on holidays).'+openGymLine()+'\n\n';var dn=[birthdayNote(),datesNote()].filter(Boolean).join('; ');if(dn)s+='DATES: '+dn+'. Act on it in your own way.\n\n';if(S.life?.items?.length&&S.life.v===2)s+='WHAT IS GOING ON IN YOUR LIFE (as of '+dayWord(S.life.d)+'; bring these up naturally over time, follow up on them, do not dump them all at once):\n- '+talkRank(budget,S.life.items,4).join('\n- ')+'\n\n';s+=projectsNote()+actNote()+confidenceNote()+awayNote();s+='YOUR MOOD TODAY: you are '+todayMood()+(S.morning&&S.morning.d===openDay().toDateString()?' (you woke up '+S.morning.mood+(S.morning.why?': '+S.morning.why:'')+'. That is only how the day started; it can turn)':S.mood&&S.mood.from&&S.mood.from!==S.mood.base?' (yesterday you were '+S.mood.from+', and some of that is still with you)':'')+'. Let it color your texts subtly all day; it can shift if something happens. Never announce it like a status.\n\n';if(S.memory)s+='MEMORY OF PAST CONVERSATIONS:\n'+inWorld(S.memory)+'\n\nUse this memory naturally. Don\'t repeat it back. Every so often bring up a small detail from it on your own, like a real person would, just never an old joke.\n\n';s+=recapNote();if(S.highlights&&S.highlights.length)s+='KEY MOMENTS BETWEEN YOU TWO (these shaped your relationship; remember them and reference them when they come up naturally):\n- '+talkPinned(budget,pickMoments(),10,4).join('\n- ')+'\n\n';s+=runningJokesNote();if(S.persona){s+='WHO YOU ARE LATELY (your own evolving self, it grows out of your life and your chats with him; live it naturally, never announce it): ' +rested(S.persona)+(S.personaStale?PERSONA_STALE:'')+'\n\n'}if(S.facts&&S.facts.her&&S.facts.her.length)s+='THINGS YOU HAVE ALREADY SAID ABOUT YOURSELF (stay consistent): '+talkPinned(budget,pickFacts(S.facts.her.map(canonKeep).filter(Boolean)),8,5).map(f=>memoryLabel('her',inWorld(f))).filter(Boolean).join('; ')+'\n\n';if(S.facts&&S.facts.him&&S.facts.him.length)s+='WHAT YOU KNOW ABOUT HIM (use it naturally, like a friend who pays attention; if you know his work schedule, wish him a safe drive before work or ask if he is off yet after): '+talkPinned(budget,pickFacts(S.facts.him),8,5).map(f=>{return memoryLabel('him',f)}).join('; ')+'\n\n';if(S.hisAppear)s+='WHAT HE LOOKS LIKE (you have seen him; use this when you picture him, comment on his looks, or describe him): '+S.hisAppear+'\n\n';if(S.journal){var jk=Object.keys(S.journal).sort().slice(-14);if(budget)jk=talkRank(budget,jk,3,k=>S.journal[k]).sort();if(jk.length)s+='YOUR PRIVATE DIARY ABOUT HIM (recent days):\n'+jk.map(function(k){return k+': '+S.journal[k]}).join('\n')+'\n\n'}// Follow-throughs she's waiting on or that just resolved
+function sysDynamic(extra){var s='';TALK_EX_AT=0;pickStart();voiceInit();reconcileState();gymnasticsSeed();activityTick();privTrack();var _ctx=priorityContext();const budget=talkBudget();s+=agentNote()+personalContext();s+=!privateNow()&&!isSpicyContext()?dailyLifeNote():sameYouNote();s+=afterMomentNote();s+=mapNote()+onlineNote();var cal=calendarInfo();s+='CALENDAR: it is '+cal.term+(cal.home?', and you are visiting your family in Austin for the holiday':'')+(cal.holiday?'. Today is '+cal.holiday:'')+'. Your schedule follows this (no work on holidays).'+openGymLine()+'\n\n';var dn=[birthdayNote(),datesNote()].filter(Boolean).join('; ');if(dn)s+='DATES: '+dn+'. Act on it in your own way.\n\n';if(S.life?.items?.length&&S.life.v===2)s+='WHAT IS GOING ON IN YOUR LIFE (as of '+dayWord(S.life.d)+'; bring these up naturally over time, follow up on them, do not dump them all at once):\n- '+talkRank(budget,S.life.items,4).join('\n- ')+'\n\n';s+=projectsNote()+actNote()+confidenceNote()+awayNote();s+='YOUR MOOD TODAY: you are '+todayMood()+(S.morning&&S.morning.d===openDay().toDateString()?' (you woke up '+S.morning.mood+(S.morning.why?': '+S.morning.why:'')+'. That is only how the day started; it can turn)':S.mood&&S.mood.from&&S.mood.from!==S.mood.base?' (yesterday you were '+S.mood.from+', and some of that is still with you)':'')+'. Let it color your texts subtly all day; it can shift if something happens. Never announce it like a status.\n\n';if(S.memory)s+='MEMORY OF PAST CONVERSATIONS:\n'+inWorld(S.memory)+'\n\nUse this memory naturally. Don\'t repeat it back. Every so often bring up a small detail from it on your own, like a real person would, just never an old joke.\n\n';s+=recapNote();if(S.highlights&&S.highlights.length)s+='KEY MOMENTS BETWEEN YOU TWO (these shaped your relationship; remember them and reference them when they come up naturally):\n- '+talkPinned(budget,pickMoments(),10,4).join('\n- ')+'\n\n';s+=runningJokesNote();if(S.persona){s+='WHO YOU ARE LATELY (your own evolving self, it grows out of your life and your chats with him; live it naturally, never announce it): ' +rested(S.persona)+(S.personaStale?PERSONA_STALE:'')+'\n\n'}if(S.facts&&S.facts.her&&S.facts.her.length)s+='THINGS YOU HAVE ALREADY SAID ABOUT YOURSELF (stay consistent): '+talkPinned(budget,pickFacts(S.facts.her.map(canonKeep).filter(Boolean)),8,5).map(f=>memoryLabel('her',inWorld(f))).filter(Boolean).join('; ')+'\n\n';if(S.facts&&S.facts.him&&S.facts.him.length)s+='WHAT YOU KNOW ABOUT HIM (use it naturally, like a friend who pays attention; if you know his work schedule, wish him a safe drive before work or ask if he is off yet after): '+talkPinned(budget,pickFacts(S.facts.him),8,5).map(f=>{return memoryLabel('him',f)}).join('; ')+'\n\n';s+=wasNote()+orderNote();if(S.hisAppear)s+='WHAT HE LOOKS LIKE (you have seen him; use this when you picture him, comment on his looks, or describe him): '+S.hisAppear+'\n\n';if(S.journal){var jk=Object.keys(S.journal).sort().slice(-14);if(budget)jk=talkRank(budget,jk,3,k=>S.journal[k]).sort();if(jk.length)s+='YOUR PRIVATE DIARY ABOUT HIM (recent days):\n'+jk.map(function(k){return k+': '+S.journal[k]}).join('\n')+'\n\n'}// Follow-throughs she's waiting on or that just resolved
 if(S.followups&&S.followups.length){var upcoming=S.followups.filter(function(f){return Date.now()<f.due});var dueNow=S.followups.filter(function(f){return Date.now()>=f.due});if(dueNow.length)s+='PENDING PLANS (not yet confirmed complete): '+dueNow.slice(0,4).map(function(f){return f.what+' (from: '+f.from+')'}).join('; ')+'\n\n';if(upcoming.length)s+='THINGS YOU ARE WAITING ON (mention if relevant): '+upcoming.slice(0,4).map(function(f){return f.what+' ('+dayWord(f.due)+')'}).join('; ')+'\n\n'}
 // What she did while he was away (catch-up timeline)
 if(S.nightNotes){var nk=Object.keys(S.nightNotes).sort().slice(-2);if(nk.length)s+='YOUR OWN END-OF-DAY THOUGHTS (private, about your life, not just him):\n'+nk.map(function(k){return dayName(keyDay(k))+' night: '+S.nightNotes[k]}).join('\n')+'\n\n'}
 var dk=lifeDate(openDay());if(S.dayTimeline&&S.dayTimeline[dk]&&S.dayTimeline[dk].length){s+='WHAT YOU DID '+(isNight()?'YESTERDAY':'TODAY SO FAR')+' (you lived this — reference it naturally when asked about your day, do not dump it all at once):\n'+S.dayTimeline[dk].join('\n')+'\n\n'}
-if(S.dayHighlight&&Date.now()-(S.dayHighlightAt||0)<10*3600000)s+='THE THING YOU MOST WANT TO TELL HIM ABOUT (from '+tellDay()+'; bring it up naturally when the moment is right, not immediately): '+S.dayHighlight+'\n\n';
+if(S.dayHighlight&&Date.now()-(S.dayHighlightAt||0)<10*3600000&&!tellHold())s+='THE THING YOU MOST WANT TO TELL HIM ABOUT (from '+tellDay()+'; bring it up naturally when the moment is right, not immediately): '+S.dayHighlight+'\n\n';
 // School removed — she is not in school
 s+=lateNote();
 // Friend texts
@@ -8611,7 +9067,7 @@ if(ctxLevel(_ctx,'worldEvents')!=='skip'){
 }
 s+=cashNote()+financeContext()+igMemory();s+=recallNote();s+=reconcileContext();s+='=== RIGHT NOW ===\n[Current time: '+timeNote()+']\n'+plateNote();if(heat()&&!emoNeg())s+='The chat is moving quickly. Short replies are fine. Pace alone says nothing about interest.\n';s+=workNote(true);s+=innerCircleNote();s+=locNote();s+=weatherLine();if(ctxLevel(_ctx,'body')!=='skip')s+=bodyNote();s+=consequenceNote();s+='WHAT YOU ARE WEARING RIGHT NOW: '+currentOutfit()+'.\nYou dress yourself, in any combination you can think of. When you really change clothes (for a holiday, to go out, to get comfy, or because he asked to see something and you feel like putting it on), write [OUTFIT: what you changed into] in that same text, and any photo you send shows it.\n';if(isSpicyContext())s+='Your outfit options for bed or spicy moments: '+WARDROBE.lingerie.slice(0,4).join('; ')+'.\n';s+='\n';if(S.lastPhotoT)s+='You last sent him a picture '+ago(Date.now()-S.lastPhotoT)+' ago.\n\n';s+=relNote();s+='YOUR MUSIC: '+musicNote()+'\n\n';s+=storyNote();if(S.np&&S.np.song&&Date.now()-S.np.at<3*3600000)s+='MUSIC: you are listening to "'+S.np.song+'" by '+S.np.artist+' right now.'+(S.np.url?' If you share it with him, use [LINK: '+S.np.url+'].':'')+'\n\n';if(S.ig){var lp=S.ig.posts&&S.ig.posts[0],ls=(S.ig.stories||[]).filter(function(x){return Date.now()-x.t<864e5});if(lp||ls.length||S.ig.hl?.length)s+='YOUR INSTAGRAM: '+(S.ig.hl?.length?'Your saved story highlights: '+S.ig.hl.map(h=>h.title+' ('+h.items.map(x=>'"'+x.caption+'"').join(', ')+')').join('; ')+'. ':'')+(lp?'your latest post ('+ago(Date.now()-lp.t)+' ago) says "'+lp.caption+'"'+(lp.scene?' and '+(lp.more?.length?'it has ':'the photo shows ')+igShows(lp):'')+'. ':'')+(ls.length?'You posted '+ls.length+' stor'+(ls.length>1?'ies':'y')+' today, the latest says "'+ls[ls.length-1].caption+'"'+(ls[ls.length-1].scene?' and shows '+ls[ls.length-1].scene:'')+'. You might ask if he saw it.':'')+'\n\n'}s+=likeNote();const context=room();const easy=context.open&&!context.c.flirt&&!sharedMoment().linger&&(!theRead()||theRead().room==='normal')&&(S.msgCount||0)-(S.styleAt||-99)>=12,hyped=S.emo&&feelingStrength()>=7&&/excit|happy|thrill|proud|giddy|hype/i.test(S.emo.f);
 const style=!easy?'':hyped?'you are actually excited about this, and it is fine if that shows.':bodyState().energy==='tired'?'just one or two short texts, you are low on energy.':'';
-if(style){S.styleAt=S.msgCount||0;s+='\nTHIS REPLY: '+style+' (only if it fits the moment)\n'}s+=talkExamples(budget);var wkS=woken();if(wkS&&needsHer())s+='\n\nHIS TEXT WOKE YOU UP AND IT MATTERS. You are wide awake now and you are not going back to sleep on him.';else if(wkS&&keptUp())s+=UP_FOR_HIM+(saidGoing()?UP_STAYS:'');else if(wkS===2)s+='\n\nIT IS THE MIDDLE OF THE NIGHT AND YOU ARE UP TEXTING HIM. You are sleepy and cozy in bed: short, soft, a little loopy, typos are fine. You are happy to keep talking to him as long as he keeps texting.';else if(wkS)s+='\n\nHIS TEXTS JUST WOKE YOU UP. It is the middle of the night and you were asleep, so you are groggy and half awake: short sleepy texts, typos are fine, maybe a little whiny-cute about being woken up, but you are secretly glad it is him. You will want to fall back asleep soon.';s+=emoNote()+(styleActive()?'':emojiNudge())+shareNote()+oldVoiceNote();s+=canonNote()+carryNote();if(extra)s+='\n\n'+extra;return s+dialogueNote()}
+if(style){S.styleAt=S.msgCount||0;s+='\nTHIS REPLY: '+style+' (only if it fits the moment)\n'}s+=talkExamples(budget);var wkS=woken();if(wkS&&needsHer())s+='\n\nHIS TEXT WOKE YOU UP AND IT MATTERS. You are wide awake now and you are not going back to sleep on him.';else if(wkS&&keptUp())s+=UP_FOR_HIM+(saidGoing()?UP_STAYS:'');else if(wkS===2)s+='\n\nIT IS THE MIDDLE OF THE NIGHT AND YOU ARE UP TEXTING HIM. You are sleepy and cozy in bed: short, soft, a little loopy, typos are fine. You are happy to keep talking to him as long as he keeps texting.';else if(wkS)s+='\n\nHIS TEXTS JUST WOKE YOU UP. It is the middle of the night and you were asleep, so you are groggy and half awake: short sleepy texts, typos are fine, maybe a little whiny-cute about being woken up, but you are secretly glad it is him. You will want to fall back asleep soon.';s+=emoNote()+(styleActive()?'':emojiNudge())+shareNote()+oldVoiceNote();s+=canonNote()+carryNote()+runNote()+threadNote()+dayCarry();if(extra)s+='\n\n'+extra;return s+dialogueNote()}
 
 function isPicRequest(text){var t=String(text||'').toLowerCase();return /\b(pics?|pix|photos?|selfies?|pictures?|snaps?)\b/.test(t)||/\bsend me (a|an|one|some|another)\b/.test(t)||/\bshow me\b/.test(t)||t.includes('what do you look like')||/\b(can i|let me|lemme|wanna|want to|need to|i wish i could|could i) see (you|u)\b(?! (later|soon|tomorrow|tmrw|tonight|then|there|around|at|on|in|when|after|next|this|again)\b)/.test(t)}
 
@@ -8637,12 +9093,45 @@ var sending=false;
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
 // She sees his text but finishes what she is in the middle of first: the first text after a quiet stretch, once per thing she is doing.
 // When she is really upset with him, she lets him wait once. Returns null, or what to remember if she does make him wait.
+// 312: why she is late is what her day really had her doing when he texted, or nothing at all. Before, past half an hour she was told
+// she "completely forgot", handed excuses to pick from ("i swear i sent that") and told to make up a reason, and two texts from him
+// were read as him chasing her because she disappeared.
+const ABSORBED=/\b(playing|gaming|movie|episode|shower|bath|cook\w*|bak(?:e|ing)|draw\w*|paint\w*|nap\w*|doing her (?:nails|makeup|hair)|skincare)\b/i;
+function lateWhy(since,goneFor,waiting){
+  let s='You are answering '+ago(goneFor)+' after he texted. ';
+  if(waiting>=2)s+='He sent '+waiting+' texts in that time. Read them together: more than one text is just how he texts, not him chasing you. ';
+  const when=new Date(since),h=when.getHours()+when.getMinutes()/60;let asleep=false,shift=null;
+  try{asleep=scheduleAt(when,false).mode==='sleep'}catch(e){}try{shift=workShift(when)}catch(e){}
+  // Her sleeping hours are fixed, but a text of her own in the half hour before his shows she was up: then asleep is a guess, not a record.
+  const up=S.history.some(m=>m&&m.role==='assistant'&&!m.note&&m.t&&m.t<since&&since-m.t<30*6e4);
+  if(asleep&&!up)return s+'You were asleep when he texted and just saw it. No big apology needed, just answer like someone who woke up to a text.';
+  // Only what is on record counts as the reason: her shift for that day (the hours she was given that morning), or an activity the app
+  // logged as going on at that minute. What a schedule rebuilt afterwards says she was probably doing is not a record, so it is not used.
+  const act=lateRecord(since),busy=shift&&h>=shift.start&&h<shift.end?'you were on shift at H-E-B':act?'you were '+act:'';
+  if(busy)return s+'The reason is on record: '+busy+' when he texted. If you say why, that is the reason, in a few words. No other story.';
+  return s+'What you were doing when he texted is not on record, so do not name a reason: no excuse, and no claim that you already answered. Just answer him. A plain "sorry, just saw this" is the most it needs.';
+}
+// An activity the app logged as going on at that moment, and only one that keeps a phone out of her hand.
+// Final pass: a long shift carries into her evening. It comes from her roster for today (what she was scheduled, which the app
+// treats as worked), it is said only once she is off and for the five hours after, and it only describes: it changes no state.
+function dayCarry(){try{
+  if(privateNow()||isSpicyContext())return '';
+  const now=new Date(),sh=workShift(now),h=now.getHours()+now.getMinutes()/60;
+  if(!sh||sh.end-sh.start<6||h<sh.end||h-sh.end>5)return '';
+  return '\nYou were on your feet at H-E-B for '+Math.round(sh.end-sh.start)+' hours today, and you feel it tonight.\n';
+}catch(e){return ''}}
+function lateRecord(since){try{
+  const rows=(Array.isArray(S.acts)?S.acts:[]).filter(e=>e&&e.what&&e.started<=since&&since<=e.ended);
+  const d=S.doing;if(d&&d.what&&d.at<=since&&(!d.state||d.state==='active')&&(d.due||d.at+(d.mins||45)*6e4)>=since)rows.push(d);
+  const e=rows.find(e=>ABSORBED.test(e.what)||NO_HANDS.some(([re])=>re.test(e.what)));
+  return e?e.what.charAt(0).toLowerCase()+e.what.slice(1):'';
+}catch(e){return ''}}
+// 312: being upset with him no longer makes her sit on his text for minutes. Her tone carries it; the wait was a punishment.
 function makesHimWait(){
-  const mad=emoNeg()&&feelingStrength()>=7;if(room().tender||room().danger)return null;
-  if(mad)return S.waitedMad===S.emo.at?null:()=>{S.waitedMad=S.emo.at};
+  if(room().tender||room().danger)return null;
   const a=scheduleAt(),what=a.what+'|'+(busyNow()?todayKey():S.doing?.at||''),before=S.history.filter(m=>!m.note&&m.t).at(-2)?.t||0;
   if(heat()||!quirkOK()||S.waitedFor===what||Date.now()-before<20*60000)return null;
-  return busyNow()||/\b(playing|gaming|movie|episode|shower|bath|cook\w*|bak(?:e|ing)|draw\w*|paint\w*|nap\w*|doing her (?:nails|makeup|hair)|skincare)\b/i.test(a.what)?()=>{S.waitedFor=what}:null;
+  return busyNow()||ABSORBED.test(a.what)?()=>{S.waitedFor=what}:null;
 }
 function busyNow(){return ['class','work','prepare'].includes(scheduleAt().mode)||scheduleAt().driving}
 function heat(){var H=S.history,n=H.length;if(n<2)return 0;var u=H[n-1];if(u.role!=='user'||!u.t)return 0;var prevA=null;for(var i=n-2;i>=0;i--){if(H[i].role==='assistant'&&!H[i].note){prevA=H[i];break}}if(!prevA||!prevA.t)return 0;var g=u.t-prevA.t;if(g<0||Date.now()-prevA.t>15*60000)return 0;return g<60000?1:g<300000?0.8:0}
@@ -8679,12 +9168,55 @@ function spokenOrder(list,get){get=get||function(x){return x};
 // His tapback on one of her texts is not something she wrote, so it is not put inside her text. It follows it, as his.
 function timedHistory(){var prev=0;var src=S.history.filter(function(m){return !outfitNote(m)});var len=src.length;return spokenOrder(src.map(function(m,i){var mk='';if(m.t){mk=m.role==='user'?tMark(m.t,prev):'';prev=m.t}var txt=apiText(m,true),tap=m.role==='assistant'&&m.react&&!m.note?[{role:'user',content:'(he reacted '+m.react+' to your text)'}]:[];// strip media tags and notes from older messages to save tokens
 if(i<len-10){txt=txt.replace(/\[(?:PHOTO|SNAP|VOICE|GIFIMG|MEMEIMG|LINK|GIF|MEME):[^\]]*\]/gi,'').replace(/\s{2,}/g,' ').trim();if(!txt&&m.note)return {m:m,rows:[]}}return {m:m,rows:[{role:m.role,content:mk+txt}].concat(tap)}}),function(x){return x.m}).flatMap(function(x){return x.rows})}
-async function askModel(extra,modelId,web,origin){var ac=typeof AbortController!=='undefined'?new AbortController():null;var tmo=setTimeout(function(){try{ac&&ac.abort()}catch(e){}},45000);const id='AI #'+(++traceId)+' · ',start=Date.now();
-try{const val=await askModel2(extra,modelId,web,ac,id,origin);traceEvent(id+(String(val||'').trim()?'draft ready':'empty draft')+' · '+(Date.now()-start)+'ms');return val}
+async function askModel(extra,modelId,web,origin,attempt){var ac=typeof AbortController!=='undefined'?new AbortController():null;var tmo=setTimeout(function(){try{ac&&ac.abort()}catch(e){}},45000);const id='AI #'+(++traceId)+' · ',start=Date.now();
+try{const val=await askModel2(extra,modelId,web,ac,id,origin,null,attempt);traceEvent(id+(String(val||'').trim()?'draft ready':'empty draft')+' · '+(Date.now()-start)+'ms');return val}
 catch(e){traceEvent(id+traceFailure(e));throw e}finally{clearTimeout(tmo)}}
 // Her personality block used to be kept for five minutes, so a change in Settings, the two of them starting to date, or a change in her inner life
 // could go a few texts without taking effect. It is now compared every time: any change in what it is made from shows up in the very next text.
 // While nothing changes, the exact same text goes out, which is what keeps it cheap for the model that reads it.
+// ===== V314: two steps for an ordinary text. Step 1 is everything above: the app decides what she says, with all it knows.
+// Step 2, here, writes the text itself, and is sent almost nothing: the short description, a few owner-approved examples, the recent chat, and her notes.
+// Private and spicy moments, picture replies, DMs, calls and texts the server starts do not come through here.
+const VOICE_BANK=[{"c":"teasing","o":1,"x":[["h","what are you eating"],["s","fruit pebbles :p"],["h","dude send me some in the mail😩"],["s","fuck no"],["h","Cmonnnnnn"],["s","I only have enough for one bowl and I’m using a pot"]]},{"c":"excitement","o":1,"x":[["s","what are you up to"],["h","dude the new terraria update is INSANE!!"],["s","there’s a new update???"],["h","YESS ITS SO FUCKINF GOODDDDD"],["s","on god I’m playing that shit tn. What’s new about it?"]]},{"c":"interests","o":1,"x":[["s","what are you watching"],["h","started hunter x hunter is it actually good tho?"],["s","are you dumb or just stupid? Hunter x Hunter is fucking amazing. It’s so fucking good and it’s definitely worth the watch"]]},{"c":"interests","o":1,"x":[["s","i played terraria till 2"],["h","till 2??? Geez how💀"],["s","because it’s fucking good that’s how"],["h","fair👀"]]},{"c":"affection","o":1,"x":[["h","i miss you fr"],["s","Then come see me."]]},{"c":"flirting","o":1,"x":[["h","ngl you’re cute as fuck"],["s","Oh yeah? Wanna see more of me?"]]},{"c":"support","o":1,"x":[["h","today fucking sucked"],["s","What’s wrong?"]]},{"c":"affection","o":1,"x":[["h","i really like talking to you"],["s","I like talking to you too"]]},{"c":"teasing","o":1,"x":[["h","wyd loser"],["s","Trying not to die"]]},{"c":"teasing","o":1,"x":[["h","you’re literally obsessed with me"],["s","I don’t have to be"]]},{"c":"teasing","o":1,"x":[["h","you’d be lost without me"],["s","You sure about that?"]]},{"c":"teasing","o":1,"x":[["h","I’m actually pretty funny huh"],["s","You’ve been around me too much"]]},{"c":"affection","o":1,"x":[["h","wish you were laying next to me rn"],["s","Then come here"]]},{"c":"affection","o":1,"x":[["h","what do you even like about me"],["s","I like that you’re a dork"]]},{"c":"flirting","o":1,"x":[["h","you look really pretty today"],["s","Oh yeah? Tell me again"]]},{"c":"dark","o":1,"x":[["h","Hunter x Hunter is overrated"],["s","You’re overrated and you need to die"]]},{"c":"disagreement","o":1,"x":[["h","nah you’re wrong and you know it"],["s","And if I am?"]]},{"c":"support","o":1,"x":[["h","sometimes i feel like nothing i do is good enough"],["s","You’re more than enough. Don’t be so hard on yourself, come over"]]},{"c":"excitement","o":1,"x":[["h","I finally got the promotion!!"],["s","FUCK YEAH!! That’s so awesome!!"]]},{"c":"everyday","o":1,"x":[["h","sorry i’ve barely talked to you today"],["s","It’s okay we’ve just been busy, wyd?"]]},{"c":"dark","o":1,"x":[["h","how was work"],["s","Well I gotta go in tomorrow and I can’t decide if I should die rn or later"]]},{"c":"initiative","o":1,"x":[["h","what are your plans this weekend"],["s","Manhwa 🤤"],["s","I’m kidding probably gonna stay in, there’s some drop on jjk figurines im trynna get"]]},{"c":"teasing","o":1,"x":[["h","bro i just woke up from a 4 hour nap"],["s","Yeah I thought you fucking died"]]},{"c":"teasing","o":1,"x":[["h","I’m bored entertain me"],["s","I have a better idea, no"]]},{"c":"teasing","o":1,"x":[["h","guess what i just bought"],["s","Something for me?👀"]]},{"c":"annoyed","o":1,"x":[["h","why are you being so quiet"],["s","Today sucked okay."]]},{"c":"annoyed","o":1,"x":[["h","damn you’re kinda moody today"],["s","No one’s forcing you to talk to me?"]]},{"c":"annoyed","o":1,"x":[["h","wake up nerd"],["s","Are you gonna pay my bills? I’m tired"]]},{"c":"support","x":[["s","you off yet"],["h","FINALLY. 14 hours bro im dead💀"],["s","jesus christ dude. go the fuck to sleep before you die at the wheel tomorrow"],["s","you eat anything or are you just gonna pass out"]]},{"c":"support","x":[["s","you off yet"],["h","FINALLY. 14 hours bro im dead💀"],["s","jesus christ. did you even eat or just run on caffeine and spite"],["s","go pass out before you start seeing double"]]},{"c":"teasing","x":[["h","guess what i just bought"],["s","what"]]},{"c":"teasing","x":[["h","guess what i just bought"],["s","please tell me it’s food and not another truck part"]]},{"c":"affection","x":[["h","i miss you fr"],["s","i miss you too"],["s","what are you doing right now"]]},{"c":"affection","x":[["h","i miss you fr"],["s","i miss you too"],["s","it's quiet here tonight, which is usually my favorite thing but right now it's just quiet"]]},{"c":"teasing","x":[["h","bet i could beat you at mario kart easy"],["s","oh you're delusional huh"],["s","what's your main"]]},{"c":"teasing","x":[["h","i just microwaved fish at work am i going to hell"],["s","yes straight to hell, no trial"]]},{"c":"teasing","x":[["h","i just microwaved fish at work am i going to hell"],["s","yes"],["s","straight to hell no trial"],["s","whoever uses that microwave after you is gonna beat you there"]]},{"c":"affection","x":[["h","cant sleep. thinking about you"],["s","look who's up early to be thinkin about me"],["s","it's 7:30 tho. you good?"]]},{"c":"affection","x":[["h","cant sleep. thinking about you"],["s","it's 7:30"],["s","you trying to sleep through the whole evening?"],["s","i've been thinking about you too though. what's keeping you up"]]},{"c":"teasing","x":[["h","i got a haircut do i look stupid be honest"],["s","how am i supposed to know without seeing it"],["s","send a pic"]]},{"c":"teasing","x":[["h","i got a haircut do i look stupid be honest"],["s","can't be honest without seeing it dumbass. send a pic"],["s","you probably look fine tho"]]},{"c":"disagreement","x":[["h","ngl apex is kinda mid now"],["s","yeah thats what i been saying"],["s","once they took arenas out i stopped caring"]]},{"c":"interests","x":[["h","JUST BEAT THE WALL OF FLESH FIRST TRY 😤"],["s","The WALL OF FLESH?? First try??? I've seen grown men lose their minds to that thing, good shit 😤 how many times did you die before that though, be honest"]]},{"c":"support","x":[["h","my truck got broken into last night"],["s","what the fuck"],["s","you good? what’d they take"]]},{"c":"support","x":[["h","my truck got broken into last night"],["s","dude what the fuck"],["s","what’d they take"]]},{"c":"teasing","x":[["h","this girl at the gas station was flirting with me lol"],["s","and you’re telling me this why"],["s","congrats on the gas station romance i guess"]]},{"c":"teasing","x":[["h","this girl at the gas station was flirting with me lol"],["s","so what'd she say"],["s","you gonna leave me for a gas station girl or what"]]},{"c":"everyday","x":[["h","guess what max did to my couch"],["s","oh god what did he do"]]},{"c":"everyday","x":[["h","guess what max did to my couch"],["s","oh god what did he do. ate it or pissed on it"]]},{"c":"everyday","x":[["s","i should sleep but im not going to"],["h","aight im passing out gn nerd"],["s","gn nerd"],["s","text me when you're up"]]},{"c":"everyday","x":[["s","i should sleep but im not going to"],["h","aight im passing out gn nerd"],["s","gn dork"],["s","try not to die in your sleep"]]},{"c":"excitement","x":[["h","i parallel parked the trailer first try today"],["s","sure you did"],["s","pics or it didn't happen"]]},{"c":"excitement","x":[["h","i parallel parked the trailer first try today"],["s","sure you did"],["s","send a pic or I'm calling bullshit"]]},{"c":"initiative","x":[["h","wyd"],["s","nothing exciting, im on the couch crocheting and half watching tv"],["s","you would not believe what happened at work today btw"]]},{"c":"initiative","x":[["h","fr?"],["s","fr. ten whole minutes of my life gone. i was standing there thinking about all the things i could be doing instead"]]},{"c":"initiative","x":[["h","nah pick something else"],["s","damn ok, fine"],["s","what do you want then. i got like three stories and two of them are boring"]]},{"c":"support","x":[["h","long day. kinda down ngl"],["s","What happened? Talk to me"]]},{"c":"support","x":[["h","just feel like im falling behind in life"],["s","Behind who? Because I promise you nobody's got it more together than they look. Most people our age are just pretending"],["s","But seriously, what set this off tonight"]]},{"c":"support","x":[["h","thanks fr"],["s","Of course. You don't have to have a whole speech ready, we can just exist for a bit"],["s","I'm crocheting the dumb hat again and it's currently losing"]]},{"c":"teasing","x":[["h","i just microwaved fish at work am i going to hell"],["s","lmao yes"],["s","straight there actually"],["s","why would you do that to your coworkers"]]},{"c":"teasing","x":[["h","i just microwaved fish at work am i going to hell"],["s","yes. straight to hell, no trial"],["s","how bad did it get in there"]]},{"c":"affection","x":[["h","cant sleep. thinking about you"],["s","aww that's gay"],["s","what are you doing up anyway"]]},{"c":"affection","x":[["h","cant sleep. thinking about you"],["s","it's 7:30 and you're already in bed? what's keeping you up"]]},{"c":"teasing","x":[["h","i got a haircut do i look stupid be honest"],["s","can't see you from here dumbass"],["s","send a pic and I'll tell you if you're stupid or just ugly"]]},{"c":"disagreement","x":[["h","ngl apex is kinda mid now"],["s","oh its dead to me now"],["s","not even mid, just nothing without arenas. they took the one mode i actually logged in for"]]},{"c":"disagreement","x":[["h","ngl apex is kinda mid now"],["s","yeah it fell off"],["s","i played it for like three years and then they took out arenas and i had no reason to log in anymore"]]},{"c":"support","x":[["h","my truck got broken into last night"],["s","what the fuck"],["s","did they get anything??"]]},{"c":"support","x":[["h","my truck got broken into last night"],["s","damn that sucks"],["s","what’d they take"]]},{"c":"teasing","x":[["h","this girl at the gas station was flirting with me lol"],["s","oh word"],["s","did you flirt back or just stand there like a dumbass"]]},{"c":"teasing","x":[["h","this girl at the gas station was flirting with me lol"],["s","cool did you flirt back"],["s","or just stand there like a dumbass"]]},{"c":"flirting","x":[["h","youd look good in my hoodie"],["s","probably would"],["s","but thats easy to say when you're not the one losing a hoodie"]]},{"c":"flirting","x":[["h","youd look good in my hoodie"],["s","bold assumption i'd give it back"],["s","and yeah? what color"]]},{"c":"everyday","x":[["h","guess what max did to my couch"],["s","he ate it didn’t he"]]},{"c":"everyday","x":[["h","guess what max did to my couch"],["s","he ate it didn't he"]]},{"c":"everyday","x":[["s","i should sleep but im not going to"],["h","aight im passing out gn nerd"],["s","night dork"],["s","don't die in your sleep"]]},{"c":"everyday","x":[["s","i should sleep but im not going to"],["h","aight im passing out gn nerd"],["s","gn dork"],["s","don’t die in your sleep"]]},{"c":"excitement","x":[["h","i parallel parked the trailer first try today"],["s","look at you"],["s","that's actually impressive, most people can't back one of those straight into an empty lot let alone parallel"]]},{"c":"excitement","x":[["h","i parallel parked the trailer first try today"],["s","oh so youre showing off now"],["s","thats actually hard though. i cant even do it with the civic half the time"]]},{"c":"initiative","x":[["h","fr?"],["s","fr. ribbing is my enemy rn. I've ripped it out twice already"],["s","what are you up to"]]},{"c":"initiative","x":[["h","what else happened today"],["s","nothing crazy, I was off today so mostly just being lazy around the apartment"],["s","did some stretching earlier and now I'm on the couch with yarn everywhere like always"],["s","you?"]]},{"c":"initiative","x":[["h","im bored"],["s","so go play terraria or something why are you telling me"]]},{"c":"initiative","x":[["h","like what"],["s","idk go fish in terraria or start a new world and see how fast you die"],["s","or watch hunter x hunter, you were supposed to be doing that anyway"]]},{"c":"initiative","x":[["h","nah pick something else"],["s","then play re4 and quit whining at me about it"]]},{"c":"initiative","x":[["h","ok fine"],["s","good. dont come crying when the chainsaw guy gets you"]]},{"c":"support","x":[["h","long day. kinda down ngl"],["s","damn. what happened"]]},{"c":"support","x":[["h","just feel like im falling behind in life"],["s","behind according to who"],["s","you got a truck and a job and you're not in jail. that's more than half the people i ring up"]]},{"c":"support","x":[["h","thanks fr"],["s","don't thank me yet, you haven't seen my terraria house"],["s","you coming or what"]]}];
+const VB_CUE={affection:/miss you|love you|thinking about you|like talking|like you|wish you were|next to me|cuddle/i,flirting:/cute|pretty|hot\b|look good|lookin|👀|hoodie|kiss/i,
+ support:/suck|kinda down|rough|not good enough|falling behind|broke|died|lost my|stress|sad\b|long day|broken into|fired|worried|scared|cant sleep|exhausted|dead💀/i,
+ excitement:/!!|\b[A-Z]{5,}\b|finally|first try|promotion|😤|lets go|no way/,disagreement:/overrated|\bmid\b|boring|sucks|you.?re wrong|trash|better than|nah\b/i,
+ teasing:/loser|nerd|obsessed|lost without|\bbet\b|dumb|stupid|flirting with me|guess what|entertain|haircut/i,interests:/terraria|apex|resident evil|re4|anime|hunter|jjk|manhwa|crochet|\bgame\b|watching|update|boss\b/i,
+ initiative:/\bwyd\b|what are you (doing|up to)|how was|whats up|what.?s up|bored|tell me|plans|anything new|what else/i,annoyed:/moody|quiet|whats wrong with you|you good\?|you mad/i};
+let VB_USED=[];
+function vbWords(t){return String(t||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>3)}
+// Two to five examples for this text: what fits his latest text, the owner's own words first, no two alike, and not the ones just used.
+function vbPick(his){
+  let cats=Object.keys(VB_CUE).filter(c=>VB_CUE[c].test(his));if(!cats.length)cats=['everyday','teasing'];const w=new Set(vbWords(his));
+  const rated=(S.train&&Array.isArray(S.train.good)?S.train.good:[]).slice(-12).map((g,i)=>{const t=g&&g.her;return t&&String(t).length<170?{c:'everyday',r:1,id:'r'+i,x:(g.him?[['h',String(g.him).slice(0,120)]]:[]).concat([['s',String(t)]])}:null}).filter(Boolean);
+  const pool=VOICE_BANK.map((b,i)=>Object.assign({id:i,k:i},b)).concat(rated.map((b,i)=>Object.assign({k:200+i},b)));
+  const scored=pool.map(b=>{const hisSide=b.x.filter(l=>l[0]==='h').map(l=>l[1]).join(' ');let s=(cats.includes(b.c)?3:0)+vbWords(hisSide).filter(x=>w.has(x)).length*2+(b.o?2.5:0)+(b.r?2:0)-(VB_USED.includes(b.id)?4:0);if(b.c==='dark'&&!cats.includes('disagreement'))s-=2;return {b,s:s+((b.k*7919)%13)/100}}).sort((a,b)=>b.s-a.s);
+  const out=[],per={};for(const {b} of scored){if(out.length>=4)break;if((per[b.c]||0)>=2)continue;const key=b.x.filter(l=>l[0]==='s').map(l=>l[1]).join(' ').toLowerCase().slice(0,24);if(out.some(o=>o.x.filter(l=>l[0]==='s').map(l=>l[1]).join(' ').toLowerCase().slice(0,24)===key))continue;per[b.c]=(per[b.c]||0)+1;out.push(b)}
+  if(!out.some(b=>b.o)){const own=scored.find(x=>x.b.o&&!out.includes(x.b));if(own)out[out.length-1]=own.b}
+  VB_USED=VB_USED.concat(out.map(b=>b.id)).slice(-12);return out;
+}
+const VOICE_META=/^\[(?:FEEL|LOC|OUTFIT|INTENT|DONE):[^\]]*\]$/;
+// Splits step 1's reply into what she means to say and the hidden tags. Anything else in brackets (a picture, a voice note) means: leave this reply alone.
+function voiceSplit(text){const say=[],meta=[];for(let line of String(text||'').split('\n')){line=line.trim();if(!line)continue;const tags=line.match(/\[[A-Z]+:[^\]]*\]/g)||[];for(const t of tags){if(!VOICE_META.test(t))return null;meta.push(t);line=line.replace(t,'').trim()}if(/[\[\]]/.test(line))return null;if(line)say.push(line)}return say.length?{say,meta}:null}
+function voicePrompt(notes,examples){return 'You are '+S.charName+', '+herAge()+'. You are a cashier at H-E-B and live alone in San Angelo, Texas. You are '+charOneLine()+'. You love Terraria, Resident Evil 4, Apex, anime and crochet.\nYou are texting the guy you like. '+(areDating()?'He is your boyfriend. ':'')+'You two talk most nights.\n\nHOW YOU TWO ACTUALLY TEXT. These are real examples of your voice. Match their length, bluntness, swearing and energy. Never reuse their lines, and they are not things that happened.\n\n'+examples.map(b=>b.x.map(l=>(l[0]==='h'?'him: ':'you: ')+l[1]).join('\n')).join('\n\n')+'\n\nWHAT YOU WANT TO GET ACROSS IN YOUR NEXT TEXT (your own flat notes, not wording):\n'+notes.map(n=>'- '+n).join('\n')+'\n\nSay it the way you actually text. Use fewer words than the notes if that is how you would say it, and leave out anything you would not bother saying. Do not add facts, events or plans that are not in the notes or the chat. Keep names, numbers, times and promises exactly as they are. Write only your next text to him. If you would send more than one text, put each on its own line.'}
+let LAST_VOICE=null;
+// One attempt. If it fails, times out or comes back unusable, step 1's reply is sent as it is.
+async function voice314(text,his){
+  try{
+    if(!S.apiKey||privateNow()||isSpicyContext()||CALL.on)return text;
+    const parts=voiceSplit(text);if(!parts)return text;
+    const examples=vbPick(his||''),sys=voicePrompt(parts.say,examples),recent=S.history.filter(m=>!m.note&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string').slice(-8).map(m=>({role:m.role,content:m.content}));
+    const mid=MODELS[S.model].id,ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000),t0=Date.now();let d;
+    try{const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:ac.signal,method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify(Object.assign({model:mid,messages:[{role:'system',content:sys}].concat(recent),max_tokens:300,temperature:1.05,top_p:0.95,frequency_penalty:0.4,presence_penalty:0.3},/^deepseek\//.test(mid)?{reasoning:{enabled:false,exclude:true}}:{}))});d=await r.json()}finally{clearTimeout(tm)}
+    const lines=String(d&&d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content||'').split('\n').map(x=>x.replace(/^(?:you|her|scarlet|miranda)\s*:\s*/i,'').trim()).filter(Boolean),out=lines.join('\n');
+    const nums=s=>(String(s).match(/\d+/g)||[]),known=new Set(nums(parts.say.join(' ')+' '+recent.map(m=>m.content).join(' ')));
+    const copied=lines.some(l=>l.split(/\s+/).length>=3&&VOICE_BANK.some(b=>b.x.some(x=>x[0]==='s'&&x[1].toLowerCase()===l.toLowerCase())));
+    const bad=!lines.length?'empty':/^[{\[]|[{}]/.test(out)?'data came back, not a text':lines.length>8||out.length>500?'too long':/[\[\]]/.test(out)?'a tag appeared':nums(out).some(n=>!known.has(n))?'a number that was not in her notes':copied?'an example line repeated':'';
+    LAST_VOICE={at:Date.now(),ms:Date.now()-t0,notes:parts.say,examples:examples.map(b=>b.id),out,bad,size:sys.length};
+    traceEvent('Voice step '+(bad?'not used ('+bad+')':'used')+' · '+(Date.now()-t0)+' ms');
+    return bad?text:out+(parts.meta.length?'\n'+parts.meta.filter(t=>!/^\[FEEL/.test(t)).concat(parts.meta.filter(t=>/^\[FEEL/.test(t))).join('\n'):'');
+  }catch(e){try{traceEvent('Voice step failed · her first wording is sent')}catch(x){}return text}
+}
 function sysStatic(){const now=sysPersonality();if(now!==sysStatic._cache){sysStatic._cache=now;sysStatic._at=Date.now()}return sysStatic._cache}
 // A reply that hit the length limit: close her hidden feeling note, and drop any other half-written tag so it never shows up in the chat.
 function tidyCut(text){
@@ -8698,7 +9230,7 @@ function voiceTidy(text){
   return String(text||'').replace(/\[VOICE:([^\[\]]*)\]/gi,(m,x)=>{x=x.replace(/\s*\n+\s*/g,' ').trim();return x?'[VOICE: '+x+']':''}).replace(/\[VOICE:[ \t]*([^\[\]\n]*)$/gim,'$1').trim();
 }
 // dm: an Instagram DM ({now, turns}). She is the same person there, so it is this same call: her personality block, the same model and settings. Only the "right now" block and the turns are the DM's own.
-async function askModel2(extra,modelId,web,ac,id,origin,dm){if(!dm){try{await Promise.race([sceneState(),sleep(4000)])}catch(e){}}var staticPrompt=dm&&dm.stat||sysStatic();var dynamicPrompt=dm?dm.now:sysDynamic(extra);var msgs=[{role:'system',content:staticPrompt},{role:'system',content:dynamicPrompt}].concat(dm?dm.turns:timedHistory());if(msgs.length>CHAT_SEEN+2)msgs.splice(2,msgs.length-CHAT_SEEN-2);if(msgs.length===1)msgs.push({role:'user',content:'(no messages yet)'});if(!dm)styleTail(msgs);var plan=dm?null:scenePlan(),planMsgs=plan?msgs.slice(0,2).concat(plan.shots,msgs.slice(2),plan.prefill?[{role:'assistant',content:plan.prefill.replace(/\s+$/,'')}]:[]):msgs;// DeepSeek thinks before she writes. Thinking shares the token limit with the reply, so the limit is 600: medium effort is about half for thinking, which leaves her usual 300 for the text.
+async function askModel2(extra,modelId,web,ac,id,origin,dm){if(!dm){try{await Promise.race([sceneState(),sleep(4000)])}catch(e){}}var staticPrompt=dm&&dm.stat||sysStatic();var dynamicPrompt=dm?dm.now:sysDynamic(extra);/* An eighth argument, when given, is the reply attempt: what this prompt offered her belongs to that attempt and to no other. (The header of this function is left as it was.) */if(!dm&&arguments[7])arguments[7].pick=pickTake();var msgs=[{role:'system',content:staticPrompt},{role:'system',content:dynamicPrompt}].concat(dm?dm.turns:timedHistory());if(msgs.length>CHAT_SEEN+2)msgs.splice(2,msgs.length-CHAT_SEEN-2);if(msgs.length===1)msgs.push({role:'user',content:'(no messages yet)'});if(!dm)styleTail(msgs);var plan=dm?null:scenePlan(),planMsgs=plan?msgs.slice(0,2).concat(plan.shots,msgs.slice(2),plan.prefill?[{role:'assistant',content:plan.prefill.replace(/\s+$/,'')}]:[]):msgs;// DeepSeek thinks before she writes. Thinking shares the token limit with the reply, so the limit is 600: medium effort is about half for thinking, which leaves her usual 300 for the text.
 traceEvent(id+(origin||(CALL.on?'call':'proactive'))+' · '+(msgs.length-2)+' history · '+traceContext()+(web?' · web':'')+(dynamicPrompt.includes('YOUR PRIVATE THOUGHT RIGHT NOW')?' · reflection':'')+(extra?.length?' · extra instructions':''));
 var mid=modelId||MODELS[S.model].id;if(!dm)LAST_ASK={at:Date.now(),origin:origin||(CALL.on?'call':'she texted first'),model:mid,static:staticPrompt,dynamic:dynamicPrompt,turns:msgs.length-2,staticAt:sysStatic._at};var thinks=/^deepseek\//.test(mid),priv=typeof privateNow==='function'&&privateNow(),baseTok=priv?1000:300,thinkTok=priv?1300:600;var ask=async function(think,tail){var use=plan?planMsgs:msgs;if(tail)use=use.map(function(m,i){return i===1?Object.assign({},m,{content:m.content+'\n'+tail}):m});var r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:ac?ac.signal:undefined,method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify(Object.assign({model:mid,messages:use,max_tokens:baseTok,temperature:1.05,top_p:0.95,frequency_penalty:0.4,presence_penalty:0.3},thinks?(think?{max_tokens:thinkTok,reasoning:{effort:'medium',exclude:true}}:{reasoning:{enabled:false,exclude:true}}):{},web?{plugins:[{id:'web',max_results:4}]}:{},plan?Object.assign({},plan.params,{max_tokens:plan.params.max_tokens+GEN_TAGS+(thinks&&think?GEN_THINK:0)}):{}))});if(!r.ok)traceEvent(id+'HTTP '+r.status);return await r.json()};var d=await ask(true);
 // A private-moment request the model did not take (an error, or nothing back) is sent again the plain way, so his settings never cost him her reply.
@@ -8953,7 +9485,7 @@ else if(S.offlineUntil>Date.now()||scheduleAt().mode==='sleep')readRoom().then(r
 if(S.lateDue){readLater();pullHer();return}var hrNow=new Date().getHours();if(S.offlineUntil&&Date.now()<S.offlineUntil&&!(heat()&&!emoNeg())){S.lateDue=Math.min(S.offlineUntil+(1+Math.random()*4)*60000,Date.now()+(2+Math.random()*3)*60000);save();setTimeout(checkLate,S.lateDue-Date.now()+500);return}if(scheduleAt().mode==='sleep'){var wake=new Date();var upLate=new Date(lastText('assistant')?.t||0),upHr=Date.now()-upLate<8*3600000?upLate.getHours():23;const ln=lateNight();if(ln)upHr=Math.max(upHr>=22?0:upHr,Math.floor(ln.until));var wakeHr=upHr>=2&&upHr<7?9:upHr<2?8:7;wake.setHours(wakeHr,Math.floor(Math.random()*50),0,0);S.lateDue=wake.getTime();save();setTimeout(checkLate,15000);return}const hold=makesHimWait();if(hold){
 // she looks at what he said before leaving him on seen, and does not if it matters
 await Promise.race([readRoom(),sleep(4000)]);if(sending||S.lateDue)return;if(needsHer()){await replyCycle();return}
-hold();if(!emoNeg())quirkUsed('slow to reply');await sleep(1500+Math.random()*3000);if(sending||lastTurn()?.role!=='user')return;if(!NO_HANDS.some(([re])=>re.test(scheduleAt().what)))setSeen('Seen');S.lateDue=Date.now()+(emoNeg()?3+Math.random()*2:1.5+Math.random()*3.5)*60000;save();setTimeout(checkLate,S.lateDue-Date.now()+500);return}await replyCycle()}
+hold();if(!emoNeg())quirkUsed('slow to reply');await sleep(1500+Math.random()*3000);if(sending||lastTurn()?.role!=='user')return;if(!NO_HANDS.some(([re])=>re.test(scheduleAt().what)))setSeen('Seen');S.lateDue=Date.now()+(1.5+Math.random()*3.5)*60000;save();setTimeout(checkLate,S.lateDue-Date.now()+500);return}await replyCycle()}
 var checking=false;async function checkLate(){if(checking||sending)return;checking=true;try{if(srv()&&S.pushToken){try{await pullPending()}catch(e){}}}finally{checking=false}if(sending)return;if(S.offlineUntil&&Date.now()>S.offlineUntil)S.offlineUntil=0;if(S.lateDue&&scheduleAt().driving)return;if(S.lateDue&&woken()&&S.lateDue-Date.now()>40000){S.lateDue=Date.now()+(8+Math.random()*17)*1000;save();setTimeout(checkLate,S.lateDue-Date.now()+300)}if(!S.lateDue&&!sending){var lm=lastTurn();if(lm&&lm.role==='user'&&lm.t&&Date.now()-lm.t>60000&&Date.now()-lm.t<12*3600000){var hr=new Date().getHours();if(scheduleAt().mode==='sleep'){var wk=new Date();wk.setHours(7,Math.floor(Math.random()*40),0,0);S.lateDue=wk.getTime();save();return}await replyCycle(true);return}}if(!S.lateDue||Date.now()<S.lateDue||sending)return;if(scheduleAt().mode==='sleep'){S.lateDue=+new Date().setHours(7,0,0,0);save();return}var lastM=lastTurn();S.lateDue=0;save();if(lastM&&lastM.role==='user'){await replyCycle(true)}}
 var sendingSince=0;// When the connection is too weak to reach her, the reply waits quietly and is sent once the signal is back,
 // with one grey line in the chat in place of a stack of red errors.
@@ -8973,7 +9505,7 @@ var userDoubleTexted=sheWasGone&&waiting>=2,sheWasAsleep=sheWasGone&&scheduleAt(
 // v262+: game mode detection
 try{if(isDareRequest(last))dareStart(last);else if(isStripRequest(last))stripStart(last);else{const gid=gameDetect(last);if(gid)gameStart(gid)}}catch(e){}
 // --- she was gone and needs to acknowledge it ---
-if(sheWasGone&&!gateNote){var goneMin=Math.round(goneFor/60000);var act=herActivity();var goneNote='You have not replied to him in '+ago(goneFor)+'. ';if(userDoubleTexted)goneNote+='He just double-texted you because you disappeared. ';if(sheWasAsleep)goneNote+='You were asleep when he texted and just saw it. No big apology needed, just answer like someone who woke up to a text.';else if(goneMin>30)goneNote+='You completely forgot to text back — feel genuinely bad about it. You got caught up in life (you were '+act.charAt(0).toLowerCase()+act.slice(1)+') and lost track. Start your reply by acknowledging you disappeared in your own way — maybe "omg i never responded", "wait i swear i sent that", "i literally typed a whole response and never hit send", or whatever feels natural. Make up your own reason. Then answer what he said.';else if(goneMin>5)goneNote+='You were busy ('+act.charAt(0).toLowerCase()+act.slice(1)+') and are just getting back. A quick "sorry" or acknowledgment is natural but keep it brief — do not over-explain.';gateNote+=goneNote}var useWeb=needsWeb(last)&&modelId===MODELS[S.model].id&&S.model!=='venice';var hasLink=/https?:\/\/\S+/i.test(last);var ffNote=friendForwardNote();if(!serious())npcTexts();
+if(sheWasGone&&!gateNote)gateNote+=lateWhy(firstWaiting,goneFor,waiting);var useWeb=needsWeb(last)&&modelId===MODELS[S.model].id&&S.model!=='venice';var hasLink=/https?:\/\/\S+/i.test(last);var ffNote=friendForwardNote();if(!serious())npcTexts();
 // --- read the room before she writes a word. If there is no answer in 4 seconds she goes by his words instead. ---
 const read=await Promise.race([reading,sleep(4000).then(()=>null)]);await Promise.race([remembering,new Promise(r=>setTimeout(r,1500))]);if(pendingReply)continue;if(epoch!==lifeEpoch||deferTravel())return;settleRoom();
 const again=redoNote();if(again)gateNote=again;
@@ -8989,12 +9521,12 @@ const thought=read&&read.room===here.mode&&(read.room!=='normal'||last.length>60
 var thoughtNote=thought?'YOUR PRIVATE THOUGHT RIGHT NOW (this shapes your reply but you never say it out loud): '+thought+'\n\n':'';
 // --- his tone, backup only: he suddenly goes flat in a chat that was not joking. Once a day at most, never by dice. ---
 var misread='';if(!read&&!gateNote&&!emoNeg()&&S.misreadDay!==new Date().toDateString()&&wentFlat()){S.misreadDay=new Date().toDateString();misread=' His last text ("'+last.slice(0,40)+'") came out short and flat compared to how you two were just talking. It could be nothing. If it fits, you can check on him once, lightly, in your own words. If he was joking or just answering you, ignore this. Never act hurt over it.'}
-var replyP=askModel(thoughtNote+gateNote+ffNote+misread+(useWeb?(gateNote?' ':'')+WEBNOTE:'')+(hasLink?' '+LINKNOTE:'')+picNote(),modelId,useWeb,origin).then(value=>({value}),error=>({error}));let ready=false;replyP.then(()=>{ready=true});
+var attempt={};var replyP=askModel(thoughtNote+gateNote+ffNote+misread+(useWeb?(gateNote?' ':'')+WEBNOTE:'')+(hasLink?' '+LINKNOTE:'')+picNote(),modelId,useWeb,origin,attempt).then(v=>voice314(v,last)).then(value=>({value}),error=>({error}));let ready=false;replyP.then(()=>{ready=true});
 // --- she reads it and thinks. Then she may start typing, stop, and start again. Nothing hesitant when he really needs her. ---
 if(here.tender||matters){pace.again=false;pace.think=Math.min(pace.think,secs(1,2.5))}
 await sleep(pace.think);if(!pace.again&&!ready)await Promise.race([replyP,sleep(2500)]);
 if((pace.again||!ready)&&!pendingReply){typ(1);scr();await sleep(secs(1.4,2.4));typ(0);if(!pendingReply)await sleep(secs(1,2.4))}
-var packet=await replyP;if(pendingReply){traceEvent('Draft superseded by new message');S.batteryDie=false;continue}if(packet.error)throw packet.error;if(epoch!==lifeEpoch||deferTravel())return;await deliver(packet.value,pace.type);if(pendingReply){S.batteryDie=false;continue}if(S.batteryDie){S.batteryDie=false;S.offlineUntil=Date.now()+(30+Math.random()*60)*60000;save()}}while(pendingReply)}catch(e){typ(0);if(netFail(e)){if(netHold)netHold.go=false;netWait()}else sm('Error: '+e.message) }finally{sending=false;sendingSince=0;typ(0);drainLife();if(pendingReply&&epoch===lifeEpoch){pendingReply=false;setTimeout(checkLate,61000)}}}
+var packet=await replyP;if(pendingReply){traceEvent('Draft superseded by new message');S.batteryDie=false;continue}if(packet.error)throw packet.error;if(epoch!==lifeEpoch||deferTravel())return;var tail=S.history.at(-1);await deliver(packet.value,pace.type);pickCommit(attempt.pick,deliveredSince(tail));if(pendingReply){S.batteryDie=false;continue}if(S.batteryDie){S.batteryDie=false;S.offlineUntil=Date.now()+(30+Math.random()*60)*60000;save()}}while(pendingReply)}catch(e){typ(0);if(netFail(e)){if(netHold)netHold.go=false;netWait()}else sm('Error: '+e.message) }finally{sending=false;sendingSince=0;typ(0);drainLife();if(pendingReply&&epoch===lifeEpoch){pendingReply=false;setTimeout(checkLate,61000)}}}
 var initiating=false;
 // The best reason she has to text first: something she has not told him yet.
 // The day the thing she wants to tell him is from.

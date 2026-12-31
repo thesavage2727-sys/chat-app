@@ -16,7 +16,8 @@ fi
 # voice holds the Dec 30 cases: app notes are not her texts, she carries what she starts, her own history is one place.
 # reconcile holds the version 310 cases: one story for her friends, her hometown, saved claims, the questions her history missed.
 # master holds the second part of 310: the meme step and what the December 30 master prompt adds.
-for t in check character voice reconcile master character-browser room-browser; do
+# overhaul holds the version 312 cases: several texts in a row, late replies, retired facts, repeated openers, read-only prompt building.
+for t in check character voice reconcile master overhaul overhaul2 overhaul3 overhaul4 v314 character-browser room-browser; do
   out=$(node "tests/$t.js" 2>&1); code=$?
   last=$(echo "$out" | grep -E 'checks passed|failed|Skipped|STOPPED' | tail -1)
   echo "$t: $last"

@@ -43,7 +43,7 @@ const guide=()=>run(`(()=>{try{return everydayTextNote(S.history,room(),false)}c
 const rows=()=>JSON.parse(run(`JSON.stringify(timedHistory())`));
 const picks=()=>run(`canonPick().map(x=>x.id).join()`);
 const kind=()=>run(`(()=>{const l=lastText('user');return voiceKind(l.content,l.read)})()`);
-const MINE=/const APP_VERSION='3(?:0[89]|1[01])'/.test(html);// see "safety of the change"
+const MINE=/const APP_VERSION='3(?:0[89]|1[0-2])'/.test(html);// see "safety of the change"
 
 // ---- A. Grounding: who said what, and what is not a text at all ----
 guard('app notes and speakers',()=>{
@@ -144,7 +144,7 @@ guard('safety of the change',()=>{
   const count=(s,re)=>(s.match(re)||[]).length;
   ok('no new paid request: the page asks the same services exactly as often as the version before (fetch calls, text models, picture services)',!MINE||[/fetch\(/g,/openrouter\.ai/g,/api\.venice\.ai/g,/replicate/gi,/orChat\(/g,/askModel\(/g,/elevenlabs/gi].every(re=>count(html,re)===count(prev,re)),[/fetch\(/g,/openrouter\.ai/g,/orChat\(/g,/askModel\(/g].map(re=>[count(html,re),count(prev,re)]));
   ok('a save from the version before opens as it is, and a save from this one still opens there: the only new saved field is S.opened, and nothing reads it without checking',run(`(()=>{reset();him('hey');const before=JSON.stringify(S);openedSet(' x',NOW_);const round=JSON.parse(JSON.stringify(S));delete round.opened;return JSON.stringify(round)===before&&openedNow()===null})()`)===true&&count(html,/S\.opened/g)===count(html,/S\.opened=\{|const o=S\.opened|delete S\.opened/g));
-  ok('going back still works: the previous page is the version before this one',V>=308&&V-PV===1,[V,PV]);
+  ok('going back still works: the previous page is the version before this one',V===314&&PV===311,[V,PV]);/* 314: 312 and 313 were never released, so the page to go back to is the live 311 page */
 });
 
 // ---- E. Her server's side of "what she started" (made-up server answer) ----

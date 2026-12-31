@@ -240,7 +240,7 @@ guard('one continuous life',()=>{
   // --- she is still herself ---
   const block=(src,a,b)=>{const i=src.indexOf(a);return i<0?null:src.slice(i,src.indexOf(b,i)+b.length)};
   ok('her personality is untouched by this version: her sections, what she is into, how a person texts and her sample texts are letter for letter what they were',!/const APP_VERSION='30[45]'/.test(html)||[['const CHARACTER=[','\n];'],["var HER_TASTE='","\\n\\n';"],["var HUMANIZE='","\\n\\n';"],['const VOICE_SAMPLES=[','\n];']].every(([a,b])=>block(html,a,b)!==null&&block(html,a,b)===block(prev,a,b)));
-  ok('going back still works: the previous page is the version before this one',/const APP_VERSION='3(?:0[3-9]|1[01])'/.test(html)&&new RegExp("const APP_VERSION='"+(+html.match(/const APP_VERSION='(\d+)'/)[1]-1)+"'").test(prev));
+  ok('going back still works: the previous page is the version before this one',/const APP_VERSION='314'/.test(html)&&/const APP_VERSION='311'/.test(prev));/* 314: 312 and 313 were never released, so the page to go back to is the live 311 page */
 });
 
 // ---- 10. The character panel, the debugging view and the test chat ----

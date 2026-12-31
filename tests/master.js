@@ -127,7 +127,7 @@ function notes(){return S.history.filter(m=>m.note).map(m=>m.content).join()}`);
   ok('one fits: the meme goes out as before, with what it shows, and a short line of hers is swapped for one that goes with it',r==='[true,""]',r);
   r=await A(`memeWorld(()=>({pick:1,shows:'x',say:''}));him('i am really not ok tonight, can we talk');const N=needsHer;needsHer=()=>true;const out=await resolveMedia('i am here [MEME]');needsHer=N;return JSON.stringify([out,feedN,lookN])`);
   ok('a real talk still gets no meme at all, and nothing is fetched or looked at',r==='["i am here",0,0]',r);
-  ok('no new request: the meme step asks the same two services once each per look, and the page has as many requests as the version before',(html.match(/fetch\(/g)||[]).length===(prev.match(/fetch\(/g)||[]).length&&(fnSrc(html,'getMeme').match(/fetch\(/g)||[]).length===1&&(fnSrc(html,'pickMeme').match(/fetch\(/g)||[]).length===1);
+  ok('the meme step asks the same two services once each per look, and the page has exactly one more request than the version before: the voice step of 314',(html.match(/fetch\(/g)||[]).length===(prev.match(/fetch\(/g)||[]).length+1&&(fnSrc(html,'voice314')||html.slice(html.indexOf('async function voice314('),html.indexOf('async function voice314(')+3000)).match(/fetch\(/g).length===1&&(fnSrc(html,'getMeme').match(/fetch\(/g)||[]).length===1&&(fnSrc(html,'pickMeme').match(/fetch\(/g)||[]).length===1);
 
   // ---- 5. A fresh save and a returning save ----
   r=await A(`reset();him('hey');const a=sysPersonality().length>5000&&sysDynamic().length>500&&typeof syncData().charPrompt==='string';return a+'|'+APP_VERSION`);

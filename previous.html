@@ -1146,7 +1146,7 @@ function tapbacks(bx,ov,b,m,i){
 }
 
 const MODELS={deepseek:{id:'deepseek/deepseek-v4.1-flash-1214',label:'DeepSeek'},venice:{id:'venice/uncensored',label:'Venice'},grok:{id:'x-ai/grok-4.7',label:'Grok'},pro:{id:'deepseek/deepseek-v4-pro-0813',label:'DeepSeek Pro'}};
-const APP_VERSION='310';
+const APP_VERSION='311';
 // A way back when an update goes wrong. "Go back to the previous version" in Settings notes this version as one to skip, and from then on the app
 // opens previous.html (the build before this one) until a newer version arrives, or until he taps "Return to the latest version" there.
 const IS_PREV=/previous\.html$/.test(location.pathname);
@@ -2026,7 +2026,10 @@ var MEME_SUBS=['dankmemes','dankmemes','dankmemes','me_irl','2meirl4meirl','meme
 // 310, master prompt: when none fits, no meme goes out. Before, the later looks took "the funniest one that is fine to send", and when she could not
 // look at all a popular one went out unseen, past the rules on what she skips. The taste line comes from his twenty examples:
 // what kind of thing lands for her. They are taste only: nothing in them is a fact about her, and what she skips is unchanged.
-const MEME_TASTE='What lands for you: absurd or deliberately dumb in a very specific way, a deadpan reaction to something, a huge overreaction to a tiny problem, self-deprecating, mock-inspirational, game and anime memes, and now and then something sincere hiding in a shitpost. Plenty of memes are just unfunny to you: those are not the one.';
+// 311: his decision of December 30 ("all of it goes through"): the look no longer skips a meme for being about sex, politics, real tragedies,
+// suicide or self-harm. Still kept out: one she cannot read, a post the feed marks NSFW or spoiler, any meme during a real talk, and
+// anything about suicide or self-harm when the chat suggests he is in a bad place.
+const MEME_TASTE='What lands for you: absurd or deliberately dumb in a very specific way, a deadpan reaction to something, a huge overreaction to a tiny problem, self-deprecating, mock-inspirational, dark, crude or sexual jokes, the inappropriate-friend kind, relationship jokes, game and anime memes, and now and then something sincere hiding in a shitpost. Plenty of memes are just unfunny to you: those are not the one.';
 async function getMeme(want='',hasText=false){
   S.memesSent=S.memesSent||[];let say='',looked=false;
   for(let t=0;t<2;t++){
@@ -2047,7 +2050,7 @@ async function getMeme(want='',hasText=false){
 async function pickMeme(few,want,hasText){
   if(!S.apiKey)return null;
   const chat=liveChat(6).map(m=>(m.role==='user'?'him: ':'you: ')+apiText(m).replace(/\s+/g,' ').slice(0,160)).join('\n')||'(nothing yet, you are texting first)';
-  const ask='You are '+S.charName+', '+herAge()+', '+charOneLine()+', about to text him a meme.\nTHE CHAT:\n'+chat+'\n'+(want?'YOUR TEXT WITH IT: "'+want+'"\n':'')+'Here are '+few.length+' memes in order. Titles: '+few.map((x,i)=>(i+1)+') '+String(x.title||'').slice(0,80)).join(' ')+'\n'+MEME_TASTE+'\nPick the one you would really send: funny to you two, and it fits the chat or your text. Skip any you cannot read clearly, and anything about suicide, self-harm, politics, real tragedies or sex. If none fits, pick 0: no meme beats a weak one.\nReply with JSON only: {"pick":number,"shows":"what is in the picture and the words on it, one or two plain sentences","say":"with a pick: empty if your text already works with it, otherwise a short casual text that does. With pick 0: '+(hasText?'empty if your text still makes sense with no meme, otherwise ':'')+'the short plain text you would send instead, with no mention of a meme or a picture"}';
+  const ask='You are '+S.charName+', '+herAge()+', '+charOneLine()+', about to text him a meme.\nTHE CHAT:\n'+chat+'\n'+(want?'YOUR TEXT WITH IT: "'+want+'"\n':'')+'Here are '+few.length+' memes in order. Titles: '+few.map((x,i)=>(i+1)+') '+String(x.title||'').slice(0,80)).join(' ')+'\n'+MEME_TASTE+'\nPick the one you would really send: funny to you two, and it fits the chat or your text. Skip any you cannot read clearly. Dark, crude, sexual and political jokes are all fine to send. One exception: if anything in the chat suggests he is really in a bad place right now, nothing about suicide or self-harm. If none fits, pick 0: no meme beats a weak one.\nReply with JSON only: {"pick":number,"shows":"what is in the picture and the words on it, one or two plain sentences","say":"with a pick: empty if your text already works with it, otherwise a short casual text that does. With pick 0: '+(hasText?'empty if your text still makes sense with no meme, otherwise ':'')+'the short plain text you would send instead, with no mention of a meme or a picture"}';
   for(const model of VISION_MODELS){
     try{
       const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{signal:AbortSignal.timeout(20000),method:'POST',headers:{'Authorization':'Bearer '+S.apiKey,'Content-Type':'application/json','HTTP-Referer':location.href},body:JSON.stringify({model,max_tokens:220,temperature:.4,messages:[{role:'user',content:[{type:'text',text:ask},...few.map(x=>({type:'image_url',image_url:{url:x.url,detail:'low'}}))]}]})});
